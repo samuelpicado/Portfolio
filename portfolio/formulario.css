@@ -1,0 +1,703 @@
+@font-face {
+  font-family: Bricolage;
+  src: url("assets/bricolage.woff2") format("woff2");
+  font-weight: 400 800;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Archivo Black";
+  src: url("assets/archivo-black.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Instrument Serif";
+  src: url("assets/instrument-serif-italic.woff2") format("woff2");
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light;
+  --paper: #fffbfd;
+  --plum: #431a3d;
+  --plum-deep: #35122f;
+  --muted: #74486c;
+  --pink: #ff2aa8;
+  --pink-soft: #f28dcb;
+  --pink-line: #f6a9d8;
+  --field-line: rgba(67, 26, 61, .16);
+  --ease: cubic-bezier(.2, .8, .2, 1);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  min-width: 20rem;
+  background: var(--paper);
+}
+
+body {
+  margin: 0;
+  height: 100svh;
+  background:
+    radial-gradient(58rem 38rem at 10% 96%, rgba(255, 198, 231, .34), transparent 64%),
+    radial-gradient(46rem 32rem at 46% -6%, rgba(255, 228, 243, .55), transparent 70%),
+    var(--paper);
+  color: var(--plum);
+  font-family: Bricolage, "Segoe UI", system-ui, sans-serif;
+  font-optical-sizing: auto;
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+/* Back link */
+
+.back-link {
+  position: absolute;
+  z-index: 20;
+  inset-block-start: 1.4rem;
+  inset-inline-end: 1.6rem;
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  padding: .45rem .85rem;
+  border-radius: 999px;
+  color: var(--plum);
+  font-size: .92rem;
+  font-weight: 600;
+  text-decoration: none;
+  opacity: .72;
+  transition: opacity .2s ease, background-color .2s ease, scale .2s var(--ease);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.back-link:hover {
+  opacity: 1;
+  background: #ffeef8;
+}
+
+.back-link:active {
+  scale: .96;
+}
+
+.back-link:focus-visible {
+  outline: 2px solid var(--pink);
+  outline-offset: 2px;
+  opacity: 1;
+}
+
+/* Layout */
+
+.login {
+  display: grid;
+  grid-template-columns: minmax(0, 1.03fr) minmax(0, .97fr);
+  grid-template-rows: minmax(0, 1fr);
+  align-items: stretch;
+  height: 100svh;
+}
+
+/* Left visual */
+
+.lock-visual {
+  display: grid;
+  place-items: center;
+  container-type: size;
+  min-width: 0;
+  min-height: 0;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Every piece is placed on a 576 x 497 board that always fits its column. */
+.lock-art {
+  position: relative;
+  container-type: inline-size;
+  width: min(94cqw, 109cqh);
+  aspect-ratio: 576 / 497;
+  isolation: isolate;
+}
+
+.lock-word,
+.lock-tagline {
+  position: absolute;
+  inset-inline-start: 50%;
+  margin: 0;
+  color: var(--plum);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.lock-word {
+  z-index: 1;
+  inset-block-start: 3.2cqw;
+  translate: calc(-50% + var(--sx, 0) * -5px) calc(var(--sy, 0) * -3px);
+  font-family: "Archivo Black", Bricolage, sans-serif;
+  font-size: 23.6cqw;
+  font-weight: 400;
+  line-height: .82;
+  letter-spacing: -.045em;
+}
+
+.lock-stage {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+}
+
+.lock-fallback,
+.lock-canvas {
+  position: absolute;
+  display: block;
+}
+
+/* The flat version only shows up when the 3D scene fails or never arrives. */
+.lock-fallback {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  animation: fallback-in .4s ease 2.5s both;
+}
+
+@keyframes fallback-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.lock-visual.is-fallback .lock-fallback {
+  animation: none;
+}
+
+/* 12% of overflow on each side, matched by BOARD in heart-lock.js. */
+.lock-canvas {
+  inset: -12%;
+  width: 124%;
+  height: 124%;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .35s ease;
+}
+
+.lock-visual.has-3d .lock-fallback {
+  display: none;
+}
+
+.lock-visual.has-3d .lock-canvas {
+  opacity: 1;
+}
+
+.lock-tagline {
+  z-index: 3;
+  inset-block-end: 3.4cqw;
+  translate: calc(-50% + var(--sx, 0) * 6px) calc(var(--sy, 0) * 4px);
+  font-family: "Instrument Serif", Georgia, serif;
+  font-size: 23.4cqw;
+  font-style: italic;
+  font-weight: 400;
+  line-height: .8;
+  letter-spacing: -.03em;
+}
+
+/* Right panel */
+
+.login-panel {
+  display: grid;
+  align-items: center;
+  justify-items: end;
+  padding:
+    clamp(4.5rem, 7vh, 6rem)
+    clamp(1.5rem, 3vw, 3.5rem)
+    clamp(3rem, 6vh, 5rem)
+    clamp(1rem, 2vw, 2.5rem);
+}
+
+.login-card {
+  width: min(100%, clamp(30rem, 36vw, 39rem));
+}
+
+.login-intro h1 {
+  margin: 0;
+  color: var(--plum);
+  font-family: "Archivo Black", Bricolage, sans-serif;
+  font-size: clamp(2.45rem, 4.1vw, 4rem);
+  font-weight: 400;
+  line-height: 1.03;
+  letter-spacing: -.028em;
+}
+
+.login-sub {
+  margin: .75rem 0 0;
+  color: var(--muted);
+  font-size: clamp(1.08rem, 1.42vw, 1.4rem);
+  font-weight: 450;
+  line-height: 1.4;
+}
+
+.login-form {
+  display: grid;
+  gap: clamp(1.6rem, 3vh, 2.3rem);
+  margin-top: clamp(2rem, 4.2vh, 3.1rem);
+}
+
+.field label {
+  display: block;
+  margin-bottom: .7rem;
+  color: var(--plum);
+  font-size: clamp(1.06rem, 1.34vw, 1.32rem);
+  font-weight: 700;
+  letter-spacing: -.005em;
+}
+
+.control {
+  display: flex;
+  align-items: center;
+  gap: .8rem;
+  position: relative;
+  transition: border-color .2s ease, box-shadow .25s ease, background-color .2s ease;
+}
+
+.control-icon {
+  flex: none;
+  width: 1.42rem;
+  height: 1.42rem;
+}
+
+.control input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--plum);
+  font: 500 clamp(1.04rem, 1.1vw, 1.16rem) / 1.2 Bricolage, sans-serif;
+  caret-color: var(--pink);
+}
+
+.control input::placeholder {
+  color: #b99db4;
+  font-weight: 400;
+  opacity: 1;
+}
+
+.control input:-webkit-autofill {
+  -webkit-text-fill-color: var(--plum);
+  transition: background-color 9999s ease;
+}
+
+.field--line .control {
+  height: 3.4rem;
+  padding-inline: .15rem .1rem;
+  border-bottom: 1.5px solid var(--field-line);
+  border-radius: .4rem .4rem 0 0;
+}
+
+.field--line .control-icon {
+  color: var(--plum);
+  opacity: .9;
+}
+
+.field--line .control:focus-within {
+  border-bottom-color: var(--pink);
+}
+
+.field--pill .control {
+  height: 3.75rem;
+  padding: 0 .85rem 0 1.4rem;
+  border: 1.6px solid var(--pink-soft);
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 .55rem 1.4rem -.95rem rgba(255, 42, 168, .3);
+}
+
+.field--pill .control-icon {
+  color: #f27cbf;
+}
+
+.field--pill .control:focus-within {
+  border-color: var(--pink);
+  box-shadow: 0 0 0 .28rem rgba(255, 42, 168, .11), 0 .8rem 1.6rem -.9rem rgba(255, 42, 168, .38);
+}
+
+.field .control:has(input[aria-invalid="true"]) {
+  border-color: #d51a7d;
+}
+
+.reveal {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.45rem;
+  height: 2.45rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--plum);
+  cursor: pointer;
+  transition: background-color .2s ease, color .2s ease, scale .15s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.reveal svg {
+  width: 1.38rem;
+  height: 1.38rem;
+}
+
+.reveal:hover {
+  background: rgba(255, 42, 168, .09);
+  color: #db1a8d;
+}
+
+.reveal:active {
+  scale: .92;
+}
+
+.reveal:focus-visible {
+  outline: 2px solid var(--pink);
+  outline-offset: 1px;
+}
+
+.reveal[aria-pressed="false"] .eye-off,
+.reveal[aria-pressed="true"] .eye-on {
+  display: none;
+}
+
+.login-error {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  margin: -.55rem 0 -.15rem;
+  padding: .72rem 1rem;
+  border: 1px solid #ffc4e2;
+  border-radius: .95rem;
+  background: #fff0f8;
+  color: #ad126a;
+  font-size: .98rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.login-error::before {
+  content: "";
+  flex: none;
+  width: .5rem;
+  height: .5rem;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.login-submit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .65rem;
+  width: 100%;
+  min-height: 4rem;
+  margin-top: .3rem;
+  padding: .95rem 1.6rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--plum);
+  color: #fff;
+  font: 700 clamp(1.08rem, 1.2vw, 1.22rem) / 1 Bricolage, sans-serif;
+  letter-spacing: .005em;
+  text-decoration: none;
+  cursor: pointer;
+  box-shadow: 0 1.1rem 2rem -1.1rem rgba(67, 26, 61, .58);
+  transition: transform .22s var(--ease), background-color .2s ease, box-shadow .25s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.login-submit svg {
+  width: 1.38rem;
+  height: 1.38rem;
+  transition: translate .22s var(--ease);
+}
+
+.login-submit:hover {
+  background: #56204e;
+  transform: translateY(-2px);
+  box-shadow: 0 1.35rem 2.2rem -1rem rgba(201, 27, 130, .42);
+}
+
+.login-submit:hover svg {
+  translate: 4px 0;
+}
+
+.login-submit:active {
+  transform: scale(.985);
+}
+
+.login-submit:focus-visible {
+  outline: 2.5px solid var(--pink);
+  outline-offset: 3px;
+}
+
+/* Success state */
+
+.login-success {
+  display: grid;
+  justify-items: start;
+  gap: .35rem;
+}
+
+.login-success:focus {
+  outline: none;
+}
+
+.success-eyebrow {
+  margin: 0 0 .55rem;
+  padding: .42rem .9rem;
+  border-radius: 999px;
+  background: #ffe0f0;
+  color: #a3106f;
+  font-size: .8rem;
+  font-weight: 700;
+  letter-spacing: .09em;
+  text-transform: uppercase;
+}
+
+.success-title {
+  margin: 0;
+  color: var(--plum);
+  font-family: "Archivo Black", Bricolage, sans-serif;
+  font-size: clamp(2.1rem, 3.3vw, 3.25rem);
+  font-weight: 400;
+  line-height: 1.05;
+  letter-spacing: -.025em;
+  overflow-wrap: anywhere;
+}
+
+.success-copy {
+  margin: .55rem 0 1.6rem;
+  color: var(--muted);
+  font-size: 1.1rem;
+  line-height: 1.45;
+}
+
+.success-link {
+  margin-top: 0;
+}
+
+.success-alt {
+  justify-self: center;
+  margin-top: .9rem;
+  color: var(--plum);
+  font-size: 1.02rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--pink-soft);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: .26em;
+  transition: color .2s ease, text-decoration-color .2s ease;
+}
+
+.success-alt:hover {
+  color: #c2187f;
+  text-decoration-color: var(--pink);
+}
+
+.success-alt:focus-visible {
+  outline: 2px solid var(--pink);
+  outline-offset: 3px;
+  border-radius: .3rem;
+}
+
+/* Short viewports: the form tightens so the page never needs to scroll */
+
+@media (max-height: 700px) {
+  .login-panel {
+    padding-block: 1.5rem;
+  }
+
+  .login-intro h1 {
+    font-size: clamp(1.9rem, 3.4vw, 2.9rem);
+  }
+
+  .login-sub {
+    margin-top: .4rem;
+    font-size: 1.05rem;
+  }
+
+  .login-form {
+    margin-top: 1.4rem;
+    gap: 1.1rem;
+  }
+
+  .field label {
+    margin-bottom: .4rem;
+    font-size: 1.02rem;
+  }
+
+  .field--line .control {
+    height: 2.9rem;
+  }
+
+  .field--pill .control {
+    height: 3.25rem;
+  }
+
+  .login-submit {
+    min-height: 3.4rem;
+  }
+}
+
+@media (max-height: 460px) {
+  .login-panel {
+    padding-block: .6rem;
+  }
+
+  .login-intro h1 {
+    font-size: 1.5rem;
+  }
+
+  .login-sub {
+    margin-top: .1rem;
+    font-size: .95rem;
+  }
+
+  .login-form {
+    margin-top: .6rem;
+    gap: .55rem;
+  }
+
+  .field label {
+    margin-bottom: .1rem;
+    font-size: .92rem;
+  }
+
+  .field--line .control,
+  .field--pill .control {
+    height: 2.75rem;
+  }
+
+  .login-submit {
+    min-height: 2.75rem;
+    margin-top: .1rem;
+    padding-block: .5rem;
+  }
+
+  .login-error {
+    margin-block: -.1rem;
+    padding: .3rem .8rem;
+    font-size: .88rem;
+  }
+
+  .success-copy {
+    margin-bottom: .8rem;
+  }
+}
+
+/* Tablet & mobile: the lock takes whatever height the form leaves free */
+
+@media (max-width: 940px) and (orientation: portrait), (max-width: 599px) {
+  .login {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+
+  .lock-visual {
+    margin-block-start: 2.6rem;
+  }
+
+  .login-panel {
+    justify-items: center;
+    padding: clamp(.5rem, 2vh, 2rem) clamp(1.25rem, 5vw, 3rem) clamp(1rem, 3.5vh, 3.5rem);
+  }
+
+  .login-card {
+    width: min(100%, 30rem);
+  }
+
+  .login-intro h1 {
+    font-size: clamp(1.8rem, 4.6vh, 2.7rem);
+  }
+
+  .login-sub {
+    margin-top: .35rem;
+  }
+
+  .login-form {
+    margin-top: clamp(.8rem, 2.4vh, 2rem);
+    gap: clamp(.8rem, 2vh, 1.6rem);
+  }
+
+  .field label {
+    margin-bottom: .35rem;
+  }
+
+  .back-link {
+    inset-block-start: .5rem;
+    inset-inline-end: .75rem;
+  }
+}
+
+@media (max-width: 940px) {
+  .login-card {
+    width: min(100%, 30rem);
+  }
+}
+
+/* Extreme zoom or tiny windows: clipping the form would lock people out */
+
+@media (max-height: 330px), (max-width: 599px) and (max-height: 520px) {
+  body {
+    overflow-y: auto;
+  }
+
+  .login {
+    height: auto;
+    min-height: 100svh;
+    grid-template-rows: auto;
+  }
+
+  .lock-visual {
+    min-height: 12rem;
+  }
+}
+
+/* Reduced motion */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+  }
+
+  .lock-word,
+  .lock-tagline {
+    translate: none;
+  }
+
+  .login-submit,
+  .login-submit svg,
+  .back-link,
+  .reveal,
+  .control {
+    transition-duration: .01ms;
+  }
+
+  .login-submit:hover {
+    transform: none;
+  }
+
+  .login-submit:hover svg {
+    translate: none;
+  }
+}

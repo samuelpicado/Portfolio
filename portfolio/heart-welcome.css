@@ -1,0 +1,93 @@
+.welcome-destination {
+  position: absolute;
+  inset: 0;
+  background: #f9dce6;
+  pointer-events: none;
+}
+
+.welcome-destination-frame {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  border: 0;
+  pointer-events: none;
+}
+
+.welcome-heart-tunnel { visibility: hidden; }
+
+.welcome-heart {
+  position: absolute;
+  z-index: 2;
+  inset-block-start: max(1rem, env(safe-area-inset-top));
+  inset-inline-end: max(1rem, env(safe-area-inset-right));
+  display: grid;
+  place-items: center;
+  inline-size: clamp(3.25rem, 5vw, 3.75rem);
+  block-size: clamp(3.25rem, 5vw, 3.75rem);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  opacity: 0;
+  filter: drop-shadow(0 0 .85rem rgba(255, 150, 214, .5));
+  transform: scale(.86);
+  transition-property: opacity, transform, scale, filter;
+  transition-duration: .55s, .55s, .15s, .25s;
+  transition-timing-function: ease, var(--ease), ease, ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#portfolio-welcome:not([data-loading]) .welcome-heart {
+  opacity: 1;
+  transform: none;
+}
+
+.welcome-heart:hover {
+  scale: 1.08;
+  filter: drop-shadow(0 0 1.25rem rgba(255, 150, 214, .72));
+}
+
+.welcome-heart:active { scale: .96; }
+
+.welcome-heart:focus-visible {
+  outline: 1px solid #ffc4e6;
+  outline-offset: 4px;
+}
+
+#portfolio-welcome[data-heart-flight] { background: transparent; }
+
+#portfolio-welcome[data-heart-flight] .welcome-art,
+#portfolio-welcome[data-heart-flight] .welcome-light,
+#portfolio-welcome[data-heart-flight] .welcome-tunnel,
+#portfolio-welcome[data-heart-flight] #welcome-enter {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+#portfolio-welcome[data-crossing] .welcome-heart {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+#portfolio-welcome[data-heart-flight] .welcome-heart {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity .12s ease, visibility 0s linear .12s;
+}
+
+#portfolio-welcome[data-heart-flight] .welcome-heart-tunnel { visibility: visible; }
+
+@media (prefers-reduced-motion: reduce) {
+  .welcome-heart {
+    transform: none;
+    transition: opacity .15s ease;
+  }
+
+  .welcome-heart:hover,
+  .welcome-heart:active { scale: none; }
+
+  #portfolio-welcome[data-heart-flight] .welcome-heart { transition: none; }
+}

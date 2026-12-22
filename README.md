@@ -2,6 +2,11 @@
 
 Portfolio de Samuel Alonso Picado Marín, estudiante de Ingeniería en Sistemas de Información en la Universidad Nacional de Costa Rica. Un mapa agrupa mis proyectos web y de escritorio por el tipo de problema que resuelven y lleva a un recorrido por los casos y mis aportes.
 
+## Estructura
+
+- `portfolio/` contiene el portafolio completo y la pantalla de bienvenida ampliada: un corazón de LEDs rosado claro con luz volumétrica en forma de corazón, en la esquina superior derecha, abre un túnel en forma de corazón y lleva a `portfolio/formulario.html`, una pantalla de acceso con el título «Tercer Aniversario», un candado 3D en forma de corazón, un formulario de usuario y contraseña y una vista de éxito.
+- `index.html` en la raíz redirige a `portfolio/` para no romper la publicación de GitHub Pages.
+
 ## Vista local
 
 Ejecuta un servidor HTTP desde la raíz para que el navegador pueda cargar los módulos de JavaScript.
@@ -10,22 +15,26 @@ Ejecuta un servidor HTTP desde la raíz para que el navegador pueda cargar los m
 python3 -m http.server 4173
 ```
 
-Abre <http://localhost:4173/>. El sitio no necesita instalación, compilación ni recursos de terceros durante la visita. Los textos, los casos y los enlaces de contacto también funcionan sin JavaScript.
+Abre <http://localhost:4173/> (redirige a `portfolio/`) o directamente <http://localhost:4173/portfolio/>. El sitio no necesita instalación, compilación ni recursos de terceros durante la visita. Los textos, los casos y los enlaces de contacto también funcionan sin JavaScript.
+
+El formulario de `portfolio/formulario.html` es una entrada lúdica del lado del cliente, sin backend. Para exigir un usuario y una contraseña concretos, define `ACCESS` en `portfolio/formulario.js` (por ejemplo, `{ username: 'tu-usuario', password: 'tu-contraseña' }`); si queda en `null`, acepta cualquier usuario de al menos 2 caracteres y contraseña de al menos 4.
 
 ## Publicación
 
 [GitHub Pages](https://samuelpicado.github.io/Portfolio/) sirve la raíz de la rama `main`. Los recursos usan rutas relativas al sitio del repositorio.
 
-La portada toma como referencia la jerarquía de [Daniel Ingrassia](https://ingrassiadaniel.it/). El recorrido vertical y la transición de tema se inspiran en [Eugene Tykva](https://eugenetkv.com/). Para el panel lateral, [Liquid Glass React](https://github.com/rdev/liquid-glass-react) sirvió de referencia para las capas de vidrio y el brillo del canto. La secuencia de Mahjong usa [Anime.js](https://animejs.com/) desde el módulo local `assets/animation.js`. Las licencias de las bibliotecas incluidas están junto al módulo.
+La portada toma como referencia la jerarquía de [Daniel Ingrassia](https://ingrassiadaniel.it/). El recorrido vertical y la transición de tema se inspiran en [Eugene Tykva](https://eugenetkv.com/). Para el panel lateral, [Liquid Glass React](https://github.com/rdev/liquid-glass-react) sirvió de referencia para las capas de vidrio y el brillo del canto. La secuencia de Mahjong usa [Anime.js](https://animejs.com/) desde el módulo local `assets/animation.js`. El candado 3D de la pantalla de acceso usa [Three.js](https://threejs.org/) desde el módulo local `assets/three.module.min.js`. Las licencias de las bibliotecas y de las fuentes incluidas (Bricolage, Archivo Black, Instrument Serif e IBM Plex Mono) están junto a cada archivo.
 
 ## Contenido
 
-- `index.html` contiene el mapa, los casos, el catálogo completo, el perfil y el contacto. Cada caso destacado tiene un enlace directo.
-- `opening.css` y `signal.js` presentan el campo de señales, sus partículas y la estela del puntero. `navigation.css` y `navigation.js` controlan el vidrio del panel lateral y su indicador de sección.
-- `styles.css` contiene los temas, la perspectiva del carrusel y el fondo que atraviesa la galería.
-- `case-art.css` presenta los esquemas de los casos y sus secuencias breves de entrada.
-- `portfolio.js` enlaza los extremos del carrusel en ambos sentidos con desplazamiento nativo, sincroniza el mapa con el caso visible, guarda el tema y añade la secuencia de Mahjong y la copia del correo. Sin JavaScript los casos quedan disponibles como lista.
-- `assets/mahjong.webp` es la captura original de una partida local con dos jugadores ficticios. La secuencia de tres pasos explica el mecanismo de sincronización.
+- `portfolio/index.html` contiene el mapa, los casos, el catálogo completo, el perfil y el contacto. Cada caso destacado tiene un enlace directo.
+- `portfolio/opening.css` y `portfolio/signal.js` presentan el campo de señales, sus partículas y la estela del puntero. `portfolio/navigation.css` y `portfolio/navigation.js` controlan el vidrio del panel lateral y su indicador de sección.
+- `portfolio/styles.css` contiene los temas, la perspectiva del carrusel y el fondo que atraviesa la galería.
+- `portfolio/case-art.css` presenta los esquemas de los casos y sus secuencias breves de entrada.
+- `portfolio/portfolio.js` enlaza los extremos del carrusel en ambos sentidos con desplazamiento nativo, sincroniza el mapa con el caso visible, guarda el tema y añade la secuencia de Mahjong y la copia del correo. Sin JavaScript los casos quedan disponibles como lista.
+- `portfolio/assets/mahjong.webp` es la captura original de una partida local con dos jugadores ficticios. La secuencia de tres pasos explica el mecanismo de sincronización.
+- En `portfolio/`, `welcome-heart.js`, `heart-shape.js`, `heart-light.js`, `heart-tunnel.js` y `heart-flight.js` dibujan el corazón LED de la bienvenida, el túnel y su vuelo.
+- `portfolio/formulario.html`, `formulario.css`, `formulario.js`, `heart-lock.js` y `heart-paint.js` forman la pantalla de acceso, que cabe en la ventana sin scroll. `heart-lock.js` construye el candado 3D (corazón rosa, arco cromado, ojo de cerradura, corazón pequeño y destellos), que sigue al puntero y se balancea; `heart-paint.js` dibuja sus reflejos. El formulario valida usuario y contraseña del lado del cliente.
 
 Los casos se redactaron a partir de ambos CV y del [perfil de GitHub](https://github.com/samuelpicado). El índice enlaza al código cuando se pudo verificar que el repositorio es público. La investigación y el crédito del diseño académico original se conservan abajo.
 

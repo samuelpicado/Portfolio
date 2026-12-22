@@ -1,3 +1,6 @@
+import { playHeartFlight } from './heart-flight.js';
+import { mountHeartTunnel } from './heart-tunnel.js';
+import { mountHeartPortal } from './welcome-heart.js';
 import { playWelcomeFlight } from './welcome-flight.js';
 import { loadWelcomeSound, playWelcomeSound } from './welcome-sound.js';
 import { mountWelcomeTunnel } from './welcome-tunnel.js';
@@ -12,6 +15,10 @@ function setupWelcome() {
   const letter = dialog.querySelector('.welcome-letter-o');
   const home = document.getElementById('inicio');
   const canvas = dialog.querySelector('.welcome-light');
+  const heart = dialog.querySelector('.welcome-heart');
+  const heartCanvas = heart?.querySelector('canvas');
+  const heartTunnelCanvas = dialog.querySelector('.welcome-heart-tunnel');
+  const destinationFrame = dialog.querySelector('.welcome-destination-frame');
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const aperture = 'radial-gradient(transparent, black)';
   const canReveal = CSS.supports('mask-image', aperture) || CSS.supports('-webkit-mask-image', aperture);
@@ -20,6 +27,9 @@ function setupWelcome() {
   const recordingBytes = !canReveal || reducedMotion.matches ? undefined : loadWelcomeSound(signal);
   let portal;
   let tunnel;
+  let heartPortal;
+  let heartTunnel;
+  let heartFlight;
   let release;
   let closing = false;
   let lightReveal = 0;
@@ -43,6 +53,8 @@ function setupWelcome() {
   function updateGeometry() {
     portal?.resize();
     tunnel?.resize();
+    heartPortal?.resize();
+    heartTunnel?.resize();
     const door = getDoor();
     if (door.rx > 0 && door.ry > 0) {
       dialog.style.setProperty('--welcome-portal-x', `${door.x}px`);
@@ -94,10 +106,76 @@ function setupWelcome() {
     release = undefined;
   }
 
+  function warmDestination() {
+    if (destinationFrame && !destinationFrame.getAttribute('src')) {
+      destinationFrame.src = destinationFrame.dataset.src;
+    }
+  }
+
+  function heartDoor() {
+    const bounds = heart.getBoundingClientRect();
+    const frame = dialog.getBoundingClientRect();
+    const radius = bounds.width * .325;
+    return {
+      x: bounds.left - frame.left + bounds.width / 2,
+      y: bounds.top - frame.top + bounds.height / 2,
+      rx: radius,
+      ry: radius,
+    };
+  }
+
+  function cancelHeartFlight() {
+    if (!heartFlight) return;
+    heartFlight.abort();
+    heartFlight = null;
+    delete dialog.dataset.heartFlight;
+    heartTunnel?.clear();
+    heartPortal?.resume();
+    if (!closing && !signal.aborted) updateIdle();
+    heart.focus({ preventScroll: true });
+  }
+
+  function startHeartFlight() {
+    if (closing || heartFlight || signal.aborted) return;
+    warmDestination();
+    cancelAnimationFrame(idleFrame);
+    heartPortal?.pause();
+    heartTunnel?.resize();
+    dialog.dataset.heartFlight = '';
+    const controller = new AbortController();
+    heartFlight = controller;
+    playHeartFlight({
+      dialog,
+      tunnel: heartTunnel,
+      origin: heartDoor(),
+      startedAt: performance.now(),
+      signal: controller.signal,
+      finish: () => {
+        heartFlight = null;
+        location.assign(destinationFrame?.dataset.src || 'formulario.html');
+      },
+    });
+  }
+
+  function openHeartDestination() {
+    if (closing || heartFlight) return;
+    if (reducedMotion.matches || !canReveal) {
+      location.assign('formulario.html');
+      return;
+    }
+    startHeartFlight();
+  }
+
   function close(focusHome = false) {
     if (signal.aborted) return;
     lifetime.abort();
     releaseLight();
+    heartFlight?.abort();
+    heartFlight = null;
+    heartPortal?.dispose();
+    heartPortal = undefined;
+    heartTunnel?.clear();
+    delete dialog.dataset.heartFlight;
     dialog.close();
     delete document.documentElement.dataset.welcomeOpen;
     delete dialog.dataset.lit;
@@ -142,15 +220,21 @@ function setupWelcome() {
       : ((x - door.x) / door.rx) ** 2 + ((y - door.y) / door.ry) ** 2 <= 1;
     if (inside) enterPortfolio();
   }, { signal });
+  heart?.addEventListener('click', openHeartDestination, { signal });
   dialog.addEventListener('keydown', event => {
-    if (closing && event.key === 'Escape') {
+    if (event.key !== 'Escape') return;
+    if (heartFlight) {
+      event.preventDefault();
+      cancelHeartFlight();
+    } else if (closing) {
       event.preventDefault();
       close(true);
     }
   }, { signal });
   dialog.addEventListener('cancel', event => {
     event.preventDefault();
-    if (closing) close(true);
+    if (heartFlight) cancelHeartFlight();
+    else if (closing) close(true);
   }, { signal });
   dialog.addEventListener('close', () => close(), { signal });
   dialog.addEventListener('pointermove', event => event.stopPropagation(), { passive: true, signal });
@@ -160,11 +244,16 @@ function setupWelcome() {
   }, { signal });
   document.addEventListener('visibilitychange', () => {
     if (closing && document.hidden) close(true);
+    else if (heartFlight && document.hidden) cancelHeartFlight();
     else updateIdle();
   }, { signal });
   reducedMotion.addEventListener('change', () => {
     if (closing && reducedMotion.matches) close(true);
-    else updateIdle();
+    else if (heartFlight && reducedMotion.matches) {
+      const destination = destinationFrame?.dataset.src || 'formulario.html';
+      cancelHeartFlight();
+      location.assign(destination);
+    } else updateIdle();
   }, { signal });
   window.addEventListener('pagehide', () => close(), { once: true, signal });
 
@@ -172,12 +261,18 @@ function setupWelcome() {
   dialog.showModal();
   document.documentElement.dataset.welcomeOpen = '';
   tunnel = mountWelcomeTunnel(dialog.querySelector('.welcome-tunnel'));
+  if (heart && heartCanvas && heartTunnelCanvas) {
+    heartPortal = mountHeartPortal(heartCanvas);
+    heartTunnel = mountHeartTunnel(heartTunnelCanvas);
+  }
   updateGeometry();
   const geometry = new ResizeObserver(updateGeometry);
   geometry.observe(dialog);
   signal.addEventListener('abort', () => {
     geometry.disconnect();
     cancelAnimationFrame(idleFrame);
+    heartFlight?.abort();
+    heartFlight = null;
   }, { once: true });
   Promise.all([document.fonts.load('500 48px Bricolage', 'WELCOME'), import('./welcome-portal.js')]).then(([, { mountWelcomePortal }]) => {
     if (signal.aborted || closing) return;
@@ -203,7 +298,10 @@ function setupWelcome() {
     .catch(() => { /* A renderer failure leaves the static word. */ })
     .finally(() => {
       delete dialog.dataset.loading;
-      if (!closing && !signal.aborted) updateGeometry();
+      if (closing || signal.aborted) return;
+      updateGeometry();
+      const warm = setTimeout(warmDestination, 900);
+      signal.addEventListener('abort', () => clearTimeout(warm), { once: true });
     });
 }
 
