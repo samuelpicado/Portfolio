@@ -179,21 +179,30 @@ export function paintHeart() {
   return canvas;
 }
 
+// Keyhole: a round opening over a slanted slot, in its own 11x space
+export const KEYHOLE = {
+  origin: [230, 230],
+  scale: 11,
+  center: [475, 330],
+  radius: 197,
+  from: Math.atan2(160, -145),
+  to: Math.atan2(220, 70) + Math.PI * 2,
+  // Each corner: where it starts, its control point and where it ends
+  corners: [[[498, 938], [494, 958], [474, 953]], [[204, 882], [184, 874], [191, 854]]],
+};
+
 export function paintKeyhole() {
   const density = 2;
   const [canvas, ctx] = board(KEY_MAP.width * density, KEY_MAP.height * density);
   const k = (4 / 11) * density;
   ctx.setTransform(k, 0, 0, k, (480 - KEY_MAP.x) * density, 0);
 
-  const centerX = 475;
-  const centerY = 330;
-  const radius = 197;
   const hole = new Path2D();
-  hole.arc(centerX, centerY, radius, Math.atan2(160, -145), Math.atan2(220, 70) + Math.PI * 2);
-  hole.lineTo(498, 938);
-  hole.quadraticCurveTo(494, 958, 474, 953);
-  hole.lineTo(204, 882);
-  hole.quadraticCurveTo(184, 874, 191, 854);
+  hole.arc(...KEYHOLE.center, KEYHOLE.radius, KEYHOLE.from, KEYHOLE.to);
+  KEYHOLE.corners.forEach(([start, control, end]) => {
+    hole.lineTo(...start);
+    hole.quadraticCurveTo(...control, ...end);
+  });
   hole.closePath();
 
   // Light spilling out of the lock onto the lacquer

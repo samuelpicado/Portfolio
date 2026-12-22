@@ -1,8 +1,9 @@
 import * as THREE from './assets/three.module.min.js';
 import {
-  HEART_MAP, KEY_MAP, STAR_WAIST, heartOutline, paintCollar, paintHeart,
+  HEART_MAP, KEYHOLE, KEY_MAP, STAR_WAIST, heartOutline, paintCollar, paintHeart,
   paintKeyhole, paintShackle, paintShadow, paintSparkle, starUv,
 } from './heart-paint.js';
+import { createTilt } from './heart-tilt.js';
 
 const TAU = Math.PI * 2;
 
@@ -123,9 +124,7 @@ function inflate(outline, depth) {
   };
 }
 
-function createHeartGeometry() {
-  const outline = heartOutline.map(([x, y]) => [x + 0.5, y + 0.5]);
-  const heightSquared = inflate(outline, 78);
+function createHeartGeometry(outline, heightSquared) {
   const segments = outline.length;
   const rings = 40;
   const center = [265, 268];
@@ -182,7 +181,115 @@ function createHeartGeometry() {
 }
 
 // ---------------------------------------------------------------------------
-// 3. Shackle and collars
+// 3. Keyhole: a real cavity in the lacquer. A raised bevel, the walls going in
+//    and the floor, all lit by the same painting the flat version used.
+// ---------------------------------------------------------------------------
+const KEY_BEVEL = 1.75;
+const KEY_DEPTH = 34;
+const KEY_TAPER = 2.4;
+
+function createKeyholeGeometry(heightAt) {
+  const { origin, scale, center, radius, from, to, corners } = KEYHOLE;
+  const path = [];
+  const line = (end, steps) => {
+    const start = path[path.length - 1];
+    for (let i = 1; i <= steps; i += 1) {
+      path.push([0, 1].map((k) => start[k] + (end[k] - start[k]) * (i / steps)));
+    }
+  };
+  for (let i = 0; i <= 72; i += 1) {
+    const angle = from + (to - from) * (i / 72);
+    path.push([center[0] + Math.cos(angle) * radius, center[1] + Math.sin(angle) * radius]);
+  }
+  corners.forEach(([start, control, end]) => {
+    line(start, 18);
+    for (let i = 1; i <= 6; i += 1) {
+      const t = i / 6;
+      path.push([0, 1].map((k) => (1 - t) ** 2 * start[k] + 2 * t * (1 - t) * control[k] + t * t * end[k]));
+    }
+  });
+  line(path[0], 18);
+  path.pop();
+
+  const outline = path.map((point) => point.map((value, k) => origin[k] + value / scale));
+  const count = outline.length;
+  // Outward direction on the board, where y points down
+  const outward = outline.map((_, i) => {
+    const a = outline[(i - 1 + count) % count];
+    const b = outline[(i + 1) % count];
+    const length = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    return [(b[1] - a[1]) / length, -(b[0] - a[0]) / length];
+  });
+  const lip = outline.map(([x, y]) => heightAt(x, y));
+
+  const positions = [];
+  const normals = [];
+  const paint = [];
+  const parts = [];
+  const indices = [];
+  // `part` is how far a wall point is into the hole, 0 to 1. The bevel uses
+  // -1 and the floor 2.
+  const add = ([x, y], z, normal, [px, py], part) => {
+    const point = onLock(x, y, z);
+    positions.push(point.x, point.y, point.z);
+    normals.push(...normal);
+    paint.push(
+      ((px - HEART_MAP.x) * HEART_MAP.scale - KEY_MAP.x) / KEY_MAP.width,
+      1 - ((py - HEART_MAP.y) * HEART_MAP.scale - KEY_MAP.y) / KEY_MAP.height,
+    );
+    parts.push(part);
+    return positions.length / 3 - 1;
+  };
+  const along = ([x, y], [nx, ny], distance) => [x + nx * distance, y + ny * distance];
+  const stitch = (start, sides) => {
+    for (let i = 0; i < count; i += 1) {
+      for (let side = 0; side < sides; side += 1) {
+        const a = start + i * (sides + 1) + side;
+        const b = start + ((i + 1) % count) * (sides + 1) + side;
+        indices.push(a, b, a + 1, b, b + 1, a + 1);
+      }
+    }
+  };
+
+  const bevelSides = 16;
+  outline.forEach((point, i) => {
+    for (let side = 0; side <= bevelSides; side += 1) {
+      const angle = (side / bevelSides) * TAU;
+      const [nx, ny] = outward[i].map((value) => value * Math.cos(angle));
+      const spot = along(point, outward[i], Math.cos(angle) * KEY_BEVEL);
+      add(spot, lip[i] - 0.3 + Math.sin(angle) * KEY_BEVEL, [nx, -ny, Math.sin(angle)], spot, -1);
+    }
+  });
+  stitch(0, bevelSides);
+
+  const wallStart = positions.length / 3;
+  const wallSides = 10;
+  outline.forEach((point, i) => {
+    const [nx, ny] = outward[i];
+    for (let side = 0; side <= wallSides; side += 1) {
+      const part = side / wallSides;
+      add(along(point, outward[i], -KEY_TAPER * part), lip[i] - KEY_DEPTH * part, [-nx, ny, 0.07], point, part);
+    }
+  });
+  stitch(wallStart, wallSides);
+
+  const floor = outline.map((point, i) => (
+    add(along(point, outward[i], -KEY_TAPER), lip[i] - KEY_DEPTH, [0, 0, 1], along(point, outward[i], -1.7), 2)
+  ));
+  THREE.ShapeUtils.triangulateShape(outline.map(([x, y]) => new THREE.Vector2(x, y)), [])
+    .forEach((face) => indices.push(...face.map((i) => floor[i])));
+
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+  geometry.setAttribute('paint', new THREE.Float32BufferAttribute(paint, 2));
+  geometry.setAttribute('part', new THREE.Float32BufferAttribute(parts, 1));
+  geometry.setIndex(indices);
+  return geometry;
+}
+
+// ---------------------------------------------------------------------------
+// 4. Shackle and collars
 // ---------------------------------------------------------------------------
 const SHACKLE_RADIUS = 19.6;
 const COLLAR_RADIUS = 26.5;
@@ -275,7 +382,7 @@ function createCollarGeometry() {
 }
 
 // ---------------------------------------------------------------------------
-// 4. Four-point chrome star, stretched to the tips measured on the board
+// 5. Four-point chrome star, stretched to the tips measured on the board
 // ---------------------------------------------------------------------------
 function createSparkleGeometry(center, tips) {
   const [top, right, bottom, left] = tips.map(([x, y]) => [
@@ -328,9 +435,25 @@ function createSparkleGeometry(center, tips) {
 }
 
 // ---------------------------------------------------------------------------
-// 5. Materials. Reflections belong to the studio, not to the object: at rest
+// 6. Materials. Reflections belong to the studio, not to the object: at rest
 //    they land where they were painted and they glide as the surface turns.
 // ---------------------------------------------------------------------------
+// The same opening as the geometry, for the lacquer to leave it empty
+const keyholeTest = (() => {
+  const { center, radius, from, to, corners } = KEYHOLE;
+  const onArc = (angle) => [center[0] + Math.cos(angle) * radius, center[1] + Math.sin(angle) * radius];
+  const slot = [onArc(from), onArc(to), corners[0][1], corners[1][1]];
+  const point = (values) => `vec2(${values.map((value) => value.toFixed(2)).join(', ')})`;
+  return `
+      float side(vec2 a, vec2 b, vec2 p) {
+        return (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
+      }
+      bool inKeyhole(vec2 p) {
+        if (distance(p, ${point(center)}) < ${radius.toFixed(1)}) return true;
+        return ${slot.map((start, i) => `side(${point(start)}, ${point(slot[(i + 1) % 4])}, p) > 0.0`).join(' && ')};
+      }`;
+})();
+
 function createLacquer(heartMap, keyMap, showKey) {
   return new THREE.ShaderMaterial({
     uniforms: {
@@ -373,8 +496,14 @@ function createLacquer(heartMap, keyMap, showKey) {
       vec2 toMap(vec2 point) {
         return (vec2(point.x, -point.y) * unit + offset) * ${HEART_MAP.scale.toFixed(1)};
       }
+${keyholeTest}
 
       void main() {
+        if (showKey > 0.5 && vPoint.z > 0.0) {
+          vec2 spot = toMap(vPoint.xy) / ${HEART_MAP.scale.toFixed(1)}
+            + vec2(${(HEART_MAP.x - KEYHOLE.origin[0]).toFixed(1)}, ${(HEART_MAP.y - KEYHOLE.origin[1]).toFixed(1)});
+          if (inKeyhole(spot * ${KEYHOLE.scale.toFixed(1)})) discard;
+        }
         vec3 rest = normalize(vRest);
         vec3 now = normalize(vNow);
         vec2 turn = now.xy - rest.xy;
@@ -404,6 +533,66 @@ function createLacquer(heartMap, keyMap, showKey) {
             color = mix(color, vec3(0.42, 0.0, 0.17), (wide + tight) * near);
             color = mix(color, vec3(1.0, 0.62, 0.93), lip * near);
           }
+        }
+        gl_FragColor = vec4(color, 1.0);
+        #include <colorspace_fragment>
+      }`,
+  });
+}
+
+function createKeyholeMaterial(heartMap, keyMap) {
+  return new THREE.ShaderMaterial({
+    side: THREE.DoubleSide,
+    uniforms: {
+      heartMap: { value: heartMap },
+      keyMap: { value: keyMap },
+      unit: { value: UNIT },
+      offset: { value: new THREE.Vector2(PIVOT[0] - HEART_MAP.x, PIVOT[1] - HEART_MAP.y) },
+      mapSize: { value: new THREE.Vector2(HEART_MAP.width, HEART_MAP.height) },
+    },
+    vertexShader: `
+      attribute vec2 paint;
+      attribute float part;
+      varying vec3 vPoint;
+      varying vec3 vNow;
+      varying vec2 vPaint;
+      varying float vPart;
+      void main() {
+        vPoint = position;
+        vNow = normalMatrix * normal;
+        vPaint = paint;
+        vPart = part;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }`,
+    fragmentShader: `
+      uniform sampler2D heartMap;
+      uniform sampler2D keyMap;
+      uniform float unit;
+      uniform vec2 offset;
+      uniform vec2 mapSize;
+      varying vec3 vPoint;
+      varying vec3 vNow;
+      varying vec2 vPaint;
+      varying float vPart;
+      void main() {
+        vec3 now = normalize(vNow);
+        float light = dot(now, normalize(vec3(-0.5, 0.62, 0.6)));
+        vec4 key = texture2D(keyMap, vPaint);
+        vec3 color = key.rgb;
+        if (vPart < 0.0) {
+          // Bevel: the painted highlight over a rounded, polished edge
+          vec2 uv = (vec2(vPoint.x, -vPoint.y) * unit + offset) * ${HEART_MAP.scale.toFixed(1)} / mapSize;
+          color = mix(texture2D(heartMap, vec2(uv.x, 1.0 - uv.y)).rgb, key.rgb, key.a);
+          color = mix(color, vec3(1.0, 0.86, 1.0), smoothstep(0.72, 0.98, light) * 0.75);
+          color = mix(color, vec3(0.5, 0.0, 0.26), smoothstep(0.3, -0.5, light) * 0.6);
+        } else if (vPart < 1.5) {
+          // Walls: garnet in the shade, hot pink in the light, and the glow of
+          // the lock where the slot begins
+          float lit = smoothstep(-0.75, 0.95, light);
+          color = mix(vec3(0.13, 0.002, 0.026), vec3(0.95, 0.012, 0.17), lit);
+          color *= mix(1.0, 0.62, smoothstep(0.0, 0.5, vPart));
+          float spill = distance(vPoint.xy, vec2(0.023, -0.176)) / 0.2;
+          color += vec3(0.95, 0.2, 0.75) * exp(-spill * spill) * mix(0.12, 0.75, vPart);
         }
         gl_FragColor = vec4(color, 1.0);
         #include <colorspace_fragment>
@@ -454,7 +643,7 @@ function createChrome(map, kind) {
 }
 
 // ---------------------------------------------------------------------------
-// 6. Scene assembly
+// 7. Scene assembly
 // ---------------------------------------------------------------------------
 function buildLock(renderer) {
   const scene = new THREE.Scene();
@@ -473,7 +662,9 @@ function buildLock(renderer) {
 
   const heartMap = toTexture(paintHeart());
   const keyMap = toTexture(paintKeyhole());
-  const heartGeometry = createHeartGeometry();
+  const outline = heartOutline.map(([x, y]) => [x + 0.5, y + 0.5]);
+  const heightSquared = inflate(outline, 78);
+  const heartGeometry = createHeartGeometry(outline, heightSquared);
 
   const lock = new THREE.Group();
   const lockBase = onBoard(PIVOT[0], PIVOT[1]);
@@ -481,6 +672,10 @@ function buildLock(renderer) {
   scene.add(lock);
 
   lock.add(new THREE.Mesh(heartGeometry, createLacquer(heartMap, keyMap, true)));
+  lock.add(new THREE.Mesh(
+    createKeyholeGeometry((x, y) => Math.sqrt(heightSquared(x, y, 0))),
+    createKeyholeMaterial(heartMap, keyMap),
+  ));
   lock.add(new THREE.Mesh(createShackleGeometry(), createChrome(toTexture(paintShackle()), 'tube')));
 
   const collarGeometry = createCollarGeometry();
@@ -552,6 +747,7 @@ export function mountHeartLock(canvas, host) {
   // Inside the welcome the padlock waits, still, until the tunnel opens on it.
   let resting = window.self !== window.top;
 
+  const page = document.documentElement;
   const pointer = {
     targetX: 0, targetY: 0, x: 0, y: 0,
   };
@@ -567,6 +763,17 @@ export function mountHeartLock(canvas, host) {
 
   const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
+  // The words, the chrome fields and the small hearts follow the same pose.
+  let sharedX = 0;
+  let sharedY = 0;
+  function sharePose() {
+    if (Math.abs(pointer.x - sharedX) + Math.abs(pointer.y - sharedY) < 0.002) return;
+    sharedX = pointer.x;
+    sharedY = pointer.y;
+    page.style.setProperty('--sx', sharedX.toFixed(3));
+    page.style.setProperty('--sy', sharedY.toFixed(3));
+  }
+
   function applyPose(time, dt) {
     const still = reducedMotion.matches;
     const seconds = time / 1000;
@@ -574,6 +781,8 @@ export function mountHeartLock(canvas, host) {
     const damping = still ? 1 : 1 - Math.exp(-dt * 7.5);
     pointer.x += (pointer.targetX - pointer.x) * damping;
     pointer.y += (pointer.targetY - pointer.y) * damping;
+
+    sharePose();
 
     const idleSway = Math.sin(seconds * 0.55) * 0.05 * idle;
     const idleNod = Math.sin(seconds * 0.42 + 1) * 0.03 * idle;
@@ -637,12 +846,23 @@ export function mountHeartLock(canvas, host) {
     if (!shouldLoop()) return;
     const dt = lastTime ? Math.min((time - lastTime) / 1000, 0.05) : 1 / 60;
     lastTime = time;
+    followTilt(dt);
     render(time, dt);
     raf = requestAnimationFrame(frame);
   }
 
+  // On a phone the padlock follows the way it is held instead of the finger.
+  let tilted = false;
+  const tilt = createTilt();
+  function followTilt(dt) {
+    const look = tilt.read(dt);
+    tilted = Boolean(look);
+    if (look) [pointer.targetX, pointer.targetY] = look;
+  }
+
   function start() {
     if (raf || !shouldLoop()) return;
+    tilt.start();
     lastTime = 0;
     raf = requestAnimationFrame(frame);
   }
@@ -650,6 +870,8 @@ export function mountHeartLock(canvas, host) {
   function stop() {
     if (raf) cancelAnimationFrame(raf);
     raf = 0;
+    tilt.stop();
+    tilted = false;
   }
 
   function resize() {
@@ -672,15 +894,11 @@ export function mountHeartLock(canvas, host) {
     const height = window.innerHeight || 1;
     pointer.targetX = clamp((clientX / width) * 2 - 1, -1, 1);
     pointer.targetY = clamp((clientY / height) * 2 - 1, -1, 1);
-    host.style.setProperty('--sx', pointer.targetX.toFixed(3));
-    host.style.setProperty('--sy', pointer.targetY.toFixed(3));
   }
 
   function resetPointer() {
     pointer.targetX = 0;
     pointer.targetY = 0;
-    host.style.setProperty('--sx', '0');
-    host.style.setProperty('--sy', '0');
   }
 
   function handleUnlock() {
@@ -691,10 +909,10 @@ export function mountHeartLock(canvas, host) {
   const cleanups = [];
 
   const onPointerMove = (event) => {
-    if (resting || reducedMotion.matches) return;
+    if (resting || tilted || reducedMotion.matches) return;
     setPointerTargets(event.clientX, event.clientY);
   };
-  const onPointerLeave = () => resetPointer();
+  const onPointerLeave = () => { if (!tilted) resetPointer(); };
   window.addEventListener('pointermove', onPointerMove, { passive: true });
   document.documentElement.addEventListener('pointerleave', onPointerLeave);
   window.addEventListener('pointercancel', onPointerLeave);
@@ -716,10 +934,17 @@ export function mountHeartLock(canvas, host) {
     resting = false;
     start();
   };
+  // Some phones only send readings to listeners added after the permission.
+  const onTiltAllowed = () => {
+    tilt.stop();
+    if (raf) tilt.start();
+  };
   host.addEventListener('heartlock:rest', onRest);
+  host.addEventListener('heartlock:tilt', onTiltAllowed);
   host.addEventListener('heartlock:wake', onWake);
   cleanups.push(() => {
     host.removeEventListener('heartlock:rest', onRest);
+    host.removeEventListener('heartlock:tilt', onTiltAllowed);
     host.removeEventListener('heartlock:wake', onWake);
   });
 

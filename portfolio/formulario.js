@@ -1,5 +1,6 @@
 import { mountHeartLock } from './heart-lock.js';
 import { setupHeartReturn, setupInsideWelcome } from './heart-return.js';
+import { requestTilt, tiltNeedsPermission } from './heart-tilt.js';
 
 // Entrada lúdica del lado del cliente, sin backend.
 // Define { username: '...', password: '...' } para exigir credenciales concretas.
@@ -26,6 +27,22 @@ function setupLock() {
   return lock.ready.then(() => {
     if (!host.classList.contains('is-fallback')) host.classList.add('has-3d');
   });
+}
+
+// iPhone and iPad: the padlock can only follow the phone after a tap here.
+function setupMotionAsk() {
+  const ask = document.querySelector('.motion-ask');
+  if (!ask || !tiltNeedsPermission || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+  const settle = (answer) => {
+    ask.hidden = answer !== 'prompt';
+    if (answer === 'granted') {
+      document.querySelector('.lock-visual')?.dispatchEvent(new Event('heartlock:tilt'));
+    }
+  };
+  ask.addEventListener('click', () => requestTilt().then(settle));
+  // Already granted on this visit
+  requestTilt().then(settle);
 }
 
 function setupForm() {
@@ -80,6 +97,12 @@ function setupForm() {
     }
   });
 
+  // Some phones shrink the page when the keyboard opens.
+  window.addEventListener('resize', () => {
+    const field = document.activeElement?.closest('.field');
+    if (field) field.scrollIntoView({ block: 'nearest' });
+  });
+
   username.addEventListener('input', clearError);
   password.addEventListener('input', clearError);
 
@@ -122,6 +145,7 @@ function setupForm() {
 }
 
 const resetForm = setupForm();
+setupMotionAsk();
 const welcomeLinks = document.querySelectorAll('.back-link, .success-link');
 if (!setupInsideWelcome({
   welcomeLinks,

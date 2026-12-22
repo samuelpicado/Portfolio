@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
-  <meta name="theme-color" content="#fffbfd">
+  <meta name="theme-color" content="#ffd9e9">
   <meta name="description" content="Tercer aniversario. Un candado con forma de corazón protege la entrada.">
   <title>Tercer Aniversario · Samuel Picado</title>
   <link rel="icon" href="favicon.ico" type="image/x-icon" sizes="16x16 32x32 48x48">
@@ -15,10 +15,28 @@
   <script type="module" src="formulario.js"></script>
 </head>
 <body>
+  <!-- Heart shared by the flat padlock and the three years -->
+  <svg class="shapes" width="0" height="0" aria-hidden="true">
+    <defs>
+      <linearGradient id="fb-body" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#ff34e0"/>
+        <stop offset=".4" stop-color="#ff08c4"/>
+        <stop offset="1" stop-color="#ff0a9c"/>
+      </linearGradient>
+      <path id="fb-heart" d="M182 144C174.2 146 167 147.5 160 152C153 156.5 145.7 163.8 140 171C134.3 178.2 129.3 187.7 126 195C122.7 202.3 121.3 209.2 120 215C118.7 220.8 118 223.3 118 230C118 236.7 118.7 246.7 120 255C121.3 263.3 123.3 272.2 126 280C128.7 287.8 131.8 293.3 136 302C140.2 310.7 145.3 322.3 151 332C156.7 341.7 163.5 351.7 170 360C176.5 368.3 183.3 375.2 190 382C196.7 388.8 204 397 210 401C216 405 219.3 406.7 226 406C232.7 405.3 241 400.5 250 397C259 393.5 269.2 390 280 385C290.8 380 303.8 373.3 315 367C326.2 360.7 337 354.5 347 347C357 339.5 367.5 329.5 375 322C382.5 314.5 387 309.5 392 302C397 294.5 402.2 285.7 405 277C407.8 268.3 408.8 257.8 409 250C409.2 242.2 408 236.3 406 230C404 223.7 401.8 218.5 397 212C392.2 205.5 384.8 196.8 377 191C369.2 185.2 358.5 179.3 350 177C341.5 174.7 333.2 176.5 326 177C318.8 177.5 312.7 179.2 307 180C301.3 180.8 296.3 181.2 292 182C287.7 182.8 284.7 186.3 281 185C277.3 183.7 274 178 270 174C266 170 262.8 165.5 257 161C251.2 156.5 243.3 150.5 235 147C226.7 143.5 215.8 140.5 207 140C198.2 139.5 189.8 142 182 144Z"/>
+      <path id="fb-lights" d="M285 257C288 208 345 181 395 181C470 183 540 232 553 266L552 298C490 264 390 246 291 264C286 264 285 261 285 257ZM188 205C142 250 101 306 95 366C97 372 102 372 105 366C112 310 146 252 188 205ZM200 281C196 268 180 274 168 294C145 332 133 364 133 402L158 424C162 372 180 322 200 281ZM637 331C652 327 676 358 677 382C671 395 655 385 646 366C640 353 636 340 637 331ZM724 382C790 376 830 323 935 322C985 324 1015 354 1013 386C930 385 880 404 800 428C750 432 721 410 724 382ZM1020 520C1035 482 1058 456 1084 460C1101 480 1104 535 1090 583L983 658C993 612 1012 572 1020 520ZM1103 418C1127 412 1150 460 1152 500C1150 530 1136 550 1122 552C1130 504 1120 454 1103 418ZM230 683C262 706 336 838 365 931C318 902 238 778 230 683Z"/>
+      <g id="small-heart">
+        <use href="#fb-heart" fill="url(#fb-body)" stroke="#ff8ade" stroke-width="5"/>
+        <use href="#fb-lights" transform="translate(110 120) scale(.25)" fill="#fff"/>
+      </g>
+    </defs>
+  </svg>
+
   <a class="back-link" href="./" target="_top">
     <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M9.5 3 4.5 8l5 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
     Volver
   </a>
+  <button class="motion-ask" type="button" hidden>Activar movimiento</button>
 
   <main class="login">
     <section class="lock-visual" aria-hidden="true">
@@ -28,11 +46,6 @@
       <div class="lock-stage">
         <svg class="lock-fallback" viewBox="0 0 576 497">
           <defs>
-            <linearGradient id="fb-body" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stop-color="#ff34e0"/>
-              <stop offset=".4" stop-color="#ff08c4"/>
-              <stop offset="1" stop-color="#ff0a9c"/>
-            </linearGradient>
             <linearGradient id="fb-hole" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0" stop-color="#a01345"/>
               <stop offset=".45" stop-color="#ff7ae0"/>
@@ -42,8 +55,6 @@
               <stop offset="0" stop-color="#ff78ff"/>
               <stop offset="1" stop-color="#ff28d6" stop-opacity="0"/>
             </radialGradient>
-            <path id="fb-heart" d="M182 144C174.2 146 167 147.5 160 152C153 156.5 145.7 163.8 140 171C134.3 178.2 129.3 187.7 126 195C122.7 202.3 121.3 209.2 120 215C118.7 220.8 118 223.3 118 230C118 236.7 118.7 246.7 120 255C121.3 263.3 123.3 272.2 126 280C128.7 287.8 131.8 293.3 136 302C140.2 310.7 145.3 322.3 151 332C156.7 341.7 163.5 351.7 170 360C176.5 368.3 183.3 375.2 190 382C196.7 388.8 204 397 210 401C216 405 219.3 406.7 226 406C232.7 405.3 241 400.5 250 397C259 393.5 269.2 390 280 385C290.8 380 303.8 373.3 315 367C326.2 360.7 337 354.5 347 347C357 339.5 367.5 329.5 375 322C382.5 314.5 387 309.5 392 302C397 294.5 402.2 285.7 405 277C407.8 268.3 408.8 257.8 409 250C409.2 242.2 408 236.3 406 230C404 223.7 401.8 218.5 397 212C392.2 205.5 384.8 196.8 377 191C369.2 185.2 358.5 179.3 350 177C341.5 174.7 333.2 176.5 326 177C318.8 177.5 312.7 179.2 307 180C301.3 180.8 296.3 181.2 292 182C287.7 182.8 284.7 186.3 281 185C277.3 183.7 274 178 270 174C266 170 262.8 165.5 257 161C251.2 156.5 243.3 150.5 235 147C226.7 143.5 215.8 140.5 207 140C198.2 139.5 189.8 142 182 144Z"/>
-            <path id="fb-lights" d="M285 257C288 208 345 181 395 181C470 183 540 232 553 266L552 298C490 264 390 246 291 264C286 264 285 261 285 257ZM188 205C142 250 101 306 95 366C97 372 102 372 105 366C112 310 146 252 188 205ZM200 281C196 268 180 274 168 294C145 332 133 364 133 402L158 424C162 372 180 322 200 281ZM637 331C652 327 676 358 677 382C671 395 655 385 646 366C640 353 636 340 637 331ZM724 382C790 376 830 323 935 322C985 324 1015 354 1013 386C930 385 880 404 800 428C750 432 721 410 724 382ZM1020 520C1035 482 1058 456 1084 460C1101 480 1104 535 1090 583L983 658C993 612 1012 572 1020 520ZM1103 418C1127 412 1150 460 1152 500C1150 530 1136 550 1122 552C1130 504 1120 454 1103 418ZM230 683C262 706 336 838 365 931C318 902 238 778 230 683Z"/>
           </defs>
           <g fill="none">
             <path d="M204 150C204.8 145.7 206.3 131.3 209 124C211.7 116.7 215.2 112 220 106C224.8 100 231.2 93 238 88C244.8 83 253 78.5 261 76C269 73.5 277.7 72.67 286 73C294.3 73.33 303.2 75 311 78C318.8 81 326.5 85.17 333 91C339.5 96.83 345.8 104.8 350 113C354.2 121.2 356.7 127.2 358 140C359.3 152.8 358 181.7 358 190" stroke="#d9d3dc" stroke-width="39"/>
@@ -75,7 +86,15 @@
     <section class="login-panel" aria-labelledby="login-title">
       <div class="login-card">
         <div class="login-intro" id="login-intro">
-          <h1 id="login-title">¡Hola de nuevo!</h1>
+          <div class="login-greeting">
+            <h1 id="login-title">¡Hola amo!</h1>
+            <!-- One heart for each year -->
+            <div class="years" aria-hidden="true">
+              <svg viewBox="112 134 304 278"><use href="#small-heart"/></svg>
+              <svg viewBox="112 134 304 278"><use href="#small-heart"/></svg>
+              <svg viewBox="112 134 304 278"><use href="#small-heart"/></svg>
+            </div>
+          </div>
           <p class="login-sub">Inicia sesión para continuar.</p>
         </div>
 
