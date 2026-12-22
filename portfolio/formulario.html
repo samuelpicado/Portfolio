@@ -80,22 +80,20 @@
         </div>
 
         <form class="login-form" id="access-form" novalidate>
-          <div class="field field--line">
+          <div class="field">
             <label for="username">Nombre de usuario</label>
             <div class="control">
-              <svg class="control-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="8.2" r="3.6" stroke="currentColor" stroke-width="1.7"/><path d="M4.9 20c.7-4 3.7-6.2 7.1-6.2s6.4 2.2 7.1 6.2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
-              <input id="username" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="tu_usuario" required aria-describedby="form-error">
+              <input id="username" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required aria-describedby="form-error">
             </div>
           </div>
 
-          <div class="field field--pill">
+          <div class="field">
             <label for="password">Contraseña</label>
             <div class="control">
-              <svg class="control-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="5.4" y="10.4" width="13.2" height="9.6" rx="2.7" stroke="currentColor" stroke-width="1.7"/><path d="M8.5 10.4V8a3.5 3.5 0 0 1 7 0v2.4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="12" cy="15.1" r="1.25" fill="currentColor"/></svg>
-              <input id="password" name="password" type="password" autocomplete="current-password" placeholder="Escribe tu contraseña" required aria-describedby="form-error">
+              <input id="password" name="password" type="password" autocomplete="current-password" required aria-describedby="form-error">
               <button class="reveal" type="button" aria-label="Mostrar contraseña" aria-pressed="false">
-                <svg class="eye-on" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="12" r="2.6" stroke="currentColor" stroke-width="1.7"/></svg>
-                <svg class="eye-off" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 4l16 16M9.6 6.3A9.8 9.8 0 0 1 12 6c6 0 9.5 6 9.5 6a17 17 0 0 1-3.1 3.8M6.3 7.6A17.7 17.7 0 0 0 2.5 12s3.5 6 9.5 6a9.7 9.7 0 0 0 3.5-.65" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+                <svg class="eye-on" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M2.2 12.2S5.8 5.8 12 5.8s9.8 6.4 9.8 6.4-3.6 6.4-9.8 6.4-9.8-6.4-9.8-6.4Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 15.9c-2.5-1.7-3.5-3-3.5-4.4a1.9 1.9 0 0 1 3.5-1 1.9 1.9 0 0 1 3.5 1c0 1.4-1 2.7-3.5 4.4Z" fill="currentColor"/></svg>
+                <svg class="eye-off" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M2.2 10.2s3.6 5.6 9.8 5.6 9.8-5.6 9.8-5.6M12 15.8v3M6.6 14.3l-1.7 2.5M17.4 14.3l1.7 2.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
               </button>
             </div>
           </div>
@@ -104,7 +102,21 @@
 
           <button class="login-submit" type="submit">
             <span>Entrar</span>
-            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <svg class="keyhole" viewBox="240 238 54 84" aria-hidden="true">
+              <defs>
+                <linearGradient id="key-hole" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0" stop-color="#7d0a38"/>
+                  <stop offset=".42" stop-color="#e0389c"/>
+                  <stop offset="1" stop-color="#5f0828"/>
+                </linearGradient>
+                <radialGradient id="key-glow">
+                  <stop offset="0" stop-color="#ffb0ff"/>
+                  <stop offset="1" stop-color="#ff5ce6" stop-opacity="0"/>
+                </radialGradient>
+              </defs>
+              <circle class="keyhole-glow" cx="267" cy="280" r="58" fill="url(#key-glow)"/>
+              <path d="M260 274.5A18 18 0 1 1 279.5 280L275 316.5L247.5 309Z" fill="url(#key-hole)" stroke="#ffe3ff" stroke-width="3" stroke-linejoin="round"/>
+            </svg>
           </button>
         </form>
 
