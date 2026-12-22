@@ -72,6 +72,9 @@
   pointer-events: none;
 }
 
+/* The O opens onto the home page, so the access page steps aside. */
+#portfolio-welcome[data-crossing] .welcome-destination { visibility: hidden; }
+
 #portfolio-welcome[data-crossing] .welcome-heart {
   opacity: 0;
   visibility: hidden;
