@@ -7,7 +7,7 @@
   <meta name="description" content="Portfolio de Samuel Alonso Picado Marín. Desarrollo web y de escritorio, APIs y bases de datos. Ingeniería en Sistemas de Información en la Universidad Nacional de Costa Rica.">
   <title>Samuel Picado · Desarrollo web y de escritorio</title>
   <link rel="icon" href="favicon.ico" type="image/x-icon" sizes="16x16 32x32 48x48">
-  <link rel="preload" href="assets/bricolage.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fuentes/bricolage.woff2" as="font" type="font/woff2" crossorigin>
   <script>
     try {
       const theme = localStorage.getItem('portfolio-theme');
@@ -24,27 +24,27 @@
     :root[data-welcome-pending] { background: #010101; }
     :root[data-welcome-pending] body { visibility: hidden; }
   </style>
-  <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="case-art.css">
-  <link rel="stylesheet" href="opening.css">
-  <link rel="stylesheet" href="navigation.css">
-  <link rel="stylesheet" href="journey.css">
-  <link rel="stylesheet" href="contact-field.css">
-  <link rel="stylesheet" href="signal-journey.css">
-  <link rel="stylesheet" href="signal-static.css">
-  <link rel="stylesheet" href="welcome.css">
-  <link rel="stylesheet" href="heart-welcome.css">
-  <script type="module" src="welcome.js"></script>
-  <script type="module" src="portfolio.js"></script>
-  <script type="module" src="signal.js"></script>
-  <script type="module" src="signal-journey.js"></script>
-  <script type="module" src="navigation.js"></script>
+  <link rel="stylesheet" href="css/portfolio/styles.css">
+  <link rel="stylesheet" href="css/portfolio/case-art.css">
+  <link rel="stylesheet" href="css/portfolio/opening.css">
+  <link rel="stylesheet" href="css/portfolio/navigation.css">
+  <link rel="stylesheet" href="css/portfolio/journey.css">
+  <link rel="stylesheet" href="css/portfolio/contact-field.css">
+  <link rel="stylesheet" href="css/portfolio/signal-journey.css">
+  <link rel="stylesheet" href="css/portfolio/signal-static.css">
+  <link rel="stylesheet" href="css/bienvenida/welcome.css">
+  <link rel="stylesheet" href="css/bienvenida/heart-welcome.css">
+  <script type="module" src="js/bienvenida/welcome.js"></script>
+  <script type="module" src="js/portfolio/portfolio.js"></script>
+  <script type="module" src="js/portfolio/signal.js"></script>
+  <script type="module" src="js/portfolio/signal-journey.js"></script>
+  <script type="module" src="js/portfolio/navigation.js"></script>
 </head>
 <body>
   <dialog id="portfolio-welcome" aria-labelledby="welcome-title" closedby="none">
     <h1 id="welcome-title" class="visually-hidden" lang="en" tabindex="-1" autofocus>Welcome</h1>
     <div class="welcome-destination" aria-hidden="true">
-      <iframe class="welcome-destination-frame" data-src="formulario.html" title="Pantalla de acceso" tabindex="-1" inert></iframe>
+      <iframe class="welcome-destination-frame" data-src="aniversario/" title="Pantalla de acceso" tabindex="-1" inert></iframe>
     </div>
     <div class="welcome-art" aria-hidden="true">
       <div class="welcome-plate">
@@ -190,8 +190,8 @@
                         </div>
                         <div class="project-visual">
                           <figure class="project-figure project-capture">
-                            <a href="assets/mahjong.webp" aria-label="Ampliar captura de Cooperative Mahjong">
-                              <img src="assets/mahjong.webp" width="1180" height="757" alt="Tablero de Mahjong con una ficha seleccionada, otra bloqueada y el marcador de los jugadores Cometa y Nube." decoding="async">
+                            <a href="assets/imagenes/mahjong.webp" aria-label="Ampliar captura de Cooperative Mahjong">
+                              <img src="assets/imagenes/mahjong.webp" width="1180" height="757" alt="Tablero de Mahjong con una ficha seleccionada, otra bloqueada y el marcador de los jugadores Cometa y Nube." decoding="async">
                               <span class="capture-zoom" aria-hidden="true">Ampliar ↗</span>
                             </a>
                             <figcaption>Partida local con dos jugadores ficticios</figcaption>

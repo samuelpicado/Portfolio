@@ -1,4 +1,4 @@
-import * as THREE from './assets/three.module.min.js';
+import * as THREE from '../../assets/librerias/three.module.min.js';
 import {
   HEART_MAP, KEYHOLE, KEY_MAP, STAR_WAIST, heartOutline, paintCollar, paintGlow, paintHeart,
   paintKeyhole, paintShackle, paintShadow, paintSparkle, starUv,

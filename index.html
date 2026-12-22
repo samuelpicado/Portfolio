@@ -3,13 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="refresh" content="0; url=portfolio/">
   <title>Samuel Picado · Portafolio</title>
+  <!-- El sitio está en public/. GitHub Pages publica esta raíz y solo redirige. -->
   <script>
-    location.replace('portfolio/' + location.search + location.hash);
+    const site = location.hostname.endsWith('.github.io') ? 'https://samuelpicado.dpdns.org/' : 'public/';
+    location.replace(site + location.search + location.hash);
   </script>
 </head>
 <body>
-  <p><a href="portfolio/">Ir al portafolio</a></p>
+  <p><a href="https://samuelpicado.dpdns.org/">Ir al portafolio</a></p>
 </body>
 </html>

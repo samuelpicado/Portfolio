@@ -400,7 +400,7 @@ function setupMatchReplay() {
     }
 
     try {
-      const { createTimeline } = await import('./assets/animation.js');
+      const { createTimeline } = await import('../../assets/librerias/animation.js');
       if (run !== replay) return;
       if (reducedMotion.matches) {
         complete();

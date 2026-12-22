@@ -2,7 +2,7 @@ import { mountGloss } from './heart-gloss.js';
 import { mountHeartLock, OPENING } from './heart-lock.js';
 import { setupHeartReturn, setupInsideWelcome } from './heart-return.js';
 import { GROWTH, prepareHeartReveal } from './heart-reveal.js';
-import { createHeartSound } from './heart-sound.js';
+import { createHeartSound } from '../corazon/heart-sound.js';
 import { requestTilt, tiltNeedsPermission } from './heart-tilt.js';
 
 // Entrada lúdica del lado del cliente, sin backend.

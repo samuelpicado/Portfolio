@@ -1,7 +1,7 @@
-import { heartFlightDark, heartFlightDuration, heartFlightReturn, playHeartFlight } from './heart-flight.js';
-import { createHeartSound } from './heart-sound.js';
-import { mountHeartTunnel } from './heart-tunnel.js';
-import { mountHeartPortal } from './welcome-heart.js';
+import { heartFlightDark, heartFlightDuration, heartFlightReturn, playHeartFlight } from '../corazon/heart-flight.js';
+import { createHeartSound } from '../corazon/heart-sound.js';
+import { mountHeartTunnel } from '../corazon/heart-tunnel.js';
+import { mountHeartPortal } from '../corazon/welcome-heart.js';
 import { playWelcomeFlight } from './welcome-flight.js';
 import { loadWelcomeSound, playWelcomeSound } from './welcome-sound.js';
 import { mountWelcomeTunnel } from './welcome-tunnel.js';
@@ -33,6 +33,11 @@ function setupWelcome() {
   const destination = dialog.querySelector('.welcome-destination');
   const destinationFrame = dialog.querySelector('.welcome-destination-frame');
   const { title } = document;
+  // The address changes while the access page is open, and relative paths would
+  // change with it.
+  const welcomeURL = new URL('./', location.href).href;
+  const accessURL = new URL(destinationFrame?.dataset.src || 'aniversario/', welcomeURL).href;
+  document.querySelector('link[rel="icon"]').href = new URL('favicon.ico', welcomeURL).href;
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const aperture = 'radial-gradient(transparent, black)';
   const canReveal = CSS.supports('mask-image', aperture) || CSS.supports('-webkit-mask-image', aperture);
@@ -127,7 +132,7 @@ function setupWelcome() {
 
   function warmDestination() {
     if (destinationFrame && !destinationFrame.getAttribute('src')) {
-      destinationFrame.src = destinationFrame.dataset.src;
+      destinationFrame.src = accessURL;
     }
   }
 
@@ -152,7 +157,7 @@ function setupWelcome() {
     heartTunnel?.clear();
     heartPortal?.resume();
     // A trip started with the Forward button may have been called off.
-    if (history.state?.heartAccess) history.replaceState(null, '', './');
+    if (history.state?.heartAccess) history.replaceState(null, '', welcomeURL);
     if (closing || signal.aborted) return;
     updateIdle();
     if (focusHeart) heart.focus({ preventScroll: true });
@@ -170,7 +175,7 @@ function setupWelcome() {
     dialog.removeAttribute('aria-labelledby');
     dialog.setAttribute('aria-label', destinationFrame.title);
     document.title = destinationFrame.contentDocument.title;
-    if (newEntry) history.pushState({ heartAccess: true }, '', destinationFrame.dataset.src);
+    if (newEntry) history.pushState({ heartAccess: true }, '', accessURL);
     destinationFrame.contentWindow.dispatchEvent(new Event('access:open'));
     destinationFrame.focus({ preventScroll: true });
   }
@@ -209,7 +214,7 @@ function setupWelcome() {
       waiting = undefined;
       delete dialog.dataset.heartWaiting;
       if (frameReady) run();
-      else location.assign(destinationFrame.dataset.src);
+      else location.assign(accessURL);
     };
     const limit = setTimeout(go, 8000);
     waiting.signal.addEventListener('abort', () => clearTimeout(limit), { once: true });
@@ -263,7 +268,7 @@ function setupWelcome() {
   function openHeartDestination() {
     if (closing || heartFlight || arrived) return;
     if (reducedMotion.matches || !canReveal || !heartTunnel) {
-      location.assign('formulario.html');
+      location.assign(accessURL);
       return;
     }
     heartSound.wake();
@@ -362,9 +367,8 @@ function setupWelcome() {
   reducedMotion.addEventListener('change', () => {
     if (closing && reducedMotion.matches) close(true);
     else if (heartFlight && reducedMotion.matches) {
-      const destination = destinationFrame?.dataset.src || 'formulario.html';
       settleHeartFlight(false);
-      location.assign(destination);
+      location.assign(accessURL);
     } else updateIdle();
   }, { signal });
   window.addEventListener('access:ready', () => { frameReady = true; }, { signal });
@@ -377,7 +381,7 @@ function setupWelcome() {
   window.addEventListener('access:portfolio', () => {
     if (!arrived) return;
     shutAccess();
-    history.replaceState(null, '', './#inicio');
+    history.replaceState(null, '', `${welcomeURL}#inicio`);
     close(true);
   }, { signal });
   window.addEventListener('popstate', event => {

@@ -1,6 +1,6 @@
-import { heartFlightDark, heartFlightReturn, playHeartFlight } from './heart-flight.js';
-import { mountHeartTunnel } from './heart-tunnel.js';
-import { mountHeartPortal } from './welcome-heart.js';
+import { heartFlightDark, heartFlightReturn, playHeartFlight } from '../corazon/heart-flight.js';
+import { mountHeartTunnel } from '../corazon/heart-tunnel.js';
+import { mountHeartPortal } from '../corazon/welcome-heart.js';
 
 const plainClick = event => !(event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey);
 

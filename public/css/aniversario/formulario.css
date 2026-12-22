@@ -1,13 +1,13 @@
 @font-face {
   font-family: Bricolage;
-  src: url("assets/bricolage.woff2") format("woff2");
+  src: url("../../assets/fuentes/bricolage.woff2") format("woff2");
   font-weight: 400 800;
   font-display: swap;
 }
 
 @font-face {
   font-family: "Archivo Black";
-  src: url("assets/archivo-black.woff2") format("woff2");
+  src: url("../../assets/fuentes/archivo-black.woff2") format("woff2");
   font-weight: 400;
   font-style: normal;
   font-display: swap;
@@ -15,7 +15,7 @@
 
 @font-face {
   font-family: "Instrument Serif";
-  src: url("assets/instrument-serif-italic.woff2") format("woff2");
+  src: url("../../assets/fuentes/instrument-serif-italic.woff2") format("woff2");
   font-weight: 400;
   font-style: italic;
   font-display: swap;
@@ -24,7 +24,7 @@
 /* The bullets of the password, drawn as the padlock's heart */
 @font-face {
   font-family: "Heart Dots";
-  src: url("assets/heart-dots.woff") format("woff");
+  src: url("../../assets/fuentes/heart-dots.woff") format("woff");
   font-display: block;
   unicode-range: U+2022, U+25CF, U+2B24;
 }

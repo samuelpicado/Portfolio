@@ -1,0 +1,10 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "outputDirectory": "public",
+  "trailingSlash": true,
+  "redirects": [
+    { "source": "/portfolio/formulario.html", "destination": "/aniversario/", "permanent": false },
+    { "source": "/portfolio", "destination": "/", "permanent": false },
+    { "source": "/portfolio/(.*)", "destination": "/", "permanent": false }
+  ]
+}
