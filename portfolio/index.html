@@ -13,7 +13,17 @@
       const theme = localStorage.getItem('portfolio-theme');
       if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
     } catch {}
+    // The welcome opens from a script. Until then the home page stays covered,
+    // or uncovered again if that script never arrives.
+    if (!location.hash) {
+      document.documentElement.dataset.welcomePending = '';
+      addEventListener('load', () => { delete document.documentElement.dataset.welcomePending; });
+    }
   </script>
+  <style>
+    :root[data-welcome-pending] { background: #010101; }
+    :root[data-welcome-pending] body { visibility: hidden; }
+  </style>
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="case-art.css">
   <link rel="stylesheet" href="opening.css">
@@ -31,10 +41,10 @@
   <script type="module" src="navigation.js"></script>
 </head>
 <body>
-  <dialog id="portfolio-welcome" aria-labelledby="welcome-title">
+  <dialog id="portfolio-welcome" aria-labelledby="welcome-title" closedby="none">
     <h1 id="welcome-title" class="visually-hidden" lang="en" tabindex="-1" autofocus>Welcome</h1>
     <div class="welcome-destination" aria-hidden="true">
-      <iframe class="welcome-destination-frame" data-src="formulario.html" title="Pantalla de acceso" tabindex="-1" inert scrolling="no"></iframe>
+      <iframe class="welcome-destination-frame" data-src="formulario.html" title="Pantalla de acceso" tabindex="-1" inert></iframe>
     </div>
     <div class="welcome-art" aria-hidden="true">
       <div class="welcome-plate">

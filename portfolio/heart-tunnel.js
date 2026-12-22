@@ -7,6 +7,12 @@ const lavender = '#ffc4e6';
 const pink = '#ff9fd8';
 const dimPink = '#e07ab8';
 
+// Width in rim lines, opacity and color, from the faint edge inwards.
+const glow = [
+  [15, .035, pink], [12, .045, pink], [9.4, .06, pink], [7, .08, pink],
+  [5, .11, pink], [3.4, .2, dimPink], [2.2, .3, dimPink],
+];
+
 const MASK_SIZE = 560;
 const MASK_RX = 250;
 const MASK_SCALE = (MASK_SIZE / 2) / MASK_RX;
@@ -73,7 +79,7 @@ export function mountHeartTunnel(canvas) {
       const point = stars[index];
       const depth = point.depth - .68 * zoom;
       const trailingDepth = point.depth - .68 * trailingZoom;
-      if (depth <= .22 || trailingDepth <= depth + .001) continue;
+      if (depth <= .22 || trailingDepth <= .22) continue;
       const offsetX = point.x * width * .54 / depth;
       const offsetY = point.y * height * .54 / depth;
       const headX = x + offsetX;
@@ -90,10 +96,10 @@ export function mountHeartTunnel(canvas) {
         const limit = Math.min(1, trailLimit / length);
         const tailX = headX - trailX * limit;
         const tailY = headY - trailY * limit;
-        const glow = context.createLinearGradient(tailX, tailY, headX, headY);
-        glow.addColorStop(0, 'transparent');
-        glow.addColorStop(1, lavender);
-        context.strokeStyle = glow;
+        const trail = context.createLinearGradient(tailX, tailY, headX, headY);
+        trail.addColorStop(0, 'transparent');
+        trail.addColorStop(1, lavender);
+        context.strokeStyle = trail;
         context.lineWidth = size;
         context.beginPath();
         context.moveTo(tailX, tailY);
@@ -135,12 +141,14 @@ export function mountHeartTunnel(canvas) {
 
     context.beginPath();
     arcs.forEach(arc => traceArc(context, arc, x, y, rx, ry));
-    context.globalAlpha = opacity * .4;
-    context.strokeStyle = dimPink;
-    context.lineWidth = lineWidth * 2.8;
-    context.shadowColor = pink;
-    context.shadowBlur = lineWidth * 7;
-    context.stroke();
+    // Stacked strokes stand in for a blurred shadow, which is too slow to
+    // redraw at full screen on every frame.
+    glow.forEach(([spread, alpha, color]) => {
+      context.globalAlpha = opacity * alpha;
+      context.strokeStyle = color;
+      context.lineWidth = lineWidth * spread;
+      context.stroke();
+    });
 
     arcs.forEach((arc, index) => {
       const alpha = .62 + .38 * shimmer(time, index);
@@ -149,24 +157,25 @@ export function mountHeartTunnel(canvas) {
       context.globalAlpha = opacity * alpha;
       context.strokeStyle = ledPalette[index];
       context.lineWidth = lineWidth;
-      context.shadowColor = pink;
-      context.shadowBlur = lineWidth * 3;
       context.stroke();
     });
 
     context.restore();
   }
 
-  function draw({ x, y, rx, ry, opacity, zoom, trailingZoom, pointsOpacity, time }) {
+  function draw({ x, y, rx, ry, shade = 1, aperture = 1, opacity, zoom, trailingZoom, pointsOpacity, time }) {
     clear();
     if (!width || !height || rx <= 0 || ry <= 0) return;
 
+    context.globalAlpha = shade;
     context.fillStyle = black;
     context.fillRect(0, 0, width, height);
+    context.globalAlpha = 1;
     if (pointsOpacity > 0) drawStars(x, y, zoom, trailingZoom, pointsOpacity);
 
-    if (mask) {
+    if (mask && aperture > 0) {
       context.save();
+      context.globalAlpha = aperture;
       context.globalCompositeOperation = 'destination-out';
       const drawWidth = 2 * rx * MASK_SCALE;
       const drawHeight = 2 * ry * MASK_SCALE;

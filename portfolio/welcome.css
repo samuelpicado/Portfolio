@@ -17,6 +17,7 @@
 }
 
 #portfolio-welcome:not([open]) { display: none; }
+
 #portfolio-welcome::backdrop { background: transparent; }
 :root[data-welcome-open] { overflow: hidden; }
 :root:has(#portfolio-welcome:modal:not([data-crossing])) .opening-name span { animation-play-state: paused; }

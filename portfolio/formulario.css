@@ -99,6 +99,42 @@ body {
   opacity: 1;
 }
 
+/* Way back to the welcome. The heart matches .welcome-heart in size and place. */
+
+.return-stage {
+  position: fixed;
+  z-index: 100;
+  inset: 0;
+  overflow: clip;
+}
+
+.return-tunnel {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.return-heart {
+  position: absolute;
+  inset-block-start: max(1rem, env(safe-area-inset-top));
+  inset-inline-end: max(1rem, env(safe-area-inset-right));
+  inline-size: clamp(3.25rem, 5vw, 3.75rem);
+  block-size: clamp(3.25rem, 5vw, 3.75rem);
+  opacity: 0;
+  filter: drop-shadow(0 0 .85rem rgba(255, 150, 214, .5));
+  transition: opacity .3s ease-out;
+}
+
+.return-heart[data-lit] { opacity: 1; }
+
+.return-heart canvas {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
 /* Layout */
 
 .login {
@@ -107,6 +143,8 @@ body {
   grid-template-rows: minmax(0, 1fr);
   align-items: stretch;
   height: 100svh;
+  /* The padlock canvas is wider than its column and would widen a phone page. */
+  overflow-x: clip;
 }
 
 /* Left visual */

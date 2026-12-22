@@ -11,8 +11,14 @@ export function heartPoint(angle) {
   return { x, y };
 }
 
+// Every glow layer traces the same few outlines on every frame.
+const outlines = new Map();
+
 export function heartPoints(steps = 200) {
-  return Array.from({ length: steps }, (_, index) => heartPoint(index / steps * TAU));
+  if (!outlines.has(steps)) {
+    outlines.set(steps, Array.from({ length: steps }, (_, index) => heartPoint(index / steps * TAU)));
+  }
+  return outlines.get(steps);
 }
 
 export function traceHeart(context, x, y, rx, ry, steps = 160) {

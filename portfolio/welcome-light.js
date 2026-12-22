@@ -405,7 +405,9 @@ export async function startWelcomeLight(canvas, { signal, onReveal } = {}) {
   function tick(now) {
     frame = 0;
     if (cleanupDone || document.hidden) return;
-    render(now);
+    // Nothing to light while the heart tunnel covers the word.
+    if (surface.hasAttribute('data-heart-dark')) previousTime = undefined;
+    else render(now);
     frame = requestAnimationFrame(tick);
   }
 
@@ -444,7 +446,6 @@ export async function startWelcomeLight(canvas, { signal, onReveal } = {}) {
     if (event.touches[0]) pointAt(event.touches[0]);
   }, options);
   canvas.addEventListener('webglcontextlost', cleanup, options);
-  window.addEventListener('pagehide', cleanup, options);
   signal?.addEventListener('abort', cleanup, { once: true, signal: listeners.signal });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {

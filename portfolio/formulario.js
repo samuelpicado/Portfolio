@@ -1,4 +1,5 @@
 import { mountHeartLock } from './heart-lock.js';
+import { setupHeartReturn, setupInsideWelcome } from './heart-return.js';
 
 // Entrada lúdica del lado del cliente, sin backend.
 // Define { username: '...', password: '...' } para exigir credenciales concretas.
@@ -8,7 +9,7 @@ const ACCESS = null;
 function setupLock() {
   const host = document.querySelector('.lock-visual');
   const canvas = host?.querySelector('.lock-canvas');
-  if (!host || !canvas) return;
+  if (!host || !canvas) return undefined;
 
   let lock = null;
   try {
@@ -19,10 +20,12 @@ function setupLock() {
 
   if (!lock) {
     host.classList.add('is-fallback');
-    return;
+    return undefined;
   }
 
-  host.classList.add('has-3d');
+  return lock.ready.then(() => {
+    if (!host.classList.contains('is-fallback')) host.classList.add('has-3d');
+  });
 }
 
 function setupForm() {
@@ -104,7 +107,29 @@ function setupForm() {
 
     showSuccess(user);
   });
+
+  // Back to a blank form for the next visit.
+  return () => {
+    form.reset();
+    clearError();
+    password.type = 'password';
+    reveal?.setAttribute('aria-pressed', 'false');
+    reveal?.setAttribute('aria-label', 'Mostrar contraseña');
+    form.hidden = false;
+    if (intro) intro.hidden = false;
+    success.hidden = true;
+  };
 }
 
-setupLock();
-setupForm();
+const resetForm = setupForm();
+const welcomeLinks = document.querySelectorAll('.back-link, .success-link');
+if (!setupInsideWelcome({
+  welcomeLinks,
+  portfolioLink: document.querySelector('.success-alt'),
+  lock: document.querySelector('.lock-visual'),
+  mountLock: setupLock,
+  resetForm,
+})) {
+  setupLock();
+  setupHeartReturn(welcomeLinks);
+}

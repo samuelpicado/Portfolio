@@ -39,28 +39,33 @@ function inflate(outline, depth) {
 
   for (let row = 0; row < rows; row += 1) {
     const y = minY + row * cell;
+    const crossings = [];
+    for (let i = 0, j = outline.length - 1; i < outline.length; j = i, i += 1) {
+      const [xi, yi] = outline[i];
+      const [xj, yj] = outline[j];
+      if ((yi > y) !== (yj > y)) crossings.push(((xj - xi) * (y - yi)) / (yj - yi) + xi);
+    }
+    if (!crossings.length) continue;
     for (let col = 0; col < cols; col += 1) {
       const x = minX + col * cell;
-      let hit = false;
-      for (let i = 0, j = outline.length - 1; i < outline.length; j = i, i += 1) {
-        const [xi, yi] = outline[i];
-        const [xj, yj] = outline[j];
-        if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) hit = !hit;
-      }
-      inside[row * cols + col] = hit ? 1 : 0;
+      let hit = 0;
+      for (const crossing of crossings) if (x < crossing) hit ^= 1;
+      inside[row * cols + col] = hit;
     }
   }
 
   // Successive over-relaxation
   let peak = 0;
+  const cells = [];
+  for (let row = 1; row < rows - 1; row += 1) {
+    for (let col = 1; col < cols - 1; col += 1) {
+      if (inside[row * cols + col]) cells.push(row * cols + col);
+    }
+  }
   for (let pass = 0; pass < 260; pass += 1) {
-    for (let row = 1; row < rows - 1; row += 1) {
-      for (let col = 1; col < cols - 1; col += 1) {
-        const k = row * cols + col;
-        if (!inside[k]) continue;
-        const target = (field[k - 1] + field[k + 1] + field[k - cols] + field[k + cols] + 1) / 4;
-        field[k] += 1.93 * (target - field[k]);
-      }
+    for (const k of cells) {
+      const target = (field[k - 1] + field[k + 1] + field[k - cols] + field[k + cols] + 1) / 4;
+      field[k] += 1.93 * (target - field[k]);
     }
   }
   for (const value of field) peak = Math.max(peak, value);
@@ -79,17 +84,25 @@ function inflate(outline, depth) {
   };
 
   // The grid is too coarse for the last few pixels: there the height follows
-  // the real distance to the outline, which keeps the silhouette clean.
+  // the real distance to the outline, which keeps the silhouette clean. Only
+  // the stretch around `index` can be the nearest one.
   const band = 9;
-  return (x, y) => {
+  const reachable = 18;
+  const count = outline.length;
+  return (x, y, index) => {
     const deep = sample(x, y);
     if (deep > depth * depth * 0.45) return deep;
     let nearest = Infinity;
     let nearX = 0;
     let nearY = 0;
-    for (let i = 0; i < outline.length; i += 1) {
-      const [ax, ay] = outline[i];
-      const [bx, by] = outline[(i + 1) % outline.length];
+    for (let step = -reachable; step < reachable; step += 1) {
+      const i = (index + step + count) % count;
+      const a = outline[i];
+      const b = outline[i + 1 < count ? i + 1 : 0];
+      const ax = a[0];
+      const ay = a[1];
+      const bx = b[0];
+      const by = b[1];
       const ex = bx - ax;
       const ey = by - ay;
       const t = Math.min(1, Math.max(0, ((x - ax) * ex + (y - ay) * ey) / (ex * ex + ey * ey || 1)));
@@ -134,9 +147,9 @@ function createHeartGeometry() {
       const y = center[1] + dy;
       const sx = center[0] + dx * inner;
       const sy = center[1] + dy * inner;
-      const z = edge ? 0 : Math.sqrt(Math.max(0, heightSquared(x, y)));
-      const gx = (heightSquared(sx + step, sy) - heightSquared(sx - step, sy)) / (2 * step);
-      const gy = (heightSquared(sx, sy + step) - heightSquared(sx, sy - step)) / (2 * step);
+      const z = edge ? 0 : Math.sqrt(Math.max(0, heightSquared(x, y, i)));
+      const gx = (heightSquared(sx + step, sy, i) - heightSquared(sx - step, sy, i)) / (2 * step);
+      const gy = (heightSquared(sx, sy + step, i) - heightSquared(sx, sy - step, i)) / (2 * step);
       front.push([x, y, z, gx, gy, Math.hypot(gx, gy, 2 * z) || 1]);
     }
   }
@@ -536,7 +549,8 @@ export function mountHeartLock(canvas, host) {
   } = buildLock(renderer);
 
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  const isPreview = window.self !== window.top;
+  // Inside the welcome the padlock waits, still, until the tunnel opens on it.
+  let resting = window.self !== window.top;
 
   const pointer = {
     targetX: 0, targetY: 0, x: 0, y: 0,
@@ -546,6 +560,7 @@ export function mountHeartLock(canvas, host) {
   let lastTime = 0;
   let visible = true;
   let disposed = false;
+  let compiled = false;
   let unlockStart = -1;
   let sizeW = 0;
   let sizeH = 0;
@@ -608,13 +623,13 @@ export function mountHeartLock(canvas, host) {
   }
 
   function render(time, dt) {
-    if (!sizeW || !sizeH) return;
+    if (!compiled || !sizeW || !sizeH) return;
     applyPose(time, dt);
     renderer.render(scene, camera);
   }
 
   function shouldLoop() {
-    return !disposed && visible && !document.hidden && !reducedMotion.matches && !isPreview;
+    return !disposed && visible && !document.hidden && !reducedMotion.matches && !resting && compiled;
   }
 
   function frame(time) {
@@ -675,23 +690,38 @@ export function mountHeartLock(canvas, host) {
 
   const cleanups = [];
 
-  if (!isPreview) {
-    const onPointerMove = (event) => {
-      if (reducedMotion.matches) return;
-      setPointerTargets(event.clientX, event.clientY);
-    };
-    const onPointerLeave = () => resetPointer();
-    window.addEventListener('pointermove', onPointerMove, { passive: true });
-    document.documentElement.addEventListener('pointerleave', onPointerLeave);
-    window.addEventListener('pointercancel', onPointerLeave);
-    window.addEventListener('blur', onPointerLeave);
-    cleanups.push(() => {
-      window.removeEventListener('pointermove', onPointerMove);
-      document.documentElement.removeEventListener('pointerleave', onPointerLeave);
-      window.removeEventListener('pointercancel', onPointerLeave);
-      window.removeEventListener('blur', onPointerLeave);
-    });
-  }
+  const onPointerMove = (event) => {
+    if (resting || reducedMotion.matches) return;
+    setPointerTargets(event.clientX, event.clientY);
+  };
+  const onPointerLeave = () => resetPointer();
+  window.addEventListener('pointermove', onPointerMove, { passive: true });
+  document.documentElement.addEventListener('pointerleave', onPointerLeave);
+  window.addEventListener('pointercancel', onPointerLeave);
+  window.addEventListener('blur', onPointerLeave);
+  cleanups.push(() => {
+    window.removeEventListener('pointermove', onPointerMove);
+    document.documentElement.removeEventListener('pointerleave', onPointerLeave);
+    window.removeEventListener('pointercancel', onPointerLeave);
+    window.removeEventListener('blur', onPointerLeave);
+  });
+
+  // The tunnel needs every frame, so the padlock holds still while it plays.
+  const onRest = () => {
+    resting = true;
+    resetPointer();
+    stop();
+  };
+  const onWake = () => {
+    resting = false;
+    start();
+  };
+  host.addEventListener('heartlock:rest', onRest);
+  host.addEventListener('heartlock:wake', onWake);
+  cleanups.push(() => {
+    host.removeEventListener('heartlock:rest', onRest);
+    host.removeEventListener('heartlock:wake', onWake);
+  });
 
   host.addEventListener('heartlock:unlock', handleUnlock);
   cleanups.push(() => host.removeEventListener('heartlock:unlock', handleUnlock));
@@ -736,16 +766,19 @@ export function mountHeartLock(canvas, host) {
   canvas.addEventListener('webglcontextlost', onContextLost);
   cleanups.push(() => canvas.removeEventListener('webglcontextlost', onContextLost));
 
-  try {
-    renderer.compile(scene, camera);
-  } catch {
-    // Compilation can be deferred to the first render.
-  }
-
-  resize();
-  start();
+  // Shaders compile in the background: waiting for them would freeze the page.
+  const ready = Promise.race([
+    Promise.resolve().then(() => renderer.compileAsync(scene, camera)).catch(() => {}),
+    new Promise((resolve) => { setTimeout(resolve, 4000); }),
+  ]).then(() => {
+    if (disposed) return;
+    compiled = true;
+    resize();
+    start();
+  });
 
   return {
+    ready,
     resize,
     dispose() {
       disposed = true;

@@ -1,9 +1,20 @@
-import { playHeartFlight } from './heart-flight.js';
+import { heartFlightDark, playHeartFlight } from './heart-flight.js';
 import { mountHeartTunnel } from './heart-tunnel.js';
 import { mountHeartPortal } from './welcome-heart.js';
 import { playWelcomeFlight } from './welcome-flight.js';
 import { loadWelcomeSound, playWelcomeSound } from './welcome-sound.js';
 import { mountWelcomeTunnel } from './welcome-tunnel.js';
+
+// State of the small heart when the visitor comes back through the tunnel.
+function takeHeartReturn() {
+  try {
+    const saved = sessionStorage.getItem('heart-return');
+    sessionStorage.removeItem('heart-return');
+    return saved ? JSON.parse(saved) : null;
+  } catch {
+    return null;
+  }
+}
 
 function setupWelcome() {
   // A shared link to a section or case should open its destination directly.
@@ -18,7 +29,9 @@ function setupWelcome() {
   const heart = dialog.querySelector('.welcome-heart');
   const heartCanvas = heart?.querySelector('canvas');
   const heartTunnelCanvas = dialog.querySelector('.welcome-heart-tunnel');
+  const destination = dialog.querySelector('.welcome-destination');
   const destinationFrame = dialog.querySelector('.welcome-destination-frame');
+  const { title } = document;
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const aperture = 'radial-gradient(transparent, black)';
   const canReveal = CSS.supports('mask-image', aperture) || CSS.supports('-webkit-mask-image', aperture);
@@ -30,6 +43,10 @@ function setupWelcome() {
   let heartPortal;
   let heartTunnel;
   let heartFlight;
+  let turnBack;
+  let arrived = false;
+  let frameReady = false;
+  let waiting;
   let release;
   let closing = false;
   let lightReveal = 0;
@@ -93,7 +110,7 @@ function setupWelcome() {
 
   function updateIdle() {
     cancelAnimationFrame(idleFrame);
-    if (!portal || closing || document.hidden || signal.aborted) return;
+    if (!portal || closing || document.hidden || signal.aborted || dialog.hasAttribute('data-heart-dark')) return;
     if (reducedMotion.matches) drawPortal(0);
     else {
       idleStart = performance.now();
@@ -112,58 +129,135 @@ function setupWelcome() {
     }
   }
 
+  // Offsets ignore the hover and press scale, so the tunnel stays aligned.
   function heartDoor() {
-    const bounds = heart.getBoundingClientRect();
-    const frame = dialog.getBoundingClientRect();
-    const radius = bounds.width * .325;
+    const size = heart.offsetWidth;
     return {
-      x: bounds.left - frame.left + bounds.width / 2,
-      y: bounds.top - frame.top + bounds.height / 2,
-      rx: radius,
-      ry: radius,
+      x: heart.offsetLeft + size / 2,
+      y: heart.offsetTop + heart.offsetHeight * .515,
+      rx: size * .325,
+      ry: size * .325,
     };
   }
 
-  function cancelHeartFlight() {
-    if (!heartFlight) return;
-    heartFlight.abort();
+  // Leaves the welcome as it was before the flight.
+  function settleHeartFlight(focusHeart = true) {
+    heartFlight?.abort();
     heartFlight = null;
     delete dialog.dataset.heartFlight;
+    delete dialog.dataset.heartDark;
+    delete dialog.dataset.heartLanding;
     heartTunnel?.clear();
     heartPortal?.resume();
-    if (!closing && !signal.aborted) updateIdle();
-    heart.focus({ preventScroll: true });
+    // A trip started with the Forward button may have been called off.
+    if (history.state?.heartAccess) history.replaceState(null, '', './');
+    if (closing || signal.aborted) return;
+    updateIdle();
+    if (focusHeart) heart.focus({ preventScroll: true });
   }
 
-  function startHeartFlight() {
-    if (closing || heartFlight || signal.aborted) return;
+  // The access page is already loaded in the frame, so opening it is a matter
+  // of handing it the controls. Nothing navigates and nothing loads again.
+  function openAccess(newEntry) {
+    arrived = true;
+    dialog.dataset.access = '';
+    heartTunnel?.clear();
+    destination.removeAttribute('aria-hidden');
+    destinationFrame.inert = false;
+    destinationFrame.removeAttribute('tabindex');
+    dialog.removeAttribute('aria-labelledby');
+    dialog.setAttribute('aria-label', destinationFrame.title);
+    document.title = destinationFrame.contentDocument.title;
+    if (newEntry) history.pushState({ heartAccess: true }, '', destinationFrame.dataset.src);
+    destinationFrame.contentWindow.dispatchEvent(new Event('access:open'));
+    destinationFrame.focus({ preventScroll: true });
+  }
+
+  function shutAccess() {
+    arrived = false;
+    destinationFrame.contentWindow.dispatchEvent(new Event('access:rest'));
+    destination.setAttribute('aria-hidden', 'true');
+    destinationFrame.inert = true;
+    destinationFrame.tabIndex = -1;
+    dialog.removeAttribute('aria-label');
+    dialog.setAttribute('aria-labelledby', 'welcome-title');
+    document.title = title;
+    delete dialog.dataset.access;
+  }
+
+  function leaveAccess() {
+    if (!arrived) return;
+    shutAccess();
+    if (reducedMotion.matches) settleHeartFlight();
+    else startHeartFlight({ inbound: true });
+  }
+
+  // On a slow connection the heart keeps glowing until there is somewhere to go.
+  function whenFrameReady(run) {
+    if (waiting) return;
+    if (frameReady) {
+      run();
+      return;
+    }
     warmDestination();
-    cancelAnimationFrame(idleFrame);
+    waiting = new AbortController();
+    dialog.dataset.heartWaiting = '';
+    const go = () => {
+      waiting?.abort();
+      waiting = undefined;
+      delete dialog.dataset.heartWaiting;
+      if (frameReady) run();
+      else location.assign(destinationFrame.dataset.src);
+    };
+    const limit = setTimeout(go, 8000);
+    waiting.signal.addEventListener('abort', () => clearTimeout(limit), { once: true });
+    window.addEventListener('access:ready', () => requestAnimationFrame(go), { once: true, signal: waiting.signal });
+  }
+
+  function startHeartFlight({ inbound = false, newEntry = true } = {}) {
+    if (closing || heartFlight || signal.aborted) return;
     heartPortal?.pause();
     heartTunnel?.resize();
+    delete dialog.dataset.heartLanding;
     dialog.dataset.heartFlight = '';
-    const controller = new AbortController();
-    heartFlight = controller;
-    playHeartFlight({
-      dialog,
+    heartFlight = new AbortController();
+    const flight = playHeartFlight({
+      host: dialog,
       tunnel: heartTunnel,
-      origin: heartDoor(),
-      startedAt: performance.now(),
-      signal: controller.signal,
-      finish: () => {
+      origin: heartDoor,
+      signal: heartFlight.signal,
+      inbound,
+      onFrame(time) {
+        const dark = time >= heartFlightDark;
+        if (dark === dialog.hasAttribute('data-heart-dark')) return;
+        dialog.toggleAttribute('data-heart-dark', dark);
+        // The word is back in view while the black fades out.
+        if (dark) cancelAnimationFrame(idleFrame);
+        else updateIdle();
+      },
+      onLanding() {
+        heartPortal?.resume();
+        dialog.dataset.heartLanding = '';
+      },
+      onArrive() {
         heartFlight = null;
-        location.assign(destinationFrame?.dataset.src || 'formulario.html');
+        openAccess(newEntry);
+      },
+      onHome() {
+        settleHeartFlight();
+        destinationFrame.contentWindow?.dispatchEvent(new Event('access:reset'));
       },
     });
+    turnBack = flight.turnBack;
   }
 
   function openHeartDestination() {
-    if (closing || heartFlight) return;
-    if (reducedMotion.matches || !canReveal) {
+    if (closing || heartFlight || arrived) return;
+    if (reducedMotion.matches || !canReveal || !heartTunnel) {
       location.assign('formulario.html');
       return;
     }
-    startHeartFlight();
+    whenFrameReady(() => startHeartFlight());
   }
 
   function close(focusHome = false) {
@@ -176,6 +270,10 @@ function setupWelcome() {
     heartPortal = undefined;
     heartTunnel?.clear();
     delete dialog.dataset.heartFlight;
+    delete dialog.dataset.heartDark;
+    delete dialog.dataset.heartLanding;
+    delete dialog.dataset.returned;
+    delete dialog.dataset.heartWaiting;
     dialog.close();
     delete document.documentElement.dataset.welcomeOpen;
     delete dialog.dataset.lit;
@@ -186,7 +284,7 @@ function setupWelcome() {
   }
 
   function enterPortfolio() {
-    if (closing) return;
+    if (closing || heartFlight || arrived || waiting) return;
     closing = true;
     if (reducedMotion.matches || !canReveal) {
       close(true);
@@ -221,11 +319,12 @@ function setupWelcome() {
     if (inside) enterPortfolio();
   }, { signal });
   heart?.addEventListener('click', openHeartDestination, { signal });
-  dialog.addEventListener('keydown', event => {
+  // On the document: the heart loses the focus when the tunnel hides it.
+  document.addEventListener('keydown', event => {
     if (event.key !== 'Escape') return;
     if (heartFlight) {
       event.preventDefault();
-      cancelHeartFlight();
+      turnBack();
     } else if (closing) {
       event.preventDefault();
       close(true);
@@ -233,7 +332,7 @@ function setupWelcome() {
   }, { signal });
   dialog.addEventListener('cancel', event => {
     event.preventDefault();
-    if (heartFlight) cancelHeartFlight();
+    if (heartFlight) turnBack();
     else if (closing) close(true);
   }, { signal });
   dialog.addEventListener('close', () => close(), { signal });
@@ -244,25 +343,49 @@ function setupWelcome() {
   }, { signal });
   document.addEventListener('visibilitychange', () => {
     if (closing && document.hidden) close(true);
-    else if (heartFlight && document.hidden) cancelHeartFlight();
+    else if (heartFlight && document.hidden) settleHeartFlight(false);
     else updateIdle();
   }, { signal });
   reducedMotion.addEventListener('change', () => {
     if (closing && reducedMotion.matches) close(true);
     else if (heartFlight && reducedMotion.matches) {
       const destination = destinationFrame?.dataset.src || 'formulario.html';
-      cancelHeartFlight();
+      settleHeartFlight(false);
       location.assign(destination);
     } else updateIdle();
   }, { signal });
-  window.addEventListener('pagehide', () => close(), { once: true, signal });
+  window.addEventListener('access:ready', () => { frameReady = true; }, { signal });
+  // "Volver" and the Back button take the same way home.
+  window.addEventListener('access:leave', () => {
+    if (!arrived) return;
+    if (history.state?.heartAccess) history.back();
+    else leaveAccess();
+  }, { signal });
+  window.addEventListener('access:portfolio', () => {
+    if (!arrived) return;
+    shutAccess();
+    history.replaceState(null, '', './#inicio');
+    close(true);
+  }, { signal });
+  window.addEventListener('popstate', event => {
+    if (arrived) {
+      if (!event.state?.heartAccess) leaveAccess();
+    } else if (heartFlight && !event.state?.heartAccess) {
+      turnBack();
+    } else if (event.state?.heartAccess && !heartFlight && !closing) {
+      if (reducedMotion.matches || !heartTunnel) location.reload();
+      else whenFrameReady(() => startHeartFlight({ newEntry: false }));
+    }
+  }, { signal });
 
+  const heartReturn = takeHeartReturn();
   dialog.dataset.loading = '';
+  if (heartReturn) dialog.dataset.returned = '';
   dialog.showModal();
   document.documentElement.dataset.welcomeOpen = '';
   tunnel = mountWelcomeTunnel(dialog.querySelector('.welcome-tunnel'));
   if (heart && heartCanvas && heartTunnelCanvas) {
-    heartPortal = mountHeartPortal(heartCanvas);
+    heartPortal = mountHeartPortal(heartCanvas, heartReturn);
     heartTunnel = mountHeartTunnel(heartTunnelCanvas);
   }
   updateGeometry();
@@ -305,4 +428,11 @@ function setupWelcome() {
     });
 }
 
+// Going forward to the access page once the welcome is closed.
+window.addEventListener('popstate', event => {
+  if (event.state?.heartAccess && !document.documentElement.hasAttribute('data-welcome-open')) location.reload();
+});
+
+// Lifted in the same task that opens the dialog, so the home page never paints.
+delete document.documentElement.dataset.welcomePending;
 setupWelcome();

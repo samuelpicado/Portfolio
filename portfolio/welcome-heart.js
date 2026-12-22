@@ -6,21 +6,22 @@ import {
 const pink = '#ff9fd8';
 const dimPink = '#e07ab8';
 
-export function mountHeartPortal(canvas) {
+// `resumeFrom` continues a heart that was already lit on another page.
+export function mountHeartPortal(canvas, resumeFrom) {
   const context = canvas.getContext('2d');
   if (!context) return null;
 
   const button = canvas.closest('button');
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const arcs = heartArcs({ steps: 200, count: 5, gap: .022, samples: 28 });
-  const blackoutSeed = Math.random() * 10000;
+  const blackoutSeed = resumeFrom?.seed ?? Math.random() * 10000;
   let width = 0;
   let height = 0;
   let observer;
   let frame = 0;
   let paused = false;
-  let started = performance.now();
-  let elapsed = 0;
+  let elapsed = resumeFrom?.elapsed ?? 0;
+  let started = performance.now() - elapsed * 1000;
   let cleanupDone = false;
 
   function resize() {
@@ -256,5 +257,8 @@ export function mountHeartPortal(canvas) {
   document.addEventListener('visibilitychange', onVisibility);
   start();
 
-  return { resize, pause, resume, dispose };
+  return {
+    resize, pause, resume, dispose,
+    state: () => ({ seed: blackoutSeed, elapsed }),
+  };
 }

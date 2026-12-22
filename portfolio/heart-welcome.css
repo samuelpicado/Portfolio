@@ -55,11 +55,18 @@
   outline-offset: 4px;
 }
 
-#portfolio-welcome[data-heart-flight] { background: transparent; }
+/* Back from the access page: the heart is already lit. */
+#portfolio-welcome[data-returned] .welcome-heart {
+  opacity: 1;
+  transform: none;
+}
 
-#portfolio-welcome[data-heart-flight] .welcome-art,
-#portfolio-welcome[data-heart-flight] .welcome-light,
-#portfolio-welcome[data-heart-flight] .welcome-tunnel,
+/* The word stays visible until the tunnel has faded to black. */
+#portfolio-welcome[data-heart-dark] { background: transparent; }
+
+#portfolio-welcome[data-heart-dark] .welcome-art,
+#portfolio-welcome[data-heart-dark] .welcome-light,
+#portfolio-welcome[data-heart-dark] .welcome-tunnel,
 #portfolio-welcome[data-heart-flight] #welcome-enter {
   visibility: hidden;
   pointer-events: none;
@@ -75,10 +82,37 @@
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
-  transition: opacity .12s ease, visibility 0s linear .12s;
+  transition: opacity .25s ease-out, visibility 0s linear .25s;
+}
+
+#portfolio-welcome[data-heart-landing] .welcome-heart {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity .3s ease-out;
 }
 
 #portfolio-welcome[data-heart-flight] .welcome-heart-tunnel { visibility: visible; }
+
+/* The access page is open: the frame takes over and the tunnel is done. */
+#portfolio-welcome[data-access] .welcome-heart-tunnel { visibility: hidden; }
+
+#portfolio-welcome[data-access] :is(.welcome-destination, .welcome-destination-frame) {
+  pointer-events: auto;
+}
+
+#portfolio-welcome[data-access] { touch-action: auto; }
+
+/* Tapped before the access page has loaded */
+#portfolio-welcome[data-heart-waiting] .welcome-heart {
+  animation: heart-waiting .9s ease-in-out infinite alternate;
+}
+
+@keyframes heart-waiting {
+  to {
+    scale: 1.14;
+    filter: drop-shadow(0 0 1.5rem rgba(255, 150, 214, .9));
+  }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .welcome-heart {
