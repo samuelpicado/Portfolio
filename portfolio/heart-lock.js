@@ -911,7 +911,7 @@ function buildLock(renderer) {
 //    password: the heart takes a breath, the arch jumps and turns away, and
 //    the front half swings open like a locket.
 // ---------------------------------------------------------------------------
-const OPENING = {
+export const OPENING = {
   breath: [0, 260],
   rise: [200, 540],
   swing: [430, 1000],

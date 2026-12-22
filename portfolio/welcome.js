@@ -1,4 +1,5 @@
-import { heartFlightDark, playHeartFlight } from './heart-flight.js';
+import { heartFlightDark, heartFlightDuration, heartFlightReturn, playHeartFlight } from './heart-flight.js';
+import { createHeartSound } from './heart-sound.js';
 import { mountHeartTunnel } from './heart-tunnel.js';
 import { mountHeartPortal } from './welcome-heart.js';
 import { playWelcomeFlight } from './welcome-flight.js';
@@ -43,6 +44,7 @@ function setupWelcome() {
   let heartPortal;
   let heartTunnel;
   let heartFlight;
+  const heartSound = createHeartSound();
   let turnBack;
   let arrived = false;
   let frameReady = false;
@@ -220,6 +222,8 @@ function setupWelcome() {
     heartTunnel?.resize();
     delete dialog.dataset.heartLanding;
     dialog.dataset.heartFlight = '';
+    if (inbound) heartSound.play('back', heartFlightReturn());
+    else heartSound.play('tunnel', heartFlightDuration);
     heartFlight = new AbortController();
     const flight = playHeartFlight({
       host: dialog,
@@ -235,7 +239,12 @@ function setupWelcome() {
         if (dark) cancelAnimationFrame(idleFrame);
         else updateIdle();
       },
+      onTurn(length) {
+        heartSound.hush();
+        heartSound.play('back', length);
+      },
       onLanding() {
+        heartSound.play('landing');
         heartPortal?.resume();
         dialog.dataset.heartLanding = '';
       },
@@ -257,6 +266,7 @@ function setupWelcome() {
       location.assign('formulario.html');
       return;
     }
+    heartSound.wake();
     whenFrameReady(() => startHeartFlight());
   }
 
@@ -317,6 +327,9 @@ function setupWelcome() {
     const inside = portal?.contains ? portal.contains(x, y)
       : ((x - door.x) / door.rx) ** 2 + ((y - door.y) / door.ry) ** 2 <= 1;
     if (inside) enterPortfolio();
+  }, { signal });
+  heart?.addEventListener('pointerdown', () => {
+    if (!reducedMotion.matches) heartSound.prepare();
   }, { signal });
   heart?.addEventListener('click', openHeartDestination, { signal });
   // On the document: the heart loses the focus when the tunnel hides it.

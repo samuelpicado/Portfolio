@@ -1,4 +1,4 @@
-import { heartFlightDark, playHeartFlight } from './heart-flight.js';
+import { heartFlightDark, heartFlightReturn, playHeartFlight } from './heart-flight.js';
 import { mountHeartTunnel } from './heart-tunnel.js';
 import { mountHeartPortal } from './welcome-heart.js';
 
@@ -39,7 +39,7 @@ export function setupInsideWelcome({ welcomeLinks, portfolioLink, lock, mountLoc
 // Way back to the welcome when this page was opened on its own: the heart
 // closes over it, shrinks into the corner and stays lit there, where the
 // welcome picks it up.
-export function setupHeartReturn(links) {
+export function setupHeartReturn(links, sound) {
   const here = location.pathname;
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   let leave;
@@ -83,6 +83,8 @@ export function setupHeartReturn(links) {
     leave = { reset, go };
     document.querySelector('.lock-visual')?.dispatchEvent(new Event('heartlock:rest'));
     addEventListener('resize', () => tunnel.resize(), { signal });
+    sound.hush();
+    sound.play('back', heartFlightReturn());
     playHeartFlight({
       host: stage,
       tunnel,
@@ -96,11 +98,13 @@ export function setupHeartReturn(links) {
         ry: heart.offsetWidth * .325,
       }),
       onLanding() {
+        sound.play('landing');
         portal = mountHeartPortal(heartCanvas, { elapsed: 2 });
         heart.dataset.lit = '';
       },
       // Let the small heart finish lighting up before changing page.
       onHome() {
+        sound.hush(.18);
         const wait = setTimeout(go, 180);
         signal.addEventListener('abort', () => clearTimeout(wait), { once: true });
       },

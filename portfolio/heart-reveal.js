@@ -3,7 +3,7 @@
 // one rides it for a moment, comes loose, floats up and fades away.
 
 const TAU = Math.PI * 2;
-const GROWTH = 1150;
+export const GROWTH = 1150;
 
 // Coming out slowly, crossing the screen and slowing down at the corners
 const ease = (t) => (t < 0.45 ? 0.45 * (t / 0.45) ** 1.7 : 1 - 0.55 * ((1 - t) / 0.55) ** 1.6);

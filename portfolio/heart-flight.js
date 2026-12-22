@@ -18,6 +18,9 @@ const returnRate = 1.6;
 const revealRate = .5;
 const outline = heartPoints(180);
 
+// Seconds it takes to fly back until the small heart is lit
+export const heartFlightReturn = (time = heartFlightDuration) => Math.max(.4, (time - heartFlightDark) / returnRate);
+
 // Smallest radius at which the heart, corners and notch included, covers the view.
 function coverRadius(x, y, width, height) {
   const reach = outline.reduce((radius, point) => {
@@ -63,7 +66,7 @@ function drawFlight(host, tunnel, origin, time, velocity, clock) {
 // One flight that can run both ways. `origin` is read on every frame, so the
 // heart stays in place if the window changes size.
 export function playHeartFlight({
-  host, tunnel, origin, signal, inbound = false, home = 0, onFrame, onLanding, onArrive, onHome,
+  host, tunnel, origin, signal, inbound = false, home = 0, onFrame, onTurn, onLanding, onArrive, onHome,
 }) {
   let frame = 0;
   let returning = inbound;
@@ -101,5 +104,11 @@ export function playHeartFlight({
   render();
   frame = requestAnimationFrame(tick);
 
-  return { turnBack() { returning = true; } };
+  return {
+    turnBack() {
+      if (returning) return;
+      returning = true;
+      onTurn?.(heartFlightReturn(time));
+    },
+  };
 }

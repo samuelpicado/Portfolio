@@ -1,7 +1,8 @@
 import { mountGloss } from './heart-gloss.js';
-import { mountHeartLock } from './heart-lock.js';
+import { mountHeartLock, OPENING } from './heart-lock.js';
 import { setupHeartReturn, setupInsideWelcome } from './heart-return.js';
-import { prepareHeartReveal } from './heart-reveal.js';
+import { GROWTH, prepareHeartReveal } from './heart-reveal.js';
+import { createHeartSound } from './heart-sound.js';
 import { requestTilt, tiltNeedsPermission } from './heart-tilt.js';
 
 // Entrada lúdica del lado del cliente, sin backend.
@@ -10,6 +11,7 @@ import { requestTilt, tiltNeedsPermission } from './heart-tilt.js';
 const ACCESS = null;
 
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const sound = createHeartSound();
 let lock = null;
 
 function setupLock() {
@@ -77,6 +79,8 @@ function setupForm() {
   function showError(message, field) {
     error.textContent = message;
     error.hidden = false;
+    sound.hush(0.05);
+    sound.play('locked');
     if (field) {
       field.setAttribute('aria-invalid', 'true');
       field.focus({ preventScroll: true });
@@ -97,12 +101,16 @@ function setupForm() {
 
     if (reducedMotion.matches) {
       success.hidden = false;
+      sound.play('arrive');
     } else {
+      sound.play('tap');
       crossing = prepareHeartReveal(success);
-      await crossing.ready;
+      await Promise.all([crossing.ready, sound.wake()]);
       if (current !== entry) return;
+      if (lock) sound.play('open', OPENING);
       await lock?.open();
       if (current !== entry) return;
+      sound.play('reveal', GROWTH);
       const heart = document.querySelector('.lock-art').getBoundingClientRect();
       await crossing.reveal({
         x: heart.left + heart.width * 0.51,
@@ -136,6 +144,8 @@ function setupForm() {
 
   username.addEventListener('input', clearError);
   password.addEventListener('input', clearError);
+  // Ready to be heard by the time of entering
+  form.addEventListener('focusin', sound.prepare, { once: true });
 
   form.addEventListener('submit', (event) => {
     event.preventDefault();
@@ -180,6 +190,7 @@ function setupForm() {
 
   // Leaving halfway through the animation
   window.addEventListener('access:rest', () => {
+    sound.hush(0.3);
     if (!entering) return;
     entry += 1;
     crossing?.hold();
@@ -200,5 +211,5 @@ if (!setupInsideWelcome({
   resetForm,
 })) {
   setupLock();
-  setupHeartReturn(welcomeLinks);
+  setupHeartReturn(welcomeLinks, sound);
 }
