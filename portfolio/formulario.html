@@ -85,7 +85,7 @@
 
     <section class="login-panel" aria-labelledby="login-title">
       <div class="login-card">
-        <div class="login-intro" id="login-intro">
+        <div class="login-intro">
           <div class="login-greeting">
             <h1 id="login-title">¡Hola amo!</h1>
             <!-- One heart for each year -->
@@ -138,16 +138,19 @@
             </svg>
           </button>
         </form>
-
-        <div class="login-success" id="gate-success" tabindex="-1" role="status" aria-live="polite" hidden>
-          <p class="success-eyebrow">Acceso concedido</p>
-          <h2 class="success-title" id="success-title" data-success-title>Hola</h2>
-          <p class="success-copy">El candado se abrió. Bienvenido a mi mundo.</p>
-          <a class="login-submit success-link" href="./" target="_top">Volver a la bienvenida</a>
-          <a class="success-alt" href="./#inicio" target="_top">Entrar al portafolio</a>
-        </div>
       </div>
     </section>
   </main>
+
+  <!-- Inside of the heart: the screen its light opens onto -->
+  <section class="inside" id="gate-success" tabindex="-1" aria-labelledby="success-title" hidden>
+    <p class="inside-eyebrow">Acceso concedido</p>
+    <h2 class="inside-title" id="success-title">Hola</h2>
+    <p class="inside-copy">El candado se abrió. Bienvenido a mi mundo.</p>
+    <div class="inside-links">
+      <a class="success-link" href="./" target="_top">Volver a la bienvenida</a>
+      <a class="success-alt" href="./#inicio" target="_top">Entrar al portafolio</a>
+    </div>
+  </section>
 </body>
 </html>

@@ -1,6 +1,6 @@
 import * as THREE from './assets/three.module.min.js';
 import {
-  HEART_MAP, KEYHOLE, KEY_MAP, STAR_WAIST, heartOutline, paintCollar, paintHeart,
+  HEART_MAP, KEYHOLE, KEY_MAP, STAR_WAIST, heartOutline, paintCollar, paintGlow, paintHeart,
   paintKeyhole, paintShackle, paintShadow, paintSparkle, starUv,
 } from './heart-paint.js';
 import { createTilt } from './heart-tilt.js';
@@ -124,13 +124,18 @@ function inflate(outline, depth) {
   };
 }
 
+// The heart is a locket: two halves that share the outline. `insides` is what
+// each one shows once open, an inner wall and the rim that closes against the
+// other half.
+const SHELL = 0.955;
+
 function createHeartGeometry(outline, heightSquared) {
   const segments = outline.length;
   const rings = 40;
   const center = [265, 268];
   const positions = [];
   const normals = [];
-  const indices = [];
+  const halves = [[], []];
 
   const front = [];
   for (let ring = 0; ring <= rings; ring += 1) {
@@ -153,8 +158,9 @@ function createHeartGeometry(outline, heightSquared) {
     }
   }
 
-  for (const side of [1, -1]) {
+  [1, -1].forEach((side, half) => {
     const start = positions.length / 3;
+    const indices = halves[half];
     for (const [x, y, z, gx, gy, length] of front) {
       const point = onLock(x, y, z * side);
       positions.push(point.x, point.y, point.z);
@@ -171,13 +177,51 @@ function createHeartGeometry(outline, heightSquared) {
         else indices.push(a, d, c, a, b, d);
       }
     }
-  }
+  });
 
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
-  geometry.setIndex(indices);
-  return geometry;
+  const position = new THREE.Float32BufferAttribute(positions, 3);
+  const normal = new THREE.Float32BufferAttribute(normals, 3);
+  const [whole, door, back] = [halves[0].concat(halves[1]), ...halves].map((index) => {
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', position);
+    geometry.setAttribute('normal', normal);
+    geometry.setIndex(index);
+    return geometry;
+  });
+
+  const middle = onLock(...center).toArray();
+  const insides = [1, -1].map((side, half) => {
+    const start = half * front.length;
+    const points = [];
+    const directions = [];
+    const rim = [];
+    const index = halves[half].map((vertex) => vertex - start);
+    const add = (vertex, shrink, direction, onRim) => {
+      for (let k = 0; k < 3; k += 1) {
+        const value = positions[(start + vertex) * 3 + k];
+        points.push(middle[k] + (value - middle[k]) * shrink);
+      }
+      directions.push(...direction);
+      rim.push(onRim);
+    };
+    front.forEach((_, i) => add(i, SHELL, [0, 1, 2].map((k) => -normals[(start + i) * 3 + k]), 0));
+    const edge = front.length - segments;
+    for (let i = 0; i < segments; i += 1) {
+      add(edge + i, 1, [0, 0, -side], 1);
+      add(edge + i, SHELL, [0, 0, -side], 1);
+      const a = front.length + i * 2;
+      const b = front.length + ((i + 1) % segments) * 2;
+      index.push(a, b, a + 1, b, b + 1, a + 1);
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
+    geometry.setAttribute('normal', new THREE.Float32BufferAttribute(directions, 3));
+    geometry.setAttribute('rim', new THREE.Float32BufferAttribute(rim, 1));
+    geometry.setIndex(index);
+    return geometry;
+  });
+
+  return { whole, door, back, insides };
 }
 
 // ---------------------------------------------------------------------------
@@ -293,6 +337,7 @@ function createKeyholeGeometry(heightAt) {
 // ---------------------------------------------------------------------------
 const SHACKLE_RADIUS = 19.6;
 const COLLAR_RADIUS = 26.5;
+const LEFT_LEG = 54;
 // Board position and tilt. They sit on the crest of each lobe (z = 0), so the
 // metal sinks into the lacquer all the way around, whatever the angle.
 const collars = [
@@ -310,17 +355,26 @@ function createShackleGeometry() {
   );
   const steps = 160;
   const sides = 48;
-  const radius = toUnits(SHACKLE_RADIUS);
+  // Both legs go on inside the heart, out of sight until the arch jumps up.
+  const rows = [];
+  for (let step = 0; step <= steps; step += 1) {
+    const u = step / steps;
+    rows.push({ u, point: curve.getPointAt(u), tangent: curve.getTangentAt(u), radius: SHACKLE_RADIUS });
+  }
+  const beyond = (row, pixels, radius) => ({
+    ...row, radius, point: row.point.clone().addScaledVector(row.tangent, toUnits(pixels)),
+  });
+  rows.unshift(beyond(rows[0], -LEFT_LEG, SHACKLE_RADIUS));
+  const end = rows[rows.length - 1];
+  rows.push(beyond(end, 8, SHACKLE_RADIUS), beyond(end, 12, SHACKLE_RADIUS - 4), beyond(end, 12, 0));
   const positions = [];
   const normals = [];
   const guides = [];
   const along = [];
   const indices = [];
 
-  for (let step = 0; step <= steps; step += 1) {
-    const u = step / steps;
-    const point = curve.getPointAt(u);
-    const tangent = curve.getTangentAt(u);
+  rows.forEach(({ u, point, tangent, radius: thickness }) => {
+    const radius = toUnits(thickness);
     const outX = -tangent.y;
     const outY = tangent.x;
     for (let side = 0; side <= sides; side += 1) {
@@ -333,8 +387,8 @@ function createShackleGeometry() {
       guides.push(outX, outY, 0);
       along.push(u);
     }
-  }
-  for (let step = 0; step < steps; step += 1) {
+  });
+  for (let step = 0; step < rows.length - 1; step += 1) {
     for (let side = 0; side < sides; side += 1) {
       const a = step * (sides + 1) + side;
       const b = a + sides + 1;
@@ -454,18 +508,42 @@ const keyholeTest = (() => {
       }`;
 })();
 
-function createLacquer(heartMap, keyMap, showKey) {
+const collarUniforms = {
+  collarSeat: { value: collars.map(({ x, y }) => onLock(x, y)) },
+  collarAxis: { value: collars.map(({ tilt }) => new THREE.Vector3(-Math.sin(tilt), Math.cos(tilt), 0)) },
+  collarRadius: { value: toUnits(COLLAR_RADIUS) },
+};
+
+// `ajar` is only for the door: how far it is from closed, 0 to 1. The collars
+// stay on the other half, so the door leaves a notch around each one.
+const collarTest = `
+      uniform vec3 collarSeat[2];
+      uniform vec3 collarAxis[2];
+      uniform float collarRadius;
+      uniform float ajar;
+      float collarGap(vec3 arm, vec3 axis) {
+        return length(cross(arm, axis)) / collarRadius - 1.0;
+      }
+      bool inNotch(vec3 point) {
+        if (ajar <= 0.0) return false;
+        for (int i = 0; i < 2; i += 1) {
+          vec3 arm = point - collarSeat[i];
+          if (length(arm) < collarRadius * 1.5 && collarGap(arm, collarAxis[i]) < 0.05) return true;
+        }
+        return false;
+      }`;
+
+function createLacquer(heartMap, keyMap, showKey, ajar = { value: 0 }) {
   return new THREE.ShaderMaterial({
     uniforms: {
+      ...collarUniforms,
+      ajar,
       heartMap: { value: heartMap },
       keyMap: { value: keyMap },
       showKey: { value: showKey ? 1 : 0 },
       unit: { value: UNIT },
       offset: { value: new THREE.Vector2(PIVOT[0] - HEART_MAP.x, PIVOT[1] - HEART_MAP.y) },
       mapSize: { value: new THREE.Vector2(HEART_MAP.width, HEART_MAP.height) },
-      collarSeat: { value: collars.map(({ x, y }) => onLock(x, y)) },
-      collarAxis: { value: collars.map(({ tilt }) => new THREE.Vector3(-Math.sin(tilt), Math.cos(tilt), 0)) },
-      collarRadius: { value: toUnits(COLLAR_RADIUS) },
       keyRect: { value: new THREE.Vector4(KEY_MAP.x, KEY_MAP.y, KEY_MAP.width, KEY_MAP.height) },
     },
     vertexShader: `
@@ -486,9 +564,6 @@ function createLacquer(heartMap, keyMap, showKey) {
       uniform vec2 offset;
       uniform vec2 mapSize;
       uniform vec4 keyRect;
-      uniform vec3 collarSeat[2];
-      uniform vec3 collarAxis[2];
-      uniform float collarRadius;
       varying vec3 vPoint;
       varying vec3 vRest;
       varying vec3 vNow;
@@ -497,8 +572,10 @@ function createLacquer(heartMap, keyMap, showKey) {
         return (vec2(point.x, -point.y) * unit + offset) * ${HEART_MAP.scale.toFixed(1)};
       }
 ${keyholeTest}
+${collarTest}
 
       void main() {
+        if (inNotch(vPoint)) discard;
         if (showKey > 0.5 && vPoint.z > 0.0) {
           vec2 spot = toMap(vPoint.xy) / ${HEART_MAP.scale.toFixed(1)}
             + vec2(${(HEART_MAP.x - KEYHOLE.origin[0]).toFixed(1)}, ${(HEART_MAP.y - KEYHOLE.origin[1]).toFixed(1)});
@@ -525,8 +602,9 @@ ${keyholeTest}
         if (showKey > 0.5) {
           for (int i = 0; i < 2; i += 1) {
             vec3 arm = vPoint - collarSeat[i];
-            float gap = length(cross(arm, collarAxis[i])) / collarRadius - 1.0;
+            float gap = collarGap(arm, collarAxis[i]);
             float near = 1.0 - smoothstep(0.55, 0.9, length(arm) / collarRadius - 0.6);
+            near *= 1.0 - ajar;
             float wide = exp(-max(gap, 0.0) * 7.0) * 0.5;
             float tight = exp(-max(gap, 0.0) * 32.0) * 0.45;
             float lip = exp(-pow((gap - 0.2) * 16.0, 2.0)) * 0.4;
@@ -534,6 +612,56 @@ ${keyholeTest}
             color = mix(color, vec3(1.0, 0.62, 0.93), lip * near);
           }
         }
+        gl_FragColor = vec4(color, 1.0);
+        #include <colorspace_fragment>
+      }`,
+  });
+}
+
+// Inside of the heart: garnet in the shade and lit from its own middle
+function createInsideMaterial(glow, ajar) {
+  return new THREE.ShaderMaterial({
+    side: THREE.DoubleSide,
+    uniforms: {
+      ...collarUniforms,
+      glow,
+      ajar,
+      unit: { value: UNIT },
+      pivot: { value: new THREE.Vector2(PIVOT[0] - KEYHOLE.origin[0], PIVOT[1] - KEYHOLE.origin[1]) },
+    },
+    vertexShader: `
+      attribute float rim;
+      varying vec3 vPoint;
+      varying vec3 vNow;
+      varying float vRim;
+      void main() {
+        vPoint = position;
+        vNow = normalMatrix * normal;
+        vRim = rim;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }`,
+    fragmentShader: `
+      uniform float glow;
+      uniform float unit;
+      uniform vec2 pivot;
+      varying vec3 vPoint;
+      varying vec3 vNow;
+      varying float vRim;
+${keyholeTest}
+${collarTest}
+      void main() {
+        if (inNotch(vPoint)) discard;
+        // The lock goes through the wall of the door.
+        if (vPoint.z > 0.0 && inKeyhole((vec2(vPoint.x, -vPoint.y) * unit + pivot) * ${KEYHOLE.scale.toFixed(1)})) discard;
+        float light = dot(normalize(vNow), normalize(vec3(-0.5, 0.62, 0.6)));
+        vec3 color = mix(vec3(0.2, 0.0, 0.05), vec3(0.86, 0.004, 0.3), smoothstep(-0.7, 0.95, light));
+        // The light rests on the back half; the door only catches some of it.
+        float shine = glow * (vPoint.z > 0.0 ? 0.4 : 1.0);
+        float reach = length((vPoint.xy - vec2(0.0, -0.08)) / vec2(1.7, 1.6));
+        color = mix(color, vec3(1.0, 0.1, 0.52), shine * exp(-reach * reach * 1.7));
+        color = mix(color, vec3(1.0, 0.78, 0.93), shine * exp(-reach * reach * 6.5));
+        vec3 polished = mix(vec3(0.72, 0.03, 0.3), vec3(1.0, 0.62, 0.88), smoothstep(-0.2, 0.75, light));
+        color = mix(color, polished, vRim);
         gl_FragColor = vec4(color, 1.0);
         #include <colorspace_fragment>
       }`,
@@ -600,10 +728,10 @@ function createKeyholeMaterial(heartMap, keyMap) {
   });
 }
 
-function createChrome(map, kind) {
+function createChrome(map, kind, ajar = { value: 0 }) {
   const tube = kind === 'tube';
   return new THREE.ShaderMaterial({
-    uniforms: { map: { value: map } },
+    uniforms: { map: { value: map }, ajar },
     vertexShader: `
       attribute float along;
       ${tube ? 'attribute vec3 guide;' : ''}
@@ -620,6 +748,7 @@ function createChrome(map, kind) {
       }`,
     fragmentShader: `
       uniform sampler2D map;
+      uniform float ajar;
       varying vec3 vNow;
       varying vec3 vGuide;
       varying float vAlong;
@@ -633,7 +762,8 @@ function createChrome(map, kind) {
         vec3 color = texture2D(map, uv).rgb;
         ${tube ? '' : `
         // Skirt going into the heart, and the shade of the arch on the top face
-        color = mix(color, vec3(0.3, 0.0, 0.12), 1.0 - smoothstep(-0.12, 0.02, vAlong));
+        vec3 skirt = mix(vec3(0.3, 0.0, 0.12), vec3(0.62, 0.02, 0.25) * (1.15 - across * across * 0.6), ajar);
+        color = mix(color, skirt, 1.0 - smoothstep(-0.12, 0.02, vAlong));
         float seat = (1.0 - smoothstep(0.7, 0.95, vRing)) * step(0.0, vAlong);
         color = mix(color, vec3(0.05, 0.035, 0.05), seat * 0.85);`}
         gl_FragColor = vec4(color, 1.0);
@@ -664,22 +794,60 @@ function buildLock(renderer) {
   const keyMap = toTexture(paintKeyhole());
   const outline = heartOutline.map(([x, y]) => [x + 0.5, y + 0.5]);
   const heightSquared = inflate(outline, 78);
-  const heartGeometry = createHeartGeometry(outline, heightSquared);
+  const heart = createHeartGeometry(outline, heightSquared);
+
+  // How bright it is inside, and how far the front half is from closed
+  const glow = { value: 0 };
+  const ajar = { value: 0 };
 
   const lock = new THREE.Group();
   const lockBase = onBoard(PIVOT[0], PIVOT[1]);
   lock.position.copy(lockBase);
   scene.add(lock);
 
-  lock.add(new THREE.Mesh(heartGeometry, createLacquer(heartMap, keyMap, true)));
-  lock.add(new THREE.Mesh(
-    createKeyholeGeometry((x, y) => Math.sqrt(heightSquared(x, y, 0))),
-    createKeyholeMaterial(heartMap, keyMap),
+  // A part that turns around a point of the padlock instead of its middle
+  const hinged = (pivot, ...meshes) => {
+    const group = new THREE.Group();
+    group.position.copy(pivot);
+    meshes.forEach((mesh) => mesh.position.sub(pivot));
+    group.add(...meshes);
+    lock.add(group);
+    return group;
+  };
+
+  const insides = heart.insides.map((geometry, half) => (
+    new THREE.Mesh(geometry, createInsideMaterial(glow, half ? { value: 0 } : ajar))
   ));
-  lock.add(new THREE.Mesh(createShackleGeometry(), createChrome(toTexture(paintShackle()), 'tube')));
+  const door = hinged(
+    onLock(119, 232),
+    new THREE.Mesh(heart.door, createLacquer(heartMap, keyMap, true, ajar)),
+    new THREE.Mesh(
+      createKeyholeGeometry((x, y) => Math.sqrt(heightSquared(x, y, 0))),
+      createKeyholeMaterial(heartMap, keyMap),
+    ),
+    insides[0],
+  );
+  lock.add(new THREE.Mesh(heart.back, createLacquer(heartMap, keyMap, true)), insides[1]);
+
+  const light = new THREE.Mesh(
+    new THREE.PlaneGeometry(1, 1),
+    new THREE.MeshBasicMaterial({
+      map: toTexture(paintGlow()), transparent: true, depthWrite: false,
+    }),
+  );
+  light.position.copy(onLock(262, 268, -230));
+  light.renderOrder = -1;
+  lock.add(light);
+
+  // The arch leaves the right collar and turns inside the left one.
+  const bowPivot = onLock(202, 162);
+  const bowAxis = new THREE.Vector3(-Math.sin(collars[0].tilt), Math.cos(collars[0].tilt), 0);
+  const bow = hinged(
+    bowPivot, new THREE.Mesh(createShackleGeometry(), createChrome(toTexture(paintShackle()), 'tube')),
+  );
 
   const collarGeometry = createCollarGeometry();
-  const collarMaterial = createChrome(toTexture(paintCollar()), 'collar');
+  const collarMaterial = createChrome(toTexture(paintCollar()), 'collar', ajar);
   for (const { x, y, tilt } of collars) {
     const collar = new THREE.Mesh(collarGeometry, collarMaterial);
     collar.position.copy(onLock(x, y));
@@ -688,7 +856,7 @@ function buildLock(renderer) {
   }
 
   // Small companion heart
-  const smallHeart = new THREE.Mesh(heartGeometry, createLacquer(heartMap, keyMap, false));
+  const smallHeart = new THREE.Mesh(heart.whole, createLacquer(heartMap, keyMap, false));
   const smallBase = onLock(461.5, 271.5, 20);
   smallHeart.position.copy(smallBase);
   smallHeart.scale.setScalar(0.178);
@@ -717,12 +885,60 @@ function buildLock(renderer) {
   groundShadow.renderOrder = -1;
   scene.add(groundShadow);
 
+  // Every part of the opening, from 0 to 1. Closed, none of it is drawn.
+  function setOpening({ rise, swing, door: opened, glow: shine }) {
+    const inside = opened > 0;
+    insides.forEach((mesh) => { mesh.visible = inside; });
+    ajar.value = Math.min(1, opened * 4);
+    door.rotation.y = opened * -2.05;
+    bow.position.copy(bowPivot).addScaledVector(bowAxis, toUnits(rise * 46));
+    bow.quaternion.setFromAxisAngle(bowAxis, swing * 0.95);
+    glow.value = shine;
+    light.visible = inside && shine > 0;
+    light.material.opacity = shine * 0.85;
+    light.scale.setScalar(toUnits(300 + shine * 330));
+  }
+  setOpening(CLOSED);
+
   return {
     scene, camera, lock, lockBase, smallHeart, smallBase, sparkles, groundShadow, shadowSize, textures,
+    setOpening,
   };
 }
 
-export function mountHeartLock(canvas, host) {
+// ---------------------------------------------------------------------------
+// 8. Opening. When each move starts and ends, in milliseconds since the right
+//    password: the heart takes a breath, the arch jumps and turns away, and
+//    the front half swings open like a locket.
+// ---------------------------------------------------------------------------
+const OPENING = {
+  breath: [0, 260],
+  rise: [200, 540],
+  swing: [430, 1000],
+  door: [600, 1380],
+  glow: [560, 1250],
+  // The light is about to leave the heart: whoever opened it can take over.
+  open: 1120,
+};
+const CLOSED = { rise: 0, swing: 0, door: 0, glow: 0, breath: 0, face: 0 };
+
+const easeInOut = (t) => (t < 0.5 ? 4 * t ** 3 : 1 - ((2 - 2 * t) ** 3) / 2);
+const easeOutBack = (t) => 1 + 2.6 * (t - 1) ** 3 + 1.6 * (t - 1) ** 2;
+
+function openingAt(elapsed) {
+  const part = ([from, to]) => Math.min(1, Math.max(0, (elapsed - from) / (to - from)));
+  return {
+    breath: Math.sin(part(OPENING.breath) * Math.PI) * -0.05 + Math.sin(part(OPENING.rise) * Math.PI) * 0.05,
+    rise: elapsed > OPENING.rise[0] ? easeOutBack(part(OPENING.rise)) : 0,
+    swing: easeInOut(part(OPENING.swing)),
+    door: easeInOut(part(OPENING.door)),
+    glow: easeInOut(part(OPENING.glow)),
+    face: easeInOut(part([0, OPENING.door[1]])),
+  };
+}
+
+// `onTurn` hears the angle of the padlock on every frame.
+export function mountHeartLock(canvas, host, { onTurn } = {}) {
   let renderer;
   try {
     renderer = new THREE.WebGLRenderer({
@@ -741,6 +957,7 @@ export function mountHeartLock(canvas, host) {
 
   const {
     scene, camera, lock, lockBase, smallHeart, smallBase, sparkles, groundShadow, shadowSize, textures,
+    setOpening,
   } = buildLock(renderer);
 
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -757,7 +974,7 @@ export function mountHeartLock(canvas, host) {
   let visible = true;
   let disposed = false;
   let compiled = false;
-  let unlockStart = -1;
+  let openedAt = -1;
   let sizeW = 0;
   let sizeH = 0;
 
@@ -788,36 +1005,28 @@ export function mountHeartLock(canvas, host) {
     const idleNod = Math.sin(seconds * 0.42 + 1) * 0.03 * idle;
     const idleRoll = Math.sin(seconds * 0.5 + 0.4) * 0.012 * idle;
 
-    let unlockY = 0;
-    let unlockLift = 0;
-    let unlockSpin = 0;
-    if (unlockStart >= 0) {
-      const progress = (time - unlockStart) / 1500;
-      if (progress >= 1) {
-        unlockStart = -1;
-      } else {
-        const eased = progress < 0.5
-          ? 4 * progress * progress * progress
-          : 1 - ((-2 * progress + 2) ** 3) / 2;
-        unlockY = eased * TAU;
-        unlockLift = Math.sin(progress * Math.PI) * 0.42;
-        unlockSpin = Math.sin(progress * Math.PI * 2) * 0.35;
-      }
-    }
+    const opening = openedAt < 0 ? CLOSED : openingAt(time - openedAt);
+    if (openedAt >= 0) setOpening(opening);
+    // Opening, it turns to face whoever is there.
+    const free = 1 - opening.face;
 
     const bob = Math.sin(seconds * 0.8) * 0.03 * idle;
-    lock.rotation.y = pointer.x * 0.42 + idleSway + unlockY;
-    lock.rotation.x = pointer.y * 0.22 + idleNod;
-    lock.rotation.z = pointer.x * -0.05 + idleRoll + unlockSpin * 0.25;
-    lock.position.y = lockBase.y + bob + unlockLift;
+    lock.rotation.y = (pointer.x * 0.42 + idleSway) * free + opening.face * 0.12;
+    lock.rotation.x = (pointer.y * 0.22 + idleNod) * free;
+    lock.rotation.z = (pointer.x * -0.05 + idleRoll) * free;
+    lock.position.x = lockBase.x + opening.door * 0.62;
+    lock.position.y = lockBase.y + bob;
+    lock.scale.setScalar(1 + opening.breath - opening.door * 0.06);
+    onTurn?.(lock.rotation.x, lock.rotation.y);
 
-    const shadowScale = clamp(1 - (bob + unlockLift) * 0.35, 0.72, 1.08);
+    const shadowScale = clamp(1 - bob * 0.35, 0.72, 1.08);
     groundShadow.scale.set(shadowSize.x * shadowScale, shadowSize.y * shadowScale, 1);
 
     smallHeart.position.x = smallBase.x + pointer.x * 0.08;
     smallHeart.position.y = smallBase.y + Math.sin(seconds * 1.15 + 0.8) * 0.06 * idle
-      + pointer.y * -0.04 + unlockLift * 0.5;
-    smallHeart.rotation.y = Math.sin(seconds * 0.8) * 0.12 * idle + pointer.x * 0.3 + unlockY;
+      + pointer.y * -0.04 + opening.rise * 0.16;
+    smallHeart.rotation.y = Math.sin(seconds * 0.8) * 0.12 * idle + pointer.x * 0.3
+      + opening.swing * TAU;
     smallHeart.rotation.x = pointer.y * 0.18 + Math.sin(seconds * 1.05) * 0.05 * idle;
     smallHeart.rotation.z = -0.12 + Math.sin(seconds * 0.9 + 0.5) * 0.04 * idle - pointer.x * 0.06;
 
@@ -827,7 +1036,7 @@ export function mountHeartLock(canvas, host) {
       mesh.position.y = base.y + Math.sin(seconds * 0.95 + phase) * 0.05 * idle - pointer.y * 0.08;
       mesh.rotation.y = pointer.x * 0.38 + Math.sin(seconds * 0.7 + phase) * 0.18 * idle;
       mesh.rotation.x = pointer.y * 0.26 + Math.cos(seconds * 0.65 + phase) * 0.1 * idle;
-      mesh.rotation.z = Math.sin(seconds * 0.8 + phase) * 0.05 * idle;
+      mesh.rotation.z = Math.sin(seconds * 0.8 + phase) * 0.05 * idle + opening.swing * Math.PI / 2;
     });
   }
 
@@ -901,11 +1110,6 @@ export function mountHeartLock(canvas, host) {
     pointer.targetY = 0;
   }
 
-  function handleUnlock() {
-    if (reducedMotion.matches) return;
-    unlockStart = performance.now();
-  }
-
   const cleanups = [];
 
   const onPointerMove = (event) => {
@@ -947,9 +1151,6 @@ export function mountHeartLock(canvas, host) {
     host.removeEventListener('heartlock:tilt', onTiltAllowed);
     host.removeEventListener('heartlock:wake', onWake);
   });
-
-  host.addEventListener('heartlock:unlock', handleUnlock);
-  cleanups.push(() => host.removeEventListener('heartlock:unlock', handleUnlock));
 
   const resizeObserver = new ResizeObserver(resize);
   resizeObserver.observe(canvas);
@@ -1005,6 +1206,17 @@ export function mountHeartLock(canvas, host) {
   return {
     ready,
     resize,
+    // Settles when the light inside is ready to come out.
+    open() {
+      if (!shouldLoop()) return Promise.resolve();
+      openedAt = performance.now();
+      return new Promise((resolve) => { setTimeout(resolve, OPENING.open); });
+    },
+    close() {
+      openedAt = -1;
+      setOpening(CLOSED);
+      if (!raf) render(performance.now(), 1 / 60);
+    },
     dispose() {
       disposed = true;
       stop();

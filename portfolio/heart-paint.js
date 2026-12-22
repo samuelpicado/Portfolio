@@ -341,6 +341,17 @@ export function paintSparkle() {
   return canvas;
 }
 
+// Light coming out of the open heart
+export function paintGlow() {
+  const [canvas, ctx] = board(256, 256);
+  ctx.fillStyle = radial(ctx, 128, 128, 126, [
+    [0, 'rgba(255,240,250,1)'], [0.22, 'rgba(255,178,226,.92)'],
+    [0.55, 'rgba(255,70,180,.45)'], [1, 'rgba(255,40,160,0)'],
+  ]);
+  ctx.fillRect(0, 0, 256, 256);
+  return canvas;
+}
+
 export function paintShadow() {
   const [canvas, ctx] = board(256, 64);
   ctx.setTransform(1, 0, 0, 0.25, 0, 0);

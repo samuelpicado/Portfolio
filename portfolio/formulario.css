@@ -514,6 +514,8 @@ body {
 
 /* Button: the heart's enamel, with its reflections and its keyhole */
 .login-submit {
+  position: relative;
+  isolation: isolate;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -571,71 +573,142 @@ body {
   outline-offset: 3px;
 }
 
-/* Success state */
+/* The same button once its reflections are computed by heart-gloss.js */
+.gloss {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+}
 
-.login-success {
+.login-submit.has-gloss {
+  background: none;
+  box-shadow: 0 1.3rem 1.7rem -1.1rem rgba(230, 0, 159, .75);
+}
+
+/* Inside of the heart */
+
+.inside {
+  --inside: #d10085;
+  isolation: isolate;
+  position: fixed;
+  z-index: 30;
+  inset: 0;
   display: grid;
-  justify-items: start;
-  gap: .35rem;
+  align-content: center;
+  justify-items: center;
+  padding: 1.5rem clamp(1.25rem, 5vw, 5rem);
+  overflow: clip;
+  background: var(--inside);
+  color: #fff;
+  text-align: center;
 }
 
-.login-success:focus {
-  outline: none;
+.inside:focus { outline: none; }
+
+/* On the way in, the background is the circle painted by heart-reveal.js. */
+.inside:is([data-preparing], [data-arriving=""]) { background: none; }
+
+.inside[data-preparing] { opacity: .004; }
+
+/* The words wait for the light of the heart to go by. */
+.inside[data-arriving] > :not(.heart-edge) {
+  animation: words-in .5s var(--ease) .68s both;
 }
 
-.success-eyebrow {
-  margin: 0 0 .3rem;
-  color: #c4008a;
+@keyframes words-in {
+  from {
+    opacity: 0;
+    transform: translateY(1.5rem);
+  }
+}
+
+.inside-eyebrow {
+  margin: 0;
   font-family: "Instrument Serif", Georgia, serif;
-  font-size: clamp(1.6rem, 2.15vw, 2.1rem);
+  font-size: clamp(1.7rem, 3.4vw, 3rem);
   font-style: italic;
   line-height: 1;
 }
 
-.success-title {
-  margin: 0;
-  color: var(--plum);
+/* One line as long as the name allows it */
+.inside-title {
+  max-width: 100%;
+  margin: clamp(.6rem, 2svh, 1.4rem) 0 0;
   font-family: "Archivo Black", Bricolage, sans-serif;
-  font-size: clamp(2.1rem, 3.3vw, 3.25rem);
+  font-size: clamp(2.3rem, min(148vw / var(--letters, 8), 30svh), 11rem);
   font-weight: 400;
-  line-height: 1.05;
-  letter-spacing: -.025em;
+  line-height: .98;
+  letter-spacing: -.04em;
   overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 
-.success-copy {
-  margin: .55rem 0 1.6rem;
-  color: var(--muted);
-  font-size: 1.1rem;
+.inside-copy {
+  max-width: 34ch;
+  margin: clamp(.8rem, 2.6svh, 1.8rem) 0 0;
+  font-size: clamp(1.1rem, 1.5vw, 1.45rem);
+  font-weight: 500;
   line-height: 1.45;
+  text-wrap: balance;
+}
+
+.inside-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem 1.9rem;
+  margin-top: clamp(1.4rem, 4.4svh, 3rem);
 }
 
 .success-link {
-  margin-top: 0;
+  display: inline-flex;
+  align-items: center;
+  min-height: 3.6rem;
+  padding: 0 2rem;
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--plum);
+  font: 800 1.2rem / 1 Bricolage, sans-serif;
+  text-decoration: none;
+  transition: background-color .2s ease, scale .15s ease-out;
+  -webkit-tap-highlight-color: transparent;
 }
+
+.success-link:hover { background: #fff; }
+
+.success-link:active { scale: .96; }
 
 .success-alt {
-  justify-self: center;
-  margin-top: .9rem;
-  color: var(--plum);
-  font-size: 1.02rem;
-  font-weight: 600;
+  padding-block: .7rem;
+  color: #fff;
+  font-size: 1.1rem;
+  font-weight: 700;
   text-decoration: underline;
-  text-decoration-color: var(--pink-soft);
   text-decoration-thickness: 1.5px;
-  text-underline-offset: .26em;
-  transition: color .2s ease, text-decoration-color .2s ease;
+  text-underline-offset: .28em;
 }
 
-.success-alt:hover {
-  color: #c2187f;
-  text-decoration-color: var(--pink);
-}
+.success-alt:hover { text-decoration-thickness: 3px; }
 
+.success-link:focus-visible,
 .success-alt:focus-visible {
-  outline: 2px solid var(--pink);
-  outline-offset: 3px;
-  border-radius: .3rem;
+  outline: 3px solid #fff;
+  outline-offset: 4px;
+  border-radius: 999px;
+}
+
+/* The circle that brings the screen, with hearts coming off its edge */
+.heart-edge {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
 }
 
 /* Short viewports: the form tightens so the page never needs to scroll */
@@ -737,10 +810,6 @@ body {
   .login-error {
     margin-block: -.2rem;
     font-size: .9rem;
-  }
-
-  .success-copy {
-    margin-bottom: .8rem;
   }
 }
 
@@ -858,7 +927,8 @@ body {
   .login-submit:active,
   .back-link:active,
   .motion-ask:active,
-  .reveal:active {
+  .reveal:active,
+  .success-link:active {
     scale: none;
   }
 }

@@ -1,5 +1,7 @@
+import { mountGloss } from './heart-gloss.js';
 import { mountHeartLock } from './heart-lock.js';
 import { setupHeartReturn, setupInsideWelcome } from './heart-return.js';
+import { prepareHeartReveal } from './heart-reveal.js';
 import { requestTilt, tiltNeedsPermission } from './heart-tilt.js';
 
 // Entrada lúdica del lado del cliente, sin backend.
@@ -7,14 +9,18 @@ import { requestTilt, tiltNeedsPermission } from './heart-tilt.js';
 // Con null se acepta cualquier usuario de 2+ caracteres y contraseña de 4+.
 const ACCESS = null;
 
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+let lock = null;
+
 function setupLock() {
   const host = document.querySelector('.lock-visual');
   const canvas = host?.querySelector('.lock-canvas');
   if (!host || !canvas) return undefined;
 
-  let lock = null;
+  const submit = document.querySelector('.login-submit');
+  const turnGloss = submit ? mountGloss(submit) : undefined;
   try {
-    lock = mountHeartLock(canvas, host);
+    lock = mountHeartLock(canvas, host, { onTurn: turnGloss });
   } catch {
     lock = null;
   }
@@ -32,7 +38,7 @@ function setupLock() {
 // iPhone and iPad: the padlock can only follow the phone after a tap here.
 function setupMotionAsk() {
   const ask = document.querySelector('.motion-ask');
-  if (!ask || !tiltNeedsPermission || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (!ask || !tiltNeedsPermission || reducedMotion.matches) return;
 
   const settle = (answer) => {
     ask.hidden = answer !== 'prompt';
@@ -49,13 +55,17 @@ function setupForm() {
   const form = document.getElementById('access-form');
   if (!form) return;
 
-  const intro = document.getElementById('login-intro');
+  // Everything the new screen covers
+  const access = document.querySelectorAll('.login, .back-link, .motion-ask');
   const success = document.getElementById('gate-success');
   const successTitle = document.getElementById('success-title');
   const error = document.getElementById('form-error');
   const username = document.getElementById('username');
   const password = document.getElementById('password');
   const reveal = form.querySelector('.reveal');
+  let entry = 0;
+  let crossing;
+  let entering = false;
 
   function clearError() {
     error.hidden = true;
@@ -73,16 +83,37 @@ function setupForm() {
     }
   }
 
-  function showSuccess(user) {
+  // The heart opens, its light grows into a new screen and hearts come off the
+  // edge on the way.
+  async function showSuccess(user) {
+    entry += 1;
+    entering = true;
+    const current = entry;
     clearError();
-    form.hidden = true;
-    if (intro) intro.hidden = true;
+    document.activeElement?.blur();
+    access.forEach((element) => { element.inert = true; });
     successTitle.textContent = `Hola, ${user}`;
-    success.hidden = false;
+    success.style.setProperty('--letters', successTitle.textContent.length);
+
+    if (reducedMotion.matches) {
+      success.hidden = false;
+    } else {
+      crossing = prepareHeartReveal(success);
+      await crossing.ready;
+      if (current !== entry) return;
+      await lock?.open();
+      if (current !== entry) return;
+      const heart = document.querySelector('.lock-art').getBoundingClientRect();
+      await crossing.reveal({
+        x: heart.left + heart.width * 0.51,
+        y: heart.top + heart.height * 0.53,
+      });
+      if (current !== entry) return;
+    }
+    entering = false;
     success.focus({ preventScroll: true });
-    document.querySelector('.lock-visual')?.dispatchEvent(
-      new CustomEvent('heartlock:unlock', { bubbles: true }),
-    );
+    // Nobody sees the padlock from here on.
+    document.querySelector('.lock-visual')?.dispatchEvent(new Event('heartlock:rest'));
   }
 
   reveal?.addEventListener('click', () => {
@@ -131,17 +162,31 @@ function setupForm() {
     showSuccess(user);
   });
 
-  // Back to a blank form for the next visit.
-  return () => {
+  // Back to a blank form for the next visit
+  function reset() {
+    entry += 1;
+    entering = false;
+    crossing?.cancel();
+    crossing = undefined;
+    lock?.close();
+    access.forEach((element) => { element.inert = false; });
     form.reset();
     clearError();
     password.type = 'password';
     reveal?.setAttribute('aria-pressed', 'false');
     reveal?.setAttribute('aria-label', 'Mostrar contraseña');
-    form.hidden = false;
-    if (intro) intro.hidden = false;
     success.hidden = true;
-  };
+  }
+
+  // Leaving halfway through the animation
+  window.addEventListener('access:rest', () => {
+    if (!entering) return;
+    entry += 1;
+    crossing?.hold();
+  });
+  window.addEventListener('access:open', () => { if (entering) reset(); });
+
+  return reset;
 }
 
 const resetForm = setupForm();
