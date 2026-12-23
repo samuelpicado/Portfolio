@@ -1,3 +1,4 @@
+import { createHeartFilm } from './heart-film.js';
 import { mountGloss } from './heart-gloss.js';
 import { mountHeartLock, OPENING } from './heart-lock.js';
 import { setupHeartReturn, setupInsideWelcome } from './heart-return.js';
@@ -12,6 +13,7 @@ const ACCESS = null;
 
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const sound = createHeartSound();
+const film = createHeartFilm(document.getElementById('gate-success'));
 let lock = null;
 
 function setupLock() {
@@ -87,8 +89,8 @@ function setupForm() {
     }
   }
 
-  // The heart opens, its light grows into a new screen and hearts come off the
-  // edge on the way.
+  // The heart opens, its light grows into a new screen with hearts coming off
+  // the edge, and the greeting turns into the film.
   async function showSuccess(user) {
     entry += 1;
     entering = true;
@@ -99,6 +101,8 @@ function setupForm() {
     successTitle.textContent = `Hola, ${user}`;
     success.style.setProperty('--letters', successTitle.textContent.length);
 
+    film.wake();
+    film.expect();
     if (reducedMotion.matches) {
       success.hidden = false;
       sound.play('arrive');
@@ -122,6 +126,7 @@ function setupForm() {
     success.focus({ preventScroll: true });
     // Nobody sees the padlock from here on.
     document.querySelector('.lock-visual')?.dispatchEvent(new Event('heartlock:rest'));
+    film.roll();
   }
 
   reveal?.addEventListener('click', () => {
@@ -145,7 +150,10 @@ function setupForm() {
   username.addEventListener('input', clearError);
   password.addEventListener('input', clearError);
   // Ready to be heard by the time of entering
-  form.addEventListener('focusin', sound.prepare, { once: true });
+  form.addEventListener('focusin', () => {
+    sound.prepare();
+    film.prepare();
+  }, { once: true });
 
   form.addEventListener('submit', (event) => {
     event.preventDefault();
@@ -185,6 +193,7 @@ function setupForm() {
     password.type = 'password';
     reveal?.setAttribute('aria-pressed', 'false');
     reveal?.setAttribute('aria-label', 'Mostrar contraseña');
+    film.reset();
     success.hidden = true;
   }
 
@@ -207,9 +216,10 @@ if (!setupInsideWelcome({
   welcomeLinks,
   portfolioLink: document.querySelector('.success-alt'),
   lock: document.querySelector('.lock-visual'),
+  film,
   mountLock: setupLock,
   resetForm,
 })) {
   setupLock();
-  setupHeartReturn(welcomeLinks, sound);
+  setupHeartReturn(welcomeLinks, sound, film);
 }

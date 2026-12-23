@@ -614,7 +614,7 @@ body {
 .inside[data-preparing] { opacity: .004; }
 
 /* The words wait for the light of the heart to go by. */
-.inside[data-arriving] > :not(.heart-edge) {
+.inside[data-arriving] > :not(.heart-edge, .film-view, .film-tools) {
   animation: words-in .5s var(--ease) .68s both;
 }
 
@@ -700,6 +700,338 @@ body {
   outline-offset: 4px;
   border-radius: 999px;
 }
+
+/* The film: the greeting turns into it without leaving the page. Its version
+   may lose up to 7% on the sides that do not fit; the rest is left in black,
+   like the edges of the film itself. */
+
+.film-view {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  container-type: size;
+  overflow: hidden auto;
+  overscroll-behavior: none;
+  scrollbar-width: none;
+  scroll-timeline: --film y;
+}
+
+.film-view::-webkit-scrollbar { display: none; }
+
+.film-view:focus { outline: none; }
+
+/* Everything is in place from the start, but there is no going down yet. */
+.inside:not([data-film="on"]) .film-view { overflow-y: hidden; }
+
+/* It stays in place while the next screen covers it. */
+.film {
+  --to: -32cqh;
+  position: sticky;
+  inset-block-start: 0;
+  height: 100%;
+  overflow: clip;
+  background: #000;
+  opacity: 0;
+  will-change: opacity;
+}
+
+/* Its first picture reaches the graphics card along with the hearts. It is
+   drawn as if it was already on its way up, and the next screen half in sight:
+   otherwise the first scroll stumbles while the card gets ready for that. */
+.inside[data-preparing] .film {
+  opacity: 1;
+  translate: 0 -10.4px;
+}
+
+.inside[data-preparing] .beyond { translate: 0 -60cqh; }
+
+.film-frame {
+  --ratio: 16 / 9;
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: min(100cqw, 107cqh * var(--ratio));
+  height: min(100cqh, 107cqw / (var(--ratio)));
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
+.film-frame[data-version="movil"] { --ratio: 9 / 16; }
+
+.film-frame[data-shown] { opacity: 1; }
+
+.film-frame video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.film-frame::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  box-shadow: inset 0 0 1.6rem .3rem #000;
+}
+
+.film::after {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  background: #000;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* The screen under the film, on the pink of the padlock's page. Its words are
+   the ones around the padlock, on the same 576 x 497 board. */
+
+.beyond {
+  --tall: clamp(3.5rem, 11.6cqmin, 5.75rem);
+  position: relative;
+  z-index: 1;
+  /* With what it takes for the hearts of its edge to go by */
+  height: calc(100% + var(--tall) / 2);
+  color: var(--plum);
+}
+
+.beyond-paper {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  /* Centred once the edge has gone by */
+  padding-block-start: calc(var(--tall) / 2);
+  overflow: clip;
+  background: var(--paper);
+}
+
+.beyond-title {
+  --board: min(88cqw, 100cqh);
+  position: relative;
+  width: var(--board);
+  aspect-ratio: 576 / 497;
+  margin: 0;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.beyond-title > * {
+  position: absolute;
+  inset-inline: 0;
+}
+
+.beyond-word {
+  --from: 16cqh;
+  inset-block-start: 3%;
+  font-family: "Archivo Black", Bricolage, sans-serif;
+  font-size: calc(var(--board) * .236);
+  line-height: .82;
+  letter-spacing: -.045em;
+}
+
+.beyond-heart {
+  --from: 42cqh;
+  inset-block-start: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.beyond-tagline {
+  --from: 74cqh;
+  inset-block-end: 3%;
+  font-family: "Instrument Serif", Georgia, serif;
+  font-size: calc(var(--board) * .234);
+  font-style: italic;
+  line-height: .8;
+  letter-spacing: -.03em;
+}
+
+.depth {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* It starts hidden under the edge, so that nothing shows over the film. */
+.depth-row {
+  --from: calc(var(--tall) / 2);
+  --span: .14;
+  position: absolute;
+  inset-block-start: calc(var(--tall) / -2);
+  inset-inline: 0;
+  height: var(--tall);
+  background: center / auto 100% repeat-x;
+}
+
+.depth-heart {
+  --to: calc(var(--ahead) * -1cqh);
+  position: absolute;
+  inset-block-start: calc(var(--y) * 1cqh);
+  inset-inline-start: calc(var(--x) * 1cqw);
+  width: calc(var(--size) * 1cqmin);
+  height: calc(var(--size) * 1cqmin);
+  translate: -50%;
+}
+
+/* Parallax: every layer goes from one place to another while the film leaves
+   the screen. The browser ties it to the scroll by itself where it can, without
+   waiting for the page; elsewhere heart-film.js gives the way in --s. */
+
+@media (prefers-reduced-motion: no-preference) {
+  .drift {
+    transform: translateY(calc(var(--from, 0px) + (var(--to, 0px) - var(--from, 0px)) * min(1, var(--s, 0) / var(--span, 1))));
+  }
+
+  .film::after { opacity: calc(var(--s, 0) * .6); }
+
+  .is-loose { opacity: calc(2.4 - var(--s, 0) * 2.4); }
+
+  @supports (animation-timeline: scroll()) {
+    .drift {
+      animation: drift linear both;
+      animation-timeline: --film;
+      animation-range: 0px calc(var(--span, 1) * 100cqh);
+    }
+
+    .film::after {
+      animation: shade linear both;
+      animation-timeline: --film;
+      animation-range: 0px 100cqh;
+    }
+
+    .is-loose { animation-name: drift, vanish; }
+  }
+
+  .film-more svg { animation: nudge .9s ease-in-out .7s 2; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .film { position: relative; }
+
+  .is-loose { display: none; }
+}
+
+@keyframes drift {
+  from { transform: translateY(var(--from, 0px)); }
+  to { transform: translateY(var(--to, 0px)); }
+}
+
+@keyframes shade {
+  from { opacity: 0; }
+  to { opacity: .6; }
+}
+
+@keyframes vanish {
+  from, 58% { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@keyframes nudge {
+  50% { transform: translateY(.22rem); }
+}
+
+/* Meanwhile, the greeting is only a greeting. */
+.inside[data-film="soon"] :is(.inside-copy, .inside-links),
+.inside:not([data-film="on"]) .film-tools {
+  display: none;
+}
+
+.inside[data-film="on"] { background: #000; }
+
+.inside[data-film="on"][data-idle] { cursor: none; }
+
+.inside:is([data-film="waiting"], [data-film="on"]) .inside-links,
+.film-tools {
+  position: absolute;
+  z-index: 2;
+  inset-inline: max(clamp(.6rem, 2vw, 1.4rem), env(safe-area-inset-left)) max(clamp(.6rem, 2vw, 1.4rem), env(safe-area-inset-right));
+  display: flex;
+  flex-wrap: nowrap;
+  justify-content: space-between;
+  gap: .6rem;
+  margin: 0;
+  pointer-events: none;
+  transition: opacity .3s ease-out;
+}
+
+.inside:is([data-film="waiting"], [data-film="on"]) .inside-links {
+  inset-block-start: max(clamp(.6rem, 2vw, 1.4rem), env(safe-area-inset-top));
+}
+
+.film-tools { inset-block-end: max(clamp(.6rem, 2vw, 1.4rem), env(safe-area-inset-bottom)); }
+
+.inside:is([data-film="waiting"], [data-film="on"]) .inside-links a,
+.film-tools button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  padding: 0 clamp(.7rem, 2.6vw, 1.2rem);
+  border: 0;
+  border-radius: 999px;
+  background: rgba(53, 18, 47, .72);
+  color: #fff;
+  font: 650 clamp(.82rem, 3.6vw, 1rem) / 1 Bricolage, sans-serif;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: background-color .2s ease, scale .15s ease-out;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.inside:is([data-film="waiting"], [data-film="on"]) .inside-links a:hover,
+.film-tools button:hover {
+  background: #d10085;
+}
+
+.film-tools button {
+  width: 2.9rem;
+  height: 2.9rem;
+  padding: 0;
+}
+
+.film-tools button:active { scale: .96; }
+
+.film-tools button:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 3px;
+}
+
+.film-tools svg {
+  width: 1.5rem;
+  height: 1.5rem;
+  fill: currentColor;
+}
+
+.film-tools .line {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+}
+
+.film-tools button[data-on] .when-off,
+.film-tools button:not([data-on]) .when-on {
+  display: none;
+}
+
+/* The way down goes next to the sound, clear of the words of the film. */
+.film-more { margin-inline-start: auto; }
+
+/* They belong to the film and leave with it. */
+.inside[data-below] .film-tools {
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity .25s ease-out, visibility 0s linear .25s;
+}
+
+/* Out of the way until the pointer moves, a finger touches or a key is used */
+.inside[data-idle] :is(.inside-links, .film-tools):not(:has(:focus-visible)) { opacity: 0; }
+
+.inside[data-idle] :is(.inside-links, .film-tools) * { pointer-events: none; }
 
 /* The circle that brings the screen, with hearts coming off its edge */
 .heart-edge {
@@ -928,7 +1260,8 @@ body {
   .back-link:active,
   .motion-ask:active,
   .reveal:active,
-  .success-link:active {
+  .success-link:active,
+  .film-tools button:active {
     scale: none;
   }
 }

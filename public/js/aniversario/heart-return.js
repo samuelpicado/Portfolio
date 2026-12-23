@@ -6,7 +6,7 @@ const plainClick = event => !(event.button || event.metaKey || event.ctrlKey || 
 
 // Inside the welcome this page never navigates: the welcome owns the tunnel,
 // so nothing has to load again on either side of it.
-export function setupInsideWelcome({ welcomeLinks, portfolioLink, lock, mountLock, resetForm }) {
+export function setupInsideWelcome({ welcomeLinks, portfolioLink, lock, film, mountLock, resetForm }) {
   let welcome;
   try {
     if (window.parent !== window && window.parent.document.getElementById('portfolio-welcome')) welcome = window.parent;
@@ -22,9 +22,13 @@ export function setupInsideWelcome({ welcomeLinks, portfolioLink, lock, mountLoc
   welcomeLinks.forEach(link => ask(link, 'access:leave'));
   ask(portfolioLink, 'access:portfolio');
 
-  window.addEventListener('access:open', () => lock?.dispatchEvent(new Event('heartlock:wake')));
+  window.addEventListener('access:open', () => {
+    lock?.dispatchEvent(new Event('heartlock:wake'));
+    film?.resume();
+  });
   window.addEventListener('access:rest', () => {
     document.activeElement?.blur();
+    film?.leave();
     lock?.dispatchEvent(new Event('heartlock:rest'));
   });
   window.addEventListener('access:reset', resetForm);
@@ -39,7 +43,7 @@ export function setupInsideWelcome({ welcomeLinks, portfolioLink, lock, mountLoc
 // Way back to the welcome when this page was opened on its own: the heart
 // closes over it, shrinks into the corner and stays lit there, where the
 // welcome picks it up.
-export function setupHeartReturn(links, sound) {
+export function setupHeartReturn(links, sound, film) {
   const here = location.pathname;
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   let leave;
@@ -69,6 +73,7 @@ export function setupHeartReturn(links, sound) {
       stage.remove();
       leave = undefined;
       document.querySelector('.lock-visual')?.dispatchEvent(new Event('heartlock:wake'));
+      film?.resume();
     }
 
     function go() {
@@ -83,6 +88,7 @@ export function setupHeartReturn(links, sound) {
     leave = { reset, go };
     document.querySelector('.lock-visual')?.dispatchEvent(new Event('heartlock:rest'));
     addEventListener('resize', () => tunnel.resize(), { signal });
+    film?.leave();
     sound.hush();
     sound.play('back', heartFlightReturn());
     playHeartFlight({

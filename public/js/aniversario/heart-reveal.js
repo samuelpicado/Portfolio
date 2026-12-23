@@ -16,7 +16,7 @@ const tints = [
   ['#ff9fe0', '#ff6fca', '#ff52b8'],
   ['#fff0f9', '#ffcdea', '#ffa8d9'],
 ];
-function paintHearts(size) {
+export function paintHearts(size) {
   const [body, lights] = ['fb-heart', 'fb-lights']
     .map((id) => new Path2D(document.getElementById(id).getAttribute('d')));
   return tints.map((stops) => {

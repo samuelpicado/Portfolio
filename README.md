@@ -16,7 +16,7 @@ vercel.json             carpeta publicada y redirecciones de las direcciones ant
 index.html, 404.html    solo redirigen: a public/ en local y al dominio desde GitHub Pages
 ```
 
-La bienvenida es una pantalla ampliada sobre el portafolio: un corazón de LEDs rosado claro con luz volumétrica en forma de corazón, en la esquina superior derecha, abre un túnel en forma de corazón y lleva a `/aniversario/`, una pantalla de acceso con el título «Tercer Aniversario», un candado 3D en forma de corazón, un formulario de usuario y contraseña y la pantalla que se abre desde el corazón al entrar.
+La bienvenida es una pantalla ampliada sobre el portafolio: un corazón de LEDs rosado claro con luz volumétrica en forma de corazón, en la esquina superior derecha, abre un túnel en forma de corazón y lleva a `/aniversario/`, una pantalla de acceso con el título «Tercer Aniversario», un candado 3D en forma de corazón, un formulario de usuario y contraseña y la pantalla que se abre desde el corazón al entrar, donde el saludo se funde con el video del aniversario. Al bajar, otra pantalla se desliza sobre el video.
 
 ## Vista local
 
@@ -29,6 +29,18 @@ python3 -m http.server 4173
 Abre <http://localhost:4173/>, que redirige a `public/`. El sitio no necesita instalación, compilación ni recursos de terceros durante la visita. Los textos, los casos y los enlaces de contacto también funcionan sin JavaScript.
 
 El formulario de `public/aniversario/` es una entrada lúdica del lado del cliente, sin backend. Para exigir un usuario y una contraseña concretos, define `ACCESS` en `public/js/aniversario/formulario.js` (por ejemplo, `{ username: 'tu-usuario', password: 'tu-contraseña' }`); si queda en `null`, acepta cualquier usuario de al menos 2 caracteres y contraseña de al menos 4.
+
+El video y la canción del aniversario son privados: viven en `public/assets/privado/`, que `.gitignore` deja fuera del repositorio y, por tanto, del sitio publicado. Sin esos archivos la pantalla muestra solo el saludo y sus enlaces. La carpeta contiene `movil.mp4`, `pc.mp4`, `cancion.mp3` y `datos.json`:
+
+```json
+{
+  "movil": "movil.mp4",
+  "pc": "pc.mp4",
+  "cancion": { "archivo": "cancion.mp3", "desde": 1.86, "dura": 9.696979 }
+}
+```
+
+`desde` y `dura` marcan, en segundos, la parte de la canción que se repite.
 
 ## Publicación
 
@@ -48,5 +60,7 @@ Las rutas parten de `public/`.
 - `assets/imagenes/mahjong.webp` es la captura original de una partida local con dos jugadores ficticios. La secuencia de tres pasos explica el mecanismo de sincronización.
 - En `js/corazon/`, `welcome-heart.js`, `heart-shape.js`, `heart-light.js`, `heart-tunnel.js` y `heart-flight.js` dibujan el corazón LED de la bienvenida, el túnel y su vuelo. La pantalla de acceso se carga dentro de la bienvenida y el túnel la abre sin cambiar de página; solo se actualiza la dirección. El vuelo es reversible, y `js/aniversario/heart-return.js` conecta ambas pantallas y cubre la vuelta cuando `/aniversario/` se abre directamente. `heart-sound.js` genera en el momento, sin archivos de audio, los sonidos del túnel y del acceso: latidos, metal del candado y una caja de música para los corazones. Solo suenan tras un toque o una tecla y siguen los tiempos de cada animación.
 - `aniversario/index.html`, `css/aniversario/formulario.css` y, en `js/aniversario/`, `formulario.js`, `heart-lock.js`, `heart-paint.js`, `heart-tilt.js`, `heart-gloss.js` y `heart-reveal.js` forman la pantalla de acceso, que cabe en la ventana sin scroll. `heart-lock.js` construye el candado 3D (corazón rosa, arco cromado, ojo de cerradura con profundidad real, corazón pequeño y destellos), que sigue al puntero y se balancea; en el móvil, `heart-tilt.js` lo hace girar con el giroscopio, que los navegadores solo ofrecen en `localhost` o con HTTPS; `heart-paint.js` dibuja sus reflejos. El formulario usa los mismos materiales (campos de tubo cromado y botón de esmalte con ojo de cerradura, cuyos reflejos calcula `heart-gloss.js` según el giro del candado), escribe la contraseña con corazones mediante la fuente propia `assets/fuentes/heart-dots.woff` y valida usuario y contraseña del lado del cliente. Al entrar, el arco salta, el corazón se abre como un relicario y `heart-reveal.js` hace crecer desde su interior la pantalla siguiente, con un borde de corazones que se sueltan, suben y se desvanecen.
+- `js/aniversario/heart-film.js` convierte ese saludo en el video, sin cambiar de página: lo carga entero en memoria mientras se rellena el formulario, elige la versión vertical u horizontal según la ventana y solo anima opacidad y tamaño. Los botones se ocultan cuando no se usan. `js/aniversario/heart-song.js` reproduce la canción aparte del video, con Web Audio, para que el bucle no tenga huecos. Al bajar, el volumen sigue a la parte del video que queda a la vista; cuando no queda nada, los dos se detienen y al subir continúan donde estaban.
+- El parallax de esa pantalla está en `css/aniversario/formulario.css` (`.film-view`, `.beyond` y `.drift`) y usa animaciones ligadas al scroll; donde el navegador no las tiene, `heart-film.js` indica el avance en `--s`. `js/aniversario/heart-depth.js` pinta los corazones del borde y los que suben sobre el video. Con movimiento reducido solo queda el desplazamiento normal.
 
 Los casos se redactaron a partir de ambos CV y del [perfil de GitHub](https://github.com/samuelpicado). El índice enlaza al código cuando se pudo verificar que el repositorio es público. La investigación y el crédito del diseño académico original están en [docs/investigacion-academica.md](docs/investigacion-academica.md).

@@ -146,10 +146,36 @@
   <section class="inside" id="gate-success" tabindex="-1" aria-labelledby="success-title" hidden>
     <p class="inside-eyebrow">Acceso concedido</p>
     <h2 class="inside-title" id="success-title">Hola</h2>
-    <p class="inside-copy">El candado se abrió. Bienvenido a mi mundo.</p>
+    <p class="inside-copy" role="status">El candado se abrió. Bienvenido a mi mundo.</p>
+    <!-- The film takes the whole screen and heart-film.js brings its two
+         versions. The next screen slides over it. -->
+    <div class="film-view" tabindex="0" role="group" aria-label="Video de aniversario" hidden>
+      <div class="film drift"></div>
+      <section class="beyond" aria-labelledby="beyond-title">
+        <div class="beyond-paper">
+          <h2 class="beyond-title" id="beyond-title">
+            <span class="beyond-word drift">TERCER</span>
+            <svg class="beyond-heart drift" viewBox="0 0 576 497" aria-hidden="true"><use href="#small-heart"/></svg>
+            <span class="beyond-tagline drift">Aniversario</span>
+          </h2>
+        </div>
+        <div class="depth" aria-hidden="true"></div>
+      </section>
+    </div>
     <div class="inside-links">
       <a class="success-link" href="../" target="_top">Volver a la bienvenida</a>
       <a class="success-alt" href="../#inicio" target="_top">Entrar al portafolio</a>
+    </div>
+    <div class="film-tools">
+      <button class="film-play" type="button" aria-label="Pausar">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path class="when-off" d="M7.200 5h3.200v14H7.200zM13.600 5h3.200v14h-3.200z"/><path class="when-on" d="M8 4.800v14.400L19.400 12z"/></svg>
+      </button>
+      <button class="film-more" type="button" aria-label="Bajar">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path class="line" d="m6 9.500 6 6 6-6"/></svg>
+      </button>
+      <button class="film-sound" type="button" aria-label="Silenciar">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.400v5.200h3.300l4.700 4V5.400l-4.700 4z"/><path class="when-off line" d="M15 9.200a4 4 0 0 1 0 5.600M17.600 6.600a7.600 7.600 0 0 1 0 10.800"/><path class="when-on line" d="m15.600 9.600 4.800 4.800m0-4.800-4.800 4.800"/></svg>
+      </button>
     </div>
   </section>
 </body>
