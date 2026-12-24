@@ -1,8 +1,12 @@
-import { printRatio } from './lobby-wall.js';
+import { printRatio, readDay } from './photos.js';
 
-// A photo of the wall, in the hand: it leaves its place, grows, turns over by
-// itself and has the story written on its back. It leans as it is looked at, and
-// the next one of its thread can be picked too. Closing it takes it back.
+// A photo of the wall or of the album, in the hand: it leaves its place, grows,
+// turns over by itself and has the story written on its back. It leans as it is
+// looked at, and the next one can be picked too. Closing it takes it back. A
+// video plays, and only turns over when somebody asks.
+//
+// What is opened can be an element, or something that answers like one: its
+// `photo`, its `lean`, its `offsetWidth`, its box, and `style.visibility`.
 
 const LOOK = 1100;
 const TURN = 820;
@@ -11,9 +15,35 @@ const LEAN = 8;
 // The click of the touch that opened it arrives when it is already open.
 const DEAF = 420;
 
+const pause = (time) => new Promise((resolve) => { setTimeout(resolve, time); });
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
-export function createPhotoView(dialog, { reducedMotion, sound, tilt, beside, onClose }) {
+const STEP = (way, words, line) => `<button class="print-step" type="button" data-way="${way}" aria-label="${words}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${line}"/></svg></button>`;
+const PARTS = `
+  <div class="print-place">
+    <div class="print-card">
+      <div class="print-front"><img alt=""></div>
+      <div class="print-back">
+        <p class="print-stamp" aria-hidden="true"><span></span><span></span></p>
+        <h3 class="print-title"></h3>
+        <p class="print-when"></p>
+        <p class="print-text"></p>
+      </div>
+    </div>
+  </div>
+  <div class="print-tools">
+    ${STEP(-1, 'Foto anterior', 'm14.500 5.500-6.500 6.500 6.500 6.500')}
+    <button class="print-turn" type="button">Ver la historia</button>
+    <button class="print-close" type="button">Cerrar</button>
+    ${STEP(1, 'Foto siguiente', 'm9.500 5.500 6.500 6.500-6.500 6.500')}
+  </div>`;
+
+export function createPhotoView(host, { reducedMotion, sound, tilt, beside, onClose }) {
+  const dialog = document.createElement('dialog');
+  dialog.className = 'print';
+  dialog.setAttribute('aria-label', 'Una foto nuestra');
+  dialog.innerHTML = PARTS;
+  host.append(dialog);
   const card = dialog.querySelector('.print-card');
   const place = dialog.querySelector('.print-place');
   const picture = dialog.querySelector('.print-front img');
@@ -22,6 +52,7 @@ export function createPhotoView(dialog, { reducedMotion, sound, tilt, beside, on
   const turnButton = dialog.querySelector('.print-turn');
   const closeButton = dialog.querySelector('.print-close');
   let print;
+  let film;
   let turned = false;
   let waiting = 0;
   let closing = false;
@@ -49,6 +80,8 @@ export function createPhotoView(dialog, { reducedMotion, sound, tilt, beside, on
     const before = angle();
     turned = value;
     face();
+    if (turned) film?.pause();
+    else film?.play().catch(() => {});
     sound.play('paper', 0.34, 0.5);
     const quick = reducedMotion.matches;
     card.animate(
@@ -62,7 +95,7 @@ export function createPhotoView(dialog, { reducedMotion, sound, tilt, beside, on
 
   function face() {
     dialog.toggleAttribute('data-turned', turned);
-    turnButton.textContent = turned ? 'Ver la foto' : 'Ver la historia';
+    turnButton.textContent = turned ? `Ver ${film ? 'el video' : 'la foto'}` : 'Ver la historia';
     back.setAttribute('aria-hidden', String(!turned));
   }
 
@@ -101,15 +134,14 @@ export function createPhotoView(dialog, { reducedMotion, sound, tilt, beside, on
 
   function write({ title: name, date, place: where, text: story }) {
     title.textContent = name || '';
-    const day = date && new Date(`${date}T12:00`);
-    const known = day && !Number.isNaN(day.getTime());
-    const written = known ? day.toLocaleDateString('es', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
+    const day = readDay(date);
+    const written = day ? day.toLocaleDateString('es', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
     when.textContent = [written, where].filter(Boolean).join(', ');
     text.textContent = story || '';
     const lines = [title, when, text];
     lines.forEach((line) => { line.hidden = !line.textContent; });
-    const month = known && day.toLocaleDateString('es', { month: 'short' }).replace('.', '');
-    [stamp.firstElementChild.textContent, stamp.lastElementChild.textContent] = known
+    const month = day?.toLocaleDateString('es', { month: 'short' }).replace('.', '');
+    [stamp.firstElementChild.textContent, stamp.lastElementChild.textContent] = day
       ? [day.getDate(), `${month} ${day.getFullYear()}`] : ['3', 'años'];
     // Small enough for everything to fit
     let letter = 1.3;
@@ -124,9 +156,28 @@ export function createPhotoView(dialog, { reducedMotion, sound, tilt, beside, on
     stamp.style.visibility = top < stamp.offsetTop + stamp.offsetHeight ? 'hidden' : '';
   }
 
+  // It has just been tapped, so the video may be heard. If the browser does not
+  // agree, it plays in silence.
+  function project({ video, small }) {
+    film?.pause();
+    film?.remove();
+    film = undefined;
+    if (!video) return;
+    film = document.createElement('video');
+    Object.assign(film, { src: video, poster: small, loop: true, playsInline: true });
+    picture.after(film);
+    const own = film;
+    own.play().catch(() => {
+      if (own !== film) return;
+      own.muted = true;
+      own.play().catch(() => {});
+    });
+  }
+
   function load() {
     const { photo } = print;
     turned = false;
+    project(photo);
     face();
     card.getAnimations().forEach((animation) => animation.cancel());
     // The small one is already here, and the big one arrives over it.
@@ -141,12 +192,33 @@ export function createPhotoView(dialog, { reducedMotion, sound, tilt, beside, on
 
   function turnLater(after) {
     const { photo } = print;
-    if (photo.title || photo.text || photo.date) waiting = setTimeout(() => turn(true), after + LOOK);
+    if (!film && (photo.title || photo.text || photo.date)) waiting = setTimeout(() => turn(true), after + LOOK);
   }
 
   // -------------------------------------------------------------------------
   // From the wall, to the next one, and back
   // -------------------------------------------------------------------------
+  // The first time that all of this is drawn takes a while. Done before anybody
+  // is looking, the first photo opens as smoothly as the rest.
+  async function rehearse(photos) {
+    for (const photo of photos) {
+      picture.src = photo.source;
+      picture.parentElement.style.backgroundImage = `url("${photo.small}")`;
+      await Promise.race([picture.decode().catch(() => {}), pause(700)]);
+      if (dialog.open) return;
+      size(photo);
+      dialog.inert = true;
+      dialog.dataset.rehearsal = '';
+      const moves = [place, card].map((element) => element.animate(
+        { transform: ['rotate(2deg) scale(.4)', 'rotateY(120deg)'] }, { duration: 130, fill: 'both' },
+      ));
+      await Promise.race([moves[0].finished.catch(() => {}), pause(500)]);
+      moves.forEach((move) => move.cancel());
+      delete dialog.dataset.rehearsal;
+      dialog.inert = false;
+    }
+  }
+
   function open(chosen) {
     if (dialog.open) return;
     print = chosen;
@@ -215,6 +287,7 @@ export function createPhotoView(dialog, { reducedMotion, sound, tilt, beside, on
     const flight = place.animate(quick ? { opacity: [1, 0] } : { transform: ['none', home()] }, time);
     await flight.finished.catch(() => {});
     print.style.visibility = '';
+    project({});
     dialog.close();
     flight.cancel();
     onClose();
@@ -283,11 +356,12 @@ export function createPhotoView(dialog, { reducedMotion, sound, tilt, beside, on
   dialog.addEventListener('close', () => {
     if (closing) return;
     clearTimeout(waiting);
+    project({});
     tilt.stop();
     print.style.visibility = '';
     onClose();
   });
   window.addEventListener('resize', () => { if (dialog.open) size(print.photo); });
 
-  return { open, close, get isOpen() { return dialog.open; } };
+  return { open, close, rehearse, get isOpen() { return dialog.open; } };
 }

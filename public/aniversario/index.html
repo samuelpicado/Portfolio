@@ -13,6 +13,7 @@
   <link rel="preload" href="../assets/fuentes/instrument-serif-italic.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="../css/aniversario/formulario.css">
   <link rel="stylesheet" href="../css/aniversario/lobby.css">
+  <link rel="stylesheet" href="../css/aniversario/foto.css">
   <script type="module" src="../js/aniversario/formulario.js"></script>
 </head>
 <body>
@@ -163,8 +164,8 @@
             <svg class="lobby-flat" viewBox="0 0 576 497" aria-hidden="true"><use href="#small-heart"/></svg>
             <canvas class="lobby-canvas" aria-hidden="true"></canvas>
             <ul class="lobby-doors">
-              <li data-thing="carta"><a class="beyond-letter" href="carta/" target="_top">Tu carta</a></li>
-              <li data-thing="album" data-soon><button type="button">Nuestro álbum</button></li>
+              <li data-thing="carta"><a data-room="carta" href="carta/" target="_top">Tu carta</a></li>
+              <li data-thing="album"><a data-room="album" href="album/" target="_top">Nuestro álbum</a></li>
               <li data-thing="mapa" data-soon><button type="button">Tres años</button></li>
               <li data-thing="juegos" data-soon><button type="button">Juegos</button></li>
               <li data-thing="frasco" data-soon><button type="button">Frasco de recuerdos</button></li>
@@ -189,7 +190,8 @@
     </div>
     <div class="inside-links">
       <a class="success-link" href="../" target="_top">Volver a la bienvenida</a>
-      <a class="success-alt success-letter" href="carta/" target="_top">Abre tu carta</a>
+      <a class="success-alt" data-room="carta" href="carta/" target="_top">Abre tu carta</a>
+      <a class="success-alt" data-room="album" href="album/" target="_top">Abre el álbum</a>
       <a class="success-alt" href="../#inicio" target="_top">Entrar al portafolio</a>
     </div>
     <div class="film-tools">
@@ -203,26 +205,6 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.400v5.200h3.300l4.700 4V5.400l-4.700 4z"/><path class="when-off line" d="M15 9.200a4 4 0 0 1 0 5.600M17.600 6.600a7.600 7.600 0 0 1 0 10.800"/><path class="when-on line" d="m15.600 9.600 4.800 4.800m0-4.800-4.800 4.800"/></svg>
       </button>
     </div>
-    <!-- A photo of the wall, and what is written on its back -->
-    <dialog class="print" aria-label="Una foto nuestra">
-      <div class="print-place">
-        <div class="print-card">
-          <div class="print-front"><img alt=""></div>
-          <div class="print-back">
-            <p class="print-stamp" aria-hidden="true"><span></span><span></span></p>
-            <h3 class="print-title"></h3>
-            <p class="print-when"></p>
-            <p class="print-text"></p>
-          </div>
-        </div>
-      </div>
-      <div class="print-tools">
-        <button class="print-step" type="button" data-way="-1" aria-label="Foto anterior"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.500 5.500-6.500 6.500 6.500 6.500"/></svg></button>
-        <button class="print-turn" type="button">Ver la historia</button>
-        <button class="print-close" type="button">Cerrar</button>
-        <button class="print-step" type="button" data-way="1" aria-label="Foto siguiente"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.500 5.500 6.500 6.500-6.500 6.500"/></svg></button>
-      </div>
-    </dialog>
   </section>
 </body>
 </html>

@@ -6,15 +6,6 @@ import { createLacquer, heartModel } from './heart-lock.js';
 
 export const TAU = Math.PI * 2;
 
-// The same numbers every time
-export function dice(seed) {
-  let state = seed;
-  return (from = 0, to = 1) => {
-    state = (state * 16807) % 2147483647;
-    return from + ((state - 1) / 2147483646) * (to - from);
-  };
-}
-
 // ---------------------------------------------------------------------------
 // 1. Shapes
 // ---------------------------------------------------------------------------

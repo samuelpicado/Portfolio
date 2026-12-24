@@ -1,72 +1,20 @@
+import { EDGE, printRatio } from './photos.js';
+
 // The wall of photos behind the lobby: they hang from threads that never stop,
 // one to each side.
 // The browser moves each row by itself. A row only has the photos in sight and
 // one more at each end, so it weighs the same with ten photos or with a
 // thousand.
-//
-// The photos are private, like the film: `fotos` in datos.json says which file
-// lists them. Without it there are some drawings in their place.
-
-const PRIVATE = new URL('../../assets/privado/', import.meta.url);
-const DRAWINGS = new URL('../../assets/imagenes/muestra/', import.meta.url);
-const SAMPLES = [
-  ['mar', 920, 690, 'Una tarde en el mar'],
-  ['cine', 690, 920, 'Noche de cine'],
-  ['montana', 966, 644, 'Bajo las estrellas'],
-  ['cafe', 805, 805, 'Café para dos'],
-  ['lluvia', 690, 920, 'Un paraguas para los dos'],
-  ['picnic', 966, 644, 'Día de picnic'],
-  ['feria', 690, 920, 'La rueda de la fortuna'],
-  ['ciudad', 920, 690, 'La ciudad de noche'],
-  ['pastel', 805, 805, 'Tres velas'],
-  ['globo', 690, 920, 'Por encima de todo'],
-  ['flores', 690, 920, 'Flores en la ventana'],
-].map(([file, width, height, title]) => ({
-  source: new URL(`${file}.webp`, DRAWINGS).href,
-  small: new URL(`mini/${file}.webp`, DRAWINGS).href,
-  width,
-  height,
-  title,
-  text: 'Aquí irá lo que estaban viviendo ese día.',
-}));
 
 // How far a row goes, in pixels, before it has to be put back in the middle
 const LANE = 40000;
 const GAP = 12;
 // Room over each row for its thread and the pegs
 const HANG = 24;
-// The white edge of the print, as a part of its height
-const EDGE = 0.04;
 const FEWEST = 7;
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 const wrap = (value, size) => ((value % size) + size) % size;
-
-export const printRatio = ({ width, height }) => EDGE * 2 + (1 - EDGE * 2) * (width / height);
-
-// [{ archivo, mini, ancho, alto, titulo, fecha, lugar, texto }]: `mini` is the
-// same photo, 380 pixels tall. The wall only shows that one.
-async function readPhotos(file) {
-  if (!file) return SAMPLES;
-  try {
-    const address = new URL(file, PRIVATE);
-    const response = await fetch(address);
-    if (!response.ok) return SAMPLES;
-    const photos = (await response.json()).filter(({ archivo, ancho, alto }) => archivo && ancho && alto);
-    return photos.length ? photos.map((photo) => ({
-      source: new URL(photo.archivo, address).href,
-      small: new URL(photo.mini || photo.archivo, address).href,
-      width: photo.ancho,
-      height: photo.alto,
-      title: photo.titulo,
-      date: photo.fecha,
-      place: photo.lugar,
-      text: photo.texto,
-    })) : SAMPLES;
-  } catch {
-    return SAMPLES;
-  }
-}
 
 function createRow(place, index, photos, { top, height }) {
   const element = document.createElement('div');
@@ -120,6 +68,7 @@ function createRow(place, index, photos, { top, height }) {
       const picture = print.firstChild;
       picture.removeAttribute('src');
       delete print.dataset.shown;
+      print.toggleAttribute('data-video', Boolean(photo.video));
       picture.src = photo.small;
       print.photo = photo;
       picture.decode().then(() => { if (print.photo === photo) print.dataset.shown = ''; }, () => {});
@@ -246,9 +195,9 @@ export function createWall(place, reducedMotion) {
   }
 
   return {
-    async prepare(file) {
+    prepare(list) {
       if (photos) return;
-      photos = await readPhotos(file);
+      photos = list;
       build();
     },
     resize: build,

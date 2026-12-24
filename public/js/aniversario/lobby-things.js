@@ -1,10 +1,11 @@
 import * as THREE from '../../assets/librerias/three.module.min.js';
+import { COVER, createBinding, createLoose, createRibbon, createTabs, RIBBON } from './album-binding.js';
+import { LOOSE, pickLoose } from './album-loose.js';
+import { createBrush } from './album-paint.js';
+import { dice } from './dice.js';
 import { createEnvelope, createPaper, evenly } from './letter-envelope.js';
-import { cord, dice, gather, joined, outlined, repeated, rounded, slab, TAU, turned } from './lobby-kit.js';
-import {
-  paintCloth, paintClothFoil, paintCork, paintLabel, paintLines, paintLining, paintMap, paintNote, paintPage, paintPrint, paintToday,
-  paintTwine,
-} from './lobby-paint.js';
+import { cord, gather, joined, outlined, repeated, rounded, slab, TAU, turned } from './lobby-kit.js';
+import { board, paintCork, paintLabel, paintLines, paintMap, paintNote, paintPrint, paintToday, paintTwine } from './lobby-paint.js';
 
 export { createKit } from './lobby-kit.js';
 
@@ -14,18 +15,17 @@ export { createKit } from './lobby-kit.js';
 // Each one says how it lives when it is at the front: `live(time, level)`, with
 // a level from 0, asleep, to 1.
 
-const SAMPLES = new URL('../../assets/imagenes/muestra/', import.meta.url);
-
-// The photos that come out of the album
-export async function loadPhotos() {
-  const load = async (file) => {
+// The photos of the album that can be seen from here: the one of its first page
+// and the ones that come out of it
+export async function loadPhotos(photos, { pages }) {
+  const load = async (source) => {
     const picture = new Image();
-    picture.src = new URL(file, SAMPLES);
+    picture.src = source;
     await picture.decode();
     return picture;
   };
-  const [photo, ...loose] = await Promise.all(['mar.webp', 'mini/picnic.webp', 'mini/feria.webp', 'mini/ciudad.webp'].map(load));
-  return { photo, loose };
+  const [first, ...loose] = await Promise.all([pages[0].photo, ...pickLoose(photos)].map(({ small }) => load(small)));
+  return { first, loose };
 }
 
 const corners = (x, y) => [[-x, y], [x, y], [-x, -y], [x, -y]];
@@ -51,68 +51,39 @@ function createLetter(kit, art) {
 }
 
 // ---------------------------------------------------------------------------
-// 2. The album: bound in cloth, with gold on its corners and some photos that
-//    do not fit inside
+// 2. The album: bound in cloth, with gold on its corners, the tabs of the years
+//    and some photos that do not fit inside
 // ---------------------------------------------------------------------------
-function createAlbum(kit, { photo, loose }) {
+function createAlbum(kit, { album, first, loose }) {
   const thing = gather('album', [0.84, 1.04]);
   const { add, root } = thing;
-  const [width, height, thick] = [0.8, 1, 0.17];
-  const cloth = kit.paper({ map: kit.toTexture(paintCloth()) });
-  const bare = kit.paper({ color: '#b32a60' });
-  const cover = slab(rounded(width, height, 0.03), 0.014, 0.008, { size: [width, height] });
-  add(cover, [bare, bare], { at: [0, 0, -thick / 2] });
-
-  const sides = [paintLines(), paintLines(true)].map((picture) => kit.paper({ map: kit.toTexture(picture) }));
-  const first = kit.paper({ map: kit.toTexture(paintPage(photo)) });
-  add(new THREE.BoxGeometry(width - 0.06, height - 0.07, thick - 0.03), [sides[0], sides[0], sides[1], sides[1], first, first], { at: [-0.012, 0, 0] });
-  // The spine is round, with its raised bands.
-  const spine = new THREE.CylinderGeometry(thick / 2 + 0.012, thick / 2 + 0.012, height, 18, 1, false, Math.PI, Math.PI);
-  add(spine, bare, { at: [-width / 2 + 0.004, 0, 0] }).scale.x = 0.55;
-  const band = new THREE.TorusGeometry(thick / 2 + 0.012, 0.009, 6, 14, Math.PI).rotateX(Math.PI / 2).rotateY(-Math.PI / 2).scale(0.62, 1, 1);
-  const bands = [-0.36, -0.12, 0.12, 0.36].map((y) => [band, [-width / 2 + 0.004, y]]);
-
-  // One photo per place that sticks out, with its white edge
-  [[0.17, 0.455, 0.03, 0.1], [-0.13, 0.45, -0.028, -0.08], [0.02, 0.475, 0, 0.02]].forEach(([x, y, z, lean], i) => {
-    const print = kit.paper({ map: kit.toTexture(paintPrint(loose[i])) });
-    add(new THREE.BoxGeometry(0.3, 0.225, 0.004), print, { at: [x, y, z], turn: [0, 0, lean] });
+  const { width, height, thick } = COVER;
+  const { back, spine, front, emblem } = createBinding(kit);
+  [[back, -1], [spine, -1], [front, 1]].forEach(([part, side]) => {
+    part.position.set(-width / 2, 0, (side * thick) / 2);
+    root.add(part);
   });
-  // The ribbon ends in two tips.
-  const ribbon = createPaper(evenly(8, 0, 1), 2, (at, across) => [
-    across * 0.026 + Math.sin(at * 4) * 0.008, -at * 0.19 + (at === 1 && !across ? 0.03 : 0), Math.sin(at * 3) * 0.03, 0, 0,
-  ]);
-  add(ribbon, kit.paper({ color: '#ff8fc4', side: THREE.DoubleSide }), { at: [0.1, -height / 2 + 0.03, 0.02] });
 
-  const door = new THREE.Object3D();
-  door.position.set(-width / 2, 0, thick / 2);
-  root.add(door);
-  add(cover, [cloth, bare], { at: [width / 2, 0, 0], parent: door });
-  const face = 0.0155;
-  add(new THREE.PlaneGeometry(width, height), kit.foil(paintClothFoil()), { at: [width / 2, 0, face], parent: door, casts: false, order: 1 });
-  const lining = kit.paper({ map: kit.toTexture(paintLining()) });
-  add(new THREE.PlaneGeometry(width - 0.05, height - 0.06), lining, { at: [width / 2, 0, -face], turn: [0, Math.PI, 0], parent: door, casts: false });
+  const lines = [paintLines(), paintLines(true)].map((picture) => kit.paper({ map: kit.toTexture(picture) }));
+  const brush = createBrush(420);
+  const [page, context] = board(brush.width, brush.height);
+  brush.paint(context, 0, album.pages[0], new Map([[album.pages[0].photo, first]]));
+  const paper = kit.paper({ map: kit.toTexture(page) });
+  const pages = thick - 0.03;
+  add(new THREE.BoxGeometry(width - 0.06, height - 0.07, pages), [lines[0], lines[0], lines[1], lines[1], paper, paper], { at: [-0.012, 0, 0] });
 
-  // Gold corners, each one folded over the edge and with its nail
-  const tip = new THREE.Shape();
-  tip.moveTo(0.012, -0.112);
-  tip.lineTo(0.012, -0.018);
-  tip.absarc(-0.018, -0.018, 0.03, 0, Math.PI / 2);
-  tip.lineTo(-0.112, 0.012);
-  tip.quadraticCurveTo(-0.052, -0.052, 0.012, -0.112);
-  const corner = slab(tip, 0.022, 0.006, { segments: 3, curve: 6 });
-  const nail = new THREE.SphereGeometry(0.0085, 10, 6).translate(-0.024, -0.024, 0.018);
-  const cornersAt = (x, z) => [[1, 0], [-1, -Math.PI / 2]].map(([up, turn]) => [x, up * (height / 2), z, 1, turn]);
-  add(joined([...bands, ...cornersAt(width / 2, -thick / 2).map((place) => [corner, place])]), kit.gold);
-
-  // The heart, in its gold seat
-  const middle = [width / 2 + 0.04, 0.115];
-  const front = cornersAt(width, 0).flatMap((place) => [[corner, place], [nail, place]]);
-  add(joined([...front, [kit.heartShape(0.375, 0.22), [...middle, 0.016]]]), kit.gold, { parent: door });
-  const emblem = kit.heart(0.325, 0.42);
-  emblem.position.set(...middle, 0.03);
-  door.add(emblem);
+  // Photos and tabs come out where their pages are.
+  const sticksOut = (part, x, y, depth) => {
+    part.position.set(x - width / 2, y, (0.5 - depth) * pages);
+    root.add(part);
+  };
+  LOOSE.forEach((place, i) => sticksOut(createLoose(kit, loose[i], place), place[0], (height - 0.07) / 2, place[2]));
+  createTabs(kit, album.chapters.map(({ tab }) => tab)).forEach((tab, i) => (
+    sticksOut(tab, width - 0.042, tab.position.y, album.chapters[i].depth)
+  ));
+  sticksOut(createRibbon(kit), RIBBON[0], -(height - 0.07) / 2, RIBBON[1]);
   thing.live = (time, level) => {
-    door.rotation.y = -level * (0.62 + 0.05 * Math.sin(time * 1.7));
+    front.rotation.y = -level * (0.62 + 0.05 * Math.sin(time * 1.7));
     emblem.scale.setScalar(1 + level * 0.05 * Math.sin(time * 3.4));
   };
   return thing;

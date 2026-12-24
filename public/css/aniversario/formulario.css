@@ -609,7 +609,7 @@ body {
 .inside:focus { outline: none; }
 
 /* The letter, over everything. Its page has the same background. */
-.letter-frame {
+.room-frame {
   position: fixed;
   z-index: 40;
   inset: 0;

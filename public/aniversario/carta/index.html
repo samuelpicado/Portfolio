@@ -12,6 +12,7 @@
   <link rel="preload" href="../../assets/fuentes/bricolage.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="../../assets/fuentes/archivo-black.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="../../assets/fuentes/instrument-serif-italic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../css/aniversario/sala.css">
   <link rel="stylesheet" href="../../css/aniversario/carta.css">
   <script type="module" src="../../js/aniversario/carta.js"></script>
 </head>
@@ -20,7 +21,7 @@
     <h1 class="unseen">Una carta para ti</h1>
     <canvas class="mail-canvas" aria-hidden="true"></canvas>
     <!-- It says what to do with the envelope, and does it when pressed -->
-    <button class="mail-step" type="button" hidden></button>
+    <button class="mail-step room-step" type="button" hidden></button>
     <p class="unseen" role="status"></p>
 
     <!-- The text of the letter. `privado/carta.txt` takes its place when it exists. -->

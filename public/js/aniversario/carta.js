@@ -37,14 +37,14 @@ const sound = createHeartSound();
 // Open over the anniversary page, that page closes it. On its own after a
 // reload, the Back button may only change the address.
 const back = document.querySelector('.back-link');
-const holder = window.frameElement?.matches('.letter-frame') ? window.frameElement : null;
+const holder = window.frameElement?.matches('.room-frame') ? window.frameElement : null;
 if (holder) {
   // Its envelope is already there, under this page.
   mail.classList.toggle('is-grown', 'grown' in holder.dataset);
   back.addEventListener('click', (event) => {
     if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    window.parent.dispatchEvent(new Event('letter:leave'));
+    window.parent.dispatchEvent(new Event('room:leave'));
   });
 } else {
   const here = location.pathname;
@@ -589,4 +589,4 @@ if (probe) {
     step.hidden = true;
   }
 }
-if (holder) requestAnimationFrame(() => window.parent.dispatchEvent(new Event('letter:ready')));
+if (holder) requestAnimationFrame(() => window.parent.dispatchEvent(new Event('room:ready')));

@@ -1,6 +1,8 @@
+import { arrange } from './album-pages.js';
 import { createTilt } from './heart-tilt.js';
-import { createPhotoView } from './lobby-photo.js';
 import { createWall } from './lobby-wall.js';
+import { createPhotoView } from './photo-view.js';
+import { readData, readPhotos } from './photos.js';
 
 // The lobby: the screen under the film. The heart is in the middle and the
 // parts of the web go around it, each one as the thing it keeps. Whoever is
@@ -10,7 +12,6 @@ import { createWall } from './lobby-wall.js';
 // The doors are real links and buttons, one for each thing: the one at the front
 // can be seen under it, and the keyboard goes through all of them.
 
-const DATA = new URL('../../assets/privado/datos.json', import.meta.url);
 const ART = ['sides', 'front', 'flap', 'creases', 'wax', 'stamped'];
 // Parts that are not ready are only for who is making them.
 const AT_HOME = /^(localhost|127\.|\[::1\]|192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(location.hostname);
@@ -101,7 +102,7 @@ export function createLobby(screen, sound) {
   let under = null;
   let pressed = null;
 
-  const photo = createPhotoView(screen.querySelector('.print'), {
+  const photo = createPhotoView(screen, {
     reducedMotion,
     sound,
     tilt,
@@ -477,10 +478,11 @@ export function createLobby(screen, sound) {
   });
 
   async function build() {
-    const data = await fetch(DATA).then((response) => (response.ok ? response.json() : {})).catch(() => ({}));
+    const data = await readData();
     const day = data.juntos && new Date(data.juntos.length > 10 ? data.juntos : `${data.juntos}T00:00`);
     if (day && !Number.isNaN(day.getTime()) && day < new Date()) since = day;
-    await wall.prepare(data.fotos);
+    const photos = await readPhotos(data.fotos);
+    wall.prepare(photos);
 
     const probe = document.createElement('canvas').getContext('webgl2');
     probe?.getExtension('WEBGL_lose_context')?.loseContext();
@@ -492,7 +494,7 @@ export function createLobby(screen, sound) {
     ]);
     const art = await loadArt(ART);
     await breathe();
-    const built = await createLobbyScene(canvas, doors.map(({ name }) => name), art, breathe);
+    const built = await createLobbyScene(canvas, doors.map(({ name }) => name), art, photos, arrange(photos, data.juntos), breathe);
     built.resize(stage.clientWidth || window.innerWidth, stage.clientHeight || window.innerHeight);
     await built.warm({ ...poseAt(0), rise: 1 });
     scene = built;

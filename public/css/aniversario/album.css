@@ -1,0 +1,297 @@
+/* The album. The book is drawn on the canvas; here is what goes over it: the button
+   that opens it, the ribbon that goes to any page, and the list without 3D. */
+
+.album {
+  position: relative;
+  block-size: 100svh;
+  min-block-size: 20rem;
+  overflow: clip;
+  background:
+    radial-gradient(60% 52% at 22% 8%, rgb(255 255 255 / .75), rgb(255 255 255 / 0)),
+    radial-gradient(90% 70% at 50% 108%, #fbb3d0, rgb(251 179 208 / 0)),
+    var(--paper);
+}
+
+.album-canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  opacity: 0;
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.album.is-ready .album-canvas { opacity: 1; }
+
+/* Open, its button is not there for anybody. */
+.album-open { transition: opacity .2s ease-out, background-color .2s ease, scale .15s ease-out, visibility 0s; }
+
+.album-open.is-away {
+  visibility: hidden;
+  transition: opacity .2s ease-out, visibility 0s .2s;
+}
+
+/* The mouse and the fingers go through them, to the book. */
+.album-spots {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.album-spot {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+}
+
+.album-spot:focus-visible {
+  outline: 3px solid var(--plum);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 3px #fff;
+}
+
+.album-spot:not([data-of="foto"]) {
+  inset-block-start: 1.4rem;
+  inset-inline-start: 1.6rem;
+  clip-path: inset(50%);
+}
+
+.album-spot:not([data-of="foto"]):focus-visible {
+  inline-size: auto;
+  block-size: auto;
+  padding: .45rem .85rem;
+  border-radius: 999px;
+  background: #ffeef6;
+  clip-path: none;
+}
+
+.album-spot:not([data-of="foto"]):focus-visible::after {
+  content: attr(aria-label);
+  color: var(--plum);
+  font: 600 .95rem / 1.4 Bricolage, sans-serif;
+}
+
+/* A satin ribbon with a mark for each year, and a heart where the album is open */
+.album-tools {
+  position: absolute;
+  inset-block-end: max(1.15rem, env(safe-area-inset-bottom));
+  inset-inline: 0;
+  display: flex;
+  align-items: end;
+  gap: .9rem;
+  inline-size: min(39rem, 100% - 2rem);
+  margin-inline: auto;
+  transition: opacity .25s ease-out, visibility 0s;
+}
+
+.album[data-stage="closed"] .album-tools {
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity .15s ease-out, visibility 0s .15s;
+}
+
+.album-tools button {
+  display: grid;
+  flex: none;
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #ffeef6;
+  color: var(--plum);
+  cursor: pointer;
+  transition: opacity .2s ease-out, background-color .2s ease, scale .15s ease-out;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (hover: hover) {
+  .album-tools button:not([aria-disabled="true"]):hover { background: #fff; }
+}
+
+.album-tools button:not([aria-disabled="true"]):active { scale: .96; }
+
+.album-tools button[aria-disabled="true"] {
+  opacity: .4;
+  cursor: default;
+}
+
+.album-tools svg {
+  inline-size: 1.35rem;
+  block-size: 1.35rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.album-ribbon {
+  --thumb: 1.9rem;
+  position: relative;
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.album-where {
+  margin: 0;
+  overflow: hidden;
+  color: var(--plum);
+  font: 600 .98rem / 1.4 Bricolage, sans-serif;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Over the ribbon and its marks */
+.album-ribbon input {
+  position: relative;
+  z-index: 1;
+  display: block;
+  inline-size: 100%;
+  block-size: 2.1rem;
+  margin: 0;
+  background: none;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+  touch-action: pan-y;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.album-ribbon::before {
+  position: absolute;
+  inset-block-end: .72rem;
+  inset-inline: 0;
+  block-size: .66rem;
+  background:
+    linear-gradient(rgb(255 255 255 / .42), rgb(255 255 255 / 0) 38%, rgb(90 0 50 / .2)),
+    linear-gradient(97deg, #d93c84, #f58fb6 18%, #d93c84 42%, #c4306c 60%, #f07fab 82%, #c4306c);
+  clip-path: polygon(0 0, 100% 0, calc(100% - .4rem) 50%, 100% 100%, 0 100%, .4rem 50%);
+  content: "";
+}
+
+.album-marks {
+  position: absolute;
+  inset-block-end: .72rem;
+  inset-inline: calc(var(--thumb) / 2);
+  block-size: .66rem;
+  pointer-events: none;
+}
+
+.album-marks span {
+  position: absolute;
+  inset-block: -.17rem;
+  inset-inline-start: calc(var(--place) * 100%);
+  inline-size: 3px;
+  border-radius: 2px;
+  background: var(--plum);
+  translate: -50%;
+}
+
+.album-ribbon input::-webkit-slider-runnable-track {
+  block-size: 2.1rem;
+  background: none;
+}
+
+.album-ribbon input::-moz-range-track {
+  block-size: 2.1rem;
+  background: none;
+}
+
+.album-ribbon input::-webkit-slider-thumb {
+  inline-size: var(--thumb);
+  block-size: 2.1rem;
+  border: 0;
+  background: url("../../assets/imagenes/album/corazon.svg") center / contain no-repeat;
+  appearance: none;
+  -webkit-appearance: none;
+  filter: drop-shadow(0 2px 2px rgb(90 0 50 / .35));
+}
+
+.album-ribbon input::-moz-range-thumb {
+  inline-size: var(--thumb);
+  block-size: 2.1rem;
+  border: 0;
+  border-radius: 0;
+  background: url("../../assets/imagenes/album/corazon.svg") center / contain no-repeat;
+  filter: drop-shadow(0 2px 2px rgb(90 0 50 / .35));
+}
+
+:is(.album-ribbon input, .album-tools button):focus-visible {
+  outline: 2px solid var(--plum);
+  outline-offset: 3px;
+}
+
+.album-ribbon input:focus-visible {
+  border-radius: 999px;
+  outline-offset: 1px;
+}
+
+/* Without 3D */
+.album:has(.album-list:not([hidden])) {
+  block-size: auto;
+  min-block-size: 100svh;
+}
+
+.album:not(.has-3d) .album-canvas { display: none; }
+
+.album-list {
+  max-inline-size: 72rem;
+  margin-inline: auto;
+  padding: 5rem 1.5rem 4rem;
+}
+
+.album-list h2 {
+  margin: 0 0 1rem;
+  font: italic 400 clamp(2.4rem, 1.6rem + 3vw, 3.6rem) / 1.1 "Instrument Serif", Georgia, serif;
+}
+
+.album-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-block-end: 3rem;
+}
+
+.album-card {
+  block-size: clamp(8rem, 26vw, 13rem);
+  aspect-ratio: var(--ratio);
+  padding: .45rem;
+  border: 0;
+  border-radius: 3px;
+  background: #fffaf4;
+  box-shadow: 0 1px 2px rgb(90 20 50 / .3), 0 8px 18px rgb(90 20 50 / .22);
+  cursor: pointer;
+}
+
+.album-card:focus-visible {
+  outline: 3px solid var(--plum);
+  outline-offset: 3px;
+}
+
+.album-card img {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+
+/* A phone lying down has no room for the words. */
+@media (max-height: 27rem) {
+  .album-where { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .album-tools button:not([aria-disabled="true"]):active { scale: 1; }
+}

@@ -135,7 +135,7 @@ export function setupHeartReturn(links, sound, film) {
 
   // After a reload the Back button may only change the address.
   window.addEventListener('popstate', event => {
-    if (location.pathname === here || leave || event.state?.letter) return;
+    if (location.pathname === here || leave || event.state?.room) return;
     if (reducedMotion.matches) location.reload();
     else start(location.href);
   });

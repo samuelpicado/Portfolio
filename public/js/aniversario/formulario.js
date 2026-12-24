@@ -1,9 +1,9 @@
 import { createHeartFilm } from './heart-film.js';
 import { mountGloss } from './heart-gloss.js';
-import { setupLetter } from './heart-letter.js';
 import { mountHeartLock, OPENING } from './heart-lock.js';
 import { setupHeartReturn, setupInsideWelcome } from './heart-return.js';
 import { GROWTH, prepareHeartReveal } from './heart-reveal.js';
+import { setupRooms } from './heart-rooms.js';
 import { createHeartSound } from '../corazon/heart-sound.js';
 import { requestTilt, tiltNeedsPermission } from './heart-tilt.js';
 import { createLobby } from './lobby.js';
@@ -198,7 +198,7 @@ function setupForm() {
     showSuccess(user);
   });
 
-  // Back from the letter, when it was a page of its own: nobody has to open the
+  // Back from a room, when it was a page of its own: nobody has to open the
   // padlock twice.
   function enterAgain(user) {
     access.forEach((element) => { element.inert = true; });
@@ -241,8 +241,8 @@ function setupForm() {
 }
 
 const resetForm = setupForm();
-setupLetter({
-  links: document.querySelectorAll('.beyond-letter, .success-letter'),
+setupRooms({
+  links: document.querySelectorAll('[data-room]'),
   screen: document.getElementById('gate-success'),
   film,
   lobby,
@@ -252,7 +252,7 @@ setupMotionAsk();
 const welcomeLinks = document.querySelectorAll('.back-link, .success-link');
 if (!setupInsideWelcome({
   welcomeLinks,
-  portfolioLink: document.querySelector('.success-alt:not(.success-letter)'),
+  portfolioLink: document.querySelector('.success-alt:not([data-room])'),
   lock: document.querySelector('.lock-visual'),
   film,
   mountLock: setupLock,

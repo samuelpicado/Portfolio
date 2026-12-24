@@ -1,4 +1,5 @@
-import { dice, TAU } from './lobby-kit.js';
+import { dice } from './dice.js';
+import { TAU } from './lobby-kit.js';
 
 // The pictures on the things of the lobby, painted while the form is filled in.
 // The ones that end in `Foil` are masks: what is white there is gold leaf.
@@ -8,7 +9,7 @@ const BLACK = '400 {}px "Archivo Black", sans-serif';
 const PLUM = '#431a3d';
 const RASPBERRY = '#c4306c';
 
-function board(width, height, color) {
+export function board(width, height, color) {
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
@@ -21,7 +22,7 @@ function board(width, height, color) {
 }
 
 const HEART = 'M0 34C-28 13-40-1-40-16C-40-29-31-37-20-37C-11-37-4-32 0-24C4-32 11-37 20-37C31-37 40-29 40-16C40-1 28 13 0 34Z';
-function drawHeart(context, x, y, scale, { fill, stroke, width = 4, dash, lean = 0 } = {}) {
+export function drawHeart(context, x, y, scale, { fill, stroke, width = 4, dash, lean = 0 } = {}) {
   context.save();
   context.translate(x, y);
   context.rotate(lean);
@@ -49,7 +50,7 @@ function frameLine(context, inset, radius, width) {
   context.stroke();
 }
 
-function words(context, text, x, y, size, { face = SERIF, color = PLUM, align = 'center', spacing = '0px' } = {}) {
+export function words(context, text, x, y, size, { face = SERIF, color = PLUM, align = 'center', spacing = '0px' } = {}) {
   context.font = face.replace('{}', size);
   context.textAlign = align;
   context.fillStyle = color;
@@ -59,7 +60,7 @@ function words(context, text, x, y, size, { face = SERIF, color = PLUM, align = 
 }
 
 // The tooth of the paper, so that nothing is a flat color
-function grain(context, seed, amount, strength) {
+export function grain(context, seed, amount, strength) {
   const { width, height } = context.canvas;
   const roll = dice(seed);
   for (let i = 0; i < amount; i += 1) {
@@ -68,7 +69,7 @@ function grain(context, seed, amount, strength) {
   }
 }
 
-function darkEdges(context, color, reach) {
+export function darkEdges(context, color, reach) {
   const { width, height } = context.canvas;
   [[0, 0, reach, 0], [width, 0, width - reach, 0], [0, 0, 0, reach], [0, height, 0, height - reach]].forEach(([x0, y0, x1, y1]) => {
     const shade = context.createLinearGradient(x0, y0, x1, y1);
@@ -80,7 +81,7 @@ function darkEdges(context, color, reach) {
 }
 
 // A photo inside a box, without deforming it
-function fit(context, photo, x, y, width, height) {
+export function fit(context, photo, x, y, width, height) {
   const crop = Math.min(photo.naturalWidth / width, photo.naturalHeight / height);
   context.drawImage(
     photo, (photo.naturalWidth - width * crop) / 2, (photo.naturalHeight - height * crop) / 2, width * crop, height * crop, x, y, width, height,
@@ -90,21 +91,26 @@ function fit(context, photo, x, y, width, height) {
 // ---------------------------------------------------------------------------
 // 1. The album
 // ---------------------------------------------------------------------------
-export function paintCloth() {
-  const [canvas, context] = board(768, 960, RASPBERRY);
-  const roll = dice(11);
+function weave(width, height, seed) {
+  const [canvas, context] = board(width, height, RASPBERRY);
+  const roll = dice(seed);
   // Threads, over and under
-  for (let i = 0; i < 960; i += 3) {
+  for (let i = 0; i < height; i += 3) {
     context.fillStyle = `rgba(${roll() < 0.5 ? '64, 0, 34' : '255, 168, 204'}, ${roll(0.03, 0.13)})`;
-    context.fillRect(0, i, 768, 1.6);
-    if (i < 768) context.fillRect(i, 0, 1.6, 960);
+    context.fillRect(0, i, width, 1.6);
+    if (i < width) context.fillRect(i, 0, 1.6, height);
   }
-  for (let i = 0; i < 900; i += 1) {
+  for (let i = 0; i < (width * height) / 819; i += 1) {
     context.fillStyle = `rgba(${roll() < 0.5 ? '64, 0, 34' : '255, 190, 216'}, ${roll(0.06, 0.2)})`;
-    const [x, y, long] = [roll(0, 768), roll(0, 960), roll(6, 34)];
+    const [x, y, long] = [roll(0, width), roll(0, height), roll(6, 34)];
     if (roll() < 0.5) context.fillRect(x, y, long, 1.6);
     else context.fillRect(x, y, 1.6, long);
   }
+  return [canvas, context];
+}
+
+export function paintCloth() {
+  const [canvas, context] = weave(768, 960, 11);
   // The groove where the cover bends
   const shade = context.createLinearGradient(0, 0, 112, 0);
   [[0, 0.3], [0.4, 0.08], [0.56, 0.46], [0.68, 0.12], [1, 0]].forEach(([at, alpha]) => shade.addColorStop(at, `rgba(58, 0, 32, ${alpha})`));
@@ -127,6 +133,23 @@ export function paintCloth() {
   context.setLineDash([]);
   context.strokeStyle = 'rgba(58, 0, 32, .4)';
   frameLine(context, [134, 58, 576, 844], 16, 12);
+  return canvas;
+}
+
+// The spine: darker by the boards, and pressed next to its bands
+export function paintSpine(bands) {
+  const [canvas, context] = weave(192, 960, 29);
+  const shade = context.createLinearGradient(0, 0, 192, 0);
+  [[0, 0.55], [0.2, 0.12], [0.5, 0], [0.8, 0.12], [1, 0.55]].forEach(([at, alpha]) => shade.addColorStop(at, `rgba(58, 0, 32, ${alpha})`));
+  context.fillStyle = shade;
+  context.fillRect(0, 0, 192, 960);
+  bands.forEach((y) => {
+    const middle = (0.5 - y) * 960;
+    const soft = context.createLinearGradient(0, middle - 34, 0, middle + 34);
+    [[0, 0], [0.4, 0.5], [0.6, 0.5], [1, 0]].forEach(([at, alpha]) => soft.addColorStop(at, `rgba(58, 0, 32, ${alpha})`));
+    context.fillStyle = soft;
+    context.fillRect(0, middle - 34, 192, 68);
+  });
   return canvas;
 }
 
@@ -189,43 +212,52 @@ export function paintLines(across) {
   return canvas;
 }
 
-export function paintPage(photo) {
-  const [canvas, context] = board(480, 600, '#f3e4cf');
-  grain(context, 41, 1300, 0.07);
-  context.save();
-  context.translate(246, 262);
-  context.rotate(-0.05);
-  context.shadowColor = 'rgba(90, 40, 40, .42)';
-  context.shadowBlur = 16;
-  context.shadowOffsetY = 6;
-  context.fillStyle = '#fffaf4';
-  context.fillRect(-172, -196, 344, 392);
-  context.shadowColor = 'transparent';
-  fit(context, photo, -156, -180, 312, 322);
-  // Corners that hold it
-  context.fillStyle = '#c4306c';
-  [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([right, down]) => {
-    context.beginPath();
-    context.moveTo(right * 180, down * 204);
-    context.lineTo(right * 124, down * 204);
-    context.lineTo(right * 180, down * 148);
-    context.fill();
-  });
-  context.restore();
-  words(context, 'nuestro primer año', 246, 546, 54);
-  drawHeart(context, 430, 498, 0.34, { fill: '#e0227c', lean: 0.2 });
-  // It goes into the spine.
-  const shade = context.createLinearGradient(0, 0, 90, 0);
-  shade.addColorStop(0, 'rgba(90, 40, 40, .5)');
-  shade.addColorStop(1, 'rgba(90, 40, 40, 0)');
-  context.fillStyle = shade;
-  context.fillRect(0, 0, 90, 600);
-  return canvas;
-}
-
 export function paintPrint(photo) {
   const [canvas, context] = board(256, 192, '#fffaf4');
   fit(context, photo, 14, 14, 228, 178);
+  return canvas;
+}
+
+// Its other side: somebody wrote there too, but it is too small to read.
+export function paintPrintBack() {
+  const [canvas, context] = board(256, 192, '#f8ecdc');
+  darkEdges(context, 'rgba(120, 70, 44, .16)', 14);
+  drawHeart(context, 212, 36, 0.42, { stroke: 'rgba(196, 48, 108, .7)', width: 3.4, lean: 0.2 });
+  context.strokeStyle = 'rgba(67, 26, 61, .5)';
+  context.lineWidth = 2.4;
+  context.lineCap = 'round';
+  context.lineJoin = 'round';
+  const roll = dice(17);
+  [[34, 30, 128], [34, 54, 150], [34, 78, 96]].forEach(([left, y, long]) => {
+    let x = left;
+    while (x < left + long) {
+      const end = x + roll(18, 40);
+      context.beginPath();
+      context.moveTo(x, y);
+      for (; x < end; x += 4.5) context.lineTo(x + 3, y + roll(-6, 4));
+      context.stroke();
+      x += 9;
+    }
+  });
+  return canvas;
+}
+
+// The tab of a year: its name goes up along the part that comes out of the pages.
+// Behind, that part is at the left.
+export function paintTab(name, color, tall, whole, behind) {
+  const width = 128;
+  const [canvas, context] = board(width, Math.round(width * tall), color);
+  const { height } = canvas;
+  const out = width / whole;
+  const roll = dice(name.length * 7 + 3);
+  for (let i = 0; i < 260; i += 1) {
+    context.fillStyle = `rgba(${roll() < 0.5 ? '40, 0, 30' : '255, 255, 255'}, ${roll(0.03, 0.12)})`;
+    context.fillRect(roll(0, width), roll(0, height), roll(4, 18), 1.2);
+  }
+  context.translate(behind ? out / 2 : width - out / 2, height / 2);
+  context.rotate(behind ? Math.PI / 2 : -Math.PI / 2);
+  context.textBaseline = 'middle';
+  words(context, name, 0, -3, Math.min(74, (height * 1.7) / Math.max(3, name.length)), { color: '#fff' });
   return canvas;
 }
 

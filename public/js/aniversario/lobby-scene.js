@@ -1,9 +1,11 @@
 import * as THREE from '../../assets/librerias/three.module.min.js';
+import { albumUnit, RESTING } from './album-binding.js';
+import { dice } from './dice.js';
 import { createLacquer, createSparkleGeometry, heartModel } from './heart-lock.js';
 import { paintSparkle } from './heart-paint.js';
 import { addRoom, clamp, createStudio, envelopeUnit, smooth, WIDTH as ENVELOPE } from './letter-envelope.js';
 import { paintShade } from './letter-paint.js';
-import { dice, TAU } from './lobby-kit.js';
+import { TAU } from './lobby-kit.js';
 import { paintAir, paintWave, paintWords } from './lobby-paint.js';
 import { createKit, createThing, loadPhotos } from './lobby-things.js';
 
@@ -127,8 +129,8 @@ function createMotes() {
 
 // `breathe` lets the page have a frame: it is called between one piece and the
 // next, because somebody may be typing meanwhile.
-export async function createLobbyScene(canvas, names, drawings, breathe) {
-  const art = { ...drawings, ...await loadPhotos() };
+export async function createLobbyScene(canvas, names, drawings, photos, album, breathe) {
+  const art = { ...drawings, album, ...await loadPhotos(photos, album) };
   const renderer = new THREE.WebGLRenderer({
     canvas, alpha: true, antialias: true, powerPreference: 'high-performance',
   });
@@ -287,7 +289,8 @@ export async function createLobbyScene(canvas, names, drawings, breathe) {
   await breathe();
 
   let plan = layOut(1200, 700);
-  const goal = { scale: 1 };
+  // How big the thing that takes the window gets, and how it leans: as in its room
+  const goals = { carta: { scale: 1, lean: 0.05 }, album: { scale: 1, lean: RESTING } };
   let odd = false;
 
   return {
@@ -311,7 +314,8 @@ export async function createLobbyScene(canvas, names, drawings, breathe) {
       sun.shadow.mapSize.set(detail, Math.round((detail * halfY) / halfX / 64) * 64 || 1024);
       sun.shadow.map?.dispose();
       sun.shadow.map = null;
-      goal.scale = (envelopeUnit(width, height) * ENVELOPE) / plan.size / 1.08;
+      goals.carta.scale = (envelopeUnit(width, height) * ENVELOPE) / plan.size / 1.08;
+      goals.album.scale = albumUnit(width, height) / plan.size;
     },
 
     write(lines) {
@@ -340,6 +344,7 @@ export async function createLobbyScene(canvas, names, drawings, breathe) {
         const angle = turn + i * step + late * 1.25;
         const front = Math.cos(angle);
         const chosen = opening === i ? smooth(grown) : 0;
+        const goal = goals[thing.name] ?? goals.album;
         const spread = mix(far, 1, chosen) + push * (1 - chosen);
         // The ones that come from farther down take longer to get there.
         const below = still ? 0 : late * height * (0.24 + 0.13 * ((i * 3) % 5));
@@ -362,8 +367,7 @@ export async function createLobbyScene(canvas, names, drawings, breathe) {
         thing.root.rotation.set(
           (lookY * 0.16 + Math.sin(seconds * 0.63 + i * 2.1) * 0.05 + 0.05) * calm,
           (lookX * 0.26 + Math.sin(seconds * 0.5 + i * 1.3) * 0.12 - Math.sin(angle) * 0.34 + clamp(speed * 0.07, -0.5, 0.5)) * calm,
-          // The envelope of the letter leans a bit.
-          (Math.sin(seconds * 0.7 + i) * 0.025 - clamp(speed * 0.02, -0.16, 0.16)) * calm + 0.05 * chosen,
+          (Math.sin(seconds * 0.7 + i) * 0.025 - clamp(speed * 0.02, -0.16, 0.16)) * calm + goal.lean * chosen,
         );
         thing.live(seconds, level * calm);
         const clear = mix(plan.faint, 1, smooth(clamp((front + 0.55) / 0.8)));
