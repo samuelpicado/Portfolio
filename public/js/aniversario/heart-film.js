@@ -130,8 +130,47 @@ export function createHeartFilm(screen) {
     load().then(({ frame }) => { if (stage === 'due') frame.dataset.shown = ''; }).catch(() => {});
   }
 
+  // Straight to the screen under the film, which gets ready meanwhile.
+  async function arrive() {
+    turn += 1;
+    const mine = turn;
+    stage = 'on';
+    away = false;
+    paused = reducedMotion.matches;
+    label(playButton, paused, ['Pausar', 'Reproducir']);
+    if (!painted) paintDepth(screen.querySelector('.depth'));
+    painted = true;
+    screen.dataset.film = 'on';
+    view.hidden = false;
+    [film, ...words].forEach((element) => {
+      animations.push(element.animate({ opacity: [element === film ? 1 : 0, element === film ? 1 : 0] }, { duration: 1, fill: 'both' }));
+    });
+    height = view.clientHeight;
+    view.scrollTop = view.scrollHeight;
+    follow();
+    // There has been no tap on this page yet: the song waits for the first one.
+    const listen = new AbortController();
+    const first = () => {
+      listen.abort();
+      song.wake();
+      play(0.8);
+    };
+    ['pointerup', 'keydown'].forEach((name) => screen.addEventListener(name, first, { signal: listen.signal }));
+    try {
+      const ready = await load();
+      if (mine !== turn) return;
+      current = ready;
+      current.frame.dataset.shown = '';
+      if (inSight) play();
+    } catch {
+      if (mine === turn) giveUp();
+    }
+  }
+
   function giveUp() {
     stage = 'off';
+    animations.forEach((animation) => animation.cancel());
+    animations = [];
     song.rewind();
     view.hidden = true;
     copy.textContent = farewell;
@@ -150,7 +189,7 @@ export function createHeartFilm(screen) {
   }
 
   async function play(fade) {
-    if (paused || away || !inSight || stage !== 'on' || document.hidden) return;
+    if (paused || away || !inSight || stage !== 'on' || !current || document.hidden) return;
     const { video } = current;
     try {
       const started = video.play();
@@ -269,7 +308,7 @@ export function createHeartFilm(screen) {
 
   // Turning the phone round: the other version goes on from the same second.
   async function swap() {
-    if (stage !== 'on') return;
+    if (stage !== 'on' || !current) return;
     const mine = turn;
     const before = current;
     const next = await version(wanted()).catch(() => undefined);
@@ -363,5 +402,5 @@ export function createHeartFilm(screen) {
     else play();
   });
 
-  return { prepare, wake, expect, roll, leave, resume, reset };
+  return { prepare, wake, expect, arrive, roll, leave, resume, reset };
 }

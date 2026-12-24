@@ -1,0 +1,291 @@
+@font-face {
+  font-family: Bricolage;
+  src: url("../../assets/fuentes/bricolage.woff2") format("woff2");
+  font-weight: 400 800;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Archivo Black";
+  src: url("../../assets/fuentes/archivo-black.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Instrument Serif";
+  src: url("../../assets/fuentes/instrument-serif-italic.woff2") format("woff2");
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light;
+  --paper: #ffd9e9;
+  --plum: #431a3d;
+  --ink: #2f1c14;
+  --ease: cubic-bezier(.2, .8, .2, 1);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  min-width: 20rem;
+  background: var(--paper);
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--plum);
+  font-family: Bricolage, "Segoe UI", system-ui, sans-serif;
+  font-optical-sizing: auto;
+  -webkit-font-smoothing: antialiased;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.unseen {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.back-link {
+  position: fixed;
+  z-index: 20;
+  inset-block-start: 1.4rem;
+  inset-inline-end: 1.6rem;
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  padding: .45rem .85rem;
+  border-radius: 999px;
+  color: var(--plum);
+  font: 600 .95rem / 1.4 Bricolage, sans-serif;
+  text-decoration: none;
+  transition: opacity .2s ease-out, background-color .2s ease, scale .15s ease-out;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.is-down .back-link:not(:focus-visible) {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.back-link:hover { background: #ffeef6; }
+
+.back-link:active { scale: .96; }
+
+:is(.back-link, .mail-step, .reader-close):focus-visible {
+  outline: 2px solid var(--plum);
+  outline-offset: 3px;
+}
+
+/* The envelope. Until it can be drawn in 3D there is only the letter. */
+
+.mail.has-3d {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+}
+
+.mail-canvas { display: none; }
+
+.has-3d .mail-canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  touch-action: none;
+  opacity: 0;
+  transition: opacity .5s ease-out;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.has-3d.is-ready .mail-canvas { opacity: 1; }
+
+.mail-step {
+  position: absolute;
+  inset-block-end: max(2.2rem, 6svh, env(safe-area-inset-bottom));
+  inset-inline: 0;
+  inline-size: max-content;
+  max-inline-size: calc(100% - 2rem);
+  margin-inline: auto;
+  padding: .7rem 1.35rem;
+  border: 0;
+  border-radius: 999px;
+  background: #ffeef6;
+  color: var(--plum);
+  font: 600 1.02rem / 1.4 Bricolage, sans-serif;
+  cursor: pointer;
+  transition: opacity .2s ease-out, background-color .2s ease, scale .15s ease-out;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.mail-step:hover { background: #fff; }
+
+.mail-step:active { scale: .96; }
+
+.mail-step.is-away {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* The letter. The 3D one unfolds exactly over it, and then this one takes its
+   place: real text, that can be read, selected and scrolled. */
+
+.reader {
+  padding: 5rem 1rem 4rem;
+  text-align: center;
+}
+
+.reader:focus { outline: none; }
+
+.has-3d .reader {
+  position: absolute;
+  inset: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  padding-block-start: clamp(4.4rem, 11svh, 6rem);
+  visibility: hidden;
+  opacity: 0;
+  scrollbar-width: none;
+}
+
+.has-3d .reader::-webkit-scrollbar { display: none; }
+
+.has-3d .reader.is-live {
+  visibility: visible;
+  opacity: 1;
+  transition: opacity .22s linear;
+}
+
+/* Worn paper with two folds that is repeated down to the end, and a strip with
+   the torn edge on each side. paintPanel() draws the same on the 3D one. */
+.sheet {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  inline-size: min(39rem, 100%);
+  min-block-size: calc(var(--panel, 0px) * var(--panels, 0));
+  margin: 0 auto;
+  padding: clamp(2.6rem, 8vw, 4.4rem) clamp(1.7rem, 8vw, 4.4rem) clamp(2rem, 6vw, 3.4rem);
+  color: var(--ink);
+  font: italic 400 clamp(1.32rem, 1.18rem + .5vw, 1.56rem) / 1.52 "Instrument Serif", Georgia, serif;
+  text-align: start;
+  overflow-wrap: break-word;
+}
+
+.sheet-paper {
+  /* As high as the pictures of the torn edges */
+  --strip: calc(100cqi * 171 / 1140);
+  --end: url("../../assets/imagenes/carta/hoja-abajo.webp");
+  container-type: inline-size;
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background:
+    url("../../assets/imagenes/carta/hoja-arriba.webp") top / 100% auto no-repeat,
+    var(--end) bottom / 100% auto no-repeat;
+}
+
+.is-odd .sheet-paper { --end: url("../../assets/imagenes/carta/hoja-abajo-impar.webp"); }
+
+.sheet::before {
+  content: "";
+  position: absolute;
+  z-index: -2;
+  inset: .8rem .5rem;
+  box-shadow: 0 1rem 2.6rem .2rem rgb(84 30 44 / .38);
+}
+
+.sheet-paper::after {
+  content: "";
+  position: absolute;
+  inset: calc(var(--strip) - 1px) 0;
+  background: url("../../assets/imagenes/carta/hoja.webp") 0 calc(1px - var(--strip)) / 100% auto;
+}
+
+/* The shade of each fold, which the two torn ends do not have */
+.sheet-folds {
+  position: absolute;
+  z-index: -1;
+  inset: 17px .4rem 25px;
+  background: linear-gradient(rgb(74 44 24 / .17), transparent 16px, transparent calc(100% - 24px), rgb(74 44 24 / .12)) 0 -17px / 100% var(--panel, 100%);
+}
+
+.sheet p {
+  margin: 0 0 1.05em;
+  white-space: pre-line;
+  text-wrap: pretty;
+}
+
+.sheet > p:first-of-type {
+  margin-block-end: .6em;
+  font-size: 1.72em;
+  line-height: 1.15;
+}
+
+/* The goodbye, next to the flowers */
+.sheet-end {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  /* In the middle of the paper that is left */
+  margin-block: auto;
+  padding-block-start: 1em;
+}
+
+.sheet .sheet-end p {
+  margin: 0;
+  font-size: 1em;
+  line-height: 1.52;
+}
+
+.sheet-end img {
+  flex: none;
+  inline-size: 42%;
+  block-size: auto;
+}
+
+.reader-close {
+  margin-block-start: 2.2rem;
+  padding: .7rem 1.35rem;
+  border: 0;
+  border-radius: 999px;
+  background: #ffeef6;
+  color: var(--plum);
+  font: 600 1.02rem / 1.4 Bricolage, sans-serif;
+  cursor: pointer;
+  transition: background-color .2s ease, scale .15s ease-out;
+}
+
+.reader-close:hover { background: #fff; }
+
+.reader-close:active { scale: .96; }
+
+.mail:not(.has-3d) .reader-close { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .back-link:active,
+  .mail-step:active,
+  .reader-close:active { scale: 1; }
+}

@@ -11,6 +11,18 @@ import { requestTilt, tiltNeedsPermission } from './heart-tilt.js';
 // Con null se acepta cualquier usuario de 2+ caracteres y contraseña de 4+.
 const ACCESS = null;
 
+// The address of this page for someone who is already in, and who that is
+const INSIDE = '#dentro';
+const GUEST = 'aniversario-nombre';
+
+function remember(name) {
+  try { sessionStorage.setItem(GUEST, name); } catch { /* It will have to be typed again. */ }
+}
+
+function remembered() {
+  try { return sessionStorage.getItem(GUEST); } catch { return null; }
+}
+
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const sound = createHeartSound();
 const film = createHeartFilm(document.getElementById('gate-success'));
@@ -36,6 +48,8 @@ function setupLock() {
 
   return lock.ready.then(() => {
     if (!host.classList.contains('is-fallback')) host.classList.add('has-3d');
+    // Nobody sees it from inside.
+    if (location.hash === INSIDE && remembered()) host.dispatchEvent(new Event('heartlock:rest'));
   });
 }
 
@@ -100,6 +114,7 @@ function setupForm() {
     access.forEach((element) => { element.inert = true; });
     successTitle.textContent = `Hola, ${user}`;
     success.style.setProperty('--letters', successTitle.textContent.length);
+    remember(user);
 
     film.wake();
     film.expect();
@@ -180,6 +195,18 @@ function setupForm() {
     showSuccess(user);
   });
 
+  // Back from the letter: nobody has to open the padlock twice.
+  function enterAgain(user) {
+    access.forEach((element) => { element.inert = true; });
+    successTitle.textContent = `Hola, ${user}`;
+    success.style.setProperty('--letters', successTitle.textContent.length);
+    success.hidden = false;
+    film.arrive();
+    success.focus({ preventScroll: true });
+  }
+  const guest = location.hash === INSIDE && remembered();
+  if (guest) enterAgain(guest);
+
   // Back to a blank form for the next visit
   function reset() {
     entry += 1;
@@ -210,6 +237,12 @@ function setupForm() {
 }
 
 const resetForm = setupForm();
+// The Back button of the browser returns inside too.
+document.querySelectorAll('.beyond-letter, .success-letter').forEach((link) => {
+  link.addEventListener('click', () => {
+    if (window.parent === window) history.replaceState(history.state, '', INSIDE);
+  });
+});
 setupMotionAsk();
 const welcomeLinks = document.querySelectorAll('.back-link, .success-link');
 if (!setupInsideWelcome({

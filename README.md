@@ -7,7 +7,7 @@ Portfolio de Samuel Alonso Picado Marín, estudiante de Ingeniería en Sistemas 
 ```
 public/                 lo que se publica
   index.html            portafolio y pantalla de bienvenida
-  aniversario/          pantalla de acceso del aniversario
+  aniversario/          pantalla de acceso del aniversario y, en carta/, el sobre con la carta
   css/                  estilos: portfolio, bienvenida y aniversario
   js/                   código: portfolio, bienvenida, aniversario y corazon (lo que comparten las dos últimas)
   assets/               fuentes, imagenes, sonidos y librerias
@@ -30,7 +30,7 @@ Abre <http://localhost:4173/>, que redirige a `public/`. El sitio no necesita in
 
 El formulario de `public/aniversario/` es una entrada lúdica del lado del cliente, sin backend. Para exigir un usuario y una contraseña concretos, define `ACCESS` en `public/js/aniversario/formulario.js` (por ejemplo, `{ username: 'tu-usuario', password: 'tu-contraseña' }`); si queda en `null`, acepta cualquier usuario de al menos 2 caracteres y contraseña de al menos 4.
 
-El video y la canción del aniversario son privados: viven en `public/assets/privado/`, que `.gitignore` deja fuera del repositorio y, por tanto, del sitio publicado. Sin esos archivos la pantalla muestra solo el saludo y sus enlaces. La carpeta contiene `movil.mp4`, `pc.mp4`, `cancion.mp3` y `datos.json`:
+El video y la canción del aniversario son privados: viven en `public/assets/privado/`, que `.gitignore` deja fuera del repositorio y, por tanto, del sitio publicado. Sin esos archivos la pantalla muestra solo el saludo y sus enlaces. El texto de la carta también es privado y va en `carta.txt`, en la misma carpeta; sin él, la carta enseña un texto de muestra. Para el video, la carpeta contiene `movil.mp4`, `pc.mp4`, `cancion.mp3` y `datos.json`:
 
 ```json
 {
@@ -41,6 +41,20 @@ El video y la canción del aniversario son privados: viven en `public/assets/pri
 ```
 
 `desde` y `dura` marcan, en segundos, la parte de la canción que se repite.
+
+`carta.txt` empieza con lo que va escrito en el sobre, sigue con una línea de tres guiones y termina con la carta, con una línea vacía entre párrafos:
+
+```
+sobre: Para ti
+de: Samuel
+---
+Mi amor,
+
+Primer párrafo…
+
+Con todo mi amor,
+Samuel
+```
 
 ## Publicación
 
@@ -62,5 +76,6 @@ Las rutas parten de `public/`.
 - `aniversario/index.html`, `css/aniversario/formulario.css` y, en `js/aniversario/`, `formulario.js`, `heart-lock.js`, `heart-paint.js`, `heart-tilt.js`, `heart-gloss.js` y `heart-reveal.js` forman la pantalla de acceso, que cabe en la ventana sin scroll. `heart-lock.js` construye el candado 3D (corazón rosa, arco cromado, ojo de cerradura con profundidad real, corazón pequeño y destellos), que sigue al puntero y se balancea; en el móvil, `heart-tilt.js` lo hace girar con el giroscopio, que los navegadores solo ofrecen en `localhost` o con HTTPS; `heart-paint.js` dibuja sus reflejos. El formulario usa los mismos materiales (campos de tubo cromado y botón de esmalte con ojo de cerradura, cuyos reflejos calcula `heart-gloss.js` según el giro del candado), escribe la contraseña con corazones mediante la fuente propia `assets/fuentes/heart-dots.woff` y valida usuario y contraseña del lado del cliente. Al entrar, el arco salta, el corazón se abre como un relicario y `heart-reveal.js` hace crecer desde su interior la pantalla siguiente, con un borde de corazones que se sueltan, suben y se desvanecen.
 - `js/aniversario/heart-film.js` convierte ese saludo en el video, sin cambiar de página: lo carga entero en memoria mientras se rellena el formulario, elige la versión vertical u horizontal según la ventana y solo anima opacidad y tamaño. Los botones se ocultan cuando no se usan. `js/aniversario/heart-song.js` reproduce la canción aparte del video, con Web Audio, para que el bucle no tenga huecos. Al bajar, el volumen sigue a la parte del video que queda a la vista; cuando no queda nada, los dos se detienen y al subir continúan donde estaban.
 - El parallax de esa pantalla está en `css/aniversario/formulario.css` (`.film-view`, `.beyond` y `.drift`) y usa animaciones ligadas al scroll; donde el navegador no las tiene, `heart-film.js` indica el avance en `--s`. `js/aniversario/heart-depth.js` pinta los corazones del borde y los que suben sobre el video. Con movimiento reducido solo queda el desplazamiento normal.
+- `aniversario/carta/index.html`, `css/aniversario/carta.css` y, en `js/aniversario/`, `carta.js`, `letter-scene.js` y `letter-paint.js` forman la carta: un sobre antiguo en 3D con un sello de lacre. El sello se mantiene pulsado hasta que se agrieta y se parte en dos, la solapa se dobla mientras se levanta y de dentro sale una carta plegada. `carta.js` lleva los pasos y los gestos, `letter-scene.js` construye el sobre y dobla el papel con Three.js y `letter-paint.js` escribe sobre las texturas de `assets/imagenes/carta/`. La carta de verdad es texto normal de la página: `letter-paint.js` copia cada palabra en el papel 3D en el mismo sitio, y al terminar de desplegarse el texto real ocupa su lugar. El papel gana dobleces según lo larga que sea. Sin WebGL se lee directamente. Se llega desde la pantalla que hay bajo el video, y al volver (`aniversario/#dentro`) no hay que abrir el candado otra vez mientras no se cierre la pestaña.
 
 Los casos se redactaron a partir de ambos CV y del [perfil de GitHub](https://github.com/samuelpicado). El índice enlaza al código cuando se pudo verificar que el repositorio es público. La investigación y el crédito del diseño académico original están en [docs/investigacion-academica.md](docs/investigacion-academica.md).

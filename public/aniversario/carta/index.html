@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#ffd9e9">
+  <meta name="robots" content="noindex">
+  <meta name="description" content="Un sobre antiguo cerrado con un sello de lacre.">
+  <title>Una carta · Tercer Aniversario</title>
+  <link rel="icon" href="../../favicon.ico" type="image/x-icon" sizes="16x16 32x32 48x48">
+  <link rel="preload" href="../../assets/fuentes/bricolage.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="../../assets/fuentes/archivo-black.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="../../assets/fuentes/instrument-serif-italic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../css/aniversario/carta.css">
+  <script type="module" src="../../js/aniversario/carta.js"></script>
+</head>
+<body>
+  <main class="mail">
+    <h1 class="unseen">Una carta para ti</h1>
+    <canvas class="mail-canvas" aria-hidden="true"></canvas>
+    <!-- It says what to do with the envelope, and does it when pressed -->
+    <button class="mail-step" type="button" hidden></button>
+    <p class="unseen" role="status"></p>
+
+    <!-- The text of the letter. `privado/carta.txt` takes its place when it exists. -->
+    <div class="reader" tabindex="-1">
+      <article class="sheet" aria-label="La carta">
+        <div class="sheet-paper"></div>
+        <div class="sheet-folds"></div>
+        <p>Mi amor,</p>
+        <p>Aquí va tu carta. Este texto es de muestra y solo sirve para ver cómo queda en el papel.</p>
+        <p>Empieza por un momento concreto: un día, un lugar, algo que dijo y que todavía recuerdas. Las cartas que se guardan hablan de cosas que solo entienden dos personas.</p>
+        <p>Después cuenta qué cambió en ti en estos tres años, y termina con una promesa que de verdad vayas a cumplir.</p>
+        <div class="sheet-end">
+          <p>Con todo mi amor,<br>Samuel</p>
+          <img src="../../assets/imagenes/carta/ramo.webp" width="508" height="683" alt="Un ramo de flores silvestres envuelto en papel de periódico">
+        </div>
+      </article>
+      <button class="reader-close" type="button">Guardar la carta</button>
+    </div>
+  </main>
+
+  <a class="back-link" href="../#dentro">
+    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M9.5 3 4.5 8l5 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    Volver
+  </a>
+</body>
+</html>

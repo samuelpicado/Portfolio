@@ -848,6 +848,71 @@ body {
   letter-spacing: -.03em;
 }
 
+/* The way to the letter: a small picture of its envelope */
+.beyond-letter {
+  position: absolute;
+  z-index: 1;
+  inset-block-end: max(3cqh, env(safe-area-inset-bottom));
+  inset-inline: 0;
+  display: grid;
+  justify-items: center;
+  width: max-content;
+  margin-inline: auto;
+  border-radius: 1rem;
+  color: var(--plum);
+  font: 700 1.05rem / 1.4 Bricolage, sans-serif;
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* As big as the room under the words allows */
+.beyond-letter img {
+  width: min(46cqw, 60cqh - 6.6rem - 46cqw);
+  height: auto;
+  margin-block-end: .7rem;
+  filter: drop-shadow(0 .8rem .8rem rgb(84 30 44 / .32));
+  transition: transform .35s var(--ease);
+}
+
+.beyond-letter span {
+  padding: .5rem 1.1rem;
+  border-radius: 999px;
+  background: #ffeef6;
+  transition: background-color .2s ease;
+}
+
+.beyond-letter:hover img { transform: translateY(-.35rem) rotate(-2.5deg); }
+
+.beyond-letter:hover span { background: #fff; }
+
+.beyond-letter:active img { transform: scale(.97); }
+
+.beyond-letter:focus-visible {
+  outline: 3px solid var(--plum);
+  outline-offset: 4px;
+}
+
+/* Almost square: the words leave it some room. */
+@media (min-aspect-ratio: 7 / 10) and (max-aspect-ratio: 8 / 5) {
+  .beyond-paper { padding-block-end: 12.5rem; }
+
+  .beyond-title { --board: min(88cqw, (100cqh - 14.5rem) / .863); }
+
+  .beyond-letter img { width: 9.5rem; }
+}
+
+/* With room on the sides, it goes next to them. */
+@media (min-aspect-ratio: 8 / 5) {
+  .beyond-letter {
+    inset-block: 0 7cqh;
+    inset-inline: auto max(2.5cqw, calc(25cqw - 25cqh - 10rem));
+    height: max-content;
+    margin: auto 0;
+  }
+
+  .beyond-letter img { width: min(19rem, 50cqw - 58cqh); }
+}
+
 .depth {
   position: absolute;
   inset: 0;
@@ -937,6 +1002,9 @@ body {
 .inside:not([data-film="on"]) .film-tools {
   display: none;
 }
+
+/* The film has its own way to the letter, under it. */
+.inside:is([data-film="waiting"], [data-film="on"]) .inside-links .success-letter { display: none; }
 
 .inside[data-film="on"] { background: #000; }
 

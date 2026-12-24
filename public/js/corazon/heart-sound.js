@@ -1,6 +1,7 @@
 // Sounds of the heart, made on the spot so there is nothing to download: the
-// steel of the padlock, a music box for the hearts and a heartbeat for the
-// tunnel. Everything melodic stays in the same scale, so any overlap agrees.
+// steel of the padlock, a music box for the hearts, a heartbeat for the tunnel
+// and the paper of the letter. Everything melodic stays in the same scale, so
+// any overlap agrees.
 
 const E = 164.81;
 const pitch = (semitones) => E * 2 ** (semitones / 12);
@@ -136,6 +137,24 @@ export function composeHeartSounds(context, output) {
     click(bus, at, level * 0.8);
   }
 
+  // Fibers rubbing and creasing: a soft breath with small crackles over it
+  function rustle(bus, at, length, level) {
+    air(bus, {
+      at,
+      sweep: [[0, 2100], [length * 0.45, 4300], [length, 2600]],
+      swell: [[length * 0.3, 0.15 * level], [length * 0.7, 0.1 * level], [length, 0]],
+      q: 0.7,
+    });
+    const count = Math.round(6 + length * 26);
+    for (let i = 0; i < count; i += 1) {
+      const moment = Math.random();
+      click(
+        bus, at + moment * length, (0.05 + Math.random() * 0.2) * level * Math.sin((0.1 + moment * 0.85) * Math.PI),
+        2600 + Math.random() * 4200,
+      );
+    }
+  }
+
   // Sends part of a sound to the room
   function spacious(bus, amount) {
     const send = context.createGain();
@@ -265,6 +284,61 @@ export function composeHeartSounds(context, output) {
         q: 0.6,
         pan,
       }));
+      return length + 0.2;
+    },
+
+    // The wax of the letter cracks a little more
+    crack(bus, at, level) {
+      spacious(bus, 0.18);
+      strike(bus, { at, from: 1450, to: 520, length: 0.035, level: 0.16 * level, type: 'triangle', attack: 0.001 });
+      strike(bus, { at, from: 240, to: 120, length: 0.07, level: 0.24 * level, attack: 0.001 });
+      let moment = at;
+      for (let i = 0; i < 7; i += 1) {
+        click(bus, moment, (0.62 - i * 0.07) * level, 2300 + Math.random() * 3200);
+        moment += 0.006 + Math.random() * 0.022;
+      }
+      return 0.4;
+    },
+
+    // It breaks in two, and the crumbs fall on the paper
+    unseal(bus, at) {
+      spacious(bus, 0.35);
+      strike(bus, { at, from: 210, to: 74, length: 0.16, level: 0.5, attack: 0.001 });
+      strike(bus, { at, from: 1900, to: 430, length: 0.05, level: 0.24, type: 'triangle', attack: 0.001 });
+      for (let i = 0; i < 9; i += 1) click(bus, at + i * 0.007 + Math.random() * 0.008, 0.75 - i * 0.06, 1500 + Math.random() * 3800);
+      for (let i = 0; i < 12; i += 1) {
+        const moment = Math.random();
+        click(bus, at + 0.16 + moment * 0.42, (0.05 + Math.random() * 0.14) * (1.2 - moment), 3200 + Math.random() * 3800);
+      }
+      rustle(bus, at + 0.05, 0.24, 0.5);
+      return 1;
+    },
+
+    // The two halves pressed together again
+    press(bus, at, level) {
+      spacious(bus, 0.15);
+      thump(bus, at, level);
+      rustle(bus, at, 0.14, level * 0.6);
+      return 0.4;
+    },
+
+    // Paper that moves for `length` seconds
+    paper(bus, at, length, level) {
+      spacious(bus, 0.12);
+      rustle(bus, at, length, level);
+      return length + 0.1;
+    },
+
+    // The letter unfolds, one panel after another, or folds again
+    unfold(bus, at, length) {
+      spacious(bus, 0.16);
+      rustle(bus, at, length * 0.4, 0.5);
+      [0.36, 0.62].forEach((moment, i) => {
+        rustle(bus, at + length * moment, length * 0.24, 0.8 - i * 0.15);
+        strike(bus, {
+          at: at + length * (moment + 0.2), from: 170, to: 96, length: 0.07, level: 0.1, type: 'triangle',
+        });
+      });
       return length + 0.2;
     },
 
