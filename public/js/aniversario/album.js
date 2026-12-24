@@ -8,25 +8,14 @@ import { createPhotoView } from './photo-view.js';
 import { EDGE, inCompany, loadPicture, movesOf, printRatio, readData, readPhotos } from './photos.js';
 import { requireInside } from './server.js';
 
-// The album: a book that opens and whose pages are turned by hand. A page goes
-// with the finger that drags it, a touch by the edge turns it too, the tabs go to
-// each year and the ribbon to any page. A touch on a photo takes it off the paper.
-// The live ones move on the page: each one once when the book gets there, and again
-// under the mouse or under a finger that stays.
-
-// How far a finger goes, in pixels, before it is not a tap
 const TAP = 8;
 const FLICK = 380;
-// How much the edge of a page goes ahead of the rest
 const LEAD = 0.5;
-// Sheets that are seen turning when many of them go at once
 const RIFFLE = 6;
 const PEEK = 0.05;
 const KEPT = 'album:page';
-// How long a finger stays on a photo to see it move, and how long it takes to appear
 const STAY = 240;
 const APPEAR = 0.24;
-// New prints that are seen arriving at their page
 const ARRIVE = 4;
 
 const album = document.querySelector('.album');
@@ -42,8 +31,6 @@ const news = album.querySelector('[role="status"]');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const sound = createHeartSound();
 
-// Open over the anniversary page, that page closes it. On its own after a
-// reload, the Back button may only change the address.
 const back = document.querySelector('.back-link');
 const holder = window.frameElement?.matches('.room-frame') ? window.frameElement : null;
 if (holder) {
@@ -67,7 +54,6 @@ const monthOf = (day) => day.toLocaleDateString('es', { month: 'long', year: 'nu
 const dayOf = (day) => day.toLocaleDateString('es', { day: 'numeric', month: 'long', year: 'numeric' });
 const nameOf = ({ photo, day }) => [`${photo.video ? 'Video' : 'Foto'}: ${photo.title || 'sin título'}`, day && dayOf(day)].filter(Boolean).join(', ');
 
-// A value that goes after another one with some weight
 function spring(value, stiffness, damping) {
   return {
     value, target: value, speed: 0, stiffness, damping,
@@ -102,12 +88,9 @@ function mount({ createAlbumScene }, book, loose) {
   const rise = spring(0, 190, 21);
   const tilt = createTilt();
 
-  // The sheets that are moving, by their number, and how many are at the left
-  // once all of them have landed
   const leaves = new Map();
   let turned = 0;
   let raised = null;
-  // The prints that are not on their page
   const gone = new Set();
   let grip = null;
   let hurry = false;
@@ -120,9 +103,6 @@ function mount({ createAlbumScene }, book, loose) {
   let hasTurned = false;
   let closing = null;
 
-  // -------------------------------------------------------------------------
-  // Where we are
-  // -------------------------------------------------------------------------
   const isSingle = () => scene.view.single;
   const isOpen = () => cover.target === 1;
   const page = () => (isSingle() ? clamp(turned * 2 + (side.target < 0 ? -1 : 0), 0, last) : clamp(turned * 2, 0, last));
@@ -157,7 +137,6 @@ function mount({ createAlbumScene }, book, loose) {
     }));
   }
 
-  // The pages to have ready, the closest ones first
   function prepare() {
     const base = turned * 2;
     const around = isSingle()
@@ -166,10 +145,6 @@ function mount({ createAlbumScene }, book, loose) {
     scene.press.want(around);
   }
 
-  // -------------------------------------------------------------------------
-  // Time to paint: whatever is in sight goes first, and the rest waits until
-  // nothing moves.
-  // -------------------------------------------------------------------------
   let patient = [];
   const rested = () => new Promise((resolve) => {
     requestAnimationFrame(() => (window.requestIdleCallback ?? ((then) => setTimeout(then, 30)))(resolve, { timeout: 300 }));
@@ -180,9 +155,6 @@ function mount({ createAlbumScene }, book, loose) {
   }
   const scene = createAlbumScene(canvas, book, loose, { calm, onReady: () => invalidate() });
 
-  // -------------------------------------------------------------------------
-  // Turning
-  // -------------------------------------------------------------------------
   function take(index, part) {
     let leaf = leaves.get(index);
     if (!leaf) {
@@ -222,12 +194,11 @@ function mount({ createAlbumScene }, book, loose) {
     arrive();
   }
 
-  // A reload opens the album where it was.
   function keep(number) {
     try {
       if (number === null) sessionStorage.removeItem(KEPT);
       else sessionStorage.setItem(KEPT, number);
-    } catch { /* Private window */ }
+    } catch {}
   }
 
   function arrive() {
@@ -244,7 +215,6 @@ function mount({ createAlbumScene }, book, loose) {
     arrive();
   }
 
-  // Many sheets at once: only some of them are seen.
   function riffle(to, quick = false) {
     if (to === turned) return;
     const way = to > turned ? 1 : -1;
@@ -282,7 +252,6 @@ function mount({ createAlbumScene }, book, loose) {
     album.dataset.stage = 'open';
     step.classList.add('is-away');
     step.setAttribute('aria-disabled', 'true');
-    // Whoever opened it with the keyboard goes on from the next page.
     if (document.activeElement === step) tools.querySelector('[data-way="1"]').focus({ preventScroll: true });
     arrive();
   }
@@ -307,7 +276,6 @@ function mount({ createAlbumScene }, book, loose) {
     return new Promise((resolve) => { closing = resolve; });
   }
 
-  // One page, or one spread, further or back
   function go(way) {
     if (!isOpen()) {
       if (way > 0) open();
@@ -329,7 +297,6 @@ function mount({ createAlbumScene }, book, loose) {
     else if (way < 0) close();
   }
 
-  // The corner of the next page comes up a little.
   let peeking = null;
   function peek(way, tip = 1) {
     const index = way > 0 ? turned : turned - 1;
@@ -345,9 +312,6 @@ function mount({ createAlbumScene }, book, loose) {
     start();
   }
 
-  // -------------------------------------------------------------------------
-  // The photos
-  // -------------------------------------------------------------------------
   const boxOf = ({ page: number, print }) => scene.boxOf(number, print);
   const inHand = new Map();
   function printOf(place) {
@@ -376,7 +340,6 @@ function mount({ createAlbumScene }, book, loose) {
     reducedMotion,
     sound,
     tilt: createTilt(),
-    // The book turns under the photo, to keep up with it.
     beside(print, way) {
       const place = places[(places.indexOf(print.place) + way + places.length) % places.length];
       goTo(place.page);
@@ -399,10 +362,6 @@ function mount({ createAlbumScene }, book, loose) {
     photo.open(printOf(place));
   }
 
-  // -------------------------------------------------------------------------
-  // The live photos: one at a time, and nothing is drawn but for each new picture
-  // of the film.
-  // -------------------------------------------------------------------------
   const film = document.createElement('video');
   Object.assign(film, { muted: true, playsInline: true, preload: 'auto', disableRemotePlayback: true });
   let alive = null;
@@ -427,13 +386,11 @@ function mount({ createAlbumScene }, book, loose) {
     alive = { ...place, film, level: 0, target: 0 };
     film.loop = again;
     film.src = movesOf(place.print.photo);
-    // Its first picture is what brings it to the page.
     const own = alive;
     if (film.requestVideoFrameCallback) film.requestVideoFrameCallback(() => { if (own === alive) follow(); });
     else film.addEventListener('playing', () => { if (own === alive) follow(); }, { once: true });
     film.play().catch(() => { if (own === alive) freeze(); });
   }
-  // At once, because the page is about to move
   function freeze(all = true) {
     clearTimeout(waking);
     if (all) queue = [];
@@ -467,8 +424,6 @@ function mount({ createAlbumScene }, book, loose) {
     start();
   });
 
-  // Buttons over the photos and the tabs, for the keyboard and for whoever
-  // listens to the page. The mouse and the fingers go through them.
   let focused = null;
   function hideSpots() {
     if (!spots.hidden) focused = spots.contains(document.activeElement) ? document.activeElement.dataset.of : null;
@@ -500,9 +455,6 @@ function mount({ createAlbumScene }, book, loose) {
     focused = null;
   }
 
-  // -------------------------------------------------------------------------
-  // Every frame
-  // -------------------------------------------------------------------------
   function move(leaf, seconds) {
     if (leaf.delay > 0) {
       leaf.delay -= seconds;
@@ -539,16 +491,13 @@ function mount({ createAlbumScene }, book, loose) {
     let limit = 1;
     order.forEach((leaf) => {
       move(leaf, seconds);
-      // No sheet goes through the one before.
       leaf.part = Math.min(leaf.part, limit);
       limit = leaf.part;
     });
-    // What has landed under something else is not needed any more.
     const down = order.filter((leaf) => leaf.calm && leaf.target === 1);
     down.slice(0, -1).forEach(({ index }) => leaves.delete(index));
     order.filter((leaf) => leaf.calm && leaf.target === 0).slice(1).forEach(({ index }) => leaves.delete(index));
     if ([...leaves.values()].every((leaf) => leaf.calm && !leaf.peek)) leaves.clear();
-    // The cover pushes the pages, and never goes through them.
     const highest = Math.max(0, ...[...leaves.values()].map(({ part }) => part));
     if (cover.target === 0) cover.value = Math.max(cover.value, highest);
   }
@@ -568,7 +517,6 @@ function mount({ createAlbumScene }, book, loose) {
     return list;
   }
 
-  // The new prints fall on the page, each one in its place.
   let arriving = [];
   function land(some) {
     some.slice(0, ARRIVE).forEach((place, i) => {
@@ -591,7 +539,6 @@ function mount({ createAlbumScene }, book, loose) {
         gone.delete(place);
         arriving = arriving.filter((other) => other !== item);
         invalidate();
-        // What is under it has to be painted first.
         requestAnimationFrame(() => requestAnimationFrame(() => print.remove()));
         if (!arriving.length && settled) wakePage(700);
       };
@@ -604,12 +551,10 @@ function mount({ createAlbumScene }, book, loose) {
     });
   }
   const view = () => scene.view;
-  // Whoever goes on before they arrive finds them already there.
   function settle() {
     arriving.forEach((item) => item.finish());
     arriving = [];
   }
-  // Each time the book gets to a page, and not each time a corner of it moves
   let woken = '';
   function wakePage(after) {
     const seen = inView().sort((a, b) => a - b);
@@ -619,8 +564,6 @@ function mount({ createAlbumScene }, book, loose) {
     nextAlive(after);
   }
 
-  // Whoever does nothing for a while sees that the book can be opened, and then
-  // that its pages can be turned.
   function invite() {
     if (reducedMotion.matches || grip || busy()) return 0;
     const part = ((now - idleSince - 2.2) % 5.2) / 1.7;
@@ -695,7 +638,6 @@ function mount({ createAlbumScene }, book, loose) {
     const done = !isMoving() && cover.isCalm && side.isCalm && !grip?.leaf;
     if (done && !settled) rest();
     const still = settled && rise.isCalm && look.every(({ isCalm }) => isCalm) && !held && (!alive || alive.level === alive.target);
-    // With nothing to do it only wakes up to call.
     if (!still || (!reducedMotion.matches && (!isOpen() || !hasTurned) && !busy())) start(true);
   }
 
@@ -706,9 +648,6 @@ function mount({ createAlbumScene }, book, loose) {
   }
   const invalidate = () => start();
 
-  // -------------------------------------------------------------------------
-  // Hands
-  // -------------------------------------------------------------------------
   const placeAt = (spot) => {
     if (spot?.page === undefined) return null;
     return places.find(({ page: number, print }) => {
@@ -727,7 +666,6 @@ function mount({ createAlbumScene }, book, loose) {
     } else rise.target = 0;
     start();
   }
-  // Looked at, it moves again and again.
   function lookAt(place) {
     if (place === raised && (place || !alive || !film.loop)) return;
     raise(place);
@@ -833,7 +771,6 @@ function mount({ createAlbumScene }, book, loose) {
     }
     if (!spot) return;
     if (spot.chapter) {
-      // The tab of the year that is open goes back to where the album was.
       goTo(spot.chapter.page);
       return;
     }
@@ -892,7 +829,6 @@ function mount({ createAlbumScene }, book, loose) {
 
   function letGo(event) {
     if (!grip || event.pointerId !== grip.id) return;
-    // A finger that stopped before leaving is not throwing anything.
     if (event.timeStamp - grip.lastTime > 90) grip.speed = 0;
     idleSince = now;
     canvas.style.cursor = '';
@@ -975,9 +911,6 @@ function mount({ createAlbumScene }, book, loose) {
     act();
   });
 
-  // -------------------------------------------------------------------------
-  // Window
-  // -------------------------------------------------------------------------
   function layOut() {
     const before = page();
     const wasSingle = isSingle();
@@ -986,7 +919,6 @@ function mount({ createAlbumScene }, book, loose) {
       leaves.clear();
       turned = sheetsBefore(before);
       side.jump(isLeft(before) ? -1 : 1);
-      // The last page is at the left of nothing: with both in sight it stays.
       prepare();
     }
     mark();
@@ -1019,7 +951,6 @@ function mount({ createAlbumScene }, book, loose) {
     start();
   });
 
-  // The page that takes it back waits until it is closed as it was.
   window.tidyRoom = async () => {
     if (photo.isOpen) await photo.close();
     addButton.hidden = true;
@@ -1029,9 +960,6 @@ function mount({ createAlbumScene }, book, loose) {
     if (cover.value > 0.001) await close(true);
   };
 
-  // -------------------------------------------------------------------------
-  // Other photos in the same book: it goes where they are, and they arrive.
-  // -------------------------------------------------------------------------
   const busy = () => photo.isOpen || Boolean(adding?.isOpen);
   onChange = (next, ids, pictures) => {
     const anchor = places.find(({ page: number }) => inView().includes(number))?.print.photo.id;
@@ -1046,7 +974,6 @@ function mount({ createAlbumScene }, book, loose) {
     ({ pages, chapters, places, sheets } = next);
     last = pages.length - 1;
     scene.change(next, pictures);
-    // Where it was, in the new book
     const same = places.find(({ print }) => print.photo.id === anchor && anchor)?.page ?? clamp(before, 0, last);
     turned = wasOpen ? sheetsBefore(same) : 0;
     side.jump(wasOpen && isLeft(same) ? -1 : 1);
@@ -1059,7 +986,6 @@ function mount({ createAlbumScene }, book, loose) {
       start();
       return;
     }
-    // Together on the same spread, they fall one after another.
     const there = arrived.filter(({ page: number }) => (isSingle() ? number === goal.page : sheetsBefore(number) === sheetsBefore(goal.page)));
     there.slice(0, ARRIVE).forEach((place) => gone.add(place));
     if (wasOpen && goal.page === page()) arrive();
@@ -1068,9 +994,8 @@ function mount({ createAlbumScene }, book, loose) {
   };
 
   layOut();
-  // After a reload, the page there was
   let kept = null;
-  try { kept = performance.getEntriesByType('navigation')[0]?.type === 'reload' && !holder ? sessionStorage.getItem(KEPT) : null; } catch { /* Private window */ }
+  try { kept = performance.getEntriesByType('navigation')[0]?.type === 'reload' && !holder ? sessionStorage.getItem(KEPT) : null; } catch {}
   if (kept !== null && pages[Number(kept)]) {
     turned = sheetsBefore(Number(kept));
     side.jump(isLeft(Number(kept)) ? -1 : 1);
@@ -1082,10 +1007,7 @@ function mount({ createAlbumScene }, book, loose) {
     tell();
   }
   draw();
-  // Over the lobby, which already showed its own photos, this page is not seen
-  // while it gets ready, and it would be of no use.
   const isHidden = holder && 'grown' in holder.dataset;
-  // One of each shape, because they are not drawn in the same way
   const all = places.map(({ print }) => print.photo);
   const shapes = [all.find(({ width, height }) => width > height), all.find(({ width, height }) => width <= height)].filter(Boolean);
   return Promise.race([
@@ -1109,7 +1031,6 @@ function mount({ createAlbumScene }, book, loose) {
   });
 }
 
-// Without 3D: the photos of each year, one after the other
 function list(book) {
   const sheet = album.querySelector('.album-list');
   const moving = createMoving();
@@ -1170,8 +1091,6 @@ function list(book) {
   };
 }
 
-// The part where photos are added. What has it changed is read again, and the book,
-// or the list, takes it from there.
 let onChange = () => {};
 const loadLoose = (photos) => Promise.all(pickLoose(inCompany(photos)).map(({ small }) => loadPicture(small)));
 await requireInside();

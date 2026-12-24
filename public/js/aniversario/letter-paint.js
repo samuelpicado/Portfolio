@@ -1,8 +1,5 @@
 import { heartOutline } from './heart-paint.js';
 
-// Everything printed or written on the paper of the letter and its envelope,
-// drawn on 2D canvases over the pictures of the worn paper.
-
 const PICTURES = new URL('../../assets/imagenes/carta/', import.meta.url);
 const FILES = {
   back: 'dorso',
@@ -44,7 +41,6 @@ function board(width, height) {
   return [canvas, canvas.getContext('2d')];
 }
 
-// The silhouette of the padlock, `width` wide and centered on (x, y)
 function traceHeart(context, x, y, width) {
   const scale = width / 291;
   context.beginPath();
@@ -54,9 +50,6 @@ function traceHeart(context, x, y, width) {
   context.closePath();
 }
 
-// The newspaper inside the envelope, with the shape of the paper it lines.
-// `glue` leaves a strip of that paper around, where the flap is stuck.
-// `flipped`: the flap is painted closed, and it is read when it is open.
 export function cutLining(news, shape, { mirrored = false, flipped = false, glue = 1 } = {}) {
   const { naturalWidth: width, naturalHeight: height } = shape;
   const [canvas, context] = board(width, height);
@@ -98,7 +91,6 @@ function paintPostmark(context, x, y, radius) {
   });
   traceHeart(context, 0, radius * 0.02, radius * 0.66);
   context.fill();
-  // The wavy lines that cancel the stamp
   context.lineWidth = radius * 0.045;
   for (let line = -2; line <= 2; line += 1) {
     context.beginPath();
@@ -111,8 +103,6 @@ function paintPostmark(context, x, y, radius) {
   context.restore();
 }
 
-// The side of the envelope with the name. `width` is the one of the picture in
-// the units of the scene.
 export function paintAddress(art, width, { to, from }) {
   const { naturalWidth, naturalHeight } = art.back;
   const [canvas, context] = board(naturalWidth, naturalHeight);
@@ -131,7 +121,6 @@ export function paintAddress(art, width, { to, from }) {
   context.restore();
   paintPostmark(context, canvas.width - margin - stamp * 1.62, margin + stamp * 0.6, stamp * 0.44);
 
-  // Ink soaks into the paper.
   context.globalCompositeOperation = 'multiply';
   context.fillStyle = INK;
   context.textBaseline = 'alphabetic';
@@ -140,7 +129,6 @@ export function paintAddress(art, width, { to, from }) {
     context.fillText(`De ${from}`, margin, margin + unit * 0.14);
   }
 
-  // As big as the name lets it be
   let size = unit * 0.52;
   context.font = font(SERIF, size);
   size = Math.min(size, (size * unit * 2.4) / context.measureText(to).width);
@@ -162,8 +150,6 @@ export function paintAddress(art, width, { to, from }) {
   return canvas;
 }
 
-// Where the browser put every word of the sheet, to write them again on the
-// 3D paper in the same place. Pictures go along with them.
 export function readWords(sheet) {
   const frame = sheet.getBoundingClientRect();
   const texts = document.createTreeWalker(sheet, NodeFilter.SHOW_TEXT);
@@ -187,15 +173,12 @@ export function readWords(sheet) {
   return words;
 }
 
-// One of the folds of the letter. The style sheet puts the same paper, with the
-// same shade on every fold, behind the real text.
 export function paintPanel(art, words, { width, height, density }, index, count) {
   const [canvas, context] = board(width * density, height * density);
   context.scale(canvas.width / width, canvas.height / height);
   const { naturalWidth, naturalHeight } = art.sheet;
   const half = naturalHeight / 2;
   context.drawImage(art.sheet, 0, (index % 2) * half, naturalWidth, half, 0, 0, width, height);
-  // The first and the last one end in worn paper too.
   [[0, art.sheetTop], [count - 1, count % 2 ? art.sheetOddEnd : art.sheetEnd]].forEach(([fold, edge]) => {
     if (index !== fold) return;
     const strip = (width * edge.naturalHeight) / edge.naturalWidth;
@@ -228,11 +211,9 @@ export function paintPanel(art, words, { width, height, density }, index, count)
   return canvas;
 }
 
-// The shadow that floats behind the envelope, or behind a picture
 export function paintShade(picture) {
   const [canvas, context] = board(256, picture ? (256 * picture.naturalHeight) / picture.naturalWidth : 192);
   const { width, height } = canvas;
-  // Blurred with a shadow, because Safari has no ctx.filter
   context.shadowColor = picture ? 'rgba(84, 30, 44, .5)' : 'rgba(84, 30, 44, .55)';
   context.shadowBlur = picture ? 14 : 36;
   context.shadowOffsetX = 1000;

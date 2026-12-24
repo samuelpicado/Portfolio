@@ -1,16 +1,8 @@
 import * as THREE from '../../assets/librerias/three.module.min.js';
 import { createLacquer, heartModel } from './heart-lock.js';
 
-// What the things of the lobby are made of: the shapes and the materials that
-// they share, and the room that shows in whatever shines.
-
 export const TAU = Math.PI * 2;
 
-// ---------------------------------------------------------------------------
-// 1. Shapes
-// ---------------------------------------------------------------------------
-// The arcs join themselves: a line between them would leave tiny edges there,
-// and those break the bevels.
 export function rounded(width, height, radius, Kind = THREE.Shape) {
   const [x, y] = [width / 2 - radius, height / 2 - radius];
   const shape = new Kind();
@@ -28,8 +20,6 @@ export function outlined(points) {
   return shape;
 }
 
-// Faces that meet at a gentle angle share their normals, so that they reflect
-// like one curved surface.
 function soften(geometry, crease = 0.75) {
   const { position } = geometry.attributes;
   const spots = new Map();
@@ -62,8 +52,6 @@ function soften(geometry, crease = 0.75) {
   return geometry;
 }
 
-// A flat piece with round edges. Its picture covers the whole front. `grow`
-// makes it bigger than its outline by that much.
 export function slab(shape, depth, bevel, { size, segments = 4, curve = 10, grow = 0 } = {}) {
   const geometry = new THREE.ExtrudeGeometry(shape, {
     depth, bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelOffset: grow - bevel, bevelSegments: segments, curveSegments: curve,
@@ -76,16 +64,12 @@ export function slab(shape, depth, bevel, { size, segments = 4, curve = 10, grow
   return soften(geometry);
 }
 
-// Turned on a lathe, from [radius, height] points: standing, from the bottom to
-// the top, or looking at the viewer, from the middle to the edge
 export function turned(points, segments = 32, standing = false) {
   const profile = points.map(([x, y]) => new THREE.Vector2(Math.max(1e-4, x), y));
   if (standing) return new THREE.LatheGeometry(profile, segments);
   return new THREE.LatheGeometry(profile.reverse(), segments).rotateX(Math.PI / 2);
 }
 
-// Several shapes in one piece, which are drawn at once. Each one comes with the
-// matrix, the object or the [x, y, z, how big, how much it turns] of its place.
 const holder = new THREE.Object3D();
 function placeOf(place) {
   if (place?.isMatrix4) return place;
@@ -107,7 +91,6 @@ export function joined(pieces) {
   });
   const geometry = new THREE.BufferGeometry();
   Object.entries(parts).forEach(([name, arrays]) => {
-    // What only some of them have is of no use.
     if (arrays.length !== pieces.length) return;
     const all = new Float32Array(arrays.reduce((sum, { length }) => sum + length, 0));
     let from = 0;
@@ -121,16 +104,11 @@ export function joined(pieces) {
 }
 export const repeated = (source, places) => joined(places.map((place) => [source, place]));
 
-// A cord that goes through some points
 export function cord(points, radius, { segments = 40, sides = 7, closed = false } = {}) {
   const path = new THREE.CatmullRomCurve3(points.map((point) => new THREE.Vector3(...point)), closed);
   return new THREE.TubeGeometry(path, segments, radius, sides, closed);
 }
 
-// ---------------------------------------------------------------------------
-// 2. The room that shows in the metal: two big windows, a pink floor and some
-//    dark walls, because metal without anything dark in it looks like plastic
-// ---------------------------------------------------------------------------
 function createShowroom(renderer) {
   const room = new THREE.Scene();
   const box = new THREE.BoxGeometry();
@@ -141,12 +119,10 @@ function createShowroom(renderer) {
     room.add(mesh);
   };
   add('#f3c3d8', 0.62, [22, 22, 22], [0, 0, 0], THREE.BackSide);
-  // Windows: over the viewer's left shoulder, and a tall one at the right
   add('#fff6ee', 8, [5.4, 3.4, 0.2], [-4.4, 6.2, 7]);
   add('#ffffff', 4.2, [0.2, 7, 2.6], [9, 1.6, 4]);
   add('#ffffff', 2.6, [0.2, 5, 1.2], [-9, 0.5, 3]);
   add('#fff0f6', 2.2, [9, 0.2, 4], [0, 9.6, -1]);
-  // The dark walls, behind the viewer and under
   add('#ffe9d2', 1.5, [21, 3, 0.2], [0, 0.6, 10.6]);
   add('#4a1839', 0.5, [21, 5, 0.2], [0, -4.6, 10.4]);
   add('#5d1c47', 0.6, [0.2, 9, 5], [-10, -2, 8.4]);
@@ -160,9 +136,6 @@ function createShowroom(renderer) {
   return texture;
 }
 
-// ---------------------------------------------------------------------------
-// 3. Materials
-// ---------------------------------------------------------------------------
 export function createKit(renderer, studio, toTexture) {
   const { small, picture } = heartModel();
   const heartMap = toTexture(picture);
@@ -178,25 +151,20 @@ export function createKit(renderer, studio, toTexture) {
     paper,
     metal,
     gold,
-    // Enamel and plastic: whatever has a coat that reflects the room
     shiny: ({ color, ...options }) => new THREE.MeshPhysicalMaterial({
       color, roughness: 0.42, clearcoat: 0.85, clearcoatRoughness: 0.1, envMap: room, envMapIntensity: 0.42, ...options,
     }),
-    // Gold leaf pressed on something: the white of the picture is the gold.
     foil: (canvas, options) => metal({
       color: '#ffdc98', roughness: 0.34, metalness: 0.62, envMapIntensity: 1.1, alphaMap: toTexture(canvas, false), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2, ...options,
     }),
-    // The shape of a small heart, `width` wide, to join it to other pieces
     heartShape(width, flat = 1) {
       const scale = width / 3.79;
       return small.clone().translate(0.02, 0.143, 0).scale(scale, scale, scale * flat);
     },
-    // A small enamel heart, `width` wide
     heart(width, flat = 1) {
       const mesh = new THREE.Mesh(small, createLacquer(heartMap));
       const scale = width / 3.79;
       mesh.scale.set(scale, scale, scale * flat);
-      // Its middle is not where it turns.
       const holder = new THREE.Object3D();
       mesh.position.set(0.02 * scale, 0.143 * scale, 0);
       holder.add(mesh);

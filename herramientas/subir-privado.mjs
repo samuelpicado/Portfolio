@@ -6,12 +6,6 @@ import { FOLDER, isReady, kindOf, remove, TYPES, upload } from '../servidor/clou
 import { read, write } from '../servidor/diary.mjs';
 import './llaves.mjs';
 
-// Takes what is in public/assets/privado/ (the film, the song, the letter and their
-// data) to Cloudinary, where the published site reads it once the padlock is open.
-// Only what has changed goes up, so it can be run again after any change:
-//
-//   node herramientas/subir-privado.mjs
-
 const HOME = fileURLToPath(new URL('../public/assets/privado/', import.meta.url));
 
 if (!isReady()) {

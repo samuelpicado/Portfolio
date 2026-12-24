@@ -10,14 +10,6 @@ import { loadPicture } from './photos.js';
 
 export { createKit } from './lobby-kit.js';
 
-// The things that go around the heart, one for each part of the web. All of
-// them are about one unit tall or wide and look at the viewer.
-//
-// Each one says how it lives when it is at the front: `live(time, level)`, with
-// a level from 0, asleep, to 1.
-
-// The photos of the album that can be seen from here: the one of its first page
-// and the ones that come out of it
 export async function loadPhotos(photos, { pages }) {
   const [first, ...loose] = await Promise.all([pages[0].photo, ...pickLoose(photos)].map(({ small }) => loadPicture(small)));
   return { first, loose };
@@ -25,15 +17,11 @@ export async function loadPhotos(photos, { pages }) {
 
 const corners = (x, y) => [[-x, y], [x, y], [-x, -y], [x, -y]];
 
-// ---------------------------------------------------------------------------
-// 1. The letter: its real envelope
-// ---------------------------------------------------------------------------
 function createLetter(kit, art) {
   const thing = gather('carta', [1.08, 0.78]);
   const { envelope, wax, rest, setFlap, setSeal } = createEnvelope(kit.renderer, art, null, kit.toTexture, kit.studio);
   setFlap(0, 0);
   setSeal(rest, 0, 0);
-  // Groups are drawn in their own order: this one goes along with the rest.
   const holder = new THREE.Object3D();
   holder.add(...envelope.children);
   holder.scale.setScalar(1.08 / 3.24);
@@ -45,10 +33,6 @@ function createLetter(kit, art) {
   return thing;
 }
 
-// ---------------------------------------------------------------------------
-// 2. The album: bound in cloth, with gold on its corners, the tabs of the years
-//    and some photos that do not fit inside
-// ---------------------------------------------------------------------------
 function createAlbum(kit, { album, first, loose }) {
   const thing = gather('album', [0.84, 1.04]);
   const { add, root } = thing;
@@ -67,7 +51,6 @@ function createAlbum(kit, { album, first, loose }) {
   const pages = thick - 0.03;
   add(new THREE.BoxGeometry(width - 0.06, height - 0.07, pages), [lines[0], lines[0], lines[1], lines[1], paper, paper], { at: [-0.012, 0, 0] });
 
-  // Photos and tabs come out where their pages are.
   const sticksOut = (part, x, y, depth) => {
     part.position.set(x - width / 2, y, (0.5 - depth) * pages);
     root.add(part);
@@ -84,9 +67,6 @@ function createAlbum(kit, { album, first, loose }) {
   return thing;
 }
 
-// ---------------------------------------------------------------------------
-// 3. Three years: a map with a pin for each one
-// ---------------------------------------------------------------------------
 const PINS = [[-0.4, -0.13], [0.03, 0.02], [0.37, 0.21]];
 
 function createMap(kit) {
@@ -95,7 +75,6 @@ function createMap(kit) {
     const place = ((across + 1) / 2) * 4;
     return (Math.abs((place % 2) - 1) - 0.5) * 0.11;
   };
-  // Two sheets, one behind the other: paper has some thickness, and a back.
   const sheet = (lift) => createPaper(evenly(6, 0, 1), 32, (at, across) => [
     across * 0.62, 0.43 - at * 0.86 + across * 0.02, zig(across) - lift - 0.006 * Math.cos((at - 0.5) * TAU), (across + 1) / 2, 1 - at,
   ]);
@@ -130,9 +109,6 @@ function createMap(kit) {
   return thing;
 }
 
-// ---------------------------------------------------------------------------
-// 4. The games: a pad in lilac enamel, with a chrome line around it
-// ---------------------------------------------------------------------------
 function createPad(kit) {
   const thing = gather('juegos', [1.28, 0.86]);
   const { add, root } = thing;
@@ -148,13 +124,11 @@ function createPad(kit) {
   outline.bezierCurveTo(-0.62, 0.02, -0.54, 0.35, -0.3, 0.33);
   outline.closePath();
   const lilac = kit.shiny({ color: '#9a86ee' });
-  // Its face is flat, but it reflects the room as if it were a bit round.
   lilac.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader.replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
       objectNormal.xy += position.xy * vec2(0.5, 0.75) * smoothstep(0.06, 0.1, position.z);`);
   };
   add(slab(outline, 0.05, 0.085, { segments: 8, curve: 18 }), lilac);
-  // Satin: the line is a pixel wide, and a mirror that thin would flicker.
   const chrome = kit.metal({ color: '#f3e9f4', roughness: 0.46, metalness: 0.7 });
 
   const face = 0.11;
@@ -163,11 +137,9 @@ function createPad(kit) {
   const deep = kit.paper({ color: '#5c47a8' });
   const soft = kit.paper({ color: '#8c79dd' });
 
-  // Triggers, behind the top edge
   const trigger = slab(rounded(0.27, 0.15, 0.06), 0.05, 0.04, { curve: 7, segments: 6 }).rotateX(-0.2);
   add(repeated(trigger, [-1, 1].map((side) => [side * 0.36, 0.29, -0.035, 1, side * -0.12])), dark);
 
-  // The cross, in its round seat, and the four arrows on it
   const seat = turned([[0, 0.0015], [0.118, 0.0015], [0.124, 0.006], [0.132, 0.006], [0.138, 0]], 44);
   const [thin, long] = [0.036, 0.102];
   const cross = slab(outlined([
@@ -179,7 +151,6 @@ function createPad(kit) {
   const ways = [0, 1, 2, 3].map((i) => [Math.sin(i * TAU * 0.25) * 0.07, Math.cos(i * TAU * 0.25) * 0.07, 0.0255, 1, -i * TAU * 0.25]);
   add(repeated(arrow, ways), kit.paper({ color: '#a390f0' }), { parent: arrows, casts: false });
 
-  // The buttons: a ring, a round cap, and the drawing on it
   const well = turned([[0.05, 0.001], [0.052, 0.007], [0.058, 0.007], [0.062, 0]], 32);
   const spots = [[0, 0.082], [-0.082, 0], [0.082, 0], [0, -0.082]];
   add(joined([[seat, [-0.37, 0.09, face]], ...spots.map(([x, y]) => [well, [0.37 + x, 0.09 + y, face]])]), soft, { casts: false });
@@ -207,7 +178,6 @@ function createPad(kit) {
   root.add(love);
   buttons.push(love);
 
-  // The sticks: the well goes in, and the top is a dish with a notched edge.
   const rim = turned([[0.062, -0.02], [0.074, -0.004], [0.082, 0.007], [0.089, 0.008], [0.095, 0]], 44);
   const pit = turned([[0, 0.0012], [0.078, 0.002]], 32);
   const top = turned([[0, 0.05], [0.026, 0.051], [0.044, 0.056], [0.052, 0.061], [0.059, 0.061], [0.064, 0.056], [0.065, 0.047], [0.058, 0.04], [0.034, 0.034], [0.03, 0]], 40);
@@ -229,7 +199,6 @@ function createPad(kit) {
     return stick;
   });
 
-  // The heart in the middle, with two small keys and the holes of the sound
   const halo = turned([[0.058, 0.001], [0.062, 0.006], [0.07, 0.006], [0.074, 0]], 40);
   const light = kit.paper({ color: '#cdbfff', emissive: '#ff4fb8', emissiveIntensity: 0 });
   add(halo, light, { at: [0, 0.165, face], casts: false });
@@ -258,11 +227,6 @@ function createPad(kit) {
   return thing;
 }
 
-// ---------------------------------------------------------------------------
-// 5. The jar: 36 little papers, one for each month
-// ---------------------------------------------------------------------------
-// The glass is only its reflections: two windows, the edge where it bends, and
-// the thick bottom, where the light gets caught.
 function createGlass() {
   return new THREE.ShaderMaterial({
     transparent: true,
@@ -286,7 +250,6 @@ function createGlass() {
       void main() {
         vec3 now = normalize(vNow) * (gl_FrontFacing ? 1.0 : -1.0);
         float edge = pow(1.0 - clamp(abs(now.z), 0.0, 1.0), 2.6);
-        // A window with its two bars, bent by the glass
         float pane = band(now.x, -0.74, -0.46, 0.025) * band(now.y, -0.35, 0.82, 0.05) * band(vPoint.y, -0.4, 0.27, 0.02);
         pane *= 1.0 - 0.75 * band(now.x, -0.62, -0.595, 0.008);
         pane *= 1.0 - 0.75 * band(vPoint.y, -0.02, 0.0, 0.006);
@@ -294,7 +257,6 @@ function createGlass() {
         float lip = band(vPoint.y, 0.384, 0.414, 0.008) * band(now.x, -0.7, 0.2, 0.2);
         float shine = pane * 0.92 + strip * 0.6 + lip * 0.8;
         shine *= gl_FrontFacing ? 1.0 : 0.13;
-        // The bottom: a dark line and a bright one over it
         float base = band(vPoint.y, -0.475, -0.452, 0.007);
         float under = band(vPoint.y, -0.53, -0.49, 0.012);
         vec3 color = mix(vec3(0.83, 0.93, 1.0), vec3(1.0), clamp(shine + edge * 0.6 + base, 0.0, 1.0));
@@ -319,7 +281,6 @@ function createJar(kit) {
   behind.side = THREE.BackSide;
   add(shape, behind, { casts: false, order: 1 });
 
-  // Folded in two, like tiny books
   const note = createPaper(evenly(2, 0, 1), 2, (at, across) => [
     across * 0.075, (0.5 - at) * 0.105, Math.abs(across) * 0.03, (across + 1) / 2, 1 - at,
   ]);
@@ -346,7 +307,6 @@ function createJar(kit) {
   add(label, kit.paper({ map: kit.toTexture(paintLabel()) }), { at: [0, -0.13, 0], casts: false, order: 3 });
   add(shape, glass, { casts: false, order: 4 });
 
-  // The cork, with its edge worn, and a gold ring to pull from
   const lid = new THREE.Object3D();
   lid.position.y = 0.46;
   root.add(lid);
@@ -361,7 +321,6 @@ function createJar(kit) {
   ]);
   add(pull, kit.gold, { parent: lid, order: 5 });
 
-  // Twine around the neck, twice, and its bow
   const rope = kit.toTexture(paintTwine());
   rope.wrapS = THREE.RepeatWrapping;
   rope.wrapT = THREE.RepeatWrapping;
@@ -405,9 +364,6 @@ function createJar(kit) {
   return thing;
 }
 
-// ---------------------------------------------------------------------------
-// 6. Today: a gold frame that is still empty
-// ---------------------------------------------------------------------------
 function createFrame(kit) {
   const thing = gather('hoy', [0.86, 1.1]);
   const { add, root } = thing;
@@ -417,7 +373,6 @@ function createFrame(kit) {
     shape.holes.push(rounded(width - inset * 2, height - inset * 2, Math.max(0.004, radius - inset), THREE.Path));
     return slab(shape, depth, bevel, { segments: 6, curve: 6 });
   };
-  // From the outside in: the edge, the round part, a line of pearls and the lip
   const gold = [
     [moulding(0.84, 1.02, 0.1, 0.05, 0.012), [0, middle, -0.012]],
     [moulding(0.812, 0.992, 0.056, 0.016, 0.027), [0, middle, 0.022]],
@@ -429,7 +384,6 @@ function createFrame(kit) {
   for (let i = 0; i < along; i += 1) pearls.push([-x + (i * x * 2) / along, y], [x - (i * x * 2) / along, -y]);
   for (let i = 0; i < up; i += 1) pearls.push([x, y - (i * y * 2) / up], [-x, -y + (i * y * 2) / up]);
   gold.push([repeated(new THREE.SphereGeometry(0.0118, 8, 5), pearls), [0, middle, 0.024]]);
-  // Leaves in the corners, and a small heart between them
   const leaf = new THREE.Shape();
   leaf.moveTo(0, 0);
   leaf.quadraticCurveTo(0.03, 0.036, 0.098, 0.012);
@@ -446,7 +400,6 @@ function createFrame(kit) {
   gold.push([kit.heartShape(0.262, 0.5), [0, 0.488, 0.052]]);
   add(joined(gold), kit.gold);
 
-  // The card that goes around the picture, cut at an angle
   add(moulding(0.64, 0.82, 0.05, 0.004, 0.007, 0.006), kit.paper({ color: '#fffaf6' }), { at: [0, middle, -0.004] });
   add(new THREE.PlaneGeometry(0.64, 0.82), kit.paper({ map: kit.toTexture(paintToday()) }), { at: [0, middle, -0.012] });
   add(slab(rounded(0.78, 0.96, 0.02), 0.012, 0.004), kit.paper({ color: '#7c4a3a' }), { at: [0, middle, -0.036] });
@@ -467,7 +420,6 @@ function createFrame(kit) {
       uniform float tilt;
       varying vec2 vUv;
       void main() {
-        // What the glass reflects moves as the frame turns.
         float at = vUv.x + vUv.y * 0.55 + tilt * 1.6;
         float still = smoothstep(0.22, 0.24, at) * (1.0 - smoothstep(0.42, 0.44, at)) * 0.3;
         still += smoothstep(0.48, 0.49, at) * (1.0 - smoothstep(0.54, 0.55, at)) * 0.22;
@@ -492,5 +444,4 @@ const MAKERS = {
   carta: createLetter, album: createAlbum, mapa: createMap, juegos: createPad, frasco: createJar, hoy: createFrame,
 };
 
-// Each thing has its own gold: a part of them may be fading.
 export const createThing = (name, kit, art) => MAKERS[name]({ ...kit, gold: kit.gold.clone() }, art);

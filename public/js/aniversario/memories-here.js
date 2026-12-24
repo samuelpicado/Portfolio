@@ -1,6 +1,3 @@
-// The photos kept by this browser, when the page is opened at home without a server:
-// everything is already made small, and nothing leaves this device.
-
 const NAME = 'aniversario';
 const SHELF = 'recuerdos';
 
@@ -27,11 +24,9 @@ async function use(mode, act) {
   });
 }
 
-// A browser without a place for them has none.
 export const readMemories = () => use('readonly', (shelf) => shelf.getAll()).then((all) => all ?? [], () => []);
 
 export async function keepMemories(memories) {
-  // So that the browser does not throw them away when it needs room
   navigator.storage?.persist?.().catch(() => {});
   await use('readwrite', (shelf) => { memories.forEach((memory) => shelf.put(memory)); });
 }

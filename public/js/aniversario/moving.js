@@ -1,6 +1,3 @@
-// A live photo that moves in its own place, over its picture and in silence. There
-// is only one of them at a time: the next one stops the one before.
-
 export function createMoving() {
   let film;
   let host;
@@ -20,7 +17,6 @@ export function createMoving() {
   }
 
   return {
-    // Again and again, or only once
     start(element, address, again) {
       if (host === element) {
         film.loop = again;

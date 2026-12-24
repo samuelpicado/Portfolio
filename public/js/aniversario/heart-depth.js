@@ -1,11 +1,5 @@
 import { paintHearts } from './heart-reveal.js';
 
-// The hearts of the screen under the film. A row of them hides its edge, like
-// on the circle that opened the way, and others come loose and rise over the
-// film. The closer they are, the bigger and the faster.
-
-// Where each one waits, in hundredths of the screen, its size in hundredths of
-// the shorter side, how far ahead of the page it gets, its tint and its lean
 const LOOSE = [
   [31, 8, 5, 60, 1, -14],
   [66, 10, 5.5, 64, 0, 18],
@@ -30,7 +24,6 @@ export function paintDepth(place) {
     heart.className = 'depth-heart drift is-loose';
     heart.width = Math.ceil((shorter * size * density) / 100);
     heart.height = heart.width;
-    // Leaning on the canvas and not on the page, where it would rise askew
     const context = heart.getContext('2d');
     context.translate(heart.width / 2, heart.width / 2);
     context.rotate((lean * Math.PI) / 180);
@@ -42,7 +35,6 @@ export function paintDepth(place) {
     return heart;
   };
 
-  // One piece of the row, whose ends meet: the style sheet repeats it.
   const unit = Math.ceil(46 * density);
   const step = unit * 0.38;
   const tile = document.createElement('canvas');

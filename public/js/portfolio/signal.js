@@ -214,8 +214,6 @@ export function signalPorts(kind, width, height) {
     : [width * .86 + (index - 1) * spread, height]);
 }
 
-// Sample each open strand once per size. A vertical/horizontal final tangent
-// lets the line continue across the canvas boundary into the page-wide route.
 function strandPoints(contact, width, height, [endX, endY], color) {
   const startX = width * (contact ? .30 : .47) + (color - 1) * 3;
   const startY = height * (contact ? .34 : .27) + (color - 1) * 3;
@@ -280,9 +278,7 @@ function setupSignalField(canvas, kind) {
     if (leading && feed === 0) return;
 
     const ease = smoothPhase(0, 1, amount);
-    // At Contact keep the incoming tip joined until the outer wake has faded.
     const outlet = contact ? smoothPhase(.02, .34, amount) : smoothPhase(.08, .64, amount);
-    // Fit the complete contour, including space for the pointer displacement.
     const air = Math.max(14, Math.min(29, width * .05, height * .085));
     const scale = contact ? Math.min(
       (width - air * 2) / (extent.right - extent.left),
@@ -332,8 +328,6 @@ function setupSignalField(canvas, kind) {
         y += (dy * .43 + dx * .22) * force;
 
         if (amount) {
-          // Release the seam first and pull the rest of each contour behind it.
-          // The moving contour itself reaches the outlet, with no extra lead.
           const u = step / fieldSteps;
           const tip = smoothPhase(.54, 1, u);
           const blend = mix(peel, outlet, tip);
@@ -395,8 +389,6 @@ function setupSignalField(canvas, kind) {
       movingJourney === Boolean(section?.closest('[data-journey]'))) return;
     unfold = next;
     feed = nextFeed;
-    // The camera already runs in an animation frame. Paint in that same
-    // frame so the joints never trail the route when the user scrolls fast.
     cancelAnimationFrame(frame);
     paint();
   };

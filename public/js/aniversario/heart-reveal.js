@@ -1,16 +1,10 @@
-// The portfolio changes theme with a circle that grows from its button. Here
-// the circle grows from the open heart and its edge is made of hearts: each
-// one rides it for a moment, comes loose, floats up and fades away.
-
 const TAU = Math.PI * 2;
 export const GROWTH = 1150;
 
-// Coming out slowly, crossing the screen and slowing down at the corners
 const ease = (t) => (t < 0.45 ? 0.45 * (t / 0.45) ** 1.7 : 1 - 0.55 * ((1 - t) / 0.55) ** 1.6);
 const smooth = (t) => t * t * (3 - 2 * t);
 const within = (value) => Math.min(1, Math.max(0, value));
 
-// The page's own heart, in the pinks that read on both sides of the edge
 const tints = [
   ['#ff34e0', '#ff08c4', '#ff0a9c'],
   ['#ff9fe0', '#ff6fca', '#ff52b8'],
@@ -41,11 +35,6 @@ export function paintHearts(size) {
   });
 }
 
-// The circle is painted along with its hearts, on a canvas behind the words of
-// `screen`: clipping the page itself makes some phones stop for a moment.
-// `ready` settles once everything has been drawn too faint to be seen, so that
-// nothing is new when it moves. `reveal` then fills the window from the point
-// (x, y) and settles when it is covered; the last hearts go on rising.
 export function prepareHeartReveal(screen) {
   const width = window.innerWidth;
   const height = window.innerHeight;
@@ -76,7 +65,6 @@ export function prepareHeartReveal(screen) {
 
   const seen = (px, py) => px > -size && py > -size && px < width + size && py < height + size;
 
-  // A free spot on the part of the edge that can be seen, away from the others
   function freeAngle(arc, riding) {
     let best = 0;
     let room = -1;
@@ -146,7 +134,6 @@ export function prepareHeartReveal(screen) {
   function draw(now, radius) {
     context.setTransform(1, 0, 0, 1, 0, 0);
     context.clearRect(0, 0, canvas.width, canvas.height);
-    // The light of the heart comes first and the colour of the screen after it.
     if (!grown) disc(radius, paper);
     disc(radius, '#ffcfeb', 1 - within((now - start - 100) / 620) ** 2);
     hearts = hearts.filter((heart) => !heart.free || now - heart.free < heart.life);
@@ -185,7 +172,6 @@ export function prepareHeartReveal(screen) {
     canvas.remove();
     settle();
   }
-  // Frames stop in a hidden tab, so the screen is simply left uncovered.
   function onHidden() {
     if (document.hidden) finish();
   }
@@ -236,7 +222,6 @@ export function prepareHeartReveal(screen) {
       else frame = requestAnimationFrame(tick);
       return covered;
     },
-    // Leaves the picture as it is, for the tunnel to close over it.
     hold() {
       cancelAnimationFrame(frame);
       screen.getAnimations({ subtree: true }).forEach((animation) => animation.pause());

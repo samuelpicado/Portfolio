@@ -1,15 +1,6 @@
-// Studio reflections for the heart lock, drawn as vectors on 2D canvases.
-//
-// The composition is measured on a 576 x 497 board. Each painter works in its
-// own magnified space so the shapes keep the precision they were traced with:
-//   heart    4x, origin at (110, 120) on the board
-//   keyhole  11x, origin at (230, 230) on the board
-//   shackle  unrolled strip: x follows the arc, y goes from outer to inner side
-
 export const HEART_MAP = { x: 110, y: 120, scale: 4, width: 1240, height: 1160 };
 export const KEY_MAP = { x: 440, y: 440, width: 400, height: 380 };
 
-// Heart silhouette in board pixels, clockwise from the left collar.
 const outlinePoints = [
   [182, 144], [160, 152], [140, 171], [126, 195], [120, 215], [118, 230], [120, 255],
   [126, 280], [136, 302], [151, 332], [170, 360], [190, 382], [210, 401], [226, 406],
@@ -36,8 +27,6 @@ export function closedSpline(points, steps = 12) {
   return result;
 }
 
-// Dense silhouette with the hand-traced bumps ironed out. The valley and the
-// tip keep their sharpness.
 export const heartOutline = (() => {
   const steps = 12;
   let points = closedSpline(outlinePoints, steps);
@@ -63,8 +52,6 @@ function board(width, height) {
   return [canvas, canvas.getContext('2d')];
 }
 
-// Blurred fill or stroke built from a shadow, because Safari has no ctx.filter.
-// `blur` is measured in canvas pixels.
 function soft(ctx, path, color, blur, lineWidth = 0) {
   const far = 6000;
   const m = ctx.getTransform();
@@ -110,7 +97,6 @@ export function paintHeart() {
   });
   outline.closePath();
 
-  // Candy body
   ctx.fillStyle = linear(ctx, 0, 60, 0, height, [
     [0, '#ff3fe4'], [0.2, '#ff27d8'], [0.36, '#ff0cc9'], [0.52, '#ff00b6'],
     [0.75, '#ff00a6'], [1, '#ff0f9a'],
@@ -118,10 +104,8 @@ export function paintHeart() {
   ctx.fillRect(0, 0, width, height);
   soft(ctx, shape('M900 200C1050 260 1180 380 1190 520L1130 560C1090 420 980 330 880 300Z'), 'rgba(255,62,228,.6)', 60);
 
-  // Warm shade that hugs the left flank
   soft(ctx, shape('M84 300C44 500 80 700 170 860L420 1140L440 1080C300 900 160 720 104 330Z'), 'rgba(255,0,118,.9)', 70);
 
-  // Reflected floor: lower-left and lower-right panels
   soft(ctx, shape('M104 490C140 560 190 640 235 760C290 860 350 930 392 990L440 1110C300 990 150 760 104 490Z'), 'rgba(255,52,170,.75)', 14);
   const floor = shape('M1186 578C1120 640 1010 715 820 828C700 895 600 950 520 1050C500 1075 485 1100 470 1150L760 1090L1240 800L1240 560Z');
   soft(ctx, floor, 'rgba(255,44,186,.95)', 7);
@@ -129,7 +113,6 @@ export function paintHeart() {
   soft(ctx, shape('M1120 700C1060 790 960 870 850 930'), 'rgba(255,128,226,.5)', 16, 7);
   soft(ctx, shape('M700 1016C800 975 890 925 970 868'), 'rgba(255,140,226,.4)', 12, 5);
 
-  // The top of the lobes seen beyond the front crest
   const crestLeft = shape('M470 60L500 132C580 168 650 235 716 330L690 250L600 150Z');
   const crestRight = shape('M690 250L716 330C790 292 850 270 925 262L870 200L760 210Z');
   const crestSide = shape('M290 80C170 130 80 250 60 400L92 380C110 270 190 160 320 122Z');
@@ -141,7 +124,6 @@ export function paintHeart() {
   soft(ctx, shape('M462 136C560 172 640 245 706 334C716 338 726 336 736 330C795 302 850 284 905 278'), 'rgba(255,206,252,.95)', 5, 5);
   soft(ctx, shape('M742 276C790 252 830 242 872 236'), 'rgba(255,184,248,.8)', 8, 5);
 
-  // Pale refraction along the silhouette
   ctx.save();
   ctx.clip(outline);
   soft(ctx, outline, 'rgba(255,138,226,.95)', 28, 30);
@@ -150,7 +132,6 @@ export function paintHeart() {
   soft(ctx, shape('M118 640C150 760 230 900 330 1020'), 'rgba(255,120,206,.5)', 9, 7);
   ctx.restore();
 
-  // Softboxes. The bloom goes first, then the crisp white core.
   const windows = [
     'M285 257C288 208 345 181 395 181C470 183 540 232 553 266L552 298C490 264 390 246 291 264C286 264 285 261 285 257Z',
     'M188 205C142 250 101 306 95 366C97 372 102 372 105 366C112 310 146 252 188 205Z',
@@ -168,7 +149,6 @@ export function paintHeart() {
   });
   soft(ctx, shape('M548 240C575 258 596 276 612 296'), 'rgba(255,240,255,.95)', 4, 5);
 
-  // Tip glow, small sparks and the right-edge glint
   const tip = shape('M392 918C436 924 474 984 467 1030C462 1052 436 1050 418 1018C400 986 366 940 392 918Z');
   soft(ctx, tip, 'rgba(255,96,232,.85)', 8);
   soft(ctx, shape('M412 1000C436 1006 462 1008 462 1030C456 1046 436 1042 412 1000Z'), 'rgba(255,238,255,.95)', 14);
@@ -179,7 +159,6 @@ export function paintHeart() {
   return canvas;
 }
 
-// Keyhole: a round opening over a slanted slot, in its own 11x space
 export const KEYHOLE = {
   origin: [230, 230],
   scale: 11,
@@ -187,7 +166,6 @@ export const KEYHOLE = {
   radius: 197,
   from: Math.atan2(160, -145),
   to: Math.atan2(220, 70) + Math.PI * 2,
-  // Each corner: where it starts, its control point and where it ends
   corners: [[[498, 938], [494, 958], [474, 953]], [[204, 882], [184, 874], [191, 854]]],
 };
 
@@ -205,7 +183,6 @@ export function paintKeyhole() {
   });
   hole.closePath();
 
-  // Light spilling out of the lock onto the lacquer
   ctx.fillStyle = radial(ctx, 420, 490, 480, [
     [0, 'rgba(255,120,255,1)'], [0.4, 'rgba(255,96,255,.9)'],
     [0.72, 'rgba(255,72,238,.5)'], [1, 'rgba(255,40,214,0)'],
@@ -221,7 +198,6 @@ export function paintKeyhole() {
   soft(ctx, shape('M470 150C640 150 690 330 590 450C600 340 560 220 470 150Z'), 'rgba(116,10,50,.9)', 34);
   soft(ctx, shape('M640 230C690 330 660 470 540 510'), 'rgba(255,20,96,.95)', 16, 46);
 
-  // Inner walls of the slot
   soft(ctx, shape('M285 660L445 690L425 905L195 850Z'), 'rgba(128,8,50,.95)', 26);
   soft(ctx, shape('M500 590L470 930'), 'rgba(255,24,112,1)', 14, 56);
   soft(ctx, shape('M205 860L470 935'), 'rgba(255,16,84,.95)', 8, 24);
@@ -233,7 +209,6 @@ export function paintKeyhole() {
   ctx.fillRect(100, 200, 700, 620);
   ctx.restore();
 
-  // Polished bevel, brightest at the left and the base
   soft(ctx, hole, 'rgba(255,120,220,.9)', 8, 20);
   const bevel = shape('M600 178C520 128 400 122 330 192C250 270 240 400 334 489L191 854Q184 874 204 882L474 953Q494 958 498 938L545 552');
   soft(ctx, bevel, 'rgba(255,206,255,.95)', 4, 17);
@@ -251,7 +226,6 @@ export function paintShackle() {
   ctx.fillStyle = '#fff';
   ctx.fillRect(0, 0, 1000, 240);
 
-  // Outer side: graphite edge, lilac sky patch and a fine grey line
   soft(ctx, shape('M0 24L110 26C140 30 170 36 200 44C170 52 130 62 70 66L0 66Z'), 'rgba(52,50,54,.95)', 14);
   soft(ctx, shape('M255 48C330 26 440 22 560 34L520 50C450 52 415 74 384 98L332 96C312 76 290 60 255 48Z'), 'rgba(168,168,188,.95)', 14);
   soft(ctx, shape('M300 72C330 88 360 92 392 84L372 104L330 98Z'), 'rgba(92,92,100,.85)', 12);
@@ -259,10 +233,8 @@ export function paintShackle() {
   soft(ctx, shape('M700 40C780 36 850 30 930 40'), 'rgba(214,190,204,.7)', 10, 5);
   soft(ctx, shape('M0 14L1000 14'), 'rgba(226,176,204,.9)', 8, 5);
 
-  // Grey pocket between the horizon and the pink bounce
   soft(ctx, shape('M430 158C560 138 690 112 800 120C830 130 842 150 846 168C760 170 640 176 470 182Z'), 'rgba(186,176,184,.95)', 18);
 
-  // Dark horizon that wraps the whole arc
   const horizon = shape('M0 118L90 115C200 112 270 104 336 90C360 90 376 100 396 108C500 112 600 102 700 82C780 66 860 74 1000 104L1000 134C950 128 890 114 868 124C850 134 852 154 846 168C826 140 800 122 740 116C680 116 600 134 500 140C360 150 200 154 0 160Z');
   soft(ctx, horizon, '#343335', 6);
   ctx.save();
@@ -272,7 +244,6 @@ export function paintShackle() {
   ctx.restore();
   soft(ctx, shape('M856 134C880 118 920 128 960 138L960 176C910 172 870 164 856 134Z'), '#fff', 6);
 
-  // Heart light caught by the inner side
   soft(ctx, shape('M0 224C200 216 400 210 560 212C700 208 800 200 1000 214L1000 240L0 240Z'), 'rgba(246,172,214,.95)', 14);
   soft(ctx, shape('M60 208C200 200 340 184 500 178C640 176 760 160 860 168C900 176 930 184 1000 192'), 'rgba(255,150,220,.8)', 12, 9);
   soft(ctx, shape('M0 212C160 206 280 196 400 188C540 184 660 178 760 166C840 164 900 184 1000 194L1000 212C900 206 830 200 760 204C640 212 520 212 400 208C260 208 140 214 0 218Z'), '#ff0c66', 5);
@@ -299,7 +270,6 @@ export function paintCollar() {
   return canvas;
 }
 
-// Canonical four-point star: every tip sits one unit away from the center.
 const STAR = { size: 1024, unit: 490 };
 export const starUv = (x, y) => [
   0.5 + (x * STAR.unit) / STAR.size,
@@ -321,7 +291,6 @@ export function paintSparkle() {
   ctx.fillStyle = '#fff';
   ctx.fillRect(-2, -2, 4, 4);
 
-  // Bevels next to the edges
   soft(ctx, shape(edge.tl), 'rgba(226,214,230,.8)', 10, 0.035);
   soft(ctx, shape(edge.tr), 'rgba(250,150,220,.95)', 8, 0.045);
   soft(ctx, shape('M.22 .43Q.32 .3 .62 .13'), 'rgba(92,60,80,.9)', 8, 0.03);
@@ -330,7 +299,6 @@ export function paintSparkle() {
   soft(ctx, shape(edge.bl), 'rgba(255,150,240,.95)', 10, 0.17);
   soft(ctx, shape('M-.03 -.8C-.1 -.5 -.17 -.36 -.27 -.27C-.36 -.18 -.5 -.12 -.72 -.05'), '#ff0c98', 9, 0.05);
 
-  // Polished ridges: light above, graphite below
   const c = 0.045;
   ctx.fillStyle = radial(ctx, 0, 0, 0.62, [[0, '#a59da8'], [0.45, 'rgba(190,184,196,.95)'], [1, 'rgba(226,222,232,0)']]);
   ctx.fill(shape(`M-.95 0C${-c} ${c} ${-c} ${c} 0 .95C${c} ${c} ${c} ${c} .95 0Z`));
@@ -341,7 +309,6 @@ export function paintSparkle() {
   return canvas;
 }
 
-// Light coming out of the open heart
 export function paintGlow() {
   const [canvas, ctx] = board(256, 256);
   ctx.fillStyle = radial(ctx, 128, 128, 126, [

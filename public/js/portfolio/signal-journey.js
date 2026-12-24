@@ -113,7 +113,6 @@ function setupSignalJourney() {
     if (!camera) return;
     const { width: w, height: h, checkpoints: cp } = camera;
     const bounds = world.getBoundingClientRect();
-    // The welcome tunnel can temporarily scale the entire viewport.
     const scale = bounds.width / world.offsetWidth || 1;
     function box(node) {
       const rect = node.getBoundingClientRect();
@@ -150,7 +149,6 @@ function setupSignalJourney() {
       const across = h + topLane - offset;
       const base = 3 * h - inset + offset;
       const workShoulder = w * (w >= 912 ? .78 : .81);
-      // Each landmark belongs to a camera leg: down, right, down, then left.
       const geometry = traceGeometry([
         [sx, sy, 0],
         [mix(sx, w - inset + offset, .84), Math.max(sy + 34, h * .91)],
@@ -191,7 +189,6 @@ function setupSignalJourney() {
         : 'M' + x + ' ' + y + 'H' + endX);
       tap.pad.setAttribute('cx', endX);
       tap.pad.setAttribute('cy', nodeY);
-      // The list can scroll inside a scene on short displays. Clip its taps there.
       tap.inScene = y > h + Math.max(topLane + 12, listScene.clientTop) && nodeY < listClipBottom - 3;
       const rail = wires[strand].geometry.samples.find(p => Math.abs(p.x - x) < 13 && Math.abs(p.y - y) < 7);
       tap.distance = rail?.distance ?? Infinity;
@@ -206,8 +203,6 @@ function setupSignalJourney() {
     const release = phase(0, checkpoints[1] * .66, progress);
     const closing = smoothPhase(.76, 1, arrival);
     setSignalUnfold(release, 1 - closing, smoothPhase(.69, .82, arrival));
-    // Reading an overflowing list also advances the pulses. Merge back into
-    // the camera path before entering the profile, including on reverse scroll.
     const exit = mix(checkpoints[2], checkpoints[3], .3);
     const reading = Math.min(phase(checkpoints[1], checkpoints[2], progress),
       1 - phase(checkpoints[2], exit, progress));

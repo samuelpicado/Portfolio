@@ -1,21 +1,10 @@
 import { createMoving } from './moving.js';
 import { EDGE, movesOf, printRatio } from './photos.js';
 
-// The wall of photos behind the lobby: they hang from threads that never stop,
-// one to each side.
-// The browser moves each row by itself. A row only has the photos in sight and
-// one more at each end, so it weighs the same with ten photos or with a
-// thousand.
-// The live photos move under the mouse, or under a finger that stays, one at a
-// time. With nothing in front of the wall, now and then one wakes up by itself.
-
-// How far a row goes, in pixels, before it has to be put back in the middle
 const LANE = 40000;
 const GAP = 12;
-// Room over each row for its thread and the pegs
 const HANG = 24;
 const FEWEST = 7;
-// How often one of them wakes up, in milliseconds
 const WAKING = 3200;
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
@@ -85,7 +74,6 @@ function createRow(place, index, photos, { top, height }, moving) {
     shown.set(slot, print);
   }
 
-  // Which photos there have to be right now, and `more` pixels at each end
   function fill(width, more = 0) {
     let x = at();
     if (Math.abs(x) > LANE * 0.8) {
@@ -114,12 +102,9 @@ function createRow(place, index, photos, { top, height }, moving) {
     for (let key = first; key < slot; key += 1) if (!shown.has(key)) put(key);
   }
 
-  // The one that hangs next to a print. The row takes `glide` milliseconds to
-  // leave it in the middle of the window.
   function beside(print, way, width, glide) {
     const slotOf = () => [...shown].find(([, other]) => other === print)?.[0];
     if (slotOf() === undefined) return null;
-    // Everything that will go by has to be there first.
     fill(width, width + height * 3);
     const next = slotOf() + way;
     const from = at();
@@ -148,7 +133,6 @@ function createRow(place, index, photos, { top, height }, moving) {
     },
     move: (distance) => go(at() + distance),
     release(value) { speed = value; },
-    // Thrown, it goes back to its own pace little by little. Says if it is there.
     coast(seconds) {
       if (speed === null) return true;
       go(at() + speed * seconds);
@@ -176,7 +160,6 @@ export function createWall(place, reducedMotion) {
   const width = () => place.clientWidth || window.innerWidth;
   const height = () => place.clientHeight || window.innerHeight * 1.04;
 
-  // One of the live ones that can be seen whole, and not the last one again
   let before;
   function wakeOne() {
     if (moving.host || held || near) return;
@@ -205,7 +188,6 @@ export function createWall(place, reducedMotion) {
   function build() {
     if (!photos) return;
     const [wide, tall] = [width(), height()];
-    // The bars of a phone come and go: that is not another window.
     if (wide === size[0] && tall < size[1] * 1.01 && tall > size[1] * 0.8) return;
     size = [wide, tall];
     moving.stop();
@@ -214,7 +196,6 @@ export function createWall(place, reducedMotion) {
     near = undefined;
     const count = clamp(Math.round(tall / (wide < tall ? 134 : 188)), 3, 9);
     const pitch = (tall + GAP) / count;
-    // Each row has its own photos, unless there are too few of them.
     const shared = photos.length < count * FEWEST;
     rows = Array.from({ length: count }, (_, i) => {
       const own = shared
@@ -232,7 +213,6 @@ export function createWall(place, reducedMotion) {
       photos = list;
       build();
     },
-    // Other photos, all at once
     change(list) {
       photos = list;
       size = [0, 0];
@@ -244,12 +224,10 @@ export function createWall(place, reducedMotion) {
       running = value;
       sync();
     },
-    // Nothing in front of it
     wake(value) {
       lively = value;
       sync();
     },
-    // The row at that height of the window
     grab(y) {
       held = rows.find(({ element }) => {
         const box = element.getBoundingClientRect();
@@ -266,7 +244,6 @@ export function createWall(place, reducedMotion) {
       else held?.release(clamp(speed, -2600, 2600));
       held = undefined;
     },
-    // Says if some row still needs the next frame
     step(seconds) {
       let moving = false;
       rows.forEach((row) => {
@@ -280,7 +257,6 @@ export function createWall(place, reducedMotion) {
       });
       return moving;
     },
-    // It slows down under the mouse, to be able to look.
     hover(print) {
       if (print === near) return;
       near?.removeAttribute('data-near');
@@ -290,7 +266,6 @@ export function createWall(place, reducedMotion) {
       if (near && movesOf(near.photo) && !reducedMotion.matches) moving.start(near, movesOf(near.photo), true);
       else moving.stop();
     },
-    // The next print of the same thread, or the one before
     beside: (print, way) => rows.find((row) => row.element.contains(print))?.beside(print, way, size[0], reducedMotion.matches ? 0 : 420),
     pick: (x, y) => document.elementsFromPoint(x, y).find((element) => element.matches('.photo')),
   };

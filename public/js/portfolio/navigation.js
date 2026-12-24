@@ -82,7 +82,6 @@ function positionGlider(animate = false) {
   links.setAttribute('data-glider', '');
   if (!previous || !height) return;
 
-  // Retarget from the visible lens if another section becomes active mid-glide.
   const start = previous.top + previous.height / 2 - links.getBoundingClientRect().top - height / 2;
   const distance = top - start;
   if (Math.abs(distance) < .5) return;

@@ -1,12 +1,6 @@
 import { readMemories } from './memories.js';
 import { fileOf } from './server.js';
 
-// The photos of the two of them, for the wall of the lobby and for the album.
-//
-// They are private, like the film: `fotos` in datos.json says which file lists
-// them, and there are also the ones added from the album. Without any there are
-// some drawings in their place, with made-up days.
-
 const DRAWINGS = new URL('../../assets/imagenes/muestra/', import.meta.url);
 const SAMPLES = [
   ['mar', 920, 690, '2024-02-18', 'Una tarde en el mar'],
@@ -31,10 +25,8 @@ const SAMPLES = [
   text: 'Aquí irá lo que estaban viviendo ese día.',
   isSample: true,
 }));
-// With fewer than these, the drawings keep them company where there are many.
 const COMPANY = 12;
 
-// The white edge of a print, as a part of its height
 export const EDGE = 0.04;
 export const printRatio = ({ width, height }) => EDGE * 2 + (1 - EDGE * 2) * (width / height);
 
@@ -43,7 +35,6 @@ export const readDay = (date) => {
   return day && !Number.isNaN(day.getTime()) ? day : undefined;
 };
 
-// Whatever is private about the two of them, or nothing
 export async function readData() {
   try {
     const address = await fileOf('datos.json');
@@ -54,11 +45,6 @@ export async function readData() {
   }
 }
 
-// [{ archivo, medio, mini, vivo, video, ancho, alto, titulo, fecha, lugar, texto,
-//    favorita }]
-// `mini` is the same photo, 380 pixels tall, for the wall, and `medio` the one
-// for the pages of the album. `vivo` is how it moves, in a live photo. A video has
-// its first frame as a photo.
 async function readList(file) {
   if (!file) return [];
   try {
@@ -87,8 +73,6 @@ async function readList(file) {
   }
 }
 
-// The files kept by this browser only get an address when somebody looks at them.
-// Read again, the same file keeps the one it had.
 const FILES = ['source', 'medium', 'small', 'live', 'video'];
 const addresses = new Map();
 function toPhoto(memory) {
@@ -119,8 +103,6 @@ export async function readPhotos(file) {
   return left.length ? left : SAMPLES;
 }
 
-// A photo comes from far away and may be lost on the way. The second time it usually
-// arrives; if not, a drawing takes its place, because the rest can do without one.
 export async function loadPicture(address) {
   for (const [source, rest] of [[address, 0], [address, 600], [SAMPLES[0].small, 0]]) {
     if (rest) await new Promise((resolve) => { setTimeout(resolve, rest); });
@@ -129,18 +111,15 @@ export async function loadPicture(address) {
     try {
       await picture.decode();
       return picture;
-    } catch { /* The next one */ }
+    } catch {}
   }
   throw new Error('Sin fotos');
 }
 
-// What there is to see when somebody looks at it for longer
 export const movesOf = ({ live, video }) => live ?? video;
 
-// Where a few photos would be the same one again and again
 export const inCompany = (photos) => (photos.length < COMPANY ? [...photos, ...SAMPLES.filter((sample) => !photos.includes(sample))] : photos);
 
-// Far from the ones of the same day: each one goes to the widest space there is left
 const GOLDEN = 0.6180339887;
 export const spread = (photos) => [...photos].sort((a, b) => (a.date ?? '').localeCompare(b.date ?? ''))
   .map((photo, i) => [photo, (i * GOLDEN) % 1]).sort((a, b) => a[1] - b[1]).map(([photo]) => photo);

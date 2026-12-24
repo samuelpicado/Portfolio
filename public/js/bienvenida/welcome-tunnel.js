@@ -34,7 +34,6 @@ export function mountWelcomeTunnel(canvas) {
   function drawRim(x, y, rx, ry, progress, opacity) {
     const radius = Math.min(rx, ry);
     const feather = Math.min(.26, Math.max(5, Math.min(26, radius * .13)) / radius);
-    // Finish the feather before the welcome layer's mask begins to turn opaque.
     const edge = .98;
     const clear = edge - feather;
     const corner = Math.hypot(Math.max(x, width - x) / rx, Math.max(y, height - y) / ry);

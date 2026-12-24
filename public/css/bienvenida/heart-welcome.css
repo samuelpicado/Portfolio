@@ -55,13 +55,11 @@
   outline-offset: 4px;
 }
 
-/* Back from the access page: the heart is already lit. */
 #portfolio-welcome[data-returned] .welcome-heart {
   opacity: 1;
   transform: none;
 }
 
-/* The word stays visible until the tunnel has faded to black. */
 #portfolio-welcome[data-heart-dark] { background: transparent; }
 
 #portfolio-welcome[data-heart-dark] .welcome-art,
@@ -72,7 +70,6 @@
   pointer-events: none;
 }
 
-/* The O opens onto the home page, so the access page steps aside. */
 #portfolio-welcome[data-crossing] .welcome-destination { visibility: hidden; }
 
 #portfolio-welcome[data-crossing] .welcome-heart {
@@ -96,7 +93,6 @@
 
 #portfolio-welcome[data-heart-flight] .welcome-heart-tunnel { visibility: visible; }
 
-/* The access page is open: the frame takes over and the tunnel is done. */
 #portfolio-welcome[data-access] .welcome-heart-tunnel { visibility: hidden; }
 
 #portfolio-welcome[data-access] :is(.welcome-destination, .welcome-destination-frame) {
@@ -105,7 +101,6 @@
 
 #portfolio-welcome[data-access] { touch-action: auto; }
 
-/* Tapped before the access page has loaded */
 #portfolio-welcome[data-heart-waiting] .welcome-heart {
   animation: heart-waiting .9s ease-in-out infinite alternate;
 }

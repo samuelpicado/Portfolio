@@ -1,19 +1,11 @@
 import * as THREE from '../../assets/librerias/three.module.min.js';
 import { clamp, smooth } from './letter-envelope.js';
 
-// The paper of the album. A sheet is a curve seen from under the book: where
-// each point of it is, and which way it goes, from 0 (flat at the right) to half
-// a turn (flat at the left). The spine is at x = 0, and the closed book is one
-// unit tall.
-
 export const PAGE = { width: 0.746, height: 0.93, thick: 0.14 };
 const COLUMNS = 28;
 const ROWS = 8;
-// Closer together by the spine, where the paper bends the most
 const STOPS = Array.from({ length: COLUMNS + 1 }, (_, i) => PAGE.width * (i / COLUMNS) ** 1.4);
 
-// Resting on a pile, paper leaves the spine almost straight up and then lies
-// down. `bend` is how much it leaves with, so that it climbs just that much.
 function restOn(climb) {
   const reach = 0.05 + climb * 0.55;
   const goal = climb / reach;
@@ -24,9 +16,6 @@ function restOn(climb) {
 
 export const createLine = () => ({ x: new Float32Array(COLUMNS + 1), z: new Float32Array(COLUMNS + 1), angle: new Float32Array(COLUMNS + 1) });
 
-// `part` is how much it has been turned. With `lead` its edge goes ahead of the
-// rest, and with a negative one, behind; `curl` is what it gives when it goes
-// fast. While the book is closed the pages are flat: `closed` says how much.
 export function trace(line, right, left, { part, lead = 0, curl = 0, closed = 0 }) {
   let x = 0;
   let z = 0;
@@ -54,8 +43,6 @@ export function trace(line, right, left, { part, lead = 0, curl = 0, closed = 0 
   return line;
 }
 
-// A point of that curve, at some distance from the spine. Out of the paper it goes
-// straight on.
 export function along(line, distance) {
   const last = PAGE.width;
   if (distance >= last) {
@@ -69,7 +56,6 @@ export function along(line, distance) {
   return { x: between(line.x), z: between(line.z), angle: between(line.angle) };
 }
 
-// Where the sheet number `index` rests at each side
 export function createPiles(sheets) {
   const known = new Map();
   const pile = (climb) => {
@@ -83,20 +69,14 @@ export function createPiles(sheets) {
   };
 }
 
-// How much of a turn the paper has made at some height, when one corner goes
-// ahead of the other
 export function partAt({ part, skew = 0 }, y) {
   return clamp(part - Math.min(part, 1 - part, 0.25) * skew * ((2 * y) / PAGE.height));
 }
 
-// ---------------------------------------------------------------------------
-// A sheet, with a page on each side
-// ---------------------------------------------------------------------------
 const line = createLine();
 
 export function createSheet(kit) {
   const count = (COLUMNS + 1) * (ROWS + 1);
-  // Wherever it goes, it is in here: a finger looks for it inside of this.
   const room = new THREE.Sphere(new THREE.Vector3(0, 0, PAGE.width / 2), PAGE.width + PAGE.height);
   const position = new THREE.BufferAttribute(new Float32Array(count * 3), 3).setUsage(THREE.DynamicDrawUsage);
   const normal = new THREE.BufferAttribute(new Float32Array(count * 3), 3).setUsage(THREE.DynamicDrawUsage);
@@ -115,7 +95,6 @@ export function createSheet(kit) {
       }
     }
   }
-  // Both pages share the paper, and each one has its own picture.
   const [front, back] = [ahead, behind].map((uv, side) => {
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', position);
@@ -136,7 +115,6 @@ export function createSheet(kit) {
     root,
     front,
     back,
-    // With `skew`, the bottom of the sheet goes ahead of the top, or behind.
     shape(right, left, { part, lead, curl, skew = 0, closed }) {
       const next = [right.climb, left.climb, part, lead, curl, skew, closed].map((value) => value.toFixed(5)).join();
       if (next === pose) return;
@@ -156,9 +134,6 @@ export function createSheet(kit) {
   };
 }
 
-// ---------------------------------------------------------------------------
-// The pile under the sheet on top: only its three edges can be seen.
-// ---------------------------------------------------------------------------
 export function createPile(kit, texture, side) {
   const positions = [];
   const normals = [];
@@ -186,7 +161,6 @@ export function createPile(kit, texture, side) {
   geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
   geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2).setUsage(THREE.DynamicDrawUsage));
   geometry.setIndex(index);
-  // Its normals say where it faces, whichever way its triangles go.
   const mesh = new THREE.Mesh(geometry, kit.paper({ map: texture, side: THREE.DoubleSide }));
   mesh.material.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);');

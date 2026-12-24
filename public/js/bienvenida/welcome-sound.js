@@ -1,6 +1,5 @@
 const recording = new URL('../../assets/sonidos/welcome-electric.mp3', import.meta.url);
 
-// The main transients in welcome-electric.mp3, measured from the start of playback.
 export const sparkCues = [.17, .25, .38, .55];
 
 export function loadWelcomeSound(signal) {

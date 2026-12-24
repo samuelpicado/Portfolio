@@ -1,16 +1,8 @@
-// Sounds of the heart, made on the spot so there is nothing to download: the
-// steel of the padlock, a music box for the hearts, a heartbeat for the tunnel
-// and the paper of the letter. Everything melodic stays in the same scale, so
-// any overlap agrees.
-
 const E = 164.81;
 const pitch = (semitones) => E * 2 ** (semitones / 12);
-// E major pentatonic, two octaves up: the tines of the music box
 const tines = [19, 21, 24, 26, 28, 31, 33, 36, 38, 40].map((step) => pitch(step + 12));
 const chord = [0, 7, 16, 19].map(pitch);
 
-// Every sound writes itself on `bus` from the moment `at`, in seconds, and
-// returns how long it lasts. It works on any audio context, offline included.
 export function composeHeartSounds(context, output) {
   const rate = context.sampleRate;
 
@@ -18,7 +10,6 @@ export function composeHeartSounds(context, output) {
   const grains = noise.getChannelData(0);
   for (let i = 0; i < grains.length; i += 1) grains[i] = Math.random() * 2 - 1;
 
-  // A small, soft room
   const echo = context.createBuffer(2, Math.round(rate * 0.85), rate);
   for (let side = 0; side < 2; side += 1) {
     const wall = echo.getChannelData(side);
@@ -43,7 +34,6 @@ export function composeHeartSounds(context, output) {
     return panner;
   }
 
-  // Quick attack and a natural decay
   function strike(bus, { at, from, to = from, length, level, type = 'sine', pan = 0, attack = 0.002 }) {
     const tone = context.createOscillator();
     const gain = context.createGain();
@@ -58,7 +48,6 @@ export function composeHeartSounds(context, output) {
     tone.stop(at + attack + length + 0.02);
   }
 
-  // Filtered noise. `sweep` and `swell` are [seconds, value] points.
   function air(bus, { at, sweep, swell, q = 0.8, pan = 0, type = 'bandpass' }) {
     const source = context.createBufferSource();
     const filter = context.createBiquadFilter();
@@ -80,7 +69,6 @@ export function composeHeartSounds(context, output) {
     at, sweep: [[0, tone]], swell: [[0.001, level], [0.014, 0]], q: 0.9,
   });
 
-  // One tine of the music box: the odd partials are what makes it sound of metal
   function chime(bus, at, frequency, level, length = 0.9, pan = 0) {
     [[1, 1, 1], [2.76, 0.28, 0.45], [5.4, 0.1, 0.2]].forEach(([ratio, share, span]) => {
       if (frequency * ratio > 15000) return;
@@ -88,7 +76,6 @@ export function composeHeartSounds(context, output) {
     });
   }
 
-  // Low enough to be felt, with an octave above for the small speakers
   function thump(bus, at, level) {
     strike(bus, { at, from: 92, to: 50, length: 0.26, level, attack: 0.006 });
     strike(bus, { at, from: 184, to: 104, length: 0.15, level: level * 0.42, type: 'triangle', attack: 0.004 });
@@ -98,7 +85,6 @@ export function composeHeartSounds(context, output) {
     thump(bus, at + 0.17, level * 0.68);
   }
 
-  // Warm light: a soft chord that opens up
   function glow(bus, { at, attack, hold, release, level, from, to }) {
     const filter = context.createBiquadFilter();
     const gain = context.createGain();
@@ -127,7 +113,6 @@ export function composeHeartSounds(context, output) {
     });
   }
 
-  // Steel against steel, with the weight of the padlock behind it
   function clank(bus, at, level, length = 1) {
     [[430, 1, 0.3], [1130, 0.7, 0.24], [1870, 0.5, 0.17], [2960, 0.34, 0.12], [4210, 0.2, 0.08]]
       .forEach(([frequency, share, span]) => {
@@ -137,7 +122,6 @@ export function composeHeartSounds(context, output) {
     click(bus, at, level * 0.8);
   }
 
-  // Fibers rubbing and creasing: a soft breath with small crackles over it
   function rustle(bus, at, length, level) {
     air(bus, {
       at,
@@ -155,7 +139,6 @@ export function composeHeartSounds(context, output) {
     }
   }
 
-  // Sends part of a sound to the room
   function spacious(bus, amount) {
     const send = context.createGain();
     send.gain.value = amount;
@@ -163,31 +146,26 @@ export function composeHeartSounds(context, output) {
   }
 
   return {
-    // The enamel button giving way
     tap(bus, at) {
       strike(bus, { at, from: 480, to: 270, length: 0.07, level: 0.28 });
       click(bus, at, 0.1, 2400);
       return 0.12;
     },
 
-    // Shaking a padlock that does not give
     locked(bus, at) {
       spacious(bus, 0.12);
       [[0, 0.34], [0.09, 0.26], [0.2, 0.15]].forEach(([time, level]) => clank(bus, at + time, level, 0.45));
       return 0.5;
     },
 
-    // `cues` are the moves of the padlock, in milliseconds.
     open(bus, at, cues) {
       const seconds = (value) => value / 1000;
       const jump = seconds(cues.rise[0]);
       spacious(bus, 0.3);
-      // The key turns while the heart takes a breath
       click(bus, at + jump * 0.35, 0.09, 4200);
       click(bus, at + jump * 0.68, 0.13, 3400);
       clank(bus, at + jump, 0.46);
       chime(bus, at + jump + 0.03, tines[5], 0.05, 1.1, 0.2);
-      // The arch slides around its leg
       const swing = seconds(cues.swing[1] - cues.swing[0]);
       air(bus, {
         at: at + seconds(cues.swing[0]),
@@ -196,7 +174,6 @@ export function composeHeartSounds(context, output) {
         q: 5,
         pan: 0.25,
       });
-      // The door gives way and the light comes out
       const door = seconds(cues.door[1] - cues.door[0]);
       const opening = at + seconds(cues.door[0]);
       strike(bus, { at: opening, from: 150, to: 92, length: 0.2, level: 0.2, type: 'triangle', attack: 0.01 });
@@ -215,7 +192,6 @@ export function composeHeartSounds(context, output) {
       return seconds(cues.glow[1]) + 1;
     },
 
-    // The circle grows for `growth` milliseconds with hearts coming off it.
     reveal(bus, at, growth) {
       const span = growth / 1000;
       spacious(bus, 0.5);
@@ -226,7 +202,6 @@ export function composeHeartSounds(context, output) {
         q: 0.6,
         pan,
       }));
-      // Up the music box while they fill the screen, then a few last ones
       const count = 15;
       for (let i = 0; i < count; i += 1) {
         const along = i / (count - 1);
@@ -242,7 +217,6 @@ export function composeHeartSounds(context, output) {
       return Math.max(span + 2.2, span * 0.94 + this.arrive(bus, at + span * 0.94));
     },
 
-    // The new screen is there
     arrive(bus, at) {
       thump(bus, at, 0.26);
       [tines[0] / 2, tines[2] / 2, tines[4] / 2, tines[7] / 2].forEach((frequency, i) => (
@@ -252,7 +226,6 @@ export function composeHeartSounds(context, output) {
       return 2.1;
     },
 
-    // Into the heart, `length` seconds
     tunnel(bus, at, length) {
       spacious(bus, 0.4);
       chime(bus, at, tines[2] / 2, 0.08, 0.9);
@@ -272,7 +245,6 @@ export function composeHeartSounds(context, output) {
       return length + 1.1;
     },
 
-    // And back out of it, faster. Turning round halfway makes it shorter.
     back(bus, at, length) {
       spacious(bus, 0.4);
       (length > 1 ? [[0.17, 0.36], [0.6, 0.26]] : [[0.2, 0.28]])
@@ -287,7 +259,6 @@ export function composeHeartSounds(context, output) {
       return length + 0.2;
     },
 
-    // The wax of the letter cracks a little more
     crack(bus, at, level) {
       spacious(bus, 0.18);
       strike(bus, { at, from: 1450, to: 520, length: 0.035, level: 0.16 * level, type: 'triangle', attack: 0.001 });
@@ -300,7 +271,6 @@ export function composeHeartSounds(context, output) {
       return 0.4;
     },
 
-    // It breaks in two, and the crumbs fall on the paper
     unseal(bus, at) {
       spacious(bus, 0.35);
       strike(bus, { at, from: 210, to: 74, length: 0.16, level: 0.5, attack: 0.001 });
@@ -314,7 +284,6 @@ export function composeHeartSounds(context, output) {
       return 1;
     },
 
-    // The two halves pressed together again
     press(bus, at, level) {
       spacious(bus, 0.15);
       thump(bus, at, level);
@@ -322,14 +291,12 @@ export function composeHeartSounds(context, output) {
       return 0.4;
     },
 
-    // Paper that moves for `length` seconds
     paper(bus, at, length, level) {
       spacious(bus, 0.12);
       rustle(bus, at, length, level);
       return length + 0.1;
     },
 
-    // The letter unfolds, one panel after another, or folds again
     unfold(bus, at, length) {
       spacious(bus, 0.16);
       rustle(bus, at, length * 0.4, 0.5);
@@ -342,7 +309,6 @@ export function composeHeartSounds(context, output) {
       return length + 0.2;
     },
 
-    // Something of the lobby gets to the front. `step` picks the note.
     pass(bus, at, step, level = 1) {
       spacious(bus, 0.3);
       strike(bus, { at, from: 330, to: 210, length: 0.045, level: 0.075 * level, type: 'triangle', attack: 0.001 });
@@ -350,7 +316,6 @@ export function composeHeartSounds(context, output) {
       return 0.8;
     },
 
-    // The big heart, when somebody touches it
     beat(bus, at) {
       spacious(bus, 0.3);
       heartbeat(bus, at, 0.42);
@@ -358,7 +323,6 @@ export function composeHeartSounds(context, output) {
       return 1.2;
     },
 
-    // Everything makes room for something else, or comes back
     part(bus, at, inwards) {
       spacious(bus, 0.35);
       [-0.6, 0.6].forEach((pan) => air(bus, {
@@ -372,7 +336,6 @@ export function composeHeartSounds(context, output) {
       return 1;
     },
 
-    // The small heart lights up again in its corner
     landing(bus, at) {
       spacious(bus, 0.4);
       chime(bus, at, tines[4] / 2, 0.075, 0.9, 0.5);
@@ -391,7 +354,6 @@ export function createHeartSound() {
   let silenced = 0;
   const playing = new Set();
 
-  // This takes a slow phone a tenth of a second: do it while nothing moves.
   function prepare() {
     const AudioContext = window.AudioContext || window.webkitAudioContext;
     if (context || !AudioContext) return;
@@ -411,7 +373,6 @@ export function createHeartSound() {
     }
   }
 
-  // Nothing left to hear: let the phone rest its speakers.
   function rest() {
     clearTimeout(sleep);
     sleep = setTimeout(() => {
@@ -421,8 +382,6 @@ export function createHeartSound() {
     }, Math.max(10, quietAt - context.currentTime) * 1000);
   }
 
-  // Call it from a tap or a key press: phones stay silent otherwise. It settles
-  // when the speakers are ready, or soon after if they never are.
   async function wake() {
     prepare();
     if (!sounds) return;
@@ -447,7 +406,6 @@ export function createHeartSound() {
     if (document.hidden) return;
     const turn = silenced;
     if (context?.state !== 'running') await wake();
-    // A sound that arrives late is worse than none.
     if (context?.state !== 'running' || !sounds || turn !== silenced) return;
 
     const bus = context.createGain();

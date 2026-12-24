@@ -5,9 +5,6 @@ import {
 } from './letter-envelope.js';
 import { paintPanel, paintShade } from './letter-paint.js';
 
-// The envelope and the letter, in 3D. This file only knows how they look for a
-// given pose; carta.js decides the pose. Lengths are the ones of the envelope.
-
 export const LETTER = { width: 2.92, fold: 0.7 };
 const PANEL = LETTER.width * LETTER.fold;
 const LETTER_TOP = HEIGHT / 2 - 0.12;
@@ -17,12 +14,8 @@ const REACH = 2 * Math.tan(THREE.MathUtils.degToRad(FOV / 2));
 
 const span = (value, from, to) => clamp((value - from) / (to - from));
 const easeInOut = (t) => (t < 0.5 ? 4 * t ** 3 : 1 - ((2 - 2 * t) ** 3) / 2);
-// Paper dropping open: it goes a little past flat and comes back.
 const dropOpen = (t) => 1 + 1.7 * (t - 1) ** 3 + 0.7 * (t - 1) ** 2;
 
-// ---------------------------------------------------------------------------
-// 1. Letter: panels joined by their folds, like an accordion
-// ---------------------------------------------------------------------------
 const PANEL_ROWS = 18;
 
 function createPanel() {
@@ -41,9 +34,6 @@ function createPanel() {
   return { geometry, front, reverse };
 }
 
-// ---------------------------------------------------------------------------
-// 2. The scene
-// ---------------------------------------------------------------------------
 export function createLetterScene(canvas, address, art) {
   const renderer = new THREE.WebGLRenderer({
     canvas, alpha: true, antialias: true, powerPreference: 'high-performance',
@@ -74,7 +64,6 @@ export function createLetterScene(canvas, address, art) {
   shade.renderOrder = -1;
   scene.add(envelope, shade);
 
-  // The flowers rest behind the envelope, under its shadow.
   const flowers = new THREE.Group();
   const stem = art.flowers.naturalWidth / art.flowers.naturalHeight;
   const bunch = new THREE.Mesh(
@@ -96,7 +85,6 @@ export function createLetterScene(canvas, address, art) {
   let backs = [];
   scene.add(letter);
 
-  // Crumbs of wax that jump when it breaks
   const crumbs = new THREE.InstancedMesh(
     new THREE.TetrahedronGeometry(1), new THREE.MeshLambertMaterial({ color: '#7d1a18' }), 34,
   );
@@ -115,7 +103,6 @@ export function createLetterScene(canvas, address, art) {
   const lean = new THREE.Euler();
   const [along, up] = [new THREE.Vector3(), new THREE.Vector3()];
 
-  // `unfold(i)` is how open the fold between two panels is, from 0 to 1.
   function setPanels(unfold) {
     const slack = 0.03 / panels.length;
     let angle = 0;
@@ -126,7 +113,6 @@ export function createLetterScene(canvas, address, art) {
       if (i) {
         const fold = (Math.PI - slack) * (1 - unfold(i));
         angle += i % 2 ? fold : -fold;
-        // Paper gives a little while it swings.
         bow = Math.sin(clamp(fold, 0, Math.PI)) * 0.07 * PANEL * (i % 2 ? -1 : 1);
       }
       const down = -Math.cos(angle);
@@ -158,7 +144,6 @@ export function createLetterScene(canvas, address, art) {
   return {
     view,
 
-    // How big things are on this window
     resize() {
       view.width = canvas.clientWidth || 1;
       view.height = canvas.clientHeight || 1;
@@ -171,7 +156,6 @@ export function createLetterScene(canvas, address, art) {
       camera.updateProjectionMatrix();
     },
 
-    // `box` is where the real text is on the window: the letter ends up there.
     setSheet(box, pictures, count) {
       const plain = (i) => (i === 0 || i === count - 1 ? i : `inside ${i % 2}`);
       if (backs.length !== count) {
@@ -213,7 +197,6 @@ export function createLetterScene(canvas, address, art) {
       foldPose = -1;
     },
 
-    // `spin` is how it has been turned. `nod` moves it a little, over that.
     pose({
       time, spin, nod, lookX, lookY, crack, apart, strain, flap, curl, pull, read, still,
     }) {
@@ -236,7 +219,6 @@ export function createLetterScene(canvas, address, art) {
         Math.sin(seconds * 0.7 + 0.5) * 0.012 * calm - lookX * 0.03 + fall * 0.3
           + 0.05 * (1 - smooth(clamp(flap * 1.6))) * facing ** 2,
       );
-      // It trembles under the thumb.
       if (strain && !still) {
         envelope.position.z -= strain * 0.05;
         lean.z += Math.sin(seconds * 71) * 0.0035 * strain * (0.4 + crack);
@@ -252,7 +234,6 @@ export function createLetterScene(canvas, address, art) {
       depth.visible = crack > 0 && apart < 0.12;
       setSeal(held, apart, strain);
 
-      // Its shadow is as wide and as tall as what the light finds.
       along.set(1, 0, 0).applyQuaternion(envelope.quaternion);
       up.set(0, 1, 0).applyQuaternion(envelope.quaternion);
       const width = Math.hypot(along.x, (up.x * HEIGHT) / WIDTH);
@@ -261,8 +242,6 @@ export function createLetterScene(canvas, address, art) {
       shade.scale.set(0.4 + 0.6 * width, (0.4 + 0.6 * height) * (1 + 0.4 * smooth(clamp(flap)) * calm), 1);
       shade.material.opacity = calm * 0.85;
 
-      // Across the corner of the envelope, or above it on a narrow window. They
-      // make room for the flap, and drop after the envelope.
       const wide = smooth(clamp((view.width / view.unit - 4.2) / 2.4));
       const aside = smooth(clamp(flap)) * wide;
       const drop = span(read, 0.08, 0.6) ** 2;
@@ -275,12 +254,10 @@ export function createLetterScene(canvas, address, art) {
       flowers.rotation.z = -0.34 - 0.42 * wide - aside * 0.12 + Math.sin(seconds * 0.55) * 0.012 - drop * 0.4;
       flowers.scale.setScalar(3.1 + 0.55 * wide);
 
-      // From inside the envelope to the place of the real text
       envelope.updateMatrixWorld();
       inEnvelope.set(0, LETTER_TOP + pull * LETTER_TRAVEL, 0);
       envelope.localToWorld(inEnvelope);
       const move = easeInOut(span(read, 0, 0.7));
-      // The envelope drops, but it lets go of the letter first.
       inEnvelope.y += fall * (halfView + 3);
       letter.position.lerpVectors(inEnvelope, reading.position, move);
       letter.position.z += Math.sin(move * Math.PI) * 0.35;
@@ -297,13 +274,11 @@ export function createLetterScene(canvas, address, art) {
           return part >= 1 ? 1 : dropOpen(part);
         });
       }
-      // The light follows the letter, so its folds have shadows too.
       sun.shadow.camera.top = 3.6 + 2 * move;
       sun.target.position.set(0, -1.2 * move, letter.position.z * move);
       sun.position.set(-3.4, 6.2 - 1.2 * move, 7.4 + letter.position.z * move);
     },
 
-    // From along the crack
     burst() {
       crumbs.visible = true;
       pieces.forEach((piece) => {
@@ -343,8 +318,6 @@ export function createLetterScene(canvas, address, art) {
       crumbs.visible = left;
     },
 
-    // What there is under a point of the window: the wax, the rest of the
-    // envelope, or nothing. `flap` counts the flap when it stands up.
     spot(x, y, flap, pull) {
       const ray = new THREE.Vector3((x / view.width) * 2 - 1, 1 - (y / view.height) * 2, 0.5)
         .unproject(camera).sub(camera.position);
@@ -359,7 +332,6 @@ export function createLetterScene(canvas, address, art) {
       return near ? 'envelope' : null;
     },
 
-    // The flap that has its tip `units` above where it is with `open`
     flapFrom(open, units) {
       const last = tipHeights.length - 1;
       const place = clamp(open) * last;

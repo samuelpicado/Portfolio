@@ -61,7 +61,6 @@ let activeJourney;
 let journeyFrame = null;
 const frameEvents = new EventTarget();
 
-// A null frame means the sections are in normal document flow.
 export function subscribeJourneyFrame(callback) {
   const notify = () => callback(journeyFrame);
   frameEvents.addEventListener('change', notify);
@@ -104,7 +103,6 @@ function mountJourney(runway, viewport, canvas, scenes) {
 
   function render() {
     let [x, y] = path.at(displayed);
-    // A direct link lands square on the scene even where the scroll path cuts a corner.
     if (destination) {
       const stop = path.checkpoints[destination.index];
       const distance = Math.abs(displayed - stop);

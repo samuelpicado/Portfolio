@@ -9,19 +9,14 @@ function ease(start, end, time) {
 }
 
 export const heartFlightDuration = 3.05;
-// Before this point the previous scene is still fading to black.
 export const heartFlightDark = .28;
-// On the way back the small heart takes over from the opening here.
 const landing = .72;
 const returnRate = 1.6;
-// The word then comes out of the black without hurry.
 const revealRate = .5;
 const outline = heartPoints(180);
 
-// Seconds it takes to fly back until the small heart is lit
 export const heartFlightReturn = (time = heartFlightDuration) => Math.max(.4, (time - heartFlightDark) / returnRate);
 
-// Smallest radius at which the heart, corners and notch included, covers the view.
 function coverRadius(x, y, width, height) {
   const reach = outline.reduce((radius, point) => {
     const across = (point.x > 0 ? width - x : x) / Math.max(Math.abs(point.x), .001);
@@ -63,8 +58,6 @@ function drawFlight(host, tunnel, origin, time, velocity, clock) {
   });
 }
 
-// One flight that can run both ways. `origin` is read on every frame, so the
-// heart stays in place if the window changes size.
 export function playHeartFlight({
   host, tunnel, origin, signal, inbound = false, home = 0, onFrame, onTurn, onLanding, onArrive, onHome,
 }) {
@@ -82,7 +75,6 @@ export function playHeartFlight({
   }
 
   function tick(now) {
-    // A long stall delays the flight instead of making it jump.
     const step = Math.min(.16, Math.max(0, (now - last) / 1000));
     last = now;
     clock += step;

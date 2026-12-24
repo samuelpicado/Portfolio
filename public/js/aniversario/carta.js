@@ -3,21 +3,15 @@ import { createTilt } from './heart-tilt.js';
 import { loadArt, paintPanel, readWords } from './letter-paint.js';
 import { fileOf, requireInside } from './server.js';
 
-// The letter: turn the envelope any way, hold the wax until it breaks in two,
-// lift the flap, pull the paper out and read it. Every step follows the finger, and the
-// button under the envelope does it for whoever prefers to press.
-
 const STEPS = {
   front: 'Dale la vuelta',
   sealed: 'Mantén pulsado el sello',
   unsealed: 'Levanta la solapa',
   open: 'Saca la carta',
 };
-// The wax cracks three times, one for each year, and then it breaks.
 const HOLDING = 1.7;
 const CRACKS = [[0.05, 0.3], [0.36, 0.6], [0.68, 0.87]];
 const AJAR = 0.13;
-// How far a finger goes, in pixels, before it is not a tap
 const TAP = 8;
 const ADDRESS = { to: 'Para mi vida entera', from: 'Samuel' };
 const UNFOLDING = 2.3;
@@ -34,12 +28,9 @@ const closeButton = mail.querySelector('.reader-close');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const sound = createHeartSound();
 
-// Open over the anniversary page, that page closes it. On its own after a
-// reload, the Back button may only change the address.
 const back = document.querySelector('.back-link');
 const holder = window.frameElement?.matches('.room-frame') ? window.frameElement : null;
 if (holder) {
-  // Its envelope is already there, under this page.
   mail.classList.toggle('is-grown', 'grown' in holder.dataset);
   back.addEventListener('click', (event) => {
     if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -58,8 +49,6 @@ if (holder) {
 
 const clamp = (value, min = 0, max = 1) => Math.min(max, Math.max(min, value));
 
-// `carta.txt` has what goes on the envelope, a line with ---, and the letter,
-// with an empty line between paragraphs.
 async function readLetter() {
   const address = { ...ADDRESS };
   try {
@@ -80,18 +69,14 @@ async function readLetter() {
       paragraph.textContent = text;
       return paragraph;
     };
-    // The goodbye goes next to the flowers.
     const goodbye = paragraphs.pop();
     sheet.querySelectorAll(':scope > p').forEach((paragraph) => paragraph.remove());
     end.before(...paragraphs.map(write));
     end.querySelector('p').replaceWith(write(goodbye));
-  } catch {
-    // Without the file, or without a connection, the sample stays.
-  }
+  } catch {}
   return address;
 }
 
-// A value that goes after another one with some weight
 function spring(value, stiffness, damping) {
   return {
     value, target: value, speed: 0, stiffness, damping,
@@ -112,7 +97,6 @@ function spring(value, stiffness, damping) {
 
 function mount({ createLetterScene, LETTER: shape }, { createSpin }, address, art) {
   const scene = createLetterScene(canvas, address, art);
-  // The one that comes from the lobby is already showing the seal.
   const spin = createSpin(reducedMotion, mail.classList.contains('is-grown') ? 'seal' : 'address');
   const flap = spring(0, 60, 11);
   const pull = spring(0, 75, 14);
@@ -120,9 +104,7 @@ function mount({ createLetterScene, LETTER: shape }, { createSpin }, address, ar
   const look = [spring(0, 50, 14), spring(0, 50, 14)];
   const tilt = createTilt();
 
-  // 'sealed', 'unsealed', 'open', 'reading' (out of the envelope) and 'closing'
   let stage = 'sealed';
-  // How long the wax has been held, from 0 to 1, by the finger or by itself
   let held = 0;
   let holding = '';
   let cracks = 0;
@@ -139,21 +121,16 @@ function mount({ createLetterScene, LETTER: shape }, { createSpin }, address, ar
   let visible = false;
   let now = 0;
 
-  // -------------------------------------------------------------------------
-  // Words
-  // -------------------------------------------------------------------------
   let shown = '';
   const isBusy = () => direction || live || healing || holding || pull.target === 1
     || (stage === 'unsealed' && flap.target === 1);
   function tell() {
     let name = stage;
     if (spin.isAway && isFree()) name = 'front';
-    // Nothing to say while it is being done
     const words = isBusy() || spin.isFree || grip?.moved > TAP ? '' : STEPS[name] ?? '';
     mail.dataset.stage = name;
     if (words === shown) return;
     shown = words;
-    // Still there for the keyboard, which would lose its place
     step.classList.toggle('is-away', !words);
     step.setAttribute('aria-disabled', !words);
     if (!words) return;
@@ -161,9 +138,6 @@ function mount({ createLetterScene, LETTER: shape }, { createSpin }, address, ar
     news.textContent = words;
   }
 
-  // -------------------------------------------------------------------------
-  // The real text, and its copy on the 3D paper
-  // -------------------------------------------------------------------------
   let sheetWidth = 0;
   let count = 0;
   function layOut(force) {
@@ -181,9 +155,7 @@ function mount({ createLetterScene, LETTER: shape }, { createSpin }, address, ar
       placeLetter();
       return;
     }
-    // Only the folds that fit on the window need their words.
     const words = readWords(sheet);
-    // As many pixels as the screen has: the real text looks the same.
     const density = Math.min(window.devicePixelRatio || 1, 2);
     const needed = Math.min(count, Math.ceil(window.innerHeight / panel) + 1);
     placeLetter(Array.from({ length: needed }, (_, i) => (
@@ -197,9 +169,6 @@ function mount({ createLetterScene, LETTER: shape }, { createSpin }, address, ar
     scene.setSheet({ left: box.left, top: box.top + reader.scrollTop, width: box.width }, pictures, count);
   }
 
-  // -------------------------------------------------------------------------
-  // Steps
-  // -------------------------------------------------------------------------
   function unseal() {
     stage = 'unsealed';
     holding = '';
@@ -250,7 +219,6 @@ function mount({ createLetterScene, LETTER: shape }, { createSpin }, address, ar
     reader.classList.add('is-live');
     reader.focus({ preventScroll: true });
     news.textContent = '';
-    // The 3D one rests once it is covered.
     setTimeout(() => { if (live) canvas.style.visibility = 'hidden'; }, 260);
   }
 
@@ -276,10 +244,6 @@ function mount({ createLetterScene, LETTER: shape }, { createSpin }, address, ar
     step.focus({ preventScroll: true });
   }
 
-  // -------------------------------------------------------------------------
-  // Every frame
-  // -------------------------------------------------------------------------
-  // The cracks stay when the finger leaves: it goes on from there.
   function press(seconds) {
     if (healing) {
       held = Math.max(0, held - seconds * 2.4);
@@ -297,7 +261,6 @@ function mount({ createLetterScene, LETTER: shape }, { createSpin }, address, ar
       cracks += 1;
       strain = 1.6;
     }
-    // Each crack runs at once, and then creeps on.
     if (cracks && !healing && stage === 'sealed') {
       const goal = CRACKS[cracks - 1][1] + 0.08 * held;
       crack += (goal - crack) * (1 - Math.exp(-seconds * 22));
@@ -328,7 +291,6 @@ function mount({ createLetterScene, LETTER: shape }, { createSpin }, address, ar
         sound.play('paper', 0.4, 0.8);
       }
       if (flap.target === 0 && flap.value < 0.012) {
-        // Pressed again, the wax is one piece.
         stage = 'sealed';
         flap.speed = 0;
         apart.target = 0;
@@ -340,7 +302,6 @@ function mount({ createLetterScene, LETTER: shape }, { createSpin }, address, ar
     }
   }
 
-  // Whoever does not touch it for a while sees that it can be turned any way.
   function invite() {
     if (stage !== 'sealed' || held || grip || spin.isFree || reducedMotion.matches) return [0, 0];
     const part = ((now - idleSince - 4) % 7) / 1.9;
@@ -401,9 +362,6 @@ function mount({ createLetterScene, LETTER: shape }, { createSpin }, address, ar
     frame = requestAnimationFrame(tick);
   }
 
-  // -------------------------------------------------------------------------
-  // Hands
-  // -------------------------------------------------------------------------
   const isFree = () => !direction && !live && !healing && (stage === 'sealed' || stage === 'unsealed' || stage === 'open');
 
   canvas.addEventListener('pointerdown', (event) => {
@@ -413,7 +371,6 @@ function mount({ createLetterScene, LETTER: shape }, { createSpin }, address, ar
     sound.wake();
     idleSince = now;
     canvas.setPointerCapture(event.pointerId);
-    // A finger stops it while it spins.
     const caught = spin.isFree;
     if (caught) spin.grab();
     grip = {
@@ -421,7 +378,6 @@ function mount({ createLetterScene, LETTER: shape }, { createSpin }, address, ar
       x: event.clientX,
       y: event.clientY,
       time: event.timeStamp,
-      // What the hand is doing: 'turn', 'lift' (the flap, or the letter) or nothing yet
       kind: caught ? 'turn' : '',
       flap: flap.value,
       pull: pull.value,
@@ -458,9 +414,7 @@ function mount({ createLetterScene, LETTER: shape }, { createSpin }, address, ar
     grip.lastY = event.clientY;
     grip.lastTime = event.timeStamp;
 
-    // A finger that slides off the wax wants to turn the envelope.
     if (!grip.kind && grip.moved > (grip.wax ? 34 : TAP)) {
-      // Up is for the flap and for the letter, once they can move.
       const lifts = !spin.isAway && stage !== 'sealed' && (pull.target === 1 || dy > Math.abs(dx) * 0.7);
       grip.kind = lifts ? 'lift' : 'turn';
       grip.wax = false;
@@ -518,7 +472,6 @@ function mount({ createLetterScene, LETTER: shape }, { createSpin }, address, ar
     act();
   });
   closeButton.addEventListener('click', putAway);
-  // The way back does not get over the words.
   reader.addEventListener('scroll', () => {
     document.body.classList.toggle('is-down', reader.scrollTop > 12);
   }, { passive: true });
@@ -526,9 +479,6 @@ function mount({ createLetterScene, LETTER: shape }, { createSpin }, address, ar
     if (event.key === 'Escape') putAway();
   });
 
-  // -------------------------------------------------------------------------
-  // Window
-  // -------------------------------------------------------------------------
   let resizing = 0;
   window.addEventListener('resize', () => {
     cancelAnimationFrame(resizing);
@@ -545,7 +495,6 @@ function mount({ createLetterScene, LETTER: shape }, { createSpin }, address, ar
     } else start();
   });
   canvas.addEventListener('webglcontextlost', () => {
-    // The letter can still be read.
     cancelAnimationFrame(frame);
     live = true;
     mail.classList.remove('has-3d');
@@ -555,7 +504,6 @@ function mount({ createLetterScene, LETTER: shape }, { createSpin }, address, ar
   if (reducedMotion.matches) spin.follow(0);
   layOut(true);
   pose(performance.now());
-  // Shaders compile in the background: waiting for them would freeze the page.
   return Promise.race([
     scene.compile().catch(() => {}),
     new Promise((resolve) => { setTimeout(resolve, 4000); }),
@@ -571,7 +519,6 @@ function mount({ createLetterScene, LETTER: shape }, { createSpin }, address, ar
 
 await requireInside();
 const address = await readLetter();
-// Before the page is laid out for the 3D, to know if there will be any
 const probe = document.createElement('canvas').getContext('webgl2');
 probe?.getExtension('WEBGL_lose_context')?.loseContext();
 if (probe) {

@@ -50,9 +50,7 @@ function setupTheme() {
     preferredTheme = root.dataset.theme === 'dark' ? 'light' : 'dark';
     try {
       localStorage.setItem('portfolio-theme', preferredTheme);
-    } catch {
-      // The current page still switches themes when storage is unavailable.
-    }
+    } catch {}
 
     if (reducedMotion.matches || !document.startViewTransition) {
       applyTheme(preferredTheme);
@@ -168,14 +166,12 @@ function setupProjects() {
     direction = Math.sign(scroll - lastScroll) || direction;
     lastScroll = scroll;
 
-    // The two copies make the progress wipe continuous across the loop.
     const beforeFirst = guide < first;
     const afterLast = guide > last;
     const fraction = beforeFirst ? (first - guide) / (first - lastCopy)
       : afterLast ? (firstCopy - guide) / (firstCopy - last)
       : (guide - first) / (last - first);
     const progress = Math.max(0, Math.min(1, fraction));
-    // A wheel tick can skip straight to the first copy without painting the wipe.
     if (afterLast && progress < .03 && previousProgress > .15 && !reducedMotion.matches) {
       controls.style.setProperty('--reel-progress-before-wrap', previousProgress);
       controls.setAttribute('data-progress-jump', '');
@@ -186,11 +182,9 @@ function setupProjects() {
     controls.style.setProperty('--reel-progress', progress);
     previousProgress = progress;
 
-    // Once an identical copy comes into focus, keep its offset on the real card.
     const pastStart = desktop ? guide < lastCopy + 1 : guide < first - 2;
     const pastEnd = guide >= firstCopy - 1;
     if (settled && (pastStart || pastEnd)) {
-      // An interrupted scroll can deliver its scrollend after the next key has been pressed.
       if (pendingCard && Math.abs(getStop(pendingCard.getBoundingClientRect(), desktop) - guide) > 2) return;
       pendingCard = undefined;
       const shift = pastEnd ? first - firstCopy : desktop ? last - lastCopy : firstCopy - first;
@@ -327,8 +321,6 @@ function setupProjects() {
       clearPendingCard();
       return;
     }
-    // An unfocused infinite reel has no edge for native scroll chaining.
-    // Leave the vertical wheel available to advance the page in that case.
     if (!event.cancelable || event.ctrlKey || event.metaKey || event.shiftKey ||
       Math.abs(event.deltaX) >= Math.abs(event.deltaY)) return;
     event.preventDefault();
@@ -425,6 +417,5 @@ function setupMatchReplay() {
 
 setupTheme();
 setupMatchReplay();
-// The carousel uses text height to locate its first real card.
 document.fonts.ready.then(setupProjects);
 setupContact();

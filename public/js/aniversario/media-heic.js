@@ -1,14 +1,9 @@
 import { boxesIn, find, nameAt, read } from './media-boxes.js';
 
-// The photos of an iPhone are HEIC, and only Safari knows how to open them. They
-// are many small squares of HEVC video, one frame each: any browser that plays
-// that kind of video can put them together.
-
 const BIG = 16000;
 
 const hex = (value) => value.toString(16).toUpperCase();
 
-// What the browser has to know about HEVC, out of its box `hvcC`
 export function hevcName(view, at) {
   const first = view.getUint8(at + 1);
   let compatible = view.getUint32(at + 2);
@@ -23,7 +18,6 @@ export function hevcName(view, at) {
   return ['hvc1', `${['', 'A', 'B', 'C'][space]}${profile}`, hex(turned), `${tier ? 'H' : 'L'}${view.getUint8(at + 12)}`, ...limits.map(hex)].join('.');
 }
 
-// Everything the file says about the things it has
 async function readItems(blob) {
   const top = await read(blob, 0, Math.min(blob.size, 1 << 20));
   const meta = boxesIn(top).find(({ type }) => type === 'meta');
@@ -38,7 +32,6 @@ async function readItems(blob) {
     return items.get(id);
   };
 
-  // What each one is
   const list = inside.iinf;
   const short = !view.getUint8(list.from);
   boxesIn(view, list.from + (short ? 6 : 8), list.to).forEach(({ from }) => {
@@ -47,7 +40,6 @@ async function readItems(blob) {
     item(id).type = nameAt(view, from + (wide ? 10 : 8));
   });
 
-  // Where its bytes are
   const { from: at } = inside.iloc;
   const version = view.getUint8(at);
   const sizes = [view.getUint8(at + 4), view.getUint8(at + 5)].flatMap((pair) => [Math.floor(pair / 16), pair % 16]);
@@ -72,7 +64,6 @@ async function readItems(blob) {
     }
   }
 
-  // How it is
   const known = boxesIn(view, ...Object.values(find(view, inside.iprp, 'ipco')).slice(1));
   boxesIn(view, inside.iprp.from, inside.iprp.to).filter(({ type }) => type === 'ipma').forEach(({ from }) => {
     const wideId = view.getUint8(from) > 0;
@@ -89,7 +80,6 @@ async function readItems(blob) {
     }
   });
 
-  // And what it is made of
   if (inside.iref) {
     const wide = view.getUint8(inside.iref.from) > 0;
     boxesIn(view, inside.iref.from + 4, inside.iref.to).forEach(({ type, from }) => {
@@ -106,7 +96,6 @@ async function readItems(blob) {
 
 const property = ({ properties }, type) => properties.find((some) => some.type === type);
 
-// The notes of the camera, as they are in a JPEG
 export async function readHeicNotes(blob) {
   const { items, bytesOf } = await readItems(blob);
   const own = [...items.values()].find(({ type }) => type === 'Exif');
@@ -116,7 +105,6 @@ export async function readHeicNotes(blob) {
   return new DataView(bytes.buffer, skip);
 }
 
-// The photo on a canvas, no bigger than `most` on its long side
 export async function decodeHeic(blob, most) {
   if (!('VideoDecoder' in window)) throw new Error('Este navegador no abre fotos HEIC');
   const { view, items, main, bytesOf } = await readItems(blob);
@@ -144,13 +132,11 @@ export async function decodeHeic(blob, most) {
     codedWidth: tileWide,
     codedHeight: tileTall,
     description: new Uint8Array(view.buffer.slice(from, to)),
-    // The colors of an iPhone
     colorSpace: { primaries: 'smpte432', transfer: 'iec61966-2-1', matrix: 'smpte170m', fullRange: true },
   };
   const { supported } = await VideoDecoder.isConfigSupported(config).catch(() => ({}));
   if (!supported) throw new Error('Este navegador no abre fotos HEIC');
 
-  // Turned as it was taken
   const quarter = property(main, 'irot') ? view.getUint8(property(main, 'irot').from) % 4 : 0;
   const flip = property(main, 'imir') ? view.getUint8(property(main, 'imir').from) % 2 : -1;
   const scale = Math.min(1, most / Math.max(width, height));

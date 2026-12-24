@@ -17,7 +17,6 @@
   <script type="module" src="../js/aniversario/formulario.js"></script>
 </head>
 <body>
-  <!-- Heart shared by the flat padlock and the three years -->
   <svg class="shapes" width="0" height="0" aria-hidden="true">
     <defs>
       <linearGradient id="fb-body" x1="0" y1="0" x2="0" y2="1">
@@ -90,7 +89,6 @@
         <div class="login-intro">
           <div class="login-greeting">
             <h1 id="login-title">¡Hola amo!</h1>
-            <!-- One heart for each year -->
             <div class="years" aria-hidden="true">
               <svg viewBox="112 134 304 278"><use href="#small-heart"/></svg>
               <svg viewBox="112 134 304 278"><use href="#small-heart"/></svg>
@@ -144,19 +142,14 @@
     </section>
   </main>
 
-  <!-- Inside of the heart: the screen its light opens onto -->
   <section class="inside" id="gate-success" tabindex="-1" aria-labelledby="success-title" hidden>
     <p class="inside-eyebrow">Acceso concedido</p>
     <h2 class="inside-title" id="success-title">Hola</h2>
     <p class="inside-copy" role="status">El candado se abrió. Bienvenido a mi mundo.</p>
-    <!-- The film takes the whole screen and heart-film.js brings its two
-         versions. The next screen slides over it. -->
     <div class="film-view" tabindex="0" role="group" aria-label="Video de aniversario" hidden>
       <div class="film drift"></div>
       <section class="beyond" aria-labelledby="beyond-title">
         <div class="beyond-paper">
-          <!-- lobby.js brings the photos and the 3D. Each door has its thing in
-               lobby-things.js; the ones that are not ready say so. -->
           <div class="lobby">
             <div class="wall" aria-hidden="true"></div>
             <div class="wall-veil"></div>

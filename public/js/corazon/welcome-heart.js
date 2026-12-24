@@ -6,7 +6,6 @@ import {
 const pink = '#ff9fd8';
 const dimPink = '#e07ab8';
 
-// `resumeFrom` continues a heart that was already lit on another page.
 export function mountHeartPortal(canvas, resumeFrom) {
   const context = canvas.getContext('2d');
   if (!context) return null;
@@ -55,7 +54,6 @@ export function mountHeartPortal(canvas, resumeFrom) {
       level * (reduced ? 1 : .61 + .61 * shimmer(time, index)) * boost);
 
     if (!reduced) {
-      // Keep at least three arcs lit, exactly like the letter O.
       let dark = 0;
       for (let index = 0; index < alpha.length && dark < 2; index++) {
         if (!blackoutAt(time, index, blackoutSeed)) continue;
@@ -70,14 +68,11 @@ export function mountHeartPortal(canvas, resumeFrom) {
     drawArcs(centerX, centerY, rx, ry, size, reveal, alpha);
   }
 
-  // Heart-shaped volumetric light: soft pink beams, inner core and outer bloom
-  // clipped to the LED heart silhouette.
   function drawVolume(time, centerX, centerY, rx, ry, size, reveal, level, still) {
     const breath = still ? 1 : .86 + .14 * Math.sin(elapsed * 1.7);
     const energy = Math.min(1.25, level) * reveal * breath;
 
     context.save();
-    // Outer halo hugging the heart outline.
     context.beginPath();
     traceHeart(context, centerX, centerY, rx * 1.03, ry * 1.03, 120);
     context.globalAlpha = .5 * energy;
@@ -93,7 +88,6 @@ export function mountHeartPortal(canvas, resumeFrom) {
     context.clip();
     context.globalCompositeOperation = 'lighter';
 
-    // Inner volumetric core, brighter toward the upper-left lobe.
     const coreX = centerX - rx * .1;
     const coreY = centerY - ry * .1;
     const core = context.createRadialGradient(coreX, coreY, 0, coreX, coreY, size * .72);
@@ -104,7 +98,6 @@ export function mountHeartPortal(canvas, resumeFrom) {
     context.fillStyle = core;
     context.fillRect(centerX - rx, centerY - ry, size, size * 1.04);
 
-    // Soft concentric heart shells give the glow the heart's own shape.
     for (let shell = 1; shell <= 4; shell++) {
       const k = 1 - shell * .17;
       const pulse = still ? 1 : .7 + .3 * Math.sin(elapsed * 1.3 - shell * .9);
@@ -117,7 +110,6 @@ export function mountHeartPortal(canvas, resumeFrom) {
       context.fill();
     }
 
-    // Light beams radiating from the core, confined to the heart.
     const rays = 9;
     for (let index = 0; index < rays; index++) {
       const angle = index / rays * Math.PI * 2
@@ -142,7 +134,6 @@ export function mountHeartPortal(canvas, resumeFrom) {
       context.fill();
     }
 
-    // Bright vertical shimmer along the heart's central seam.
     context.globalCompositeOperation = 'lighter';
     context.globalAlpha = .3 * energy * (still ? 1 : .7 + .3 * Math.sin(elapsed * 2.1));
     context.strokeStyle = '#fff0fa';
@@ -155,7 +146,6 @@ export function mountHeartPortal(canvas, resumeFrom) {
     context.stroke();
     context.restore();
 
-    // A faint continuous heart keeps the silhouette readable between blackouts.
     context.save();
     context.beginPath();
     traceHeart(context, centerX, centerY, rx, ry, 120);

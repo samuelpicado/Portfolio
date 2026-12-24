@@ -7,10 +7,6 @@ import { createTilt } from './heart-tilt.js';
 
 const TAU = Math.PI * 2;
 
-// ---------------------------------------------------------------------------
-// 1. Board: the composition is measured on a 576 x 497 pixel board. The canvas
-//    overflows it by 12% on every side so tilts and spins never get cropped.
-// ---------------------------------------------------------------------------
 const BOARD = { width: 576, height: 497, overflow: 1.24 };
 const CAMERA = { fov: 29, z: 15.5 };
 const UNIT = (BOARD.height * BOARD.overflow)
@@ -25,10 +21,6 @@ const onLock = (x, y, z = 0) => new THREE.Vector3(
   toUnits(x - PIVOT[0]), toUnits(PIVOT[1] - y), toUnits(z),
 );
 
-// ---------------------------------------------------------------------------
-// 2. Heart: the traced silhouette inflated like a balloon. Solving a Poisson
-//    equation inside it gives one smooth dome, with no crease along the middle.
-// ---------------------------------------------------------------------------
 function inflate(outline, depth) {
   const cell = 2.5;
   const minX = 110;
@@ -55,7 +47,6 @@ function inflate(outline, depth) {
     }
   }
 
-  // Successive over-relaxation
   let peak = 0;
   const cells = [];
   for (let row = 1; row < rows - 1; row += 1) {
@@ -84,9 +75,6 @@ function inflate(outline, depth) {
       + (field[k + cols] * (1 - fx) + field[k + cols + 1] * fx) * fy);
   };
 
-  // The grid is too coarse for the last few pixels: there the height follows
-  // the real distance to the outline, which keeps the silhouette clean. Only
-  // the stretch around `index` can be the nearest one.
   const band = 9;
   const reachable = 18;
   const count = outline.length;
@@ -124,9 +112,6 @@ function inflate(outline, depth) {
   };
 }
 
-// The heart is a locket: two halves that share the outline. `insides` is what
-// each one shows once open, an inner wall and the rim that closes against the
-// other half.
 const SHELL = 0.955;
 
 function createHeartGeometry(outline, heightSquared) {
@@ -141,7 +126,6 @@ function createHeartGeometry(outline, heightSquared) {
   for (let ring = 0; ring <= rings; ring += 1) {
     const r = Math.sin((ring / rings) * Math.PI * 0.5);
     const edge = ring === rings;
-    // Slopes are read just inside the outline, where the height is defined.
     const inner = edge ? 0.985 : 1;
     const step = Math.max(0.4, 3 * Math.min(1, (1 - r) * 40 + 0.02));
     for (let i = 0; i < segments; i += 1) {
@@ -224,7 +208,6 @@ function createHeartGeometry(outline, heightSquared) {
   return { whole, door, back, insides };
 }
 
-// The same heart with one of every forty triangles, for the tiny ones
 function thinOut({ attributes }, segments) {
   const rings = 40;
   const indices = [];
@@ -247,7 +230,6 @@ function thinOut({ attributes }, segments) {
   return geometry;
 }
 
-// Its shape takes a while to compute, so every heart shares it.
 let model;
 export function heartModel() {
   if (!model) {
@@ -261,10 +243,6 @@ export function heartModel() {
   return model;
 }
 
-// ---------------------------------------------------------------------------
-// 3. Keyhole: a real cavity in the lacquer. A raised bevel, the walls going in
-//    and the floor, all lit by the same painting the flat version used.
-// ---------------------------------------------------------------------------
 const KEY_BEVEL = 1.75;
 const KEY_DEPTH = 34;
 const KEY_TAPER = 2.4;
@@ -294,7 +272,6 @@ function createKeyholeGeometry(heightAt) {
 
   const outline = path.map((point) => point.map((value, k) => origin[k] + value / scale));
   const count = outline.length;
-  // Outward direction on the board, where y points down
   const outward = outline.map((_, i) => {
     const a = outline[(i - 1 + count) % count];
     const b = outline[(i + 1) % count];
@@ -308,8 +285,6 @@ function createKeyholeGeometry(heightAt) {
   const paint = [];
   const parts = [];
   const indices = [];
-  // `part` is how far a wall point is into the hole, 0 to 1. The bevel uses
-  // -1 and the floor 2.
   const add = ([x, y], z, normal, [px, py], part) => {
     const point = onLock(x, y, z);
     positions.push(point.x, point.y, point.z);
@@ -369,14 +344,9 @@ function createKeyholeGeometry(heightAt) {
   return geometry;
 }
 
-// ---------------------------------------------------------------------------
-// 4. Shackle and collars
-// ---------------------------------------------------------------------------
 const SHACKLE_RADIUS = 19.6;
 const COLLAR_RADIUS = 26.5;
 const LEFT_LEG = 54;
-// Board position and tilt. They sit on the crest of each lobe (z = 0), so the
-// metal sinks into the lacquer all the way around, whatever the angle.
 const collars = [
   { x: 205.5, y: 148.5, tilt: -0.12 },
   { x: 355.5, y: 186.5, tilt: -0.25 },
@@ -392,7 +362,6 @@ function createShackleGeometry() {
   );
   const steps = 160;
   const sides = 48;
-  // Both legs go on inside the heart, out of sight until the arch jumps up.
   const rows = [];
   for (let step = 0; step <= steps; step += 1) {
     const u = step / steps;
@@ -447,7 +416,6 @@ function createCollarGeometry() {
   const bevel = 2.6;
   const radius = COLLAR_RADIUS;
   const skirt = 18;
-  // The skirt is the hidden part that goes into the heart.
   const profile = [new THREE.Vector2(toUnits(radius - bevel), toUnits(-half - skirt))];
   for (let i = 0; i <= 6; i += 1) {
     const a = -Math.PI / 2 + (i / 6) * (Math.PI / 2);
@@ -472,9 +440,6 @@ function createCollarGeometry() {
   return geometry;
 }
 
-// ---------------------------------------------------------------------------
-// 5. Four-point chrome star, stretched to the tips measured on the board
-// ---------------------------------------------------------------------------
 export function createSparkleGeometry(center, tips) {
   const [top, right, bottom, left] = tips.map(([x, y]) => [
     toUnits(x - center[0]), toUnits(center[1] - y),
@@ -525,11 +490,6 @@ export function createSparkleGeometry(center, tips) {
   return geometry;
 }
 
-// ---------------------------------------------------------------------------
-// 6. Materials. Reflections belong to the studio, not to the object: at rest
-//    they land where they were painted and they glide as the surface turns.
-// ---------------------------------------------------------------------------
-// The same opening as the geometry, for the lacquer to leave it empty
 const keyholeTest = (() => {
   const { center, radius, from, to, corners } = KEYHOLE;
   const onArc = (angle) => [center[0] + Math.cos(angle) * radius, center[1] + Math.sin(angle) * radius];
@@ -551,8 +511,6 @@ const collarUniforms = {
   collarRadius: { value: toUnits(COLLAR_RADIUS) },
 };
 
-// `ajar` is only for the door: how far it is from closed, 0 to 1. The collars
-// stay on the other half, so the door leaves a notch around each one.
 const collarTest = `
       uniform vec3 collarSeat[2];
       uniform vec3 collarAxis[2];
@@ -570,8 +528,6 @@ const collarTest = `
         return false;
       }`;
 
-// `print` goes on the front half, in the place `rect` of the painted heart.
-// With `lock`, that is the keyhole and the heart has its hardware.
 export function createLacquer(heartMap, {
   print = null, rect = KEY_MAP, lock = false, ajar = { value: 0 },
 } = {}) {
@@ -643,7 +599,6 @@ ${collarTest}
           vec4 hole = texture2D(keyMap, vec2(key.x, 1.0 - key.y));
           color = mix(color, hole.rgb, hole.a);
         }
-        // Contact shade where each collar presses into the lacquer
         if (showKey > 0.5) {
           for (int i = 0; i < 2; i += 1) {
             vec3 arm = vPoint - collarSeat[i];
@@ -663,7 +618,6 @@ ${collarTest}
   });
 }
 
-// Inside of the heart: garnet in the shade and lit from its own middle
 function createInsideMaterial(glow, ajar) {
   return new THREE.ShaderMaterial({
     side: THREE.DoubleSide,
@@ -696,11 +650,9 @@ ${keyholeTest}
 ${collarTest}
       void main() {
         if (inNotch(vPoint)) discard;
-        // The lock goes through the wall of the door.
         if (vPoint.z > 0.0 && inKeyhole((vec2(vPoint.x, -vPoint.y) * unit + pivot) * ${KEYHOLE.scale.toFixed(1)})) discard;
         float light = dot(normalize(vNow), normalize(vec3(-0.5, 0.62, 0.6)));
         vec3 color = mix(vec3(0.2, 0.0, 0.05), vec3(0.86, 0.004, 0.3), smoothstep(-0.7, 0.95, light));
-        // The light rests on the back half; the door only catches some of it.
         float shine = glow * (vPoint.z > 0.0 ? 0.4 : 1.0);
         float reach = length((vPoint.xy - vec2(0.0, -0.08)) / vec2(1.7, 1.6));
         color = mix(color, vec3(1.0, 0.1, 0.52), shine * exp(-reach * reach * 1.7));
@@ -753,14 +705,11 @@ function createKeyholeMaterial(heartMap, keyMap) {
         vec4 key = texture2D(keyMap, vPaint);
         vec3 color = key.rgb;
         if (vPart < 0.0) {
-          // Bevel: the painted highlight over a rounded, polished edge
           vec2 uv = (vec2(vPoint.x, -vPoint.y) * unit + offset) * ${HEART_MAP.scale.toFixed(1)} / mapSize;
           color = mix(texture2D(heartMap, vec2(uv.x, 1.0 - uv.y)).rgb, key.rgb, key.a);
           color = mix(color, vec3(1.0, 0.86, 1.0), smoothstep(0.72, 0.98, light) * 0.75);
           color = mix(color, vec3(0.5, 0.0, 0.26), smoothstep(0.3, -0.5, light) * 0.6);
         } else if (vPart < 1.5) {
-          // Walls: garnet in the shade, hot pink in the light, and the glow of
-          // the lock where the slot begins
           float lit = smoothstep(-0.75, 0.95, light);
           color = mix(vec3(0.13, 0.002, 0.026), vec3(0.95, 0.012, 0.17), lit);
           color *= mix(1.0, 0.62, smoothstep(0.0, 0.5, vPart));
@@ -806,7 +755,6 @@ function createChrome(map, kind, ajar = { value: 0 }) {
     : 'vec2(0.5 + across * 0.5, vAlong)'};
         vec3 color = texture2D(map, uv).rgb;
         ${tube ? '' : `
-        // Skirt going into the heart, and the shade of the arch on the top face
         vec3 skirt = mix(vec3(0.3, 0.0, 0.12), vec3(0.62, 0.02, 0.25) * (1.15 - across * across * 0.6), ajar);
         color = mix(color, skirt, 1.0 - smoothstep(-0.12, 0.02, vAlong));
         float seat = (1.0 - smoothstep(0.7, 0.95, vRing)) * step(0.0, vAlong);
@@ -817,9 +765,6 @@ function createChrome(map, kind, ajar = { value: 0 }) {
   });
 }
 
-// ---------------------------------------------------------------------------
-// 7. Scene assembly
-// ---------------------------------------------------------------------------
 function buildLock(renderer) {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(CAMERA.fov, 1, 0.1, 80);
@@ -839,7 +784,6 @@ function buildLock(renderer) {
   const heartMap = toTexture(picture);
   const keyMap = toTexture(paintKeyhole());
 
-  // How bright it is inside, and how far the front half is from closed
   const glow = { value: 0 };
   const ajar = { value: 0 };
 
@@ -848,7 +792,6 @@ function buildLock(renderer) {
   lock.position.copy(lockBase);
   scene.add(lock);
 
-  // A part that turns around a point of the padlock instead of its middle
   const hinged = (pivot, ...meshes) => {
     const group = new THREE.Group();
     group.position.copy(pivot);
@@ -882,7 +825,6 @@ function buildLock(renderer) {
   light.renderOrder = -1;
   lock.add(light);
 
-  // The arch leaves the right collar and turns inside the left one.
   const bowPivot = onLock(202, 162);
   const bowAxis = new THREE.Vector3(-Math.sin(collars[0].tilt), Math.cos(collars[0].tilt), 0);
   const bow = hinged(
@@ -898,7 +840,6 @@ function buildLock(renderer) {
     lock.add(collar);
   }
 
-  // Small companion heart
   const smallHeart = new THREE.Mesh(heart.whole, createLacquer(heartMap));
   const smallBase = onLock(461.5, 271.5, 20);
   smallHeart.position.copy(smallBase);
@@ -928,7 +869,6 @@ function buildLock(renderer) {
   groundShadow.renderOrder = -1;
   scene.add(groundShadow);
 
-  // Every part of the opening, from 0 to 1. Closed, none of it is drawn.
   function setOpening({ rise, swing, door: opened, glow: shine }) {
     const inside = opened > 0;
     insides.forEach((mesh) => { mesh.visible = inside; });
@@ -949,18 +889,12 @@ function buildLock(renderer) {
   };
 }
 
-// ---------------------------------------------------------------------------
-// 8. Opening. When each move starts and ends, in milliseconds since the right
-//    password: the heart takes a breath, the arch jumps and turns away, and
-//    the front half swings open like a locket.
-// ---------------------------------------------------------------------------
 export const OPENING = {
   breath: [0, 260],
   rise: [200, 540],
   swing: [430, 1000],
   door: [600, 1380],
   glow: [560, 1250],
-  // The light is about to leave the heart: whoever opened it can take over.
   open: 1120,
 };
 const CLOSED = { rise: 0, swing: 0, door: 0, glow: 0, breath: 0, face: 0 };
@@ -980,7 +914,6 @@ function openingAt(elapsed) {
   };
 }
 
-// `onTurn` hears the angle of the padlock on every frame.
 export function mountHeartLock(canvas, host, { onTurn } = {}) {
   let renderer;
   try {
@@ -1004,7 +937,6 @@ export function mountHeartLock(canvas, host, { onTurn } = {}) {
   } = buildLock(renderer);
 
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  // Inside the welcome the padlock waits, still, until the tunnel opens on it.
   let resting = window.self !== window.top;
 
   const page = document.documentElement;
@@ -1023,7 +955,6 @@ export function mountHeartLock(canvas, host, { onTurn } = {}) {
 
   const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
-  // The words, the chrome fields and the small hearts follow the same pose.
   let sharedX = 0;
   let sharedY = 0;
   function sharePose() {
@@ -1050,7 +981,6 @@ export function mountHeartLock(canvas, host, { onTurn } = {}) {
 
     const opening = openedAt < 0 ? CLOSED : openingAt(time - openedAt);
     if (openedAt >= 0) setOpening(opening);
-    // Opening, it turns to face whoever is there.
     const free = 1 - opening.face;
 
     const bob = Math.sin(seconds * 0.8) * 0.03 * idle;
@@ -1103,7 +1033,6 @@ export function mountHeartLock(canvas, host, { onTurn } = {}) {
     raf = requestAnimationFrame(frame);
   }
 
-  // On a phone the padlock follows the way it is held instead of the finger.
   let tilted = false;
   const tilt = createTilt();
   function followTilt(dt) {
@@ -1171,7 +1100,6 @@ export function mountHeartLock(canvas, host, { onTurn } = {}) {
     window.removeEventListener('blur', onPointerLeave);
   });
 
-  // The tunnel needs every frame, so the padlock holds still while it plays.
   const onRest = () => {
     resting = true;
     resetPointer();
@@ -1181,7 +1109,6 @@ export function mountHeartLock(canvas, host, { onTurn } = {}) {
     resting = false;
     start();
   };
-  // Some phones only send readings to listeners added after the permission.
   const onTiltAllowed = () => {
     tilt.stop();
     if (raf) tilt.start();
@@ -1235,7 +1162,6 @@ export function mountHeartLock(canvas, host, { onTurn } = {}) {
   canvas.addEventListener('webglcontextlost', onContextLost);
   cleanups.push(() => canvas.removeEventListener('webglcontextlost', onContextLost));
 
-  // Shaders compile in the background: waiting for them would freeze the page.
   const ready = Promise.race([
     Promise.resolve().then(() => renderer.compileAsync(scene, camera)).catch(() => {}),
     new Promise((resolve) => { setTimeout(resolve, 4000); }),
@@ -1249,7 +1175,6 @@ export function mountHeartLock(canvas, host, { onTurn } = {}) {
   return {
     ready,
     resize,
-    // Settles when the light inside is ready to come out.
     open() {
       if (!shouldLoop()) return Promise.resolve();
       openedAt = performance.now();

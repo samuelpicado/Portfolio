@@ -1,4 +1,3 @@
-// The same numbers every time, from a seed that is not zero
 export function dice(seed) {
   let state = seed;
   return (from = 0, to = 1) => {

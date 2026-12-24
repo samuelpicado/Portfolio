@@ -9,12 +9,11 @@ import { requestTilt, tiltNeedsPermission } from './heart-tilt.js';
 import { createLobby } from './lobby.js';
 import { session, signIn } from './server.js';
 
-// The address of this page for someone who is already in, and who that is
 const INSIDE = '#dentro';
 const GUEST = 'aniversario-nombre';
 
 function remember(name) {
-  try { sessionStorage.setItem(GUEST, name); } catch { /* It will have to be typed again. */ }
+  try { sessionStorage.setItem(GUEST, name); } catch {}
 }
 
 function remembered() {
@@ -47,12 +46,10 @@ function setupLock() {
 
   return lock.ready.then(() => {
     if (!host.classList.contains('is-fallback')) host.classList.add('has-3d');
-    // Nobody sees it from inside.
     if (location.hash === INSIDE && remembered()) host.dispatchEvent(new Event('heartlock:rest'));
   });
 }
 
-// iPhone and iPad: the padlock can only follow the phone after a tap here.
 function setupMotionAsk() {
   const ask = document.querySelector('.motion-ask');
   if (!ask || !tiltNeedsPermission || reducedMotion.matches) return;
@@ -64,7 +61,6 @@ function setupMotionAsk() {
     }
   };
   ask.addEventListener('click', () => requestTilt().then(settle));
-  // Already granted on this visit
   requestTilt().then(settle);
 }
 
@@ -72,7 +68,6 @@ function setupForm() {
   const form = document.getElementById('access-form');
   if (!form) return;
 
-  // Everything the new screen covers
   const access = document.querySelectorAll('.login, .back-link, .motion-ask');
   const success = document.getElementById('gate-success');
   const successTitle = document.getElementById('success-title');
@@ -104,8 +99,6 @@ function setupForm() {
     }
   }
 
-  // The heart opens, its light grows into a new screen with hearts coming off
-  // the edge, and the greeting turns into the film.
   async function showSuccess(user) {
     entry += 1;
     entering = true;
@@ -139,7 +132,6 @@ function setupForm() {
     }
     entering = false;
     success.focus({ preventScroll: true });
-    // Nobody sees the padlock from here on.
     document.querySelector('.lock-visual')?.dispatchEvent(new Event('heartlock:rest'));
     film.roll();
   }
@@ -156,7 +148,6 @@ function setupForm() {
     }
   });
 
-  // Some phones shrink the page when the keyboard opens.
   window.addEventListener('resize', () => {
     const field = document.activeElement?.closest('.field');
     if (field) field.scrollIntoView({ block: 'nearest' });
@@ -164,7 +155,6 @@ function setupForm() {
 
   username.addEventListener('input', clearError);
   password.addEventListener('input', clearError);
-  // Ready to be heard by the time of entering
   form.addEventListener('focusin', () => {
     sound.prepare();
     film.prepare();
@@ -194,7 +184,6 @@ function setupForm() {
       return;
     }
 
-    // Phones only let a page sound from the tap itself, and the answer comes later.
     film.wake();
     sound.wake();
     entry += 1;
@@ -212,8 +201,6 @@ function setupForm() {
     }
   });
 
-  // Back from a room, when it was a page of its own: nobody has to open the
-  // padlock twice.
   function enterAgain(user) {
     access.forEach((element) => { element.inert = true; });
     successTitle.textContent = `Hola, ${user}`;
@@ -224,7 +211,6 @@ function setupForm() {
   }
   const guest = location.hash === INSIDE && remembered();
   if (guest) enterAgain(guest);
-  // The server has the last word: too long after the last time, it asks again.
   const isOut = ({ name, hasServer }) => hasServer && !name;
   session().then((who) => {
     if (!guest || !isOut(who)) return;
@@ -233,7 +219,6 @@ function setupForm() {
     document.querySelector('.lock-visual')?.dispatchEvent(new Event('heartlock:wake'));
   }, () => {});
 
-  // Back to a blank form for the next visit
   function reset() {
     entry += 1;
     entering = false;
@@ -251,7 +236,6 @@ function setupForm() {
     success.hidden = true;
   }
 
-  // Leaving halfway through the animation
   window.addEventListener('access:rest', () => {
     sound.hush(0.3);
     if (asking) {

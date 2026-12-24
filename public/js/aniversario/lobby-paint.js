@@ -1,9 +1,6 @@
 import { dice } from './dice.js';
 import { TAU } from './lobby-kit.js';
 
-// The pictures on the things of the lobby, painted while the form is filled in.
-// The ones that end in `Foil` are masks: what is white there is gold leaf.
-
 const SERIF = 'italic 400 {}px "Instrument Serif", Georgia, serif';
 const BLACK = '400 {}px "Archivo Black", sans-serif';
 const PLUM = '#431a3d';
@@ -59,7 +56,6 @@ export function words(context, text, x, y, size, { face = SERIF, color = PLUM, a
   context.letterSpacing = '0px';
 }
 
-// The tooth of the paper, so that nothing is a flat color
 export function grain(context, seed, amount, strength) {
   const { width, height } = context.canvas;
   const roll = dice(seed);
@@ -80,7 +76,6 @@ export function darkEdges(context, color, reach) {
   });
 }
 
-// A photo inside a box, without deforming it
 export function fit(context, photo, x, y, width, height) {
   const crop = Math.min(photo.naturalWidth / width, photo.naturalHeight / height);
   context.drawImage(
@@ -88,13 +83,9 @@ export function fit(context, photo, x, y, width, height) {
   );
 }
 
-// ---------------------------------------------------------------------------
-// 1. The album
-// ---------------------------------------------------------------------------
 function weave(width, height, seed) {
   const [canvas, context] = board(width, height, RASPBERRY);
   const roll = dice(seed);
-  // Threads, over and under
   for (let i = 0; i < height; i += 3) {
     context.fillStyle = `rgba(${roll() < 0.5 ? '64, 0, 34' : '255, 168, 204'}, ${roll(0.03, 0.13)})`;
     context.fillRect(0, i, width, 1.6);
@@ -111,7 +102,6 @@ function weave(width, height, seed) {
 
 export function paintCloth() {
   const [canvas, context] = weave(768, 960, 11);
-  // The groove where the cover bends
   const shade = context.createLinearGradient(0, 0, 112, 0);
   [[0, 0.3], [0.4, 0.08], [0.56, 0.46], [0.68, 0.12], [1, 0]].forEach(([at, alpha]) => shade.addColorStop(at, `rgba(58, 0, 32, ${alpha})`));
   context.fillStyle = shade;
@@ -119,7 +109,6 @@ export function paintCloth() {
   context.fillStyle = 'rgba(255, 190, 216, .3)';
   context.fillRect(77, 0, 3, 960);
   darkEdges(context, 'rgba(58, 0, 32, .34)', 26);
-  // Stitches: the shadow of each one first
   [['rgba(58, 0, 32, .5)', 2.5], ['#ff9cc4', 0]].forEach(([color, drop]) => {
     context.strokeStyle = color;
     context.lineCap = 'round';
@@ -129,14 +118,12 @@ export function paintCloth() {
     frameLine(context, [104, 28, 636, 904], 20, 4);
     context.restore();
   });
-  // The leaf sinks into the cloth.
   context.setLineDash([]);
   context.strokeStyle = 'rgba(58, 0, 32, .4)';
   frameLine(context, [134, 58, 576, 844], 16, 12);
   return canvas;
 }
 
-// The spine: darker by the boards, and pressed next to its bands
 export function paintSpine(bands) {
   const [canvas, context] = weave(192, 960, 29);
   const shade = context.createLinearGradient(0, 0, 192, 0);
@@ -159,7 +146,6 @@ export function paintClothFoil() {
   context.fillStyle = '#fff';
   frameLine(context, [134, 58, 576, 844], 16, 6);
   frameLine(context, [150, 74, 544, 812], 8, 2.5);
-  // A small flourish in each corner
   [[150, 74, 1, 1], [694, 74, -1, 1], [150, 886, 1, -1], [694, 886, -1, -1]].forEach(([x, y, right, down]) => {
     context.save();
     context.translate(x, y);
@@ -182,7 +168,6 @@ export function paintClothFoil() {
   return canvas;
 }
 
-// Inside of the cover
 export function paintLining() {
   const [canvas, context] = board(384, 480, '#ffd3e3');
   for (let row = 0; row < 14; row += 1) {
@@ -218,7 +203,6 @@ export function paintPrint(photo) {
   return canvas;
 }
 
-// Its other side: somebody wrote there too, but it is too small to read.
 export function paintPrintBack() {
   const [canvas, context] = board(256, 192, '#f8ecdc');
   darkEdges(context, 'rgba(120, 70, 44, .16)', 14);
@@ -242,8 +226,6 @@ export function paintPrintBack() {
   return canvas;
 }
 
-// The tab of a year: its name goes up along the part that comes out of the pages.
-// Behind, that part is at the left.
 export function paintTab(name, color, tall, whole, behind) {
   const width = 128;
   const [canvas, context] = board(width, Math.round(width * tall), color);
@@ -261,16 +243,12 @@ export function paintTab(name, color, tall, whole, behind) {
   return canvas;
 }
 
-// ---------------------------------------------------------------------------
-// 2. The map. `pins` are the places of the three years, in its own units.
-// ---------------------------------------------------------------------------
 export function paintMap(pins, [wide, tall]) {
   const [width, height] = [1240, 860];
   const [canvas, context] = board(width, height, '#f6e7ca');
   const roll = dice(23);
   const place = ([x, y]) => [(x / wide + 0.5) * width, (0.5 - y / tall) * height];
   const river = new Path2D('M-60 604C190 470 330 812 610 660C840 536 770 330 1310 424');
-  // How far a point is from the river, to keep the houses dry
   const dry = (x, y) => {
     context.lineWidth = 128;
     return !context.isPointInStroke(river, x, y);
@@ -287,7 +265,6 @@ export function paintMap(pins, [wide, tall]) {
   };
   const parks = [[196, 214, 150], [930, 690, 186], [664, 150, 104]].map((park) => [blob(...park), park]);
 
-  // Blocks, with their houses
   const tones = ['#fbf0d8', '#f9ecd0', '#fdf3df', '#f7e4cf'];
   for (let row = 0; row < 12; row += 1) {
     for (let column = 0; column < 17; column += 1) {
@@ -309,7 +286,6 @@ export function paintMap(pins, [wide, tall]) {
     }
   }
 
-  // Parks, with a path and their trees
   parks.forEach(([path, [x, y, radius]]) => {
     context.fillStyle = '#c9dda9';
     context.fill(path);
@@ -341,7 +317,6 @@ export function paintMap(pins, [wide, tall]) {
     context.restore();
   });
 
-  // The river, from its banks to its light
   context.lineCap = 'round';
   [['#d9c59b', 92], ['#8fc5d6', 80], ['#a8d6e2', 62], ['#bfe3ea', 26]].forEach(([color, wideness]) => {
     context.strokeStyle = color;
@@ -354,7 +329,6 @@ export function paintMap(pins, [wide, tall]) {
     context.stroke(new Path2D(`M${x} ${y}q9 -9 18 0t18 0t18 0`));
   });
 
-  // Avenues, the edge first and then the white
   const avenues = [
     'M-20 372C300 356 520 402 760 330S1120 236 1270 250', 'M404 -20C420 240 372 520 430 880', 'M812 -20C790 260 862 560 800 880',
     'M-20 120C220 96 330 40 520 -20', 'M1096 -20C1064 300 1108 600 1078 880', 'M-20 772C300 740 640 800 1270 742', 'M112 880C120 660 60 440 96 240',
@@ -364,7 +338,6 @@ export function paintMap(pins, [wide, tall]) {
     context.lineWidth = wideness;
     avenues.forEach((avenue) => context.stroke(avenue));
   });
-  // The train
   const train = new Path2D('M-20 846C260 900 420 760 640 838S1010 820 1270 640');
   context.strokeStyle = '#a58a7c';
   context.lineWidth = 9;
@@ -376,7 +349,6 @@ export function paintMap(pins, [wide, tall]) {
   context.stroke(train);
   context.setLineDash([]);
 
-  // The way of the three years
   const [a, b, c] = pins.map(place);
   const way = new Path2D(`M${a}C${[a[0] + 110, a[1] - 230, b[0] - 180, b[1] + 160, ...b]}C${[b[0] + 146, b[1] - 134, c[0] - 206, c[1] + 74, ...c]}`);
   context.lineCap = 'round';
@@ -396,7 +368,6 @@ export function paintMap(pins, [wide, tall]) {
       context.fill();
     });
   });
-  // Little signs with the name of each year
   [['año uno', a], ['año dos', b], ['año tres', c]].forEach(([name, [x, y]]) => {
     context.font = SERIF.replace('{}', 66);
     const long = context.measureText(name).width + 44;
@@ -412,7 +383,6 @@ export function paintMap(pins, [wide, tall]) {
     words(context, name, x - 3, y + 98, 66);
   });
 
-  // Compass
   context.save();
   context.translate(1128, 726);
   context.fillStyle = 'rgba(255, 250, 240, .9)';
@@ -436,7 +406,6 @@ export function paintMap(pins, [wide, tall]) {
   }
   context.restore();
 
-  // Its frame, like the ones of an atlas
   context.strokeStyle = '#fffaf0';
   context.lineWidth = 44;
   context.strokeRect(0, 0, width, height);
@@ -449,7 +418,6 @@ export function paintMap(pins, [wide, tall]) {
   context.setLineDash([]);
   grain(context, 61, 2600, 0.08);
 
-  // The folds catch some light on one side and lose it on the other.
   const crease = (x0, y0, x1, y1, flip) => {
     const light = context.createLinearGradient(x0, y0, x1, y1);
     const [dark, clear] = ['rgba(104, 56, 40, .3)', 'rgba(255, 255, 255, .46)'];
@@ -468,9 +436,6 @@ export function paintMap(pins, [wide, tall]) {
   return canvas;
 }
 
-// ---------------------------------------------------------------------------
-// 3. The jar
-// ---------------------------------------------------------------------------
 export function paintCork() {
   const [canvas, context] = board(512, 160, '#d4a26c');
   const roll = dice(7);
@@ -480,7 +445,6 @@ export function paintCork() {
     context.ellipse(roll(0, 512), roll(0, 160), roll(1.5, 7), roll(1, 4), roll(0, 3), 0, TAU);
     context.fill();
   }
-  // Its pores
   for (let i = 0; i < 90; i += 1) {
     const [x, y, long] = [roll(0, 512), roll(0, 160), roll(3, 13)];
     context.fillStyle = 'rgba(255, 230, 196, .5)';
@@ -525,7 +489,6 @@ export function paintLabel() {
   context.strokeStyle = RASPBERRY;
   frameLine(context, [25, 25, 718, 400], 4, 9);
   frameLine(context, [42, 42, 684, 366], 4, 3);
-  // The corners go in.
   [[25, 25], [743, 25], [25, 425], [743, 425]].forEach(([x, y]) => {
     context.fillStyle = '#fff6e6';
     context.beginPath();
@@ -546,9 +509,6 @@ export function paintLabel() {
   return canvas;
 }
 
-// ---------------------------------------------------------------------------
-// 4. Today
-// ---------------------------------------------------------------------------
 export function paintToday() {
   const [canvas, context] = board(640, 820);
   const light = context.createLinearGradient(0, 0, 640, 820);
@@ -570,10 +530,6 @@ export function paintToday() {
   return canvas;
 }
 
-// ---------------------------------------------------------------------------
-// 5. The words on the heart, from big to small. They stand out: the side of the
-//    letters goes first, and then their white face.
-// ---------------------------------------------------------------------------
 export function paintWords(context, lines) {
   const { width, height } = context.canvas;
   context.clearRect(0, 0, width, height);
@@ -608,9 +564,6 @@ export function paintWords(context, lines) {
   });
 }
 
-// ---------------------------------------------------------------------------
-// 6. Light. A heart that opens like a ring in the water, when it is touched
-// ---------------------------------------------------------------------------
 export function paintWave() {
   const [canvas, context] = board(512, 512);
   [['rgba(255, 60, 172, .42)', 17, 26], ['rgba(255, 236, 247, .95)', 6, 8]].forEach(([color, width, blur]) => {
@@ -623,7 +576,6 @@ export function paintWave() {
   return canvas;
 }
 
-// The clear air behind the heart, and the shadow it leaves on the wall
 export function paintAir() {
   const [canvas, context] = board(512, 512);
   const spot = (x, y, radius, stops) => {

@@ -3,13 +3,6 @@ import { createMoving } from './moving.js';
 import { printRatio, readDay } from './photos.js';
 import { Refusal, session } from './server.js';
 
-// The table where photos are got ready before they go into the album: whoever has
-// some drops them here, one or a hundred, and each one gets its day, its title, its
-// story and the film that makes it move. Everything but the photo can be left empty.
-// The same table corrects a photo that is already in the album, or takes it away.
-//
-// What opens the files is a lot of code, so it only comes when there are files.
-
 const LEAVING = 200;
 const ACCEPT = 'image/*,video/*,.heic,.heif,.mov';
 
@@ -86,27 +79,21 @@ export function createAdding(host, { reducedMotion, sound, onKept }) {
   const [keepButton, lessButton, moreButton] = ['keep', 'less', 'more'].map(part);
   const [askWords, stayButton, goButton] = ask.children;
   const moving = createMoving();
-  // Nothing can be dropped with a finger.
   if (matchMedia('(hover: none)').matches) part('lead').textContent = 'Elige las fotos';
   session().then(({ hasServer }) => {
     part('where').textContent = hasServer ? 'Se guardan en privado: solo ustedes dos las ven.' : 'Se guardan solo en este navegador.';
   }, () => {});
 
-  // Each photo on the table, and the one that is being written on
   let items = [];
   let chosen;
-  // The photo of the album that is being corrected, if it is not a new one
   let editing = null;
   let reading = 0;
   let working = false;
   let keeping = false;
   let closing = false;
-  // Everything of a table that has been cleared is of no use when it arrives.
   let turn = 0;
   let onYes;
-  // Already safe, for the album to show them once the table is out of the way
   const landed = [];
-  // What there was to say of the last files that arrived
   let news = '';
 
   const intake = () => import('./album-intake.js');
@@ -118,9 +105,6 @@ export function createAdding(host, { reducedMotion, sound, onKept }) {
     return address;
   };
 
-  // -------------------------------------------------------------------------
-  // What is seen
-  // -------------------------------------------------------------------------
   const isBusy = (item) => item.state === 'waiting' || item.state === 'working' || item.making;
   const sameDay = (item) => items.filter((other) => other !== item && dayOf(other.date) === dayOf(item.date));
 
@@ -168,15 +152,11 @@ export function createAdding(host, { reducedMotion, sound, onKept }) {
     wordsToo.textContent = `Poner lo mismo en ${others === 1 ? 'la otra' : `las otras ${others}`} de este día`;
   }
 
-  // The film goes with the photo that is on the table: once when it is ready, and
-  // then for whoever goes over it.
   const filmOf = ({ film, address }) => (film && address) || undefined;
   function play(again) {
     if (chosen && filmOf(chosen) && !reducedMotion.matches) moving.start(print, filmOf(chosen), again);
   }
 
-  // Prints get their shape one by one and push the chosen one out of the strip.
-  // Whoever moves the strip is looking for another, and it is left alone.
   let isMoved = false;
   let bringing = 0;
   function bring() {
@@ -204,7 +184,6 @@ export function createAdding(host, { reducedMotion, sound, onKept }) {
     play(false);
   }
 
-  // One small print for each photo, together with the ones of its day
   function dressSmall(button) {
     const { item } = button;
     const { small, state, width } = item;
@@ -263,7 +242,6 @@ export function createAdding(host, { reducedMotion, sound, onKept }) {
     else keepButton.textContent = ready.length > 1 && ready.some(({ isVideo }) => isVideo) ? `Guardar los ${ready.length}` : `Guardar ${many(ready.length, 'foto', 'fotos')}`;
     const off = Boolean(keeping || left || !ready.length);
     keepButton.setAttribute('aria-disabled', String(off));
-    // On their way, nothing about them can change.
     [part('work'), strip, lessButton, moreButton].forEach((element) => { element.inert = keeping; });
     lessButton.textContent = editing ? 'Quitar del álbum' : 'Quitar';
     moreButton.hidden = Boolean(editing);
@@ -277,9 +255,6 @@ export function createAdding(host, { reducedMotion, sound, onKept }) {
     showFoot();
   }
 
-  // -------------------------------------------------------------------------
-  // Files that arrive
-  // -------------------------------------------------------------------------
   async function receive(files) {
     if (!files.length || keeping) return;
     if (editing) {
@@ -301,7 +276,6 @@ export function createAdding(host, { reducedMotion, sound, onKept }) {
     let again = 0;
     const added = [];
     all.forEach(({ photo, film, known: notes, day: taken, mark }) => {
-      // A film that arrives after its photo goes with it.
       const own = !photo && items.find((item) => !item.film && !item.isVideo && item.source && nameOf(item.source) === nameOf(film) && !areApart(item.taken, taken));
       if (own) {
         attach(own, film, notes);
@@ -315,7 +289,6 @@ export function createAdding(host, { reducedMotion, sound, onKept }) {
       const item = {
         id: newId(), origin: mark, name: (photo ?? film).name, source: photo, film, notes, taken, date: taken, isVideo: !photo, state: 'waiting',
       };
-      // And a photo that arrives after its film takes it.
       const lone = photo && !film ? items.findIndex((other) => other.isVideo && nameOf(other.film) === nameOf(photo) && !areApart(other.taken, taken)) : -1;
       if (lone >= 0) {
         const [{ film: own2, notes: notes2, title: name, text: story }] = items.splice(lone, 1);
@@ -337,7 +310,6 @@ export function createAdding(host, { reducedMotion, sound, onKept }) {
     work();
   }
 
-  // One photo after another, and first the one that is being looked at
   async function work() {
     if (working) return;
     working = true;
@@ -386,7 +358,6 @@ export function createAdding(host, { reducedMotion, sound, onKept }) {
     if (item === chosen) showMotion();
   }
 
-  // The film of a photo, made small
   async function animate(item) {
     const mine = turn;
     const { film, notes } = item;
@@ -411,9 +382,6 @@ export function createAdding(host, { reducedMotion, sound, onKept }) {
     if (item.state === 'ready') animate(item);
   }
 
-  // -------------------------------------------------------------------------
-  // Into the album
-  // -------------------------------------------------------------------------
   const clean = (words) => words?.trim() || undefined;
   async function keep() {
     if (keepButton.getAttribute('aria-disabled') === 'true') return;
@@ -469,7 +437,6 @@ export function createAdding(host, { reducedMotion, sound, onKept }) {
     keepButton.textContent = 'Quitando…';
     try {
       const known = (await readMemories()).find((memory) => memory.id === id);
-      // One of the list cannot be deleted from here, only left out.
       if (known?.source) await dropMemory(id);
       else await keepMemories([{ ...known, id, gone: true }]);
     } catch (problem) {
@@ -484,9 +451,6 @@ export function createAdding(host, { reducedMotion, sound, onKept }) {
     await onKept([]);
   }
 
-  // -------------------------------------------------------------------------
-  // Opening and closing
-  // -------------------------------------------------------------------------
   function clear() {
     turn += 1;
     reading = 0;
@@ -578,7 +542,6 @@ export function createAdding(host, { reducedMotion, sound, onKept }) {
   print.addEventListener('click', () => play(false));
 
   day.addEventListener('change', () => {
-    // The hour stays: it is what puts the photos of a day in order.
     const clock = chosen.taken?.slice(10) || chosen.date?.slice(10) || '';
     chosen.date = day.value ? day.value + clock : undefined;
     showDay();
@@ -631,7 +594,6 @@ export function createAdding(host, { reducedMotion, sound, onKept }) {
   stayButton.addEventListener('click', () => hideAsk());
   goButton.addEventListener('click', () => onYes());
   dialog.addEventListener('cancel', (event) => {
-    // The window where files are chosen says it too.
     if (event.target !== dialog) return;
     event.preventDefault();
     askToLeave();
@@ -653,7 +615,6 @@ export function createAdding(host, { reducedMotion, sound, onKept }) {
     strip.scrollLeft += event.deltaY * (event.deltaMode ? 32 : 1);
   }, { passive: false });
 
-  // Dropped anywhere over the album
   const hasFiles = ({ dataTransfer }) => [...(dataTransfer?.types ?? [])].includes('Files');
   window.addEventListener('dragover', (event) => {
     if (!hasFiles(event)) return;
@@ -671,7 +632,6 @@ export function createAdding(host, { reducedMotion, sound, onKept }) {
     dialog.removeAttribute('data-over');
     if (!dialog.open) return;
     const { dataTransfer } = event;
-    // What was dropped is gone after a moment: it has to be taken before waiting.
     const files = [...dataTransfer.files];
     const entries = [...dataTransfer.items].map((item) => item.webkitGetAsEntry?.()).filter(Boolean);
     const { filesOf } = await intake();

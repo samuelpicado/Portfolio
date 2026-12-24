@@ -13,8 +13,6 @@
       const theme = localStorage.getItem('portfolio-theme');
       if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
     } catch {}
-    // The welcome opens from a script. Until then the home page stays covered,
-    // or uncovered again if that script never arrives.
     if (!location.hash) {
       document.documentElement.dataset.welcomePending = '';
       addEventListener('load', () => { delete document.documentElement.dataset.welcomePending; });

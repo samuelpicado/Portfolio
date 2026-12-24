@@ -1,8 +1,5 @@
 import { addressOf, ask, inside, Refusal, session } from './server.js';
 
-// The photos kept by the server, the same ones for the two of them. The files go
-// straight to Cloudinary, with a permission that the server gives for each one.
-
 const FILES = ['source', 'medium', 'small', 'live', 'video'];
 const AT_ONCE = 3;
 const TOGETHER = 8;
@@ -10,8 +7,6 @@ const TRIES = 3;
 
 const toMemory = ({ files, ...memory }) => ({ ...memory, ...Object.fromEntries(Object.entries(files).map(([name, file]) => [name, addressOf(file)])) });
 
-// What the server has just said, which is not asked again: at first, what came with
-// the padlock, and then what there was after each change
 let heard = inside.then(session);
 export async function readMemories() {
   const answer = heard ?? ask('recuerdos');
@@ -19,7 +14,6 @@ export async function readMemories() {
   return (await answer).memories.map(toMemory);
 }
 
-// Straight to where it is kept, without going through our server
 function send({ address, fields }, file, onProgress) {
   return new Promise((resolve, reject) => {
     const form = new FormData();
@@ -56,7 +50,6 @@ async function keepFiles(memory, onProgress) {
       }));
       break;
     } catch (problem) {
-      // Out of the padlock, or a file that nobody wants: asking again is no use.
       if (turn === TRIES || [401, 403, 413].includes(problem.status)) throw problem;
       await new Promise((resolve) => { setTimeout(resolve, 900 * turn); });
     }
@@ -64,8 +57,6 @@ async function keepFiles(memory, onProgress) {
   return files;
 }
 
-// A few at a time. If something fails on the way, the error says in `kept` which
-// ones are already safe.
 export async function keepMemories(memories, onProgress = () => {}) {
   const parts = new Map();
   const total = memories.reduce((sum, memory) => sum + FILES.reduce((all, name) => all + (memory[name]?.size ?? 0), 0), 0);

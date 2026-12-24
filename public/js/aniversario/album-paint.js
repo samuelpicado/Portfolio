@@ -3,9 +3,6 @@ import { dice } from './dice.js';
 import { board, darkEdges, drawHeart, fit, grain, words } from './lobby-paint.js';
 import { EDGE } from './photos.js';
 
-// The pages of the album, painted: cream paper, the prints with their corners or
-// their washi tape, and what somebody wrote next to them.
-
 const PLUM = '#431a3d';
 const SOFT = 'rgba(67, 26, 61, .74)';
 const CREAM = '#f5e8d6';
@@ -16,7 +13,6 @@ const CORNERS = ['#c4306c', '#5b2a53', '#c9964a'];
 const written = (day, options) => day.toLocaleDateString('es', options);
 const capital = (text) => text[0].toUpperCase() + text.slice(1);
 const monthOf = (day) => written(day, { month: 'long', year: 'numeric' });
-// The days of a chapter, without saying the same year twice
 function spanOf(from, to) {
   const [start, end] = [monthOf(from), monthOf(to)];
   if (start === end) return capital(start);
@@ -24,20 +20,15 @@ function spanOf(from, to) {
 }
 const plural = (count, one, many) => `${count.toLocaleString('es')} ${count === 1 ? one : many}`;
 
-// The size a text needs to fit in a width
 function sizeFor(context, text, width, most, least, face) {
   context.font = (face ?? 'italic 400 {}px "Instrument Serif", Georgia, serif').replace('{}', most);
   return Math.max(least, Math.min(most, (most * width) / context.measureText(text).width));
 }
 
-// ---------------------------------------------------------------------------
-// 1. The paper itself, one for each side, painted once
-// ---------------------------------------------------------------------------
 function paintPaper(width, left) {
   const [canvas, context] = board(width, Math.round((width * PAPER.height) / PAPER.width), CREAM);
   const { height } = canvas;
   grain(context, left ? 41 : 87, width * 2.4, 0.055);
-  // Fibers
   const roll = dice(left ? 5 : 9);
   context.lineWidth = width / 900;
   for (let i = 0; i < 90; i += 1) {
@@ -49,7 +40,6 @@ function paintPaper(width, left) {
     context.stroke();
   }
   darkEdges(context, 'rgba(120, 70, 44, .13)', width * 0.045);
-  // It goes into the spine.
   const shade = left ? context.createLinearGradient(width, 0, width * 0.86, 0) : context.createLinearGradient(0, 0, width * 0.14, 0);
   [[0, 0.42], [0.3, 0.17], [1, 0]].forEach(([at, alpha]) => shade.addColorStop(at, `rgba(96, 44, 40, ${alpha})`));
   context.fillStyle = shade;
@@ -57,9 +47,6 @@ function paintPaper(width, left) {
   return canvas;
 }
 
-// ---------------------------------------------------------------------------
-// 2. What holds a print
-// ---------------------------------------------------------------------------
 function paintCorners(context, width, height, color, size = Math.min(64, height * 0.2)) {
   [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([right, down]) => {
     const [x, y] = [(right * width) / 2 + right * 5, (down * height) / 2 + down * 5];
@@ -75,7 +62,6 @@ function paintCorners(context, width, height, color, size = Math.min(64, height 
     context.fillStyle = color;
     context.fill();
     context.restore();
-    // The fold of the paper it is made of
     context.strokeStyle = 'rgba(255, 255, 255, .34)';
     context.lineWidth = 2;
     context.beginPath();
@@ -91,7 +77,6 @@ function paintTape(context, x, y, lean, long, [color, kind]) {
   context.translate(x, y);
   context.rotate(lean);
   context.beginPath();
-  // Cut with a zigzag at both ends
   for (let i = 0; i <= 6; i += 1) context.lineTo(-long / 2 + (i % 2 ? 6 : 0), -tall / 2 + (tall * i) / 6);
   for (let i = 6; i >= 0; i -= 1) context.lineTo(long / 2 - (i % 2 ? 6 : 0), -tall / 2 + (tall * i) / 6);
   context.closePath();
@@ -121,9 +106,6 @@ function paintTape(context, x, y, lean, long, [color, kind]) {
   context.restore();
 }
 
-// ---------------------------------------------------------------------------
-// 3. A print on the page
-// ---------------------------------------------------------------------------
 function paintPicture(context, photo, picture, width, height) {
   if (picture) fit(context, picture, -width / 2, -height / 2, width, height);
   else {
@@ -170,7 +152,6 @@ function paintCaption(context, { photo, day, width, height, says }) {
   if (!says) return;
   const top = height / 2;
   const room = says === 'title' ? width : Math.max(width * 1.02, 190);
-  // Where the day is already at the top, it is not said again.
   const date = says === 'title' ? '' : day ? written(day, { day: 'numeric', month: 'long' }) : photo.place;
   if (photo.title && width < 330 && !date) {
     let text = photo.title;
@@ -182,7 +163,6 @@ function paintCaption(context, { photo, day, width, height, says }) {
     let size = sizeFor(context, photo.title, room, 50, 1);
     let rows = [photo.title];
     if (size < 33) {
-      // In two lines, as even as they can be
       const parts = photo.title.split(' ');
       const cuts = parts.slice(1).map((_, i) => [parts.slice(0, i + 1).join(' '), parts.slice(i + 1).join(' ')]);
       cuts.sort((one, other) => Math.max(...one.map(({ length }) => length)) - Math.max(...other.map(({ length }) => length)));
@@ -199,15 +179,11 @@ function paintCaption(context, { photo, day, width, height, says }) {
   } else if (date) words(context, date, 0, top + 40, 25, { face: SANS, color: SOFT });
 }
 
-// ---------------------------------------------------------------------------
-// 4. Small drawings by the photos
-// ---------------------------------------------------------------------------
 const DOODLES = [
   (context) => [[0, 0, 0.34, -0.2], [32, -26, 0.2, 0.3], [-20, -34, 0.15, -0.5]].forEach(([x, y, scale, lean]) => (
     drawHeart(context, x, y, scale, { stroke: '#e0227c', width: 3.2, lean })
   )),
   (context) => [[0, 0, 17], [32, -22, 10], [-24, -26, 8]].forEach(([x, y, size]) => {
-    // A star with four points
     context.fillStyle = '#d99a2b';
     context.beginPath();
     for (let i = 0; i < 4; i += 1) {
@@ -228,7 +204,6 @@ const DOODLES = [
   },
 ];
 
-// Somewhere without photos or words, if there is any
 function paintDoodles(context, prints, seed, opens) {
   const roll = dice(seed);
   let left = opens ? 0 : prints.length > 3 ? 1 : 2;
@@ -247,9 +222,6 @@ function paintDoodles(context, prints, seed, opens) {
   }
 }
 
-// ---------------------------------------------------------------------------
-// 5. Each kind of page
-// ---------------------------------------------------------------------------
 const middleOf = (left) => PAPER.width / 2 + (left ? -14 : 14);
 
 function paintFirst(context, { photo, years, count, from, to }, pictures, middle) {
@@ -279,7 +251,6 @@ function paintFirst(context, { photo, years, count, from, to }, pictures, middle
 }
 
 function paintChapter(context, { chapter, photo, count, from, to }, pictures, middle) {
-  // The photo is cut with the shape of a heart, and sewn to the page.
   const scale = 8.3;
   const [x, y] = [middle, 482];
   context.save();
@@ -313,8 +284,6 @@ function heartPath(scale) {
   return path;
 }
 
-// What holds each print: its corners, or one tape, or two. It is always the same for
-// the same page.
 const holdsOf = ({ seed }) => {
   const roll = dice(seed);
   return { corner: CORNERS[Math.floor(roll(0, CORNERS.length))], tape: TAPES[Math.floor(roll(0, TAPES.length))] };
@@ -325,7 +294,6 @@ function paintHold(context, page, print) {
   const roll = dice(page.seed + 97 * (page.prints.indexOf(print) + 1));
   const isSmall = page.prints.length > 4;
   if (print.hold === 'corners') paintCorners(context, width, height, corner, Math.min(isSmall ? 40 : 64, height * 0.2));
-  // Up there, two strips would go over the words. On small prints they are too much.
   else if (roll() < 0.5 || isSmall || print.y - height / 2 < 180) {
     const [across, lean] = [roll(-0.16, 0.16) * width, roll(-0.09, 0.09)];
     if (isSmall) {
@@ -340,7 +308,6 @@ function paintHold(context, page, print) {
   }
 }
 
-// Where a print can move, if its photo does: all of its picture but what holds it
 export function paintLiving(page, print) {
   const edge = EDGE * print.height;
   const [wide, tall] = [print.width - edge * 2, print.height - edge * 2];
@@ -360,7 +327,6 @@ function paintPhotos(context, page, pictures, left) {
   const { prints, seed, month, day, goesOn, opens } = page;
   const [side, align] = left ? [78, 'left'] : [PAPER.width - 78, 'right'];
   if (opens) {
-    // A day with a lot of photos opens with its name.
     const middle = middleOf(left);
     const name = written(opens.day, { day: 'numeric', month: 'long' });
     words(context, name, middle, 158, sizeFor(context, name, 640, 118, 70));
@@ -398,7 +364,6 @@ function paintLast(context, middle) {
   words(context, 'Toca aquí para añadir la próxima foto', middle, 1146, 29, { face: SANS, color: SOFT });
 }
 
-// What is left on the page when its print is in the hand
 export function paintMount() {
   const [canvas, context] = board(256, 192, '#ecdac2');
   darkEdges(context, 'rgba(120, 70, 44, .3)', 16);
@@ -408,14 +373,12 @@ export function paintMount() {
 
 export const photosOf = (page) => (page.prints?.map(({ photo }) => photo) ?? [page.photo]).filter(Boolean);
 
-// A brush paints pages of one size, on the canvas it is given.
 export function createBrush(width) {
   const papers = [false, true].map((left) => paintPaper(width, left));
   const { height } = papers[0];
   return {
     width,
     height,
-    // `pictures` says which picture there is for each photo, if there is one.
     paint(context, number, page, pictures) {
       const left = isLeft(number);
       const middle = middleOf(left);

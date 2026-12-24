@@ -4,16 +4,13 @@ import { mountHeartPortal } from '../corazon/welcome-heart.js';
 
 export const plainClick = event => !(event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey);
 
-// The window of the welcome, when this page is inside it
 export function findWelcome() {
   try {
     if (window.parent !== window && window.parent.document.getElementById('portfolio-welcome')) return window.parent;
-  } catch { /* Framed by another site. */ }
+  } catch {}
   return undefined;
 }
 
-// Inside the welcome this page never navigates: the welcome owns the tunnel,
-// so nothing has to load again on either side of it.
 export function setupInsideWelcome({ welcomeLinks, portfolioLink, lock, film, mountLock, resetForm }) {
   const welcome = findWelcome();
   if (!welcome) return false;
@@ -45,9 +42,6 @@ export function setupInsideWelcome({ welcomeLinks, portfolioLink, lock, film, mo
   return true;
 }
 
-// Way back to the welcome when this page was opened on its own: the heart
-// closes over it, shrinks into the corner and stays lit there, where the
-// welcome picks it up.
 export function setupHeartReturn(links, sound, film) {
   const here = location.pathname;
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -86,7 +80,7 @@ export function setupHeartReturn(links, sound, film) {
       gone = true;
       try {
         sessionStorage.setItem('heart-return', JSON.stringify(portal?.state() ?? {}));
-      } catch { /* The welcome then lights its heart from the start. */ }
+      } catch {}
       location.assign(url);
     }
 
@@ -113,7 +107,6 @@ export function setupHeartReturn(links, sound, film) {
         portal = mountHeartPortal(heartCanvas, { elapsed: 2 });
         heart.dataset.lit = '';
       },
-      // Let the small heart finish lighting up before changing page.
       onHome() {
         sound.hush(.18);
         const wait = setTimeout(go, 180);
@@ -133,14 +126,12 @@ export function setupHeartReturn(links, sound, film) {
     start(link.href);
   }));
 
-  // After a reload the Back button may only change the address.
   window.addEventListener('popstate', event => {
     if (location.pathname === here || leave || event.state?.room) return;
     if (reducedMotion.matches) location.reload();
     else start(location.href);
   });
   document.addEventListener('visibilitychange', () => {
-    // Animation frames stop in a hidden tab, so finish the trip directly.
     if (document.hidden && leave) leave.go();
   });
   window.addEventListener('pageshow', event => {

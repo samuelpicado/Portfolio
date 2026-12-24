@@ -7,10 +7,6 @@ import { fileURLToPath } from 'node:url';
 import { answer } from '../servidor/routes.mjs';
 import './llaves.mjs';
 
-// The whole site as it is once published, padlock and photos included:
-//
-//   node herramientas/servidor-local.mjs
-
 const PORT = Number(process.env.PORT) || 4180;
 const ROOT = fileURLToPath(new URL('../public/', import.meta.url));
 const TYPES = {
@@ -24,7 +20,6 @@ async function sendFile(path, response) {
     if (!path.endsWith('/')) return response.writeHead(308, { location: `${path}/` }).end();
     return sendFile(`${path}index.html`, response);
   }
-  // The private files are not published: they only come through the padlock.
   if (!info || file.startsWith(join(ROOT, 'assets', 'privado'))) return response.writeHead(404).end('No está.');
   response.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'content-length': info.size, 'cache-control': 'no-cache' });
   return createReadStream(file).pipe(response);

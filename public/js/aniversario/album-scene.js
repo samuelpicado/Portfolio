@@ -11,19 +11,11 @@ import { createKit } from './lobby-kit.js';
 import { paintLines } from './lobby-paint.js';
 import { EDGE } from './photos.js';
 
-// The album in 3D. This file only knows how it looks for a given pose: album.js
-// decides the pose. The closed book is one unit tall, its spine is at x = 0 and it
-// lies on z = 0.
-
 const DISTANCE = 5;
-// Sheets that can be seen at once: the ones in the air and one at each side
 export const IN_SIGHT = 10;
-// Where the pages start, over the back cover, and the middle of the closed book
 const BASE = 0.015;
 const HINGE = -0.012;
 const MIDDLE = [HINGE + COVER.width / 2, COVER.thick / 2];
-// The room the open book leaves on the window for what goes over it, in its own
-// units, and under it, in pixels
 const ABOVE = 0.12;
 const BELOW = 98;
 
@@ -58,9 +50,6 @@ export function createAlbumScene(canvas, first, loose, { calm, onReady }) {
   const kit = createKit(renderer, createStudio(renderer), toTexture);
   const press = createPress(renderer, album.pages, { anisotropy, calm, onReady });
 
-  // -------------------------------------------------------------------------
-  // The book
-  // -------------------------------------------------------------------------
   const stage = new THREE.Group();
   const book = new THREE.Group();
   const paper = new THREE.Group();
@@ -80,8 +69,6 @@ export function createAlbumScene(canvas, first, loose, { calm, onReady }) {
     return sheet;
   });
 
-  // What comes out of the pages goes with its sheet: `out` is how far from the
-  // spine it is.
   const ribbon = createRibbon(kit);
   const behind = createBehind(kit);
   const mark = { root: ribbon, out: RIBBON[0] + HINGE, depth: RIBBON[1] };
@@ -122,7 +109,6 @@ export function createAlbumScene(canvas, first, loose, { calm, onReady }) {
   }
   placeMarkers();
 
-  // Its shadow on the table
   const shade = new THREE.Mesh(
     new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: toTexture(paintShade()), transparent: true, depthWrite: false }),
   );
@@ -130,9 +116,6 @@ export function createAlbumScene(canvas, first, loose, { calm, onReady }) {
   shade.position.z = -0.03;
   book.add(shade);
 
-  // -------------------------------------------------------------------------
-  // The print that a hand is about to take, and what is left under it
-  // -------------------------------------------------------------------------
   const [WIDE, TALL] = [14, 3];
   function createPatch(material) {
     const geometry = new THREE.PlaneGeometry(1, 1, WIDE, TALL);
@@ -151,7 +134,6 @@ export function createAlbumScene(canvas, first, loose, { calm, onReady }) {
     map: toTexture(paintMount()), polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4,
   })));
 
-  // The picture of a live photo, moving inside its print
   const living = createPatch(kit.paper({
     map: lines, alphaMap: lines, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8,
   }));
@@ -164,7 +146,6 @@ export function createAlbumScene(canvas, first, loose, { calm, onReady }) {
     picture.colorSpace = THREE.SRGBColorSpace;
     picture.generateMipmaps = true;
     picture.minFilter = THREE.LinearMipmapLinearFilter;
-    // As much of the film as the print can show
     const edge = EDGE * print.height;
     const inside = (print.width - edge * 2) / (print.height - edge * 2);
     const own = film.videoWidth / film.videoHeight || inside;
@@ -187,7 +168,6 @@ export function createAlbumScene(canvas, first, loose, { calm, onReady }) {
   const point = new THREE.Vector3();
   const sides = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
   const basis = new THREE.Matrix4();
-  // The page as it rests, open: a point of its paper, `lift` over it
   function onPage(page, x, y, lift, target) {
     const left = isLeft(page);
     const place = along(line, (left ? 1 - x / PAPER.width : x / PAPER.width) * PAGE.width);
@@ -220,10 +200,6 @@ export function createAlbumScene(canvas, first, loose, { calm, onReady }) {
     patch.visible = true;
   }
 
-  // -------------------------------------------------------------------------
-  // The window
-  // -------------------------------------------------------------------------
-  // `shift` is how far the spine goes to leave one page in the middle.
   const view = { width: 1, height: 1, single: false, closed: 100, open: 100, unit: 100, lift: 0, shift: 0.42 };
   const ray = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
@@ -241,7 +217,6 @@ export function createAlbumScene(canvas, first, loose, { calm, onReady }) {
     view,
     press,
 
-    // The same book with other photos in it
     change(next, pictures) {
       album = next;
       placeLoose(pictures);
@@ -255,7 +230,6 @@ export function createAlbumScene(canvas, first, loose, { calm, onReady }) {
       view.width = canvas.clientWidth || 1;
       view.height = canvas.clientHeight || 1;
       const { width, height } = view;
-      // One page at a time on a window that is taller than wide
       view.single = width / height < 0.85;
       view.closed = albumUnit(width, height);
       const tall = (height - BELOW) / (1.02 + ABOVE);
@@ -271,14 +245,9 @@ export function createAlbumScene(canvas, first, loose, { calm, onReady }) {
         sun.shadow.map?.dispose();
         sun.shadow.map = null;
       }
-      // A bit more than what the screen has, because the pages lean.
       press.resize(view.open * PAGE.width * density * 1.12);
     },
 
-    // `cover` goes from 0, closed, to 1, open. `leaves` are the sheets that can be
-    // seen, from the first one to the last one: [{ index, part, lead, curl, skew }].
-    // `side` is the page in the middle of a narrow window: -1, 1 or on the way.
-    // `gone` are the prints that are not there, and `alive` the one that moves.
     pose({
       cover, leaves, side, lookX, lookY, raise, gone, alive, breath = 0,
     }) {
@@ -287,7 +256,6 @@ export function createAlbumScene(canvas, first, loose, { calm, onReady }) {
       covered = 1 - open;
       const { width, height, single } = view;
 
-      // The two boards and the spine between them, like three links of a chain
       const swing = Math.PI * clamp(cover) + breath;
       const roll = Math.PI / 2 + (Math.PI / 2) * open;
       const gap = mix(COVER.thick, 0.1, open);
@@ -298,10 +266,8 @@ export function createAlbumScene(canvas, first, loose, { calm, onReady }) {
       binding.spine.position.set(from, 0, 0);
       binding.spine.rotation.y = Math.PI / 2 - roll;
       binding.spine.scale.set(mix(1, 0.3, open), 1, gap / COVER.thick);
-      // Under the open book there is nothing to see.
       binding.outside.visible = open < 0.95;
 
-      // The sheets
       shown = leaves;
       press.begin();
       sheets.forEach((sheet, i) => {
@@ -316,7 +282,6 @@ export function createAlbumScene(canvas, first, loose, { calm, onReady }) {
           mesh.material.map = texture;
         });
       });
-      // What has landed at each side
       const landed = leaves.filter(({ part }) => part >= 0.999).at(-1)?.index ?? -1;
       const waiting = leaves.find(({ part }) => part <= 0.001)?.index ?? album.sheets;
       stacks.right.shape(piles.right(waiting), flat);
@@ -336,7 +301,6 @@ export function createAlbumScene(canvas, first, loose, { calm, onReady }) {
         sides[0].set(Math.cos(spot.angle), 0, Math.sin(spot.angle));
         sides[1].set(0, 1, 0);
         if (leaf?.skew && !before) {
-          // Pulled from a corner, the paper is not straight up either.
           const [over, under] = [spotAt(y + 0.05), spotAt(y - 0.05)];
           sides[1].set(over.x - under.x, 0.1, over.z - under.z).normalize();
         }
@@ -344,10 +308,8 @@ export function createAlbumScene(canvas, first, loose, { calm, onReady }) {
         sides[0].crossVectors(sides[1], sides[2]);
         root.quaternion.setFromRotationMatrix(basis.makeBasis(...sides));
       });
-      // Under the open book there are more things: the ribbon leaves them room.
       ribbon.scale.y = mix(1, 0.56, open);
 
-      // The prints
       raised.visible = false;
       mounts.forEach((mount) => { mount.visible = false; });
       if (raise && raise.level > 0.002) {
@@ -365,7 +327,6 @@ export function createAlbumScene(canvas, first, loose, { calm, onReady }) {
         living.material.opacity = level;
       } else if (!alive) undress();
 
-      // Where the reader is
       const unit = mix(view.closed, view.open, open);
       view.unit = unit;
       camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(height / unit / 2 / DISTANCE));
@@ -374,7 +335,6 @@ export function createAlbumScene(canvas, first, loose, { calm, onReady }) {
       stage.position.set(0, (view.lift * open) / unit, -0.02 * open);
       stage.rotation.set(-tilt + lookY * 0.07, lookX * 0.09, RESTING * (1 - open));
       book.position.set(-mix(MIDDLE[0], single ? side * view.shift : 0, open), 0, -mix(MIDDLE[1], 0.1, open));
-      // Paper that faces the reader keeps its own color, also leaning.
       sun.intensity = daylight / (Math.cos(tilt) + (Math.sin(tilt) * sun.position.y) / sun.position.z);
       const reach = Math.min(1.05, width / unit / 2 + 0.15);
       Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: 0.8, bottom: -0.75 });
@@ -387,8 +347,6 @@ export function createAlbumScene(canvas, first, loose, { calm, onReady }) {
       shade.material.opacity = 0.8;
     },
 
-    // What there is under a point of the window: the cover, a tab, or a page, and
-    // where on it
     hit(x, y) {
       aim(x, y);
       if (covered > 0.5) return ray.intersectObject(book, true).some(({ object }) => object !== shade) ? { cover: true } : null;
@@ -405,7 +363,6 @@ export function createAlbumScene(canvas, first, loose, { calm, onReady }) {
       };
     },
 
-    // How far from the spine that point is, over the open pages, and how high
     reach(x, y) {
       aim(x, y);
       stage.updateMatrixWorld(true);
@@ -416,14 +373,12 @@ export function createAlbumScene(canvas, first, loose, { calm, onReady }) {
       return [point.x, point.y / (PAGE.height / 2)];
     },
 
-    // Where a point of a sheet is, at each moment of its turn, to follow a finger
     journey(index, distance) {
       const own = createLine();
       const [right, left] = [piles.right(index), piles.left(index)];
       return (lead) => Array.from({ length: 41 }, (_, i) => along(trace(own, right, left, { part: i / 40, lead }), distance).x);
     },
 
-    // The box of a print on the window, as it would be without its lean
     boxOf(page, print) {
       stage.updateMatrixWorld(true);
       restLine(page);

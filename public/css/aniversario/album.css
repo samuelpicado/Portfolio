@@ -1,6 +1,3 @@
-/* The album. The book is drawn on the canvas; here is what goes over it: the button
-   that opens it, the ribbon that goes to any page, and the list without 3D. */
-
 .album {
   position: relative;
   block-size: 100svh;
@@ -28,7 +25,6 @@
 
 .album.is-ready .album-canvas { opacity: 1; }
 
-/* Open, its button is not there for anybody. */
 .album-open { transition: opacity .2s ease-out, background-color .2s ease, scale .15s ease-out, visibility 0s; }
 
 .album-open.is-away {
@@ -36,7 +32,6 @@
   transition: opacity .2s ease-out, visibility 0s .2s;
 }
 
-/* The mouse and the fingers go through them, to the book. */
 .album-spots {
   position: absolute;
   inset: 0;
@@ -80,7 +75,6 @@
   font: 600 .95rem / 1.4 Bricolage, sans-serif;
 }
 
-/* A satin ribbon with a mark for each year, and a heart where the album is open */
 .album-tools {
   position: absolute;
   inset-block-end: max(1.15rem, env(safe-area-inset-bottom));
@@ -153,7 +147,6 @@
   white-space: nowrap;
 }
 
-/* Over the ribbon and its marks */
 .album-ribbon input {
   position: relative;
   z-index: 1;
@@ -238,7 +231,6 @@
   outline-offset: 1px;
 }
 
-/* Without 3D */
 .album:has(.album-list:not([hidden])) {
   block-size: auto;
   min-block-size: 100svh;
@@ -294,7 +286,6 @@
   block-size: calc(100% - .9rem);
 }
 
-/* A phone lying down has no room for the words. */
 @media (max-height: 27rem) {
   .album-where { display: none; }
 }

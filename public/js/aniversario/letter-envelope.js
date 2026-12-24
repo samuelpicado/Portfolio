@@ -1,28 +1,16 @@
 import * as THREE from '../../assets/librerias/three.module.min.js';
 import { cutLining, paintAddress } from './letter-paint.js';
 
-// The envelope with its wax seal, and the light it is seen under. The letter opens
-// it, and the lobby shows it closed among the other things.
-//
-// The seal faces the viewer without any turn, and the address at half a turn. Lengths
-// are in scene units: the envelope is 3.24 wide. The paper comes in pictures,
-// painted with this much room around the envelope for its worn edges.
-
 export const WIDTH = 3.24;
 export const HEIGHT = 2.28;
 const MARGIN = 0.06;
 export const FLAP = 1.34;
 const FLAP_OPEN = Math.PI * 1.04;
-// What the tip gets ahead of the fold when the flap is lifted
 const PEEL = 0.85;
 export const SEAL_RADIUS = 0.45;
-// The wax breaks right at the tip of the flap: one half goes with it and the
-// other one stays on the envelope.
 const SEAL_AT = FLAP - 0.02;
 const STIFF = FLAP - 0.51;
 
-// How many pixels a unit takes to read the letter on a window, with room for the
-// open flap, and for the button on a phone lying down
 export const envelopeUnit = (width, height) => Math.min(
   (width * 0.86) / WIDTH, (height * 0.5) / HEIGHT, (height - 110) / (HEIGHT + FLAP + 0.2), 240,
 );
@@ -30,11 +18,6 @@ export const envelopeUnit = (width, height) => Math.min(
 export const clamp = (value, min = 0, max = 1) => Math.min(max, Math.max(min, value));
 export const smooth = (t) => t * t * (3 - 2 * t);
 
-// ---------------------------------------------------------------------------
-// 1. Paper
-// ---------------------------------------------------------------------------
-
-// Half the width of a pointed flap with a round tip, at a distance from its fold
 function flapProfile(half, length, radius) {
   let tip = length;
   let slant = 0;
@@ -47,7 +30,6 @@ function flapProfile(half, length, radius) {
   const widthAt = (at) => (at < turn
     ? half * (1 - at / tip) + Math.sin((at / turn) * Math.PI) * 0.03
     : Math.sqrt(Math.max(0, radius ** 2 - (at - center) ** 2)));
-  // More rows on the tip, where it curves the most
   const rows = [];
   for (let i = 0; i < 44; i += 1) rows.push((turn * i) / 44);
   const from = Math.asin(clamp((turn - center) / radius, -1, 1));
@@ -55,8 +37,6 @@ function flapProfile(half, length, radius) {
   return { rows, widthAt };
 }
 
-// A grid of paper. `place(at, across)` gives each point, and `across` goes from
-// -1 to 1.
 export function createPaper(rows, columns, place) {
   const positions = [];
   const uvs = [];
@@ -86,14 +66,11 @@ const planar = (x, y) => [
   (x + WIDTH / 2 + MARGIN) / (WIDTH + MARGIN * 2), (y + HEIGHT / 2 + MARGIN) / (HEIGHT + MARGIN * 2),
 ];
 const pillow = (x, y) => (1 - (2 * x / WIDTH) ** 2) * (1 - (2 * y / HEIGHT) ** 2);
-// The pocket stands up from the folds of its sides and of its bottom, and goes
-// down again under the fold of the flap.
 function pocketAt(x, y) {
   const edge = Math.min(WIDTH / 2 - Math.abs(x), y + HEIGHT / 2, (HEIGHT / 2 - y) * 1.6);
   return -0.036 + 0.056 * smooth(clamp(edge / 0.2)) + 0.02 * pillow(x, y);
 }
 
-// Each piece is a little larger than its paper: the picture cuts the edge.
 const SPARE = 0.03;
 const topFlap = flapProfile(WIDTH / 2 + SPARE, FLAP + SPARE, 0.17);
 
@@ -121,10 +98,6 @@ function createEnvelopeGeometries() {
   return { back, sides, front, flap };
 }
 
-// The flap as a curve seen from the side: where each row is and the angle of
-// the paper there, from 0 (hanging down, closed) to past half a turn. The paper
-// bends as it is lifted: the tip goes first, with its piece of wax, and the
-// bend travels up to the fold. `curl` is what it gives when it moves fast.
 function flapCurve(open, curl = 0) {
   const { rows } = topFlap;
   const points = [];
@@ -133,7 +106,6 @@ function flapCurve(open, curl = 0) {
   rows.forEach((at, i) => {
     const along = clamp(at / STIFF);
     const lifted = smooth(clamp(open * (1 + PEEL) - PEEL * (1 - along)));
-    // Closed, it climbs over the pocket as soon as it leaves the fold.
     const angle = lifted * (FLAP_OPEN - 0.12 * along) + curl * along ** 1.4
       + (1 - lifted) * (1.25 * Math.exp(-at / 0.06) + 0.03);
     if (i) {
@@ -150,17 +122,9 @@ function flapCurve(open, curl = 0) {
 const sealRow = topFlap.rows.findIndex((at) => at >= SEAL_AT);
 export const tipHeights = evenly(80, 0, 1).map((open) => flapCurve(open)[sealRow].y);
 
-// ---------------------------------------------------------------------------
-// 2. Seal: a drop of wax pressed with a stamp, made of the two halves it will
-//    break into
-// ---------------------------------------------------------------------------
-
-// The edge the wax took when it was pressed
 const waxEdge = (angle) => SEAL_RADIUS * (1 + 0.04 * Math.sin(angle * 3 + 0.6)
   + 0.032 * Math.sin(angle * 5 + 2.1) + 0.016 * Math.sin(angle * 8 + 4));
 
-// A flat bottom inside a round rim. The snake and its shield are too fine for
-// the geometry: they come in the pictures of the wax.
 function waxHeight(x, y) {
   const angle = Math.atan2(y, x);
   const part = Math.min(1, Math.hypot(x, y) / waxEdge(angle));
@@ -169,7 +133,6 @@ function waxHeight(x, y) {
   return 0.062 + (top - 0.062) * smooth(clamp((part - 0.735) / 0.125));
 }
 
-// Where it breaks: a jagged line, more or less level
 const teeth = [0, 0.3, -0.5, 0.2, 0.75, -0.2, 0.35, -0.8, -0.1, 0.55, 0.1, 0.9, 0.2, -0.45, 0.25, -0.7, -0.05, 0.6, -0.3, 0];
 export function crackAt(x) {
   const place = clamp((x / SEAL_RADIUS + 1) / 2) * (teeth.length - 1);
@@ -177,8 +140,6 @@ export function crackAt(x) {
   return (teeth[i] + (teeth[i + 1] - teeth[i]) * (place - i)) * 0.03;
 }
 
-// Every column goes from a point of the crack to one of the edge.
-// `give` is how much of the opening of the crack each point takes.
 function createWaxHalf(side) {
   const columns = 150;
   const rows = 48;
@@ -207,7 +168,6 @@ function createWaxHalf(side) {
   base.forEach(({ x, y, angle }, column) => {
     const edge = waxEdge(angle);
     for (let row = 0; row <= rows; row += 1) {
-      // Closer together on the rim, which is round
       const part = 1 - (1 - row / rows) ** 1.5;
       const px = x + (Math.cos(angle) * edge - x) * part;
       const py = y + (Math.sin(angle) * edge - y) * part;
@@ -222,7 +182,6 @@ function createWaxHalf(side) {
     }
   });
   const skin = indices.length;
-  // The broken face, and the side that was stuck to the paper
   base.forEach(({ x, y, angle }, column) => {
     const edge = waxEdge(angle);
     const top = point(x, y, waxHeight(x, y), [0, -side, 0], 1);
@@ -245,7 +204,6 @@ function createWaxHalf(side) {
   return geometry;
 }
 
-// A strip along the crack, under the wax
 function createCrackBed() {
   const geometry = createPaper(evenly(60, 0, 1), 1, (at, across) => {
     const x = (at * 2 - 1) * SEAL_RADIUS * 0.93;
@@ -254,7 +212,6 @@ function createCrackBed() {
   return geometry;
 }
 
-// The crack runs from left to right, and it is wider where it started.
 function crackOpen(material, front) {
   material.onBeforeCompile = (shader) => {
     shader.uniforms.front = front;
@@ -268,7 +225,6 @@ function crackOpen(material, front) {
   return material;
 }
 
-// A few bright windows for the wax to reflect
 export function createStudio(renderer) {
   const studio = new THREE.Scene();
   const box = new THREE.BoxGeometry();
@@ -291,13 +247,7 @@ export function createStudio(renderer) {
   return texture;
 }
 
-// ---------------------------------------------------------------------------
-// 3. Light and paper
-// ---------------------------------------------------------------------------
 export function addRoom(scene) {
-  // Paper that faces the viewer gets exactly its own color: that is what lets
-  // the 3D letter turn into the real text without a change of tone. The sky has
-  // the color of the shadows, a warm brown, and the sun adds the rest.
   const room = [0.68, 0.56, 0.5];
   const sun = new THREE.DirectionalLight('#ffffff', 1);
   sun.position.set(-3.4, 6.2, 7.4);
@@ -315,10 +265,6 @@ export function addRoom(scene) {
   return sun;
 }
 
-// Worn paper: its picture says where it ends, half way through its fade. The
-// edge is drawn there, one pixel wide at any size. Part of it is coverage and
-// part of it is transparency, so that what is behind shows through in any
-// order; that is why there is a square root.
 export const worn = {
   alphaTest: 0.5,
   alphaToCoverage: true,
@@ -332,10 +278,6 @@ export const worn = {
   },
 };
 
-// ---------------------------------------------------------------------------
-// 4. All together
-// ---------------------------------------------------------------------------
-// Without an address it is only for show: closed, and never seen from behind.
 export function createEnvelope(renderer, art, address, toTexture, studio = createStudio(renderer)) {
   const creases = toTexture(art.creases, false);
   const paperLike = (options) => new THREE.MeshLambertMaterial({
@@ -352,17 +294,14 @@ export function createEnvelope(renderer, art, address, toTexture, studio = creat
   };
   if (address) {
     const outside = toTexture(paintAddress(art, WIDTH + MARGIN * 2, address));
-    // Seen from behind
     outside.wrapS = THREE.RepeatWrapping;
     outside.repeat.x = -1;
     outside.offset.x = 1;
-    // Lined with an old newspaper, which does not get to the folds
     add(shapes.back, paperLike({ map: toTexture(cutLining(art.news, art.back, { mirrored: true, glue: 0.96 })) }));
     add(shapes.back, paperLike({ map: outside, side: THREE.BackSide }), false);
   }
   const sides = paperLike({ map: toTexture(art.sides), side: THREE.DoubleSide });
   shapes.sides.forEach((geometry) => add(geometry, sides));
-  // Both fold on the same corners, and this one is always over the sides.
   add(shapes.front, paperLike({
     map: toTexture(art.front), side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -12,
   }));
@@ -392,10 +331,8 @@ export function createEnvelope(renderer, art, address, toTexture, studio = creat
     half.rotation.order = 'XYZ';
     return half;
   });
-  // What can be seen through the crack: the dark
   const depth = new THREE.Mesh(createCrackBed(), new THREE.MeshBasicMaterial({ color: '#2a0706', side: THREE.DoubleSide }));
   lower.add(depth);
-  // Where the seal is while the envelope is closed
   const rest = flapCurve(0)[sealRow];
 
   function setFlap(open, curl) {
@@ -414,7 +351,6 @@ export function createEnvelope(renderer, art, address, toTexture, studio = creat
     return curve[sealRow];
   }
 
-  // `apart` goes from 0, one piece, to 1, broken; `strain` is the thumb on it.
   function setSeal(held, apart, strain) {
     const level = 1 - strain * 0.1;
     [[upper, held, 1], [lower, rest, -1]].forEach(([half, { y, z, angle }, side]) => {

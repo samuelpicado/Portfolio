@@ -61,7 +61,6 @@ function traceRims(context, width, height, center, density) {
   const inner = [];
   const outer = [];
 
-  // Find both edges of the actual glyph along rays from its counter.
   for (let angle = -180; angle <= 180; angle++) {
     const radians = angle * Math.PI / 180;
     const dx = Math.cos(radians);
@@ -280,7 +279,6 @@ export function mountWelcomePortal(canvas) {
       : [{ age: idleAge, seed: cycle + 4, segment: strikes[cycle % strikes.length] }];
     const drive = segments.map(segment => smooth((reveal - segment.ignition) / .35));
     if (!quiet && !launch && drive.every(level => level === 1)) {
-      // Keep three arcs visible and leave the initial reveal and launch cues intact.
       let dark = 0;
       for (let index = 0; index < drive.length && dark < 2; index++) {
         if (!blackoutAt(elapsed, index, blackoutSeed)) continue;

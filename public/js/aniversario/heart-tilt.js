@@ -1,9 +1,3 @@
-// Turns the way a phone is held into a look direction for the padlock.
-//
-// The first reading is the resting pose, so it works lying down or standing.
-// Orientations are compared as quaternions: near vertical, the raw angles of
-// the event jump from one side to the other.
-
 const HALF_DEGREE = Math.PI / 360;
 const RANGE = 24 * 2 * HALF_DEGREE;
 const LEASH = 32 * 2 * HALF_DEGREE;
@@ -13,7 +7,6 @@ const RECENTER_SECONDS = 7;
 const isPhone = window.matchMedia('(hover: none) and (pointer: coarse)');
 const Orientation = window.DeviceOrientationEvent;
 
-// Inside the welcome this page is a frame, and frames may get no readings.
 const source = (() => {
   try {
     return window.top.document ? window.top : window;
@@ -22,14 +15,12 @@ const source = (() => {
   }
 })();
 
-// iPhone and iPad only share their motion after asking the person.
 export const tiltNeedsPermission = typeof Orientation?.requestPermission === 'function';
 
 export async function requestTilt() {
   try {
     return await Orientation.requestPermission();
   } catch {
-    // Not asked from a tap yet
     return 'prompt';
   }
 }
@@ -64,7 +55,6 @@ export function createTilt() {
   let listening = false;
 
   function onOrientation(event) {
-    // Computers send a single empty reading.
     if (event.beta !== null && event.gamma !== null) now = toQuaternion(event);
   }
 
@@ -80,11 +70,8 @@ export function createTilt() {
       now = null;
       source.removeEventListener('deviceorientation', onOrientation);
     },
-    // Called on every frame, because a phone left on a table stops sending
-    // readings. Returns nothing until the first one arrives.
     read(seconds) {
       if (!now) return null;
-      // Whatever pose is held for a while becomes the new resting one.
       rest = rest ? blend(rest, now, 1 - Math.exp(-seconds / RECENTER_SECONDS)) : now;
       const [x, y, z, w] = multiply([-rest[0], -rest[1], -rest[2], rest[3]], now);
       const half = Math.hypot(x, y, z);
@@ -96,8 +83,6 @@ export function createTilt() {
       const aroundX = (x * Math.cos(turn) - y * Math.sin(turn)) * gain;
       const aroundY = (x * Math.sin(turn) + y * Math.cos(turn)) * gain;
 
-      // Turning against the phone keeps the padlock still in the room, so
-      // moving the screen shows it from the side.
       return [-aroundY, -aroundX].map((value) => Math.min(LIMIT, Math.max(-LIMIT, value / RANGE)));
     },
   };

@@ -169,7 +169,6 @@ function makeNoise() {
     return (seed >>> 0) / 2 ** 32;
   });
   const sample = (x, y) => samples[((y + noiseSize) % noiseSize) * noiseSize + (x + noiseSize) % noiseSize];
-  // Rank a wrapped high-pass field so jitter stays uniform without low-frequency clumps.
   const ranked = Array.from(samples, (value, index) => {
     const x = index % noiseSize;
     const y = Math.floor(index / noiseSize);
@@ -204,7 +203,6 @@ function makeMask(width, height) {
   for (const [color, amount] of [['#f00', 0], ['#0f0', .006], ['#00f', .03]]) {
     const blur = height * amount;
     if (blur && !canvasFilters) {
-      // Draw the source outside the mask so only its blurred shadow lands in the channel.
       mask.save();
       mask.shadowColor = color;
       mask.shadowBlur = blur * 2;
@@ -349,7 +347,6 @@ export async function startWelcomeLight(canvas, { signal, onReveal } = {}) {
     canvas.width = drawWidth;
     canvas.height = drawHeight;
     aspect = drawWidth / drawHeight;
-    // Shadows are low-frequency. Keep the glyphs, bevels and grain at the display resolution.
     volumeWidth = Math.max(1, Math.round(drawWidth / 3));
     volumeHeight = Math.max(1, Math.round(drawHeight / 3));
     volumeLightX = Infinity;
@@ -381,7 +378,6 @@ export async function startWelcomeLight(canvas, { signal, onReveal } = {}) {
     const follow = 1 - Math.exp(-(reduced ? 30 : 3.2) * Math.min(delta, .05));
     lightX += (targetX + Math.sin(elapsed * .23) * .22 * idle - lightX) * follow;
     lightY += (targetY + Math.sin(elapsed * .17 + 1.3) * .12 * idle - lightY) * follow;
-    // Subpixel changes only affect the full-resolution composite until the shadow moves perceptibly.
     if (Math.max(Math.abs(lightX - volumeLightX), Math.abs(lightY - volumeLightY)) * canvas.height > .5) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, volumeBuffer);
       gl.viewport(0, 0, volumeWidth, volumeHeight);
@@ -405,7 +401,6 @@ export async function startWelcomeLight(canvas, { signal, onReveal } = {}) {
   function tick(now) {
     frame = 0;
     if (cleanupDone || document.hidden) return;
-    // Nothing to light while the heart tunnel covers the word.
     if (surface.hasAttribute('data-heart-dark')) previousTime = undefined;
     else render(now);
     frame = requestAnimationFrame(tick);

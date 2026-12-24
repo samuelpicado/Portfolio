@@ -1,6 +1,5 @@
 export const TAU = Math.PI * 2;
 
-// The classic heart curve, normalized to x [-1, 1] and y [-0.89, 0.89].
 const verticalCenter = 2.75 / 16;
 
 export function heartPoint(angle) {
@@ -11,7 +10,6 @@ export function heartPoint(angle) {
   return { x, y };
 }
 
-// Every glow layer traces the same few outlines on every frame.
 const outlines = new Map();
 
 export function heartPoints(steps = 200) {

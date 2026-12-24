@@ -5,21 +5,11 @@ import { createPhotoView } from './photo-view.js';
 import { inCompany, movesOf, readData, readPhotos, spread } from './photos.js';
 import { AT_HOME, inside, isInside } from './server.js';
 
-// The lobby: the screen under the film. The heart is in the middle and the
-// parts of the web go around it, each one as the thing it keeps. Whoever is
-// here turns them, and the one at the front opens. Behind, the wall of photos
-// never stops, and a button leaves it alone.
-//
-// The doors are real links and buttons, one for each thing: the one at the front
-// can be seen under it, and the keyboard goes through all of them.
-
 const ART = ['sides', 'front', 'flap', 'creases', 'wax', 'stamped'];
 
-// Pixels a finger goes before it is not a tap
 const TAP = 8;
 const PULL = 34;
 const DRAG = 11.4;
-// How long a finger stays on a photo to see it move
 const STAY = 260;
 const FASTEST = 15;
 const AWAY = 0.62;
@@ -30,7 +20,6 @@ const RIPPLE = 1300;
 const clamp = (value, min = 0, max = 1) => Math.min(max, Math.max(min, value));
 const wrap = (value, size) => ((value % size) + size) % size;
 
-// How long since that day, the way people say it
 function countFrom(start, now) {
   let months = (now.getFullYear() - start.getFullYear()) * 12 + now.getMonth() - start.getMonth();
   const after = (count) => {
@@ -75,11 +64,9 @@ export function createLobby(screen, sound) {
   let scene;
   let since;
   let preparing;
-  // How much of it is in sight, and whether something else has the window
   let seen = 0;
   let held = false;
   let covered = false;
-  // How far the things have gone around, and where they are going
   let turn = 0;
   let speed = 0;
   let goal = 0;
@@ -114,9 +101,6 @@ export function createLobby(screen, sound) {
     },
   });
 
-  // -------------------------------------------------------------------------
-  // The words on the heart
-  // -------------------------------------------------------------------------
   function write() {
     let lines;
     if (since) {
@@ -134,19 +118,13 @@ export function createLobby(screen, sound) {
     scene.write(lines);
   }
 
-  // -------------------------------------------------------------------------
-  // Going around
-  // -------------------------------------------------------------------------
   const frontOf = (value) => wrap(-Math.round(value / step), doors.length);
 
-  // The shortest way for a thing to be at the front
   function wayTo(i, from = goal) {
     const apart = wrap(-i * step - from + Math.PI, Math.PI * 2) - Math.PI;
     return Math.round((from + apart) / step) * step;
   }
 
-  // The new name comes from the side the things come from, and the old one goes
-  // on to the other.
   function show(i) {
     const way = Math.sign(speed) * 18;
     doors.forEach(({ item }, k) => {
@@ -182,12 +160,8 @@ export function createLobby(screen, sound) {
     sync();
   }
 
-  // -------------------------------------------------------------------------
-  // One frame
-  // -------------------------------------------------------------------------
   function advance(seconds, time) {
     if (!grip?.turning) {
-      // A spring that lands on the closest place
       for (let left = seconds; left > 0; left -= 1 / 120) {
         const slice = Math.min(left, 1 / 120);
         speed += ((goal - turn) * PULL - speed * DRAG) * slice;
@@ -216,7 +190,6 @@ export function createLobby(screen, sound) {
       settled = undefined;
     }
 
-    // Two beats and a rest
     const pulse = ((time / 1000) % BEAT) / BEAT;
     beat = Math.exp(-(((pulse - 0.08) * 16) ** 2)) * 0.34 + Math.exp(-(((pulse - 0.25) * 16) ** 2)) * 0.2;
     const since2 = (time - beatAt) / 1000;
@@ -256,7 +229,6 @@ export function createLobby(screen, sound) {
     last = time;
     const rolling = wall.step(seconds);
     advance(seconds, time);
-    // With only the photos left, the browser moves them by itself.
     const alone = photosOnly && away === 1;
     if (!alone || canvas.style.visibility !== 'hidden') {
       scene?.moveSparks(seconds);
@@ -264,12 +236,10 @@ export function createLobby(screen, sound) {
       canvas.style.visibility = alone ? 'hidden' : '';
     }
     if (alone && !rolling && !grip) return;
-    // Nothing moves by itself for who asked for less motion.
     if (reducedMotion.matches && !rolling && !grip && away === (photosOnly ? 1 : 0) && !settled) return;
     frame = requestAnimationFrame(run);
   }
 
-  // Starts or stops everything that moves, after any change
   function sync() {
     const on = inSight();
     wall.run(on && opening < 0);
@@ -291,9 +261,6 @@ export function createLobby(screen, sound) {
     }
   }
 
-  // -------------------------------------------------------------------------
-  // Only the photos
-  // -------------------------------------------------------------------------
   function setPhotos(value, quiet = false) {
     if (value === photosOnly || opening >= 0) return;
     photosOnly = value;
@@ -309,9 +276,6 @@ export function createLobby(screen, sound) {
     sync();
   }
 
-  // -------------------------------------------------------------------------
-  // Hands
-  // -------------------------------------------------------------------------
   const spotAt = (event) => {
     if (!scene || photosOnly) return null;
     const box = canvas.getBoundingClientRect();
@@ -347,7 +311,6 @@ export function createLobby(screen, sound) {
     grip = { id: event.pointerId, x: event.clientX, y: event.clientY, last: event.clientX, time: event.timeStamp, speed: 0 };
     if (photosOnly) wall.grab(event.clientY);
     else pressed = spotAt(event);
-    // A finger that stays on a photo sees it move, as the mouse does.
     if (event.pointerType !== 'mouse' && pressed === null) {
       const own = grip;
       const { clientX, clientY } = event;
@@ -375,7 +338,6 @@ export function createLobby(screen, sound) {
     if (event.pointerId !== grip?.id) return;
     if (!grip.moved && Math.abs(event.clientX - grip.x) < TAP) return;
     if (!grip.moved) {
-      // From here on it is a drag, wherever it goes.
       grip.moved = true;
       if (grip.stayed) wall.hover();
       grip.turning = !photosOnly;
@@ -406,7 +368,6 @@ export function createLobby(screen, sound) {
     grip = undefined;
     pressed = null;
     stage.style.cursor = '';
-    // Stopped before letting go
     const force = event.timeStamp - time > 90 ? 0 : thrown;
     if (photosOnly) wall.release(moved ? force : 0);
     else {
@@ -428,7 +389,6 @@ export function createLobby(screen, sound) {
     look.toX = 0;
     look.toY = 0;
   });
-  // Two fingers to the side on a touchpad
   let wheeled = 0;
   stage.addEventListener('wheel', (event) => {
     if (Math.abs(event.deltaX) <= Math.abs(event.deltaY) || photosOnly || opening >= 0) return;
@@ -473,9 +433,6 @@ export function createLobby(screen, sound) {
     if (list.contains(document.activeElement)) doors[frontOf(goal)].button.focus({ preventScroll: true });
   });
 
-  // -------------------------------------------------------------------------
-  // The window
-  // -------------------------------------------------------------------------
   function measure() {
     wall.resize();
     const width = stage.clientWidth || window.innerWidth;
@@ -486,9 +443,6 @@ export function createLobby(screen, sound) {
     if (!frame) draw(performance.now());
   }
 
-  // -------------------------------------------------------------------------
-  // Getting ready, while the form is being filled in
-  // -------------------------------------------------------------------------
   const breathe = () => new Promise((resolve) => {
     if (window.requestIdleCallback) requestIdleCallback(() => resolve(), { timeout: 160 });
     else setTimeout(resolve, 20);
@@ -497,7 +451,6 @@ export function createLobby(screen, sound) {
   let calm;
   const calmed = new Promise((resolve) => { calm = resolve; });
 
-  // What is private about the two of them: the day it all began, and the photos
   async function read() {
     const data = await readData();
     const photos = await readPhotos(data.fotos);
@@ -511,13 +464,10 @@ export function createLobby(screen, sound) {
   }
 
   async function build() {
-    // Before the padlock opens nothing private can be read: everything is built with
-    // the drawings, and the photos take their place once the film is on.
     const isEarly = !(await isInside());
     const { all, book } = isEarly ? { all: inCompany([]), book: arrange(inCompany([])) } : await read();
     wall.prepare(spread(all));
     if (isEarly) inside.then(read).then((found) => Promise.all([calmed, preparing]).then(() => change(found))).catch(() => {});
-    // Somebody has added some, from the album.
     window.addEventListener('photos:changed', () => read().then(change).catch(() => {}));
 
     const probe = document.createElement('canvas').getContext('webgl2');
@@ -535,7 +485,6 @@ export function createLobby(screen, sound) {
     await built.warm({ ...poseAt(0), rise: 1 });
     scene = built;
     measure();
-    // The first one takes the longest.
     draw(performance.now());
     place.dataset.ready = '';
     new ResizeObserver(measure).observe(stage);
@@ -547,7 +496,6 @@ export function createLobby(screen, sound) {
     sync();
   }
 
-  // Without 3D there is still a heart, and a list of doors.
   function flatten() {
     delete place.dataset.ready;
     place.dataset.flat = '';
@@ -563,10 +511,8 @@ export function createLobby(screen, sound) {
       });
     },
 
-    // The film is on, and nothing else moves.
     settle() { calm(); },
 
-    // From 0, all film, to 1, all lobby
     follow(part) {
       const before = seen;
       seen = part;
@@ -577,14 +523,11 @@ export function createLobby(screen, sound) {
       if (before > 0.004 !== seen > 0.004 || (reducedMotion.matches && seen > 0.004)) sync();
     },
 
-    // The tunnel, the letter and other things that need the whole window
     rest(value) {
       covered = value;
       sync();
     },
 
-    // The thing of that name takes the window and everything else leaves. Says
-    // if it could.
     async enter(name) {
       const i = doors.findIndex((door) => door.name === name);
       if (!scene || reducedMotion.matches || seen < 0.97 || photosOnly || opening >= 0 || i !== facing || !inSight()) return false;

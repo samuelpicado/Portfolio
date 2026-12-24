@@ -1,21 +1,10 @@
 import { printRatio, readDay } from './photos.js';
 
-// A photo of the wall or of the album, in the hand: it leaves its place, grows,
-// turns over by itself and has the story written on its back. It leans as it is
-// looked at, and the next one can be picked too. Closing it takes it back. A
-// video plays, and only turns over when somebody asks. A live photo moves once by
-// itself, in silence, and again with its sound for a finger that stays on it.
-//
-// What is opened can be an element, or something that answers like one: its
-// `photo`, its `lean`, its `offsetWidth`, its box, and `style.visibility`.
-
 const LOOK = 1100;
 const TURN = 820;
 const SWIPE = 52;
 const LEAN = 8;
-// How long a finger stays before the photo moves again
 const STAY = 280;
-// The click of the touch that opened it arrives when it is already open.
 const DEAF = 420;
 
 const pause = (time) => new Promise((resolve) => { setTimeout(resolve, time); });
@@ -64,7 +53,6 @@ export function createPhotoView(host, { reducedMotion, sound, tilt, beside, onEd
   const editButton = dialog.querySelector('.print-edit');
   let print;
   let film;
-  // How a live photo moves
   let motion;
   let turned = false;
   let waiting = 0;
@@ -76,7 +64,6 @@ export function createPhotoView(host, { reducedMotion, sound, tilt, beside, onEd
   let last = 0;
   const lean = { x: 0, y: 0, toX: 0, toY: 0 };
 
-  // Where it hangs, seen from where it is now
   function home() {
     const from = print.getBoundingClientRect();
     const to = place.getBoundingClientRect();
@@ -104,7 +91,6 @@ export function createPhotoView(host, { reducedMotion, sound, tilt, beside, onEd
         : [{ transform: before }, { transform: `scale(1.05) ${before.replace(/\d+deg/, '90deg')}`, offset: 0.46 }, { transform: angle() }],
       { duration: quick ? 0 : TURN, easing: 'cubic-bezier(.45, 0, .2, 1)', fill: 'both' },
     );
-    // Not on the card: its two sides would become one flat picture.
     if (quick) place.animate({ opacity: [0, 1] }, 180);
   }
 
@@ -114,9 +100,6 @@ export function createPhotoView(host, { reducedMotion, sound, tilt, beside, onEd
     back.setAttribute('aria-hidden', String(!turned));
   }
 
-  // -------------------------------------------------------------------------
-  // It leans towards the mouse, or the way the phone does.
-  // -------------------------------------------------------------------------
   function sway(time) {
     frame = 0;
     if (!dialog.open || reducedMotion.matches) return;
@@ -137,9 +120,6 @@ export function createPhotoView(host, { reducedMotion, sound, tilt, beside, onEd
     frame = requestAnimationFrame(sway);
   }
 
-  // -------------------------------------------------------------------------
-  // What is on it
-  // -------------------------------------------------------------------------
   function size({ width, height }) {
     const ratio = printRatio({ width, height });
     const tall = Math.min(window.innerHeight * 0.76 - 40, (window.innerWidth * 0.9) / ratio, 760);
@@ -159,7 +139,6 @@ export function createPhotoView(host, { reducedMotion, sound, tilt, beside, onEd
     const month = day?.toLocaleDateString('es', { month: 'short' }).replace('.', '');
     [stamp.firstElementChild.textContent, stamp.lastElementChild.textContent] = day
       ? [day.getDate(), `${month} ${day.getFullYear()}`] : ['3', 'años'];
-    // Small enough for everything to fit
     let letter = 1.3;
     back.style.setProperty('--letter', letter);
     while (letter > 0.8 && back.scrollHeight > back.clientHeight + 1) {
@@ -167,13 +146,10 @@ export function createPhotoView(host, { reducedMotion, sound, tilt, beside, onEd
       back.style.setProperty('--letter', letter);
     }
     back.scrollTop = 0;
-    // The postmark only goes where there is room for it.
     const top = lines.find((line) => !line.hidden)?.offsetTop ?? Infinity;
     stamp.style.visibility = top < stamp.offsetTop + stamp.offsetHeight ? 'hidden' : '';
   }
 
-  // It has just been tapped, so the video may be heard. If the browser does not
-  // agree, it plays in silence.
   function project({ video, small }) {
     film?.pause();
     film?.remove();
@@ -190,7 +166,6 @@ export function createPhotoView(host, { reducedMotion, sound, tilt, beside, onEd
     });
   }
 
-  // Its movement goes over the photo and leaves it as it was.
   function prepareLive({ live }) {
     motion?.pause();
     motion?.remove();
@@ -235,7 +210,6 @@ export function createPhotoView(host, { reducedMotion, sound, tilt, beside, onEd
     editButton.hidden = !canEdit();
     face();
     card.getAnimations().forEach((animation) => animation.cancel());
-    // The small one is already here, and the big one arrives over it.
     picture.parentElement.style.backgroundImage = `url("${photo.small}")`;
     picture.removeAttribute('src');
     picture.src = photo.source;
@@ -245,7 +219,6 @@ export function createPhotoView(host, { reducedMotion, sound, tilt, beside, onEd
     print.style.visibility = 'hidden';
   }
 
-  // It moves, and if there is something written on its back, it turns over.
   function turnLater(after) {
     const { photo } = print;
     if (film) return;
@@ -262,7 +235,6 @@ export function createPhotoView(host, { reducedMotion, sound, tilt, beside, onEd
     }, after + 160);
   }
 
-  // Asked for, it is heard too, and it stays on this side.
   let asked = false;
   function relive() {
     if (!motion || turned || closing || changing) return;
@@ -271,11 +243,6 @@ export function createPhotoView(host, { reducedMotion, sound, tilt, beside, onEd
     moveOnce(true);
   }
 
-  // -------------------------------------------------------------------------
-  // From the wall, to the next one, and back
-  // -------------------------------------------------------------------------
-  // The first time that all of this is drawn takes a while. Done before anybody
-  // is looking, the first photo opens as smoothly as the rest.
   async function rehearse(photos) {
     for (const photo of photos) {
       picture.src = photo.source;
@@ -303,7 +270,6 @@ export function createPhotoView(host, { reducedMotion, sound, tilt, beside, onEd
     dialog.removeAttribute('data-leaving');
     place.style.translate = '';
     Object.assign(lean, { x: 0, y: 0, toX: 0, toY: 0 });
-    // Its back can only be measured once it is in the page.
     dialog.showModal();
     openedAt = performance.now();
     load();
@@ -373,9 +339,6 @@ export function createPhotoView(host, { reducedMotion, sound, tilt, beside, onEd
     onClose();
   }
 
-  // -------------------------------------------------------------------------
-  // Hands
-  // -------------------------------------------------------------------------
   turnButton.addEventListener('click', () => turn());
   closeButton.addEventListener('click', close);
   liveButton.addEventListener('click', (event) => {
@@ -409,14 +372,12 @@ export function createPhotoView(host, { reducedMotion, sound, tilt, beside, onEd
     wake();
   });
 
-  // A finger to the side brings the next one.
   place.addEventListener('pointerdown', (event) => {
     if (!event.isPrimary) return;
     clearTimeout(swipe?.staying);
     swipe = { id: event.pointerId, x: event.clientX, touch: event.pointerType !== 'mouse', moved: false, on: true };
     if (!motion || turned || event.button) return;
     const own = swipe;
-    // It is not a tap any more: it does not turn it over.
     own.staying = setTimeout(() => {
       if (!own.on || own.moved) return;
       own.moved = 'stayed';
@@ -451,7 +412,6 @@ export function createPhotoView(host, { reducedMotion, sound, tilt, beside, onEd
     event.preventDefault();
     close();
   });
-  // Closed by the browser, without asking
   dialog.addEventListener('close', () => {
     if (closing) return;
     clearTimeout(waiting);

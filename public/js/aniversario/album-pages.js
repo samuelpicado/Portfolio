@@ -1,40 +1,21 @@
 import { dice } from './dice.js';
 import { printRatio, readDay } from './photos.js';
 
-// What goes on each page of the album: the photos in the order they were taken,
-// a chapter for each year, and a place for each print on the paper.
-//
-// Page 0 is the first one, at the right. From there on, odd pages are at the
-// left and even ones at the right, and each sheet has two: 2i and 2i + 1.
-// Chapters always start at the left, so that they open a spread.
-//
-// What goes together only depends on the photos around it, and how it looks only on
-// the ones of its own page: a new photo changes the pages near its day, and the rest
-// of the album stays as everybody remembers it.
-
-// The paper, in its own units. Everything on it is measured in these.
 export const PAPER = { width: 1000, height: 1247 };
 const EDGE = { spine: 104, outside: 74, top: 98, bottom: 58 };
-// Where the photos start on the page that opens a day with a lot of them
 const OPENING = 262;
 const GAP = 34;
 const MOST = 4;
-// A day with this many photos has pages of its own, and with more, a title too.
 export const BIG = 5;
 const GREAT = 9;
-// How many go on one page, depending on how many there are of that day
 const mostOf = (count) => (count < GREAT ? 4 : count <= 20 ? 6 : count <= 54 ? 9 : 12);
 
 const YEARS = ['Primer', 'Segundo', 'Tercer', 'Cuarto', 'Quinto', 'Sexto', 'Séptimo', 'Octavo', 'Noveno', 'Décimo'];
 const TABS = ['uno', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve', 'diez'];
 
 export const isLeft = (page) => page % 2 === 1;
-// How many sheets are at the left when that page is in sight
 export const sheetsBefore = (page) => Math.floor((page + 1) / 2);
 
-// ---------------------------------------------------------------------------
-// 1. Chapters: years together when that day is known, and if not, plain years
-// ---------------------------------------------------------------------------
 function yearOf(day, start) {
   if (!day) return Infinity;
   if (!start) return day.getFullYear();
@@ -66,15 +47,8 @@ function divide(photos, start) {
   return chapters;
 }
 
-// ---------------------------------------------------------------------------
-// 2. How many photos go on each page: the cheapest way to cut the chapter. A few
-//    photos make a good page, the ones of a day stay together, and a day with a lot
-//    of them does not share its pages. After the title page there has to be an odd
-//    number of pages, so that the next chapter starts at the left too.
-// ---------------------------------------------------------------------------
 function deal(items) {
   const total = items.length;
-  // How many photos has the day of each one, and which one of them it is
   const crowd = [];
   const turn = [];
   for (let i = 0; i < total;) {
@@ -110,8 +84,6 @@ function deal(items) {
     return cost;
   }
 
-  // The best way to get to each photo, with an even or an odd number of pages and
-  // with that many photos on the last one
   const ways = Array.from({ length: total + 1 }, () => new Map());
   ways[0].set('0 0', { cost: 0 });
   for (let i = 0; i < total; i += 1) {
@@ -120,7 +92,6 @@ function deal(items) {
       if (cost === Infinity) continue;
       ways[i].forEach((way, key) => {
         const [odd, before] = key.split(' ').map(Number);
-        // Not always the same number, one page after another
         const now = way.cost + cost + (before === count && !crowd[i] ? 0.3 : 0);
         const next = `${1 - odd} ${count}`;
         if (now < (ways[i + count].get(next)?.cost ?? Infinity)) ways[i + count].set(next, { cost: now, from: i, key, count });
@@ -142,10 +113,6 @@ function deal(items) {
   });
 }
 
-// ---------------------------------------------------------------------------
-// 3. Where each print goes: in rows, or in two columns, in the way that leaves the
-//    photos bigger, and then each one a bit out of place
-// ---------------------------------------------------------------------------
 const COLUMNS = { 3: [[1, 2], [2, 1]], 4: [[2, 2]] };
 const WIDTH = PAPER.width - EDGE.spine - EDGE.outside;
 
@@ -155,7 +122,6 @@ const cut = (list, counts) => {
   return counts.map((count) => list.slice(at, at += count));
 };
 
-// Every way to put that many photos in rows
 const known = new Map();
 function rowsOf(count) {
   if (!known.has(count)) {
@@ -171,20 +137,15 @@ function rowsOf(count) {
   return known.get(count);
 }
 
-// Both give the boxes of the prints, over a space of WIDTH x `tall`. `side` says
-// which way they go when there is room left, `caption` is the room for the words
-// under each one, and `loose` how much they can leave their row.
 function inRows(rows, { side, tall, caption, gap, loose: free }) {
   const full = rows.map((row) => (WIDTH - gap * (row.length - 1)) / sum(row));
   const room = tall - rows.length * caption - gap * (rows.length - 1);
   const scale = Math.min(1, room / sum(full));
-  // What is left goes between the rows.
   const air = (room - sum(full) * scale) / (rows.length + 1);
   let y = air * 0.9;
   return rows.flatMap((row, i) => {
     const height = full[i] * scale;
     const loose = WIDTH - sum(row) * height - gap * (row.length - 1);
-    // One after the other, to one side and to the other one
     const way = i % 2 ? side : -side;
     const step = row.length > 1 ? free * Math.min(air * (rows.length > 1 ? 0.42 : 0.7), height * 0.17) : 0;
     let x = loose * (row.length > 1 ? 0.5 : 0.5 + way * 0.36);
@@ -199,12 +160,10 @@ function inRows(rows, { side, tall, caption, gap, loose: free }) {
 }
 
 function inColumns(columns, { tall, caption }) {
-  // Between a print and the one under it: its words, and a tape
   const under = caption + 60;
   const [first, second] = columns.map((column) => ({
     share: sum(column.map((ratio) => 1 / ratio)), extra: (column.length - 1) * under,
   }));
-  // As tall one as the other one, if they fit
   const width = ((WIDTH - GAP) * second.share + second.extra - first.extra) / (first.share + second.share);
   const height = Math.min(tall - caption, width * first.share + first.extra);
   const widths = [first, second].map(({ share, extra }) => (height - extra) / share);
@@ -220,7 +179,6 @@ function inColumns(columns, { tall, caption }) {
   });
 }
 
-// `sameDay` is a page where the day is already written.
 function compose(items, left, roll, { opens, sameDay }) {
   const count = items.length;
   const ratios = items.map(({ photo }) => printRatio(photo));
@@ -236,7 +194,6 @@ function compose(items, left, roll, { opens, sameDay }) {
     ...(COLUMNS[count] ?? []).map((counts) => inColumns(cut(ratios, counts), plan)),
   ].map((boxes) => {
     const areas = boxes.map(({ width, height }) => (width > 0 ? width * height : -Infinity));
-    // The favorite ones get more room.
     const liked = sum(areas.filter((_, i) => items[i].photo.favorite));
     return { boxes, score: Math.min(...areas) * 4 + sum(areas) / count + (isDense ? liked * 0.4 : 0) + roll(0, isDense ? 3000 : 14000) };
   });
@@ -255,18 +212,13 @@ function compose(items, left, roll, { opens, sameDay }) {
       height: height * (isDense ? 0.98 : 0.965),
       lean: roll(0.005, most) * (roll() < 0.5 ? -1 : 1),
       hold: photo.favorite ? 'corners' : holds,
-      // What is written under it
       says: count > 6 ? '' : isDense || sameDay ? 'title' : 'all',
     };
   });
 }
 
-// ---------------------------------------------------------------------------
-// 4. The whole book
-// ---------------------------------------------------------------------------
 const best = (items) => items.find(({ photo }) => photo.favorite) ?? items.find(({ photo }) => photo.width > photo.height) ?? items[0];
 
-// The same photos always look the same way.
 function seedOf(items) {
   let seed = 7;
   items.forEach(({ photo }) => {
@@ -283,7 +235,6 @@ export function arrange(photos, together) {
   const pages = [{
     kind: 'first', photo: best(items)?.photo, years: Boolean(start), count: photos.length, from: dated[0]?.day, to: dated.at(-1)?.day,
   }];
-  // Where to find each photo, in the order of the album
   const places = [];
   chapters.forEach((chapter) => {
     const days = chapter.items.filter(({ day }) => day);
@@ -304,7 +255,6 @@ export function arrange(photos, together) {
         chapter,
         prints,
         seed,
-        // The day, if it is the same one for all, or the month when it is another one
         opens: opens ? { day, count: crowd } : undefined,
         day: !opens && day && (sameDay || crowd) ? day : undefined,
         goesOn: crowd > 0 && date === some[0].date,
@@ -317,7 +267,6 @@ export function arrange(photos, together) {
   });
   pages.push({ kind: 'last' });
   const sheets = pages.length / 2;
-  // The title is on the back of this sheet, and its tab goes there too.
   chapters.forEach((chapter) => {
     chapter.sheet = sheetsBefore(chapter.page) - 1;
     chapter.depth = chapter.sheet / sheets;

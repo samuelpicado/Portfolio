@@ -1,12 +1,7 @@
 import { box, boxesIn, boxesOf, find, nameAt, read, text, u16, u32, u8 } from './media-boxes.js';
 import { hevcName } from './media-heic.js';
 
-// The videos of a phone, made small enough for the web: the part that moves in a
-// live photo, or a whole video. They come as HEVC, a few megabytes for every two
-// seconds, and leave as an MP4 that any browser plays.
-
 const RATE = 30;
-// Bits for each pixel of each frame
 const DETAIL = 0.11;
 const SOUND = 96000;
 const WAITING = 6;
@@ -17,9 +12,6 @@ const RAW = ['sowt', 'lpcm', 'twos'];
 
 const pause = () => new Promise((resolve) => { setTimeout(resolve, 4); });
 
-// ---------------------------------------------------------------------------
-// 1. What is in the file
-// ---------------------------------------------------------------------------
 function table(view, stbl, type, each) {
   const own = find(view, stbl, type);
   if (!own) return [];
@@ -27,7 +19,6 @@ function table(view, stbl, type, each) {
   return Array.from({ length: count }, (_, i) => each(own.from + 8, i));
 }
 
-// Each piece of a track: where it is, when it goes, and if it can be seen alone
 function samplesOf(view, stbl) {
   const pair = (at, i) => [view.getUint32(at + i * 8), view.getInt32(at + i * 8 + 4)];
   const stsz = find(view, stbl, 'stsz');
@@ -69,7 +60,6 @@ function trackOf(view, trak, ticks) {
   const long = view.getUint8(mdhd.from) === 1;
   const scale = view.getUint32(mdhd.from + (long ? 20 : 12));
   let length = (long ? Number(view.getBigUint64(mdhd.from + 24)) : view.getUint32(mdhd.from + 16)) / scale;
-  // The first moment that is meant to be seen
   const elst = find(view, trak, 'edts', 'elst');
   let start = 0;
   if (elst) {
@@ -93,7 +83,6 @@ function pictureOf(view, track) {
   const { entry, matrix } = track;
   const [wide, tall] = [view.getUint16(entry.from + 24), view.getUint16(entry.from + 26)];
   const inside = { from: entry.from + 78, to: entry.to };
-  // What the camera leaves around it is not for seeing.
   const clap = find(view, inside, 'clap');
   const part = (i) => (clap ? view.getInt32(clap.from + i * 8) / view.getInt32(clap.from + i * 8 + 4) : 0);
   const crop = clap ? { width: part(0), height: part(1) } : { width: wide, height: tall };
@@ -110,8 +99,6 @@ function pictureOf(view, track) {
   };
 }
 
-// The day it was taken, with the hour of that place: from the notes of Apple, or if
-// not, from the clock of the file
 function dayOf(view, moov) {
   const notes = new Uint8Array(view.buffer, view.byteOffset + moov.from, moov.to - moov.from);
   const mvhd = find(view, moov, 'mvhd');
@@ -123,7 +110,6 @@ function dayOf(view, moov) {
   }
   const long = view.getUint8(mvhd.from) === 1;
   const seconds = long ? Number(view.getBigUint64(mvhd.from + 4)) : view.getUint32(mvhd.from + 4);
-  // From 1904 on. Without a clock there is a zero.
   const date = new Date((seconds - 2082844800) * 1000);
   if (date.getFullYear() < 1995) return undefined;
   return new Date(date - date.getTimezoneOffset() * 60000).toISOString().slice(0, 19);
@@ -145,9 +131,6 @@ export async function readFilm(blob) {
   return { view, film, sound, width: Math.round(film.width), height: Math.round(film.height), length: film.length, day: dayOf(view, moov) };
 }
 
-// ---------------------------------------------------------------------------
-// 2. The sound: AAC goes as it is, and what a live photo has is made into AAC.
-// ---------------------------------------------------------------------------
 async function takeSound(blob, view, track) {
   const { entry, stbl, scale } = track;
   const version = view.getUint16(entry.from + 8);
@@ -168,7 +151,6 @@ async function takeSound(blob, view, track) {
   const setup = { codec: 'mp4a.40.2', sampleRate: rate, numberOfChannels: channels, bitrate: SOUND };
   const { supported } = await AudioEncoder.isConfigSupported(setup).catch(() => ({}));
   if (!supported) return null;
-  // Whole numbers of 16 bits, one after the other
   const { chunks, runs, count } = samplesOf(view, stbl);
   const wide = channels * 2;
   let left = count;
@@ -208,15 +190,11 @@ async function takeSound(blob, view, track) {
   encoder.close();
   if (failed || !notes) return null;
   const own = new Uint8Array(notes.buffer ?? notes, notes.byteOffset ?? 0, notes.byteLength);
-  // How AAC introduces itself inside of an MP4
   const tag = (name, ...inside) => [name, inside.flat().length, ...inside.flat()];
   const about = tag(3, u16(0), 0, tag(4, 0x40, 0x15, 0, 0, 0, u32(SOUND, SOUND), tag(5, ...own)), tag(6, 2));
   return { pieces, scale: rate, channels, rate, notes: Uint8Array.from([0, 0, 0, 0, ...about]) };
 }
 
-// ---------------------------------------------------------------------------
-// 3. The new file, ready to play before all of it is there
-// ---------------------------------------------------------------------------
 const PRIMARIES = { bt709: 1, bt470bg: 5, smpte170m: 6, bt2020: 9, smpte432: 12 };
 const TRANSFER = { bt709: 1, smpte170m: 6, linear: 8, 'iec61966-2-1': 13 };
 const MATRIX = { rgb: 0, bt709: 1, bt470bg: 5, smpte170m: 6, 'bt2020-ncl': 9 };
@@ -224,7 +202,6 @@ const STRAIGHT = u32(0x10000, 0, 0, 0, 0x10000, 0, 0, 0, 0x40000000);
 
 function pack(tracks) {
   const TICKS = 1000;
-  // Half a second of each one, by turns
   const chunks = tracks.flatMap((track, number) => {
     const all = [];
     let time = 0;
@@ -291,13 +268,8 @@ function pack(tracks) {
   return new Blob([ftyp, moov, Uint8Array.from([...u32(size), ...text('mdat')]), ...data], { type: 'video/mp4' });
 }
 
-// ---------------------------------------------------------------------------
-// 4. From one to the other
-// ---------------------------------------------------------------------------
 const even = (value) => Math.max(2, Math.round(value / 2) * 2);
 
-// `most` is how long its long side can be. It says how much is done, from 0 to 1,
-// and gives its first frame too.
 export async function shrinkFilm(blob, { most, known, onProgress }) {
   if (!('VideoDecoder' in window && 'VideoEncoder' in window)) throw new Error('Este navegador no prepara videos');
   const { view, film, sound, width, height, length } = known ?? await readFilm(blob);
@@ -342,7 +314,6 @@ export async function shrinkFilm(blob, { most, known, onProgress }) {
   const decoder = new VideoDecoder({
     output(frame) {
       const time = frame.timestamp;
-      // Out of sight, or closer to the one before than a screen needs
       if (time < 0 || time > length * 1e6 || time - last < 1e6 / (RATE + 5) || problem) {
         frame.close();
         return;

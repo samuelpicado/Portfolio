@@ -1,8 +1,6 @@
 const colors = ['violet', 'coral', 'mint'];
 const makeSvg = tag => document.createElementNS('http://www.w3.org/2000/svg', tag);
 
-// In the static layout the ribbon marks the middle sections; both fields
-// remain closed compositions.
 function wirePath(stops) {
   let path = 'M' + stops[0].join(' ');
   for (let i = 1; i < stops.length - 1; i++) {
@@ -58,7 +56,6 @@ export function mountStaticSignalRoute(world) {
     frame = 0;
     const bounds = layer.getBoundingClientRect();
     if (!bounds.width || !bounds.height) return;
-    // WELCOME can scale a containing element. Work in unscaled CSS pixels.
     const width = world.clientWidth;
     const scale = bounds.width / width;
     function box(node) {
@@ -74,8 +71,6 @@ export function mountStaticSignalRoute(world) {
     const rail = width - Math.min(30, gap * .43);
     const spread = Math.min(5, gap * .15);
     const description = box(list.querySelector('li > div'));
-    // On a stacked list the right gutter stays clear; short taps turn into
-    // the whitespace between each description and its repository link.
     const stacked = matchMedia('(max-width: 48rem)').matches;
     const firstLink = taps.length && box(taps[0].link);
     const lane = !stacked && firstLink ? (description.right + firstLink.x) / 2 : rail;

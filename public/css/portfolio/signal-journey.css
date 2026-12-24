@@ -26,7 +26,6 @@
 @media (prefers-reduced-motion: no-preference) {
   [data-journey] :is(.signal-current, .signal-wiring) { display: block; }
 
-  /* A single surface spans the five rooms, including the insides of camera turns. */
   [data-journey] .journey-canvas {
     background-color: var(--field);
     background-image:
@@ -43,8 +42,6 @@
   }
 
   [data-journey] .signal-hero > .shell { padding-block-start: clamp(1.8rem, 4svh, 2.75rem); }
-  /* Transparent borders reserve a clear passage even while the scene's
-     content scrolls internally. The wires are drawn on the shared canvas. */
   [data-journey] .project-index {
     border-block: clamp(1.5rem, 3.5svh, 2.75rem) solid transparent;
   }
@@ -64,8 +61,6 @@
   [data-journey] .opening-plate { height: clamp(8rem, min(63vw, 100svh - 19rem), 24rem); }
 }
 
-/* In a short landscape viewport the field and its outlet must be visible in
-   the first scene, even before the visitor scrolls the opening map. */
 @media (min-width: 30rem) and (max-height: 36rem) and (min-aspect-ratio: 6/5) and (prefers-reduced-motion: no-preference) {
   [data-journey] .opening-stage {
     grid-template-rows: auto;

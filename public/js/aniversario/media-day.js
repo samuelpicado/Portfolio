@@ -1,12 +1,8 @@
 import { nameAt, read } from './media-boxes.js';
 import { readHeicNotes } from './media-heic.js';
 
-// The day and the hour a photo was taken, as the clock of that place said it. The
-// camera writes it in the photo; some apps only leave it in the name of the file.
-
 const [IMAGE_NOTES, TAKEN, CHANGED] = [0x8769, 0x9003, 0x0132];
 
-// The notes of a camera: little lists of numbered things, one inside the other
 function dayIn(notes) {
   const small = notes.getUint16(0) === 0x4949;
   const list = (at) => {
@@ -47,7 +43,6 @@ export const isHeic = async (blob) => {
   return nameAt(view, 4) === 'ftyp' && /^(heic|heix|heim|heis|mif1|msf1)$/.test(nameAt(view, 8));
 };
 
-// IMG-20250214-WA0007.jpg, 2025-02-14 18.30.12.png
 function dayInName(name) {
   const [, year, month, day, hour, minute, second] = name.match(/(?:^|\D)((?:19|20)\d\d)[-_.]?([01]\d)[-_.]?([0-3]\d)(?:[-_. T]+(?:at )?([0-2]\d)[-_.:h]?([0-5]\d)[-_.:m]?([0-5]\d)(?:\d{3})?)?(?!\d)/) ?? [];
   if (!year) return undefined;
@@ -62,7 +57,7 @@ export async function dayOfPhoto(file) {
     const notes = await isHeic(file) ? await readHeicNotes(file) : await jpegNotes(file);
     const day = notes && dayIn(notes);
     if (day) return day;
-  } catch { /* Notes that cannot be read are like none. */ }
+  } catch {}
   return dayInName(file.name ?? '');
 }
 export { dayInName };

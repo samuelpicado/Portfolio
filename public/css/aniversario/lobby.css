@@ -1,9 +1,3 @@
-/* The lobby, the screen under the film: from the bottom up, the wall of photos,
-   a veil of the page's pink that keeps it quiet, the title, the heart with its
-   things, and the names and buttons. */
-
-/* White with a chrome edge. With more colors than these, the graphics card
-   stops for a fifth of a second the first time it paints it. */
 .inside {
   --chrome:
     linear-gradient(#ffeef8, #fff 46%) padding-box,
@@ -17,7 +11,6 @@
   background: var(--paper);
 }
 
-/* Exactly the window, once the edge has gone by */
 .lobby {
   position: absolute;
   inset: calc(var(--tall) / 2) 0 0;
@@ -36,8 +29,6 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
-
-/* 1. The wall: photos that hang from threads */
 
 .wall {
   position: absolute;
@@ -66,7 +57,6 @@
   inset-inline-start: 0;
 }
 
-/* Leaning and clipped at once, each one would be a layer of its own. */
 .photo {
   position: absolute;
   inset-block: 0;
@@ -91,7 +81,6 @@
 
 .photo[data-shown] img { opacity: 1; }
 
-/* Glossy paper: a line around the picture and the light of a window */
 .photo::after {
   content: "";
   position: absolute;
@@ -100,7 +89,6 @@
   box-shadow: inset 0 0 0 1px rgb(0 0 0 / .1);
 }
 
-/* A video, which only shows its first frame here */
 .photo[data-video]::after {
   background:
     url("../../assets/imagenes/lobby/play.svg") center / 34% auto no-repeat,
@@ -109,7 +97,6 @@
 
 .photo[data-video]:has(.moving[data-on])::after { background: linear-gradient(112deg, rgb(255 255 255 / .3), rgb(255 255 255 / .05) 27%, transparent 27.500% 68%, rgb(255 255 255 / .12)); }
 
-/* Its two pegs, over the thread */
 .photo::before {
   content: "";
   position: absolute;
@@ -121,15 +108,12 @@
     url("../../assets/imagenes/lobby/pinza.svg") 87% 0 / 10px 26px no-repeat;
 }
 
-/* The one under the mouse comes closer. */
 .photo[data-near] {
   z-index: 1;
   box-shadow: 0 2px 4px rgb(84 30 60 / .24), 0 14px 26px rgb(84 30 60 / .34);
   scale: 1.045;
 }
 
-/* From the top down: clear air for the title, the light that comes in from the
-   left, darker corners, and the pink that keeps the photos quiet */
 .wall-veil {
   position: absolute;
   inset: calc(var(--tall) / -2) 0 0;
@@ -141,8 +125,6 @@
   pointer-events: none;
   transition: opacity .55s ease-out;
 }
-
-/* 2. The title */
 
 .lobby-title {
   --from: 26cqh;
@@ -162,7 +144,6 @@
   letter-spacing: -.03em;
 }
 
-/* An i with a heart for a dot */
 .lobby-title b {
   position: relative;
   font-weight: inherit;
@@ -179,15 +160,12 @@
   rotate: 10deg;
 }
 
-/* Closer to the edge on a wide window, where the things go right under it */
 @media (min-width: 60rem), (min-aspect-ratio: 85 / 100) and (min-width: 39rem) {
   .lobby-title {
     inset-block-start: max(clamp(1.05rem, 2.5cqh, 1.9rem), env(safe-area-inset-top));
     font-size: clamp(1.45rem, min(5.6cqh, 3.6cqw), 3.1rem);
   }
 }
-
-/* 3. The heart and its things */
 
 .lobby-canvas {
   position: absolute;
@@ -202,10 +180,6 @@
   opacity: 1;
   transition: opacity .5s ease-out;
 }
-
-/* 4. Names and buttons. The name of the thing at the front is the way in, and
-   it is made of the heart's enamel, like the button of the form. The rest is
-   white with the chrome of its fields. */
 
 .lobby-doors {
   position: absolute;
@@ -265,7 +239,6 @@
   transition: filter .2s ease, scale .15s ease-out;
 }
 
-/* Its reflections: the window at the left, and what is left of it at the right */
 .lobby-doors :is(a, button)::before {
   content: "";
   position: absolute;
@@ -279,7 +252,6 @@
 
 .lobby-doors li[data-front] :is(a, button) { pointer-events: auto; }
 
-/* Not ready yet: the light goes out of it. */
 .lobby-doors [data-told] button {
   background: #fff5fa;
   color: var(--plum);
@@ -335,7 +307,6 @@
   stroke-linejoin: round;
 }
 
-/* One at each side of the name, always in the same place */
 .lobby-turns {
   position: absolute;
   inset-block-start: var(--name, 78%);
@@ -370,12 +341,10 @@
   box-shadow: 0 0 0 3px #fff;
 }
 
-/* On a wide window the names are at the bottom, so it goes to the corner. */
 @media (min-aspect-ratio: 85 / 100) {
   .lobby-only { inset-inline: auto max(1.4rem, env(safe-area-inset-right)); }
 }
 
-/* A phone on its side: no room for its words next to the arrows */
 @media (min-aspect-ratio: 85 / 100) and (max-width: 46rem) {
   .lobby-only { padding-inline: .75rem; }
 
@@ -386,8 +355,6 @@
     clip-path: inset(50%);
   }
 }
-
-/* 5. Only the photos */
 
 .inside[data-photos] .wall-veil { opacity: 0; }
 
@@ -402,15 +369,11 @@
 
 .inside[data-photos] .lobby { cursor: grab; }
 
-/* 6. One of the things takes the whole window */
-
 .beyond[data-opening] :is(.wall, .wall-veil, .lobby-title, .lobby-doors, .lobby-turns, .lobby-only) {
   opacity: 0;
   pointer-events: none;
   transition: opacity .42s ease-out;
 }
-
-/* 7. Without 3D: a flat heart, and all the doors in sight */
 
 .lobby-flat {
   position: absolute;

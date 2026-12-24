@@ -2,8 +2,6 @@ import { clamp, mix, smoothPhase } from './signal-motion.js';
 const noise = (x, seed) => .55 * Math.sin(x + seed) +
   .3 * Math.sin(x * 2.13 + seed * 1.71) + .15 * Math.sin(x * 4.07 - seed);
 
-// The endpoints stay fixed at the two field outlets. Filaments breathe and
-// cross one another around the same backbone without moving those joints.
 function filament(sample, strand, width, progress, pointer) {
   const { x, y, nx, ny, distance, envelope } = sample;
   const local = noise(distance / 123 + progress * 19, strand * .47);
@@ -54,7 +52,6 @@ function sampleAt(samples, index) {
     envelope: mix(a.envelope, b.envelope, t), distance: mix(a.distance, b.distance, t) };
 }
 
-// Each translucent strip follows the same moving surface from head to tail.
 function drawNebula(context, samples, amplitude, front, phase, pointer, nearView, color, opacity) {
   const left = [], right = [];
   function flush() {

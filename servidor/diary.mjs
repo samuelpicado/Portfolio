@@ -1,17 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { FOLDER, list, open, remove, upload } from './cloudinary.mjs';
 
-// What is known of each photo, and which file is each private piece (the film, the
-// song, the letter). There is no database: it is written in small files next to
-// the photos themselves, as in a diary.
-//
-// Each change is a new page, so two people can add photos at the same time and
-// neither erases what the other wrote. Read together, the last word on each thing
-// is the good one, whatever the order. When there are many pages, one with
-// everything takes the place of all of them.
-//
-//   { memories: { id: { at, by, date, title, … files } }, pieces: { name: { at, file } } }
-
 const DIARY = `${FOLDER}/diario/`;
 const MANY = 24;
 const TRIES = 3;
@@ -46,7 +35,6 @@ async function readAll() {
       last = { names, whole };
       return last;
     } catch (problem) {
-      // Somebody may have put the pages together in the meantime.
       if (turn < TRIES) continue;
       if (!last) throw problem;
       console.error(problem);
@@ -62,7 +50,6 @@ const addPage = (page) => upload(
   new Blob([JSON.stringify(page)], { type: 'application/json' }),
 );
 
-// Writes a change and gives back how everything is after it.
 export async function write(change) {
   const reference = await addPage(change);
   pages.set(reference, change);
@@ -71,7 +58,6 @@ export async function write(change) {
   if (names.length >= MANY) {
     try {
       await addPage(now);
-      // What these said is in the new one.
       await Promise.all(names.map(remove));
     } catch (problem) {
       console.error(problem);

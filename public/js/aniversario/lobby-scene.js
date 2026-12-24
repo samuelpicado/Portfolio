@@ -9,14 +9,7 @@ import { TAU } from './lobby-kit.js';
 import { paintAir, paintWave, paintWords } from './lobby-paint.js';
 import { createKit, createThing, loadPhotos } from './lobby-things.js';
 
-// The lobby in 3D: the padlock's heart, and the things that go around it. This
-// file only knows how it looks for a given pose; lobby.js decides the pose.
-//
-// Places are measured in pixels of the window. A thing at the front is one
-// scene unit big, and the heart is in the plane where a unit measures that.
-
 const DISTANCE = 9;
-// How far things come to the front and go to the back
 const REACH = 1.35;
 const HEART_WIDTH = 3.79;
 const LETTERS = { x: 150, y: 396, width: 940, height: 514 };
@@ -24,12 +17,8 @@ const SPARKS = 22;
 
 const mix = (from, to, part) => from + (to - from) * part;
 
-// Where everything goes. On an upright window the way around is almost flat in
-// front of the heart, where the closest thing is much bigger than the rest, and
-// what goes behind rises a bit and lets the wall through.
 export function layOut(width, height) {
   const upright = width / height < 0.85;
-  // On a phone lying down, the name needs its own room.
   const room = height < 480 ? height - 36 : height;
   const k = upright ? Math.min(width / 300, room / 600) : Math.min(room / 380, width / 680);
   const plan = upright
@@ -55,8 +44,6 @@ export function layOut(width, height) {
   };
 }
 
-// What is in front of the heart leaves its shade on the enamel. Each one is a
-// soft box, in the heart's own units: its middle and half its size.
 function castOn(lacquer, count) {
   const casts = Array.from({ length: count }, () => new THREE.Vector4(0, 0, 1, 1));
   const depths = new Float32Array(count);
@@ -77,7 +64,6 @@ function castOn(lacquer, count) {
   return { casts, depths };
 }
 
-// Specks of light in the air, some of them closer than the heart
 const MOTES = 34;
 function createMotes() {
   const roll = dice(77);
@@ -106,7 +92,6 @@ function createMotes() {
           fract(seed.x + sin(time * 0.11 + seed.w * 40.0) * 0.02),
           fract(seed.y + time * (0.008 + near * 0.012))
         );
-        // It comes in and goes out little by little, never at once.
         float ends = smoothstep(0.0, 0.14, place.y) * (1.0 - smoothstep(0.8, 1.0, place.y));
         vBright = ends * (0.35 + 0.65 * pow(0.5 + 0.5 * sin(time * (0.5 + seed.w) + seed.x * 50.0), 2.0));
         vSoft = near;
@@ -127,8 +112,6 @@ function createMotes() {
   return motes;
 }
 
-// `breathe` lets the page have a frame: it is called between one piece and the
-// next, because somebody may be typing meanwhile.
 export async function createLobbyScene(canvas, names, drawings, photos, album, breathe) {
   const art = { ...drawings, album, ...await loadPhotos(photos, album) };
   const renderer = new THREE.WebGLRenderer({
@@ -159,9 +142,6 @@ export async function createLobbyScene(canvas, names, drawings, photos, album, b
   const kit = createKit(renderer, createStudio(renderer), toTexture);
   await breathe();
 
-  // -------------------------------------------------------------------------
-  // The heart
-  // -------------------------------------------------------------------------
   const words = document.createElement('canvas');
   words.width = 940;
   words.height = 514;
@@ -175,7 +155,6 @@ export async function createLobbyScene(canvas, names, drawings, photos, album, b
   heart.children[0].position.set(0.02, 0.143, 0);
   scene.add(heart);
 
-  // The two chrome stars of the padlock
   const star = new THREE.MeshBasicMaterial({ map: toTexture(paintSparkle()), transparent: true });
   const stars = [
     { place: [1.72, 1.06, 0.5], scale: 0.62, center: [479.2, 167.5], tips: [[480, 133.5], [516.5, 165], [473.3, 212.5], [429.8, 168.3]] },
@@ -187,7 +166,6 @@ export async function createLobbyScene(canvas, names, drawings, photos, album, b
     return { mesh, scale };
   });
 
-  // Behind everything: clear air, and the ring that a touch leaves
   const backdrop = new THREE.Group();
   const flat = (picture) => {
     const mesh = new THREE.Mesh(
@@ -203,16 +181,10 @@ export async function createLobbyScene(canvas, names, drawings, photos, album, b
   scene.add(backdrop);
   await breathe();
 
-  // -------------------------------------------------------------------------
-  // The things. Each one is a group, because groups are drawn in order: from
-  // the farthest to the closest, with the heart among them.
-  // -------------------------------------------------------------------------
   const shadeMap = toTexture(paintShade());
   const shadePlane = new THREE.PlaneGeometry(1, 1);
   const things = [];
 
-  // To see through a whole thing, and not through each of its parts, its depth
-  // goes first, and then only what is closest gets painted.
   function createVeils(root) {
     const veils = [];
     root.traverse((mesh) => {
@@ -272,7 +244,6 @@ export async function createLobbyScene(canvas, names, drawings, photos, album, b
     thing.veils.forEach((veil) => { veil.visible = !whole; });
   }
 
-  // Tiny hearts that jump out of the big one
   const sparks = new THREE.InstancedMesh(heartModel().small, createLacquer(kit.heartMap), SPARKS);
   const flight = new THREE.Group();
   sparks.frustumCulled = false;
@@ -285,14 +256,12 @@ export async function createLobbyScene(canvas, names, drawings, photos, album, b
   flight.add(motes);
   const pieces = Array.from({ length: SPARKS }, () => ({ life: 0 }));
   const piece = new THREE.Object3D();
-  // The enamel is not made to be painted many times at once.
   sparks.material.vertexShader = sparks.material.vertexShader
     .replace('vNow = normalMatrix * normal;', 'vNow = normalMatrix * mat3(instanceMatrix) * normal;')
     .replace('modelViewMatrix * vec4(position, 1.0)', 'modelViewMatrix * instanceMatrix * vec4(position, 1.0)');
   await breathe();
 
   let plan = layOut(1200, 700);
-  // How big the thing that takes the window gets, and how it leans: as in its room
   const goals = { carta: { scale: 1, lean: 0.05 }, album: { scale: 1, lean: RESTING } };
   let odd = false;
 
@@ -326,10 +295,6 @@ export async function createLobbyScene(canvas, names, drawings, photos, album, b
       print.needsUpdate = true;
     },
 
-    // `turn` is how far it has gone around, `away` how much everything has made
-    // room for the photos, and `rise` how much of the lobby is in sight.
-    // `opening` is the thing that takes the whole window, and how much, and
-    // `wave` how far the ring of the last touch has gone, from 0 to 1.
     pose({
       time, turn, speed, away, rise, lookX, lookY, beat, wave, opening, grown, levels, touched, still,
     }) {
@@ -339,7 +304,6 @@ export async function createLobbyScene(canvas, names, drawings, photos, album, b
       const far = 1 + gone * 1.5;
       const step = TAU / things.length;
       const late = 1 - smooth(clamp(rise));
-      // The ring pushes the things as it goes by them.
       const push = Math.sin(clamp((wave - 0.08) / 0.6) * Math.PI) * 0.075;
 
       const order = [];
@@ -349,7 +313,6 @@ export async function createLobbyScene(canvas, names, drawings, photos, album, b
         const chosen = opening === i ? smooth(grown) : 0;
         const goal = goals[thing.name] ?? goals.album;
         const spread = mix(far, 1, chosen) + push * (1 - chosen);
-        // The ones that come from farther down take longer to get there.
         const below = still ? 0 : late * height * (0.24 + 0.13 * ((i * 3) % 5));
         const bob = Math.sin(seconds * 0.9 + i * 1.7) * size * 0.022 * (1 - chosen);
         let x = plan.x + plan.reachX * spread * Math.sin(angle);
@@ -399,7 +362,6 @@ export async function createLobbyScene(canvas, names, drawings, photos, album, b
       lacquer.uniforms.opacity.value = 1 - gone;
       star.opacity = (1 - gone) * (1 - late);
       stars.forEach(({ mesh, scale }, i) => {
-        // They shine one after the other.
         const shine = still ? 0 : Math.max(0, Math.sin(seconds * 1.15 + i * 2.4)) ** 6;
         mesh.scale.setScalar(scale * (0.86 + shine * 0.26 + beat * 0.12));
         mesh.rotation.set(0, Math.sin(seconds * 0.8 + i * 2) * 0.5, shine * 0.16);
@@ -430,7 +392,6 @@ export async function createLobbyScene(canvas, names, drawings, photos, album, b
       flight.visible = sparks.visible || gone < 1;
     },
 
-    // From the heart, up and to the sides
     burst() {
       sparks.visible = true;
       const wide = plan.heart / plan.size;
@@ -471,8 +432,6 @@ export async function createLobbyScene(canvas, names, drawings, photos, album, b
       return left;
     },
 
-    // What there is at that point of the window: a thing, by its number, the
-    // heart, or nothing
     spot(x, y) {
       let found = null;
       let closest = 0;
@@ -489,7 +448,6 @@ export async function createLobbyScene(canvas, names, drawings, photos, album, b
       return inHeart ? 'heart' : null;
     },
 
-    // The album, once there are other photos in it
     async change(all, book) {
       const [i, before] = [names.indexOf('album'), textures.length];
       if (i < 0) return;
@@ -504,9 +462,6 @@ export async function createLobbyScene(canvas, names, drawings, photos, album, b
       }
     },
 
-    // Everything that would stop the first frame, little by little: the
-    // pictures, the programs, and then each piece painted once by itself,
-    // because the graphics card leaves its own work for that moment.
     async warm(pose) {
       for (const texture of textures) {
         renderer.initTexture(texture);
@@ -532,7 +487,6 @@ export async function createLobbyScene(canvas, names, drawings, photos, album, b
       veiled(false);
       sparks.visible = false;
     },
-    // Shadows of things that hardly move can wait for the next frame.
     render(calm = false) {
       sun.shadow.autoUpdate = !calm;
       odd = !odd;

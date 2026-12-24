@@ -48,7 +48,6 @@ export function playWelcomeFlight({ dialog, home, portal, tunnel, target, starte
     plate.style.transform = `translate(${x - origin.x}px, ${y - origin.y}px) rotate(${roll}rad) scale(${lift})`;
     plate.style.opacity = veil;
 
-    // Keep the live page behind the aperture, framed on the name as the camera approaches.
     const scale = Math.min(1, Math.max(zoom, 2 * rx / width, 2 * ry / height));
     const shift = (center, focus, size, radius) => {
       const margin = Math.max(0, size * scale / 2 - radius);
@@ -65,7 +64,6 @@ export function playWelcomeFlight({ dialog, home, portal, tunnel, target, starte
       darken();
     }
 
-    // A fixed exposure gives the same trails at a given camera pose on every refresh rate.
     const exposureStart = time - .095;
     tunnel?.draw({
       x, y, rx, ry,

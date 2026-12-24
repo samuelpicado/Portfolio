@@ -3,15 +3,6 @@ import { accounts, check, closeSession, countWrong, forgive, mustWait, openSessi
 import { allow, FOLDER, formatOf, isReady, kindOf, open, readReference, remove, toReference, TYPES } from './cloudinary.mjs';
 import { read, write } from './diary.mjs';
 
-// What the anniversary can ask for, all of it under /api/aniversario/:
-//
-//   sesion/      who is in, come in, go out
-//   recuerdos/   the photos, and any change to them
-//   subidas/     permission to send files to Cloudinary
-//   archivo/…    one file, only for whoever is in
-//
-// Without its keys, or without accounts, nobody comes in.
-
 const FILES = ['source', 'medium', 'small', 'live', 'video'];
 const SLOW = 700;
 const LONGEST = 2e6;
@@ -39,7 +30,6 @@ async function readBody(request) {
   }
 }
 
-// Only our own pages can change anything.
 function isOurs(request) {
   const origin = request.headers.get('origin');
   const host = request.headers.get('x-forwarded-host') ?? request.headers.get('host');
@@ -50,12 +40,8 @@ function isOurs(request) {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Who is in
-// ---------------------------------------------------------------------------
 const toPage = ({ memories }) => Object.entries(memories).filter(([, { dropped }]) => !dropped)
   .map(([id, { at, by, ...memory }]) => ({ id, ...memory }));
-// Everything a page needs to begin
 async function welcome(name) {
   const whole = await read();
   return { name, memories: toPage(whole), files: Object.fromEntries(Object.entries(whole.pieces).map(([key, { file }]) => [key, file])) };
@@ -75,14 +61,9 @@ async function comeIn(request, isSafe) {
   return say(await welcome(account.name), 200, { 'set-cookie': openSession(account, isSafe) });
 }
 
-// ---------------------------------------------------------------------------
-// The photos
-// ---------------------------------------------------------------------------
 const words = (value, most) => (typeof value === 'string' && value.trim().slice(0, most)) || undefined;
 const size = (value) => (Number.isFinite(value) && value > 0 && value < 20000 ? Math.round(value) : undefined);
 
-// A file arrives as what Cloudinary said of it. Null takes it away, and one that is
-// not named stays.
 function newFiles(files, old = {}) {
   const now = { ...old };
   FILES.filter((name) => files?.[name] !== undefined).forEach((name) => {
@@ -108,7 +89,6 @@ async function change(request, by) {
     changes[id] = memory.drop ? { at, by, dropped: true } : {
       at,
       by: old?.by ?? by,
-      // Null, and not nothing: a photo of the list that has lost its title has none.
       date: /^\d{4}-\d\d-\d\d([T ][\d:.+Z-]{4,20})?$/.test(memory.date) ? memory.date : null,
       title: words(memory.title, 70) ?? null,
       text: words(memory.text, 900) ?? null,
@@ -119,14 +99,11 @@ async function change(request, by) {
       gone: memory.gone ? true : undefined,
       files,
     };
-    // A photo is only one with all of its sizes. Without any, it is what has to change
-    // in a photo of the list.
     const { source, medium, small } = files;
     const { width, height } = changes[id];
     if (Object.keys(files).length && !memory.gone && !(source && medium && small && width && height)) throw new Refusal(400, 'A una foto le falta una parte.');
   });
   const whole = await write({ memories: changes });
-  // Nobody can see these any more.
   await Promise.all(left.map((file) => remove(file).catch((problem) => console.error(problem))));
   return say({ memories: toPage(whole) });
 }
@@ -142,10 +119,6 @@ async function permissions(request) {
   }) });
 }
 
-// ---------------------------------------------------------------------------
-// The files
-// ---------------------------------------------------------------------------
-// What is behind a name never changes, so a browser only asks once for each one.
 async function send(reference, request) {
   const known = readReference(reference);
   if (!known) throw new Refusal(404, 'No está.');
@@ -193,7 +166,6 @@ export async function answer(request) {
   } catch (problem) {
     if (problem instanceof Refusal) return say({ problem: problem.message }, problem.status);
     if (problem.name === 'AbortError') return new Response(null, { status: 499 });
-    // The explanation stays here: it could say too much.
     console.error(problem);
     return say({ problem: 'El servidor no responde. Vuelve a intentarlo en un momento.' }, 502);
   }

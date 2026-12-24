@@ -7,7 +7,6 @@ const lavender = '#ffc4e6';
 const pink = '#ff9fd8';
 const dimPink = '#e07ab8';
 
-// Width in rim lines, opacity and color, from the faint edge inwards.
 const glow = [
   [15, .035, pink], [12, .045, pink], [9.4, .06, pink], [7, .08, pink],
   [5, .11, pink], [3.4, .2, dimPink], [2.2, .3, dimPink],
@@ -123,7 +122,6 @@ export function mountHeartTunnel(canvas) {
     context.lineCap = 'round';
     context.lineJoin = 'round';
 
-    // Heart-shaped volumetric light spilling inward from the LED rim.
     context.save();
     context.beginPath();
     traceHeart(context, x, y, rx, ry, 120);
@@ -141,8 +139,6 @@ export function mountHeartTunnel(canvas) {
 
     context.beginPath();
     arcs.forEach(arc => traceArc(context, arc, x, y, rx, ry));
-    // Stacked strokes stand in for a blurred shadow, which is too slow to
-    // redraw at full screen on every frame.
     glow.forEach(([spread, alpha, color]) => {
       context.globalAlpha = opacity * alpha;
       context.strokeStyle = color;

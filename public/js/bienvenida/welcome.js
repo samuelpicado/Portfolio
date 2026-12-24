@@ -6,7 +6,6 @@ import { playWelcomeFlight } from './welcome-flight.js';
 import { loadWelcomeSound, playWelcomeSound } from './welcome-sound.js';
 import { mountWelcomeTunnel } from './welcome-tunnel.js';
 
-// State of the small heart when the visitor comes back through the tunnel.
 function takeHeartReturn() {
   try {
     const saved = sessionStorage.getItem('heart-return');
@@ -18,7 +17,6 @@ function takeHeartReturn() {
 }
 
 function setupWelcome() {
-  // A shared link to a section or case should open its destination directly.
   if (location.hash) return;
 
   const dialog = document.getElementById('portfolio-welcome');
@@ -33,8 +31,6 @@ function setupWelcome() {
   const destination = dialog.querySelector('.welcome-destination');
   const destinationFrame = dialog.querySelector('.welcome-destination-frame');
   const { title } = document;
-  // The address changes while the access page is open, and relative paths would
-  // change with it.
   const welcomeURL = new URL('./', location.href).href;
   const accessURL = new URL(destinationFrame?.dataset.src || 'aniversario/', welcomeURL).href;
   document.querySelector('link[rel="icon"]').href = new URL('favicon.ico', welcomeURL).href;
@@ -136,7 +132,6 @@ function setupWelcome() {
     }
   }
 
-  // Offsets ignore the hover and press scale, so the tunnel stays aligned.
   function heartDoor() {
     const size = heart.offsetWidth;
     return {
@@ -147,7 +142,6 @@ function setupWelcome() {
     };
   }
 
-  // Leaves the welcome as it was before the flight.
   function settleHeartFlight(focusHeart = true) {
     heartFlight?.abort();
     heartFlight = null;
@@ -156,15 +150,12 @@ function setupWelcome() {
     delete dialog.dataset.heartLanding;
     heartTunnel?.clear();
     heartPortal?.resume();
-    // A trip started with the Forward button may have been called off.
     if (history.state?.heartAccess) history.replaceState(null, '', welcomeURL);
     if (closing || signal.aborted) return;
     updateIdle();
     if (focusHeart) heart.focus({ preventScroll: true });
   }
 
-  // The access page is already loaded in the frame, so opening it is a matter
-  // of handing it the controls. Nothing navigates and nothing loads again.
   function openAccess(newEntry) {
     arrived = true;
     dialog.dataset.access = '';
@@ -199,7 +190,6 @@ function setupWelcome() {
     else startHeartFlight({ inbound: true });
   }
 
-  // On a slow connection the heart keeps glowing until there is somewhere to go.
   function whenFrameReady(run) {
     if (waiting) return;
     if (frameReady) {
@@ -240,7 +230,6 @@ function setupWelcome() {
         const dark = time >= heartFlightDark;
         if (dark === dialog.hasAttribute('data-heart-dark')) return;
         dialog.toggleAttribute('data-heart-dark', dark);
-        // The word is back in view while the black fades out.
         if (dark) cancelAnimationFrame(idleFrame);
         else updateIdle();
       },
@@ -337,7 +326,6 @@ function setupWelcome() {
     if (!reducedMotion.matches) heartSound.prepare();
   }, { signal });
   heart?.addEventListener('click', openHeartDestination, { signal });
-  // On the document: the heart loses the focus when the tunnel hides it.
   document.addEventListener('keydown', event => {
     if (event.key !== 'Escape') return;
     if (heartFlight) {
@@ -372,7 +360,6 @@ function setupWelcome() {
     } else updateIdle();
   }, { signal });
   window.addEventListener('access:ready', () => { frameReady = true; }, { signal });
-  // "Volver" and the Back button take the same way home.
   window.addEventListener('access:leave', () => {
     if (!arrived) return;
     if (history.state?.heartAccess) history.back();
@@ -419,7 +406,7 @@ function setupWelcome() {
     portal = mountWelcomePortal(dialog.querySelector('.welcome-portal'));
     updateGeometry();
     updateIdle();
-  }).catch(() => { /* Keep the welcome available if the font cannot be measured. */ });
+  }).catch(() => {});
 
   import('./welcome-light.js')
     .then(({ startWelcomeLight }) => signal.aborted ? null : startWelcomeLight(canvas, {
@@ -435,7 +422,7 @@ function setupWelcome() {
       release = dispose;
       dialog.dataset.lit = '';
     })
-    .catch(() => { /* A renderer failure leaves the static word. */ })
+    .catch(() => {})
     .finally(() => {
       delete dialog.dataset.loading;
       if (closing || signal.aborted) return;
@@ -445,11 +432,9 @@ function setupWelcome() {
     });
 }
 
-// Going forward to the access page once the welcome is closed.
 window.addEventListener('popstate', event => {
   if (event.state?.heartAccess && !document.documentElement.hasAttribute('data-welcome-open')) location.reload();
 });
 
-// Lifted in the same task that opens the dialog, so the home page never paints.
 delete document.documentElement.dataset.welcomePending;
 setupWelcome();

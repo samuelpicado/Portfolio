@@ -1,6 +1,3 @@
-// Shared LED behaviour for the small heart and the heart-shaped tunnel rim.
-// The palette, shimmer and blackout seeds mirror the welcome portal's letter O.
-
 export const ledPalette = ['#ffd9ee', '#fff3fa', '#ffc4e6', '#ffb2dd', '#ffe7f5'];
 export const ledLevels = [.37, .58, .51, .31, .42];
 
