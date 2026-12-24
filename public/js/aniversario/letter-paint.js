@@ -66,7 +66,6 @@ export function cutLining(news, shape, { mirrored = false, flipped = false, glue
   context.globalCompositeOperation = 'destination-in';
   if (mirrored) context.setTransform(-1, 0, 0, 1, width, 0);
   context.drawImage(shape, (width * (1 - glue)) / 2, 0, width * glue, height * glue);
-  context.resetTransform();
   if (glue < 1) {
     context.globalCompositeOperation = 'destination-over';
     context.drawImage(shape, 0, 0);

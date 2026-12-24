@@ -2,8 +2,8 @@ import { createHeartSound } from '../corazon/heart-sound.js';
 import { createTilt } from './heart-tilt.js';
 import { loadArt, paintPanel, readWords } from './letter-paint.js';
 
-// The letter: hold the wax until it breaks in two, lift the flap, pull the
-// paper out and read it. Every step follows the finger, and the
+// The letter: turn the envelope any way, hold the wax until it breaks in two,
+// lift the flap, pull the paper out and read it. Every step follows the finger, and the
 // button under the envelope does it for whoever prefers to press.
 
 const LETTER = new URL('../../assets/privado/carta.txt', import.meta.url);
@@ -17,6 +17,9 @@ const STEPS = {
 const HOLDING = 1.7;
 const CRACKS = [[0.05, 0.3], [0.36, 0.6], [0.68, 0.87]];
 const AJAR = 0.13;
+// How far a finger goes, in pixels, before it is not a tap
+const TAP = 8;
+const ADDRESS = { to: 'Para mi vida entera', from: 'Samuel' };
 const UNFOLDING = 2.3;
 const FOLDING = 1.7;
 
@@ -36,7 +39,7 @@ const clamp = (value, min = 0, max = 1) => Math.min(max, Math.max(min, value));
 // `carta.txt` has what goes on the envelope, a line with ---, and the letter,
 // with an empty line between paragraphs.
 async function readLetter() {
-  const address = { to: 'Para ti', from: 'Samuel' };
+  const address = { ...ADDRESS };
   try {
     const response = await fetch(LETTER, { cache: 'no-cache' });
     if (!response.ok) return address;
@@ -48,7 +51,7 @@ async function readLetter() {
       const [, name, value] = line.match(/^\s*(sobre|de)\s*:\s*(.*?)\s*$/i) ?? [];
       if (name) address[name.toLowerCase() === 'de' ? 'from' : 'to'] = value;
     });
-    address.to ||= 'Para ti';
+    address.to ||= ADDRESS.to;
     const write = (text) => {
       const paragraph = document.createElement('p');
       paragraph.textContent = text;
@@ -84,11 +87,9 @@ function spring(value, stiffness, damping) {
   };
 }
 
-function mount({ createLetterScene, LETTER: shape }, address, art) {
+function mount({ createLetterScene, LETTER: shape }, { createSpin }, address, art) {
   const scene = createLetterScene(canvas, address, art);
-  // It comes in showing the address, and turns to show the seal.
-  const turn = spring(-Math.PI, 26, 8.4);
-  turn.target = 0;
+  const spin = createSpin(reducedMotion);
   const flap = spring(0, 60, 11);
   const pull = spring(0, 75, 14);
   const apart = spring(0, 190, 15);
@@ -114,8 +115,6 @@ function mount({ createLetterScene, LETTER: shape }, address, art) {
   let visible = false;
   let now = 0;
 
-  const turned = () => Math.abs(Math.round(turn.target / Math.PI)) % 2 === 1;
-
   // -------------------------------------------------------------------------
   // Words
   // -------------------------------------------------------------------------
@@ -124,9 +123,9 @@ function mount({ createLetterScene, LETTER: shape }, address, art) {
     || (stage === 'unsealed' && flap.target === 1);
   function tell() {
     let name = stage;
-    if (stage === 'sealed' && turned()) name = 'front';
+    if (spin.isAway && isFree()) name = 'front';
     // Nothing to say while it is being done
-    const words = isBusy() || grip?.moved > 8 ? '' : STEPS[name] ?? '';
+    const words = isBusy() || spin.isFree || grip?.moved > TAP ? '' : STEPS[name] ?? '';
     mail.dataset.stage = name;
     if (words === shown) return;
     shown = words;
@@ -180,6 +179,7 @@ function mount({ createLetterScene, LETTER: shape }, address, art) {
   function unseal() {
     stage = 'unsealed';
     holding = '';
+    spin.settle('seal');
     crack = 1;
     apart.target = 1;
     flap.target = AJAR;
@@ -189,8 +189,8 @@ function mount({ createLetterScene, LETTER: shape }, address, art) {
     navigator.vibrate?.(45);
   }
 
-  function turnOver(side = 1) {
-    turn.target = (Math.round(turn.target / Math.PI) + side) * Math.PI;
+  function turnOver() {
+    spin.turnOver();
     sound.play('paper', 0.42, 0.6);
   }
 
@@ -201,16 +201,16 @@ function mount({ createLetterScene, LETTER: shape }, address, art) {
 
   function pullOut() {
     pull.target = 1;
+    spin.settle('seal');
     sound.play('paper', 0.6, 0.8);
   }
 
   function act() {
     idleSince = now;
-    if (isBusy()) return;
-    if (stage === 'sealed') {
-      if (turned()) turnOver();
-      else holding = 'alone';
-    } else if (stage === 'unsealed') openFlap();
+    if (isBusy() || grip?.kind) return;
+    if (spin.isAway) turnOver();
+    else if (stage === 'sealed') holding = 'alone';
+    else if (stage === 'unsealed') openFlap();
     else if (stage === 'open') pullOut();
   }
 
@@ -265,7 +265,7 @@ function mount({ createLetterScene, LETTER: shape }, address, art) {
         cracks = 0;
       }
     }
-    if (stage !== 'sealed' || turned()) holding = '';
+    if (stage !== 'sealed' || spin.isAway) holding = '';
     if (holding && !healing) held = clamp(held + seconds / HOLDING);
     if (holding && cracks < CRACKS.length && held >= CRACKS[cracks][0]) {
       sound.play('crack', 0.6 + cracks * 0.2);
@@ -316,11 +316,13 @@ function mount({ createLetterScene, LETTER: shape }, address, art) {
     }
   }
 
-  // Whoever does not touch it for a while sees that it can be turned.
+  // Whoever does not touch it for a while sees that it can be turned any way.
   function invite() {
-    if (stage !== 'sealed' || held || grip || reducedMotion.matches) return 0;
-    const waited = (now - idleSince - 4) % 7;
-    return waited > 0 && waited < 1.5 ? Math.sin((waited / 1.5) * Math.PI) ** 2 * 0.42 : 0;
+    if (stage !== 'sealed' || held || grip || spin.isFree || reducedMotion.matches) return [0, 0];
+    const part = ((now - idleSince - 4) % 7) / 1.9;
+    if (part < 0 || part > 1) return [0, 0];
+    const much = Math.sin(part * Math.PI) ** 2;
+    return [Math.sin(part * Math.PI * 2) * much * 0.3, much * 0.4];
   }
 
   function pose(time) {
@@ -330,7 +332,8 @@ function mount({ createLetterScene, LETTER: shape }, address, art) {
     const peek = !still && stage === 'open' && !grip && pull.target < 1 ? Math.sin(now * 2) * 0.012 : 0;
     scene.pose({
       time,
-      turn: turn.value + invite(),
+      spin: spin.now,
+      nod: invite(),
       lookX,
       lookY,
       crack,
@@ -359,7 +362,7 @@ function mount({ createLetterScene, LETTER: shape }, address, art) {
     if (held) [look[0].target, look[1].target] = held;
     press(seconds);
     advance(seconds);
-    [turn, flap, pull, apart, ...look].forEach((part) => part.follow(seconds));
+    [spin, flap, pull, apart, ...look].forEach((part) => part.follow(seconds));
     scene.moveCrumbs(seconds);
     tell();
     draw(time);
@@ -386,12 +389,16 @@ function mount({ createLetterScene, LETTER: shape }, address, art) {
     sound.wake();
     idleSince = now;
     canvas.setPointerCapture(event.pointerId);
+    // A finger stops it while it spins.
+    const caught = spin.isFree;
+    if (caught) spin.grab();
     grip = {
       id: event.pointerId,
       x: event.clientX,
       y: event.clientY,
       time: event.timeStamp,
-      turn: turn.target,
+      // What the hand is doing: 'turn', 'lift' (the flap, or the letter) or nothing yet
+      kind: caught ? 'turn' : '',
       flap: flap.value,
       pull: pull.value,
       moved: 0,
@@ -399,7 +406,7 @@ function mount({ createLetterScene, LETTER: shape }, address, art) {
       lastY: event.clientY,
       lastX: event.clientX,
       lastTime: event.timeStamp,
-      wax: place === 'seal' && stage === 'sealed' && !turned(),
+      wax: place === 'seal' && stage === 'sealed' && !caught && !spin.isAway && spin.facing > 0.5,
     };
     if (grip.wax) holding = 'held';
     canvas.classList.add('is-held');
@@ -420,45 +427,52 @@ function mount({ createLetterScene, LETTER: shape }, address, art) {
     const dy = grip.y - event.clientY;
     grip.moved = Math.max(grip.moved, Math.hypot(dx, dy));
     const seconds = Math.max(0.001, (event.timeStamp - grip.lastTime) / 1000);
-    const travelled = stage === 'sealed' ? event.clientX - grip.lastX : grip.lastY - event.clientY;
-    grip.speed += (travelled / seconds - grip.speed) * 0.4;
+    const right = event.clientX - grip.lastX;
+    const down = event.clientY - grip.lastY;
+    grip.speed += (-down / seconds - grip.speed) * 0.4;
     grip.lastX = event.clientX;
     grip.lastY = event.clientY;
     grip.lastTime = event.timeStamp;
 
-    if (stage === 'sealed') {
-      // A finger that slides off the wax wants to turn the envelope.
-      if (grip.wax && grip.moved < 34) return;
-      if (grip.wax) {
-        grip.wax = false;
+    // A finger that slides off the wax wants to turn the envelope.
+    if (!grip.kind && grip.moved > (grip.wax ? 34 : TAP)) {
+      // Up is for the flap and for the letter, once they can move.
+      const lifts = !spin.isAway && stage !== 'sealed' && (pull.target === 1 || dy > Math.abs(dx) * 0.7);
+      grip.kind = lifts ? 'lift' : 'turn';
+      grip.wax = false;
+      if (!lifts) {
         holding = '';
-        grip.x = event.clientX;
-        return;
+        spin.grab();
       }
-      if (grip.moved > 6) turn.target = grip.turn + (dx / scene.view.unit) * 1.15;
-    } else if (grip.moved > 6 && stage === 'unsealed') {
+    }
+    if (grip.kind === 'turn') {
+      const { unit } = scene.view;
+      spin.roll((right / unit) * 1.15, (down / unit) * 1.15);
+    } else if (grip.kind === 'lift' && stage === 'unsealed') {
       flap.target = clamp(scene.flapFrom(Math.max(grip.flap, AJAR), (dy / scene.view.unit) * 1.25), 0.03, 0.99);
-    } else if (grip.moved > 6 && stage === 'open') {
+    } else if (grip.kind === 'lift' && stage === 'open') {
       pull.target = clamp(grip.pull + ((dy / scene.view.unit) * 1.25) / scene.travel, 0, 0.99);
     }
   });
 
   function letGo(event) {
     if (!grip || event.pointerId !== grip.id) return;
-    const { moved, wax, speed, time } = grip;
+    const { kind, wax, speed, time } = grip;
     grip = null;
     canvas.classList.remove('is-held');
     if (holding === 'held') holding = '';
+    idleSince = now;
+    if (kind === 'turn') {
+      if (spin.release()) sound.play('paper', 0.35, 0.5);
+      return;
+    }
     if (!isFree()) return;
     const cancelled = event.type === 'pointercancel';
-    if (moved <= 8) {
+    if (!kind) {
       if (!cancelled && !wax && event.timeStamp - time < 500) act();
       return;
     }
-    if (stage === 'sealed') {
-      turn.target = Math.round((turn.target + clamp(speed / 1400, -0.9, 0.9)) / Math.PI) * Math.PI;
-      if (Math.abs(turn.target - turn.value) > 0.5) sound.play('paper', 0.35, 0.5);
-    } else if (stage === 'unsealed') {
+    if (stage === 'unsealed') {
       if (flap.target > 0.55 || speed > 700) openFlap();
       else flap.target = AJAR;
     } else if (pull.target > 0.36 || speed > 500) pullOut();
@@ -471,7 +485,7 @@ function mount({ createLetterScene, LETTER: shape }, address, art) {
   function hover(place) {
     if (!place) canvas.style.cursor = '';
     else if (grip) canvas.style.cursor = 'grabbing';
-    else canvas.style.cursor = place === 'seal' && stage === 'sealed' && !turned() ? 'pointer' : 'grab';
+    else canvas.style.cursor = place === 'seal' && stage === 'sealed' && !spin.isAway ? 'pointer' : 'grab';
   }
 
   document.documentElement.addEventListener('pointerleave', () => look.forEach((part) => { part.target = 0; }));
@@ -514,7 +528,7 @@ function mount({ createLetterScene, LETTER: shape }, address, art) {
     step.hidden = true;
   });
 
-  if (reducedMotion.matches) turn.value = 0;
+  if (reducedMotion.matches) spin.follow(0);
   layOut(true);
   pose(performance.now());
   // Shaders compile in the background: waiting for them would freeze the page.
@@ -537,14 +551,15 @@ const probe = document.createElement('canvas').getContext('webgl2');
 probe?.getExtension('WEBGL_lose_context')?.loseContext();
 if (probe) {
   try {
-    const [letterScene, art] = await Promise.all([
+    const [letterScene, letterSpin, art] = await Promise.all([
       import('./letter-scene.js'),
+      import('./letter-spin.js'),
       loadArt(),
       end.querySelector('img').decode(),
       ...['italic 400 24px "Instrument Serif"', '400 24px "Archivo Black"'].map((face) => document.fonts.load(face)),
     ]);
     mail.classList.add('has-3d');
-    await mount(letterScene, address, art);
+    await mount(letterScene, letterSpin, address, art);
   } catch (problem) {
     console.error(problem);
     mail.classList.remove('has-3d');

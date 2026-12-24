@@ -4,7 +4,7 @@ import { cutLining, paintAddress, paintPanel, paintShade } from './letter-paint.
 // The envelope and the letter, in 3D. This file only knows how they look for a
 // given pose; carta.js decides the pose.
 //
-// The seal faces the viewer at turn 0, and the address at half a turn. Lengths
+// The seal faces the viewer without any turn, and the address at half a turn. Lengths
 // are in scene units: the envelope is 3.24 wide. The paper comes in pictures,
 // painted with this much room around the envelope for its worn edges.
 
@@ -390,8 +390,8 @@ export function createLetterScene(canvas, address, art) {
     envelope.add(mesh);
     return mesh;
   };
-  // Lined with an old newspaper
-  add(shapes.back, paperLike({ map: toTexture(cutLining(art.news, art.back, { mirrored: true })) }));
+  // Lined with an old newspaper, which does not get to the folds
+  add(shapes.back, paperLike({ map: toTexture(cutLining(art.news, art.back, { mirrored: true, glue: 0.96 })) }));
   add(shapes.back, paperLike({ map: outside, side: THREE.BackSide }), false);
   const sides = paperLike({ map: toTexture(art.sides), side: THREE.DoubleSide });
   shapes.sides.forEach((geometry) => add(geometry, sides));
@@ -472,6 +472,8 @@ export function createLetterScene(canvas, address, art) {
   const carried = new THREE.Quaternion();
   const tilt = new THREE.Quaternion();
   const across = new THREE.Vector3(1, 0, 0);
+  const lean = new THREE.Euler();
+  const [along, up] = [new THREE.Vector3(), new THREE.Vector3()];
 
   function setFlap(open, curl) {
     const curve = flapCurve(open, curl);
@@ -606,8 +608,9 @@ export function createLetterScene(canvas, address, art) {
       foldPose = -1;
     },
 
+    // `spin` is how it has been turned. `nod` moves it a little, over that.
     pose({
-      time, turn, lookX, lookY, crack, apart, strain, flap, curl, pull, read, still,
+      time, spin, nod, lookX, lookY, crack, apart, strain, flap, curl, pull, read, still,
     }) {
       const seconds = still ? 0 : time / 1000;
       const calm = 1 - smooth(clamp(read * 2));
@@ -621,18 +624,20 @@ export function createLetterScene(canvas, address, art) {
           - fall * (halfView + 3),
         -fall * 0.8,
       );
-      envelope.rotation.set(
-        lookY * 0.2 + Math.sin(seconds * 0.63 + 1) * 0.025 * calm - fall * 0.7,
-        turn + lookX * 0.3 + Math.sin(seconds * 0.5) * 0.045 * calm,
+      const facing = 1 - 2 * (spin.x ** 2 + spin.y ** 2);
+      lean.set(
+        nod[0] + lookY * 0.2 + Math.sin(seconds * 0.63 + 1) * 0.025 * calm - fall * 0.7,
+        nod[1] + lookX * 0.3 + Math.sin(seconds * 0.5) * 0.045 * calm,
         Math.sin(seconds * 0.7 + 0.5) * 0.012 * calm - lookX * 0.03 + fall * 0.3
-          + 0.05 * (1 - smooth(clamp(flap * 1.6))) * Math.cos(turn),
+          + 0.05 * (1 - smooth(clamp(flap * 1.6))) * facing ** 2,
       );
       // It trembles under the thumb.
       if (strain && !still) {
         envelope.position.z -= strain * 0.05;
-        envelope.rotation.z += Math.sin(seconds * 71) * 0.0035 * strain * (0.4 + crack);
-        envelope.rotation.y += Math.sin(seconds * 57 + 2) * 0.005 * strain * (0.4 + crack);
+        lean.z += Math.sin(seconds * 71) * 0.0035 * strain * (0.4 + crack);
+        lean.y += Math.sin(seconds * 57 + 2) * 0.005 * strain * (0.4 + crack);
       }
+      envelope.quaternion.setFromEuler(lean).multiply(spin);
       const flat = `${flap.toFixed(4)} ${curl.toFixed(3)}`;
       if (flat !== flapPose) {
         flapPose = flat;
@@ -642,9 +647,13 @@ export function createLetterScene(canvas, address, art) {
       depth.visible = crack > 0 && apart < 0.12;
       setSeal(held, apart, strain);
 
-      const width = Math.abs(Math.cos(envelope.rotation.y));
+      // Its shadow is as wide and as tall as what the light finds.
+      along.set(1, 0, 0).applyQuaternion(envelope.quaternion);
+      up.set(0, 1, 0).applyQuaternion(envelope.quaternion);
+      const width = Math.hypot(along.x, (up.x * HEIGHT) / WIDTH);
+      const height = Math.hypot(up.y, (along.y * WIDTH) / HEIGHT);
       shade.position.set(0.12 + lookX * 0.1, envelope.position.y - 0.42, -1.5);
-      shade.scale.set(0.4 + 0.6 * width, 1 + 0.4 * smooth(clamp(flap)) * calm, 1);
+      shade.scale.set(0.4 + 0.6 * width, (0.4 + 0.6 * height) * (1 + 0.4 * smooth(clamp(flap)) * calm), 1);
       shade.material.opacity = calm * 0.85;
 
       // Across the corner of the envelope, or above it on a narrow window. They
