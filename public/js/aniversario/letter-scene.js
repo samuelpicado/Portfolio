@@ -90,10 +90,11 @@ const planar = (x, y) => [
   (x + WIDTH / 2 + MARGIN) / (WIDTH + MARGIN * 2), (y + HEIGHT / 2 + MARGIN) / (HEIGHT + MARGIN * 2),
 ];
 const pillow = (x, y) => (1 - (2 * x / WIDTH) ** 2) * (1 - (2 * y / HEIGHT) ** 2);
-// The pocket stands up from the folds of its sides and of its bottom.
+// The pocket stands up from the folds of its sides and of its bottom, and goes
+// down again under the fold of the flap.
 function pocketAt(x, y) {
-  const edge = Math.min(WIDTH / 2 - Math.abs(x), y + HEIGHT / 2);
-  return -0.04 + 0.06 * smooth(clamp(edge / 0.2)) + 0.02 * pillow(x, y);
+  const edge = Math.min(WIDTH / 2 - Math.abs(x), y + HEIGHT / 2, (HEIGHT / 2 - y) * 1.6);
+  return -0.036 + 0.056 * smooth(clamp(edge / 0.2)) + 0.02 * pillow(x, y);
 }
 
 // Each piece is a little larger than its paper: the picture cuts the edge.
@@ -105,17 +106,17 @@ function createEnvelopeGeometries() {
     const x = across * (WIDTH / 2 + MARGIN);
     return [x, y, -0.04 - 0.03 * pillow(x, y), ...planar(x, y)];
   });
-  const side = flapProfile(HEIGHT / 2 + SPARE, WIDTH / 2 + 0.02 + SPARE * 2, 0.23);
+  const side = flapProfile(HEIGHT / 2 + 0.06 + SPARE, WIDTH / 2 + 0.02 + SPARE * 2, 0.23);
   const sides = [-1, 1].map((hand) => createPaper(side.rows, 22, (at, across) => {
     const x = hand * (WIDTH / 2 + SPARE - at);
     const y = across * side.widthAt(at) * -hand;
     return [x, y, pocketAt(x, y), ...planar(x, y)];
   }));
-  const bottom = flapProfile(WIDTH / 2 + SPARE, HEIGHT / 2 + 0.16 + SPARE * 2, 0.25);
+  const bottom = flapProfile(WIDTH / 2 + 0.05 + SPARE, HEIGHT / 2 + 0.16 + SPARE * 2, 0.25);
   const front = createPaper(bottom.rows, 30, (at, across) => {
     const x = -across * bottom.widthAt(at);
     const y = at - SPARE - HEIGHT / 2;
-    return [x, y, pocketAt(x, y) + 0.012 * clamp(at / 0.2), ...planar(x, y)];
+    return [x, y, pocketAt(x, y) + 0.006 + 0.008 * clamp(at / 0.2), ...planar(x, y)];
   });
   const flap = createPaper(topFlap.rows, 26, (at, across) => {
     const x = across * topFlap.widthAt(at);
@@ -132,7 +133,7 @@ function flapCurve(open, curl = 0) {
   const { rows } = topFlap;
   const points = [];
   let y = HEIGHT / 2;
-  let z = -0.04;
+  let z = -0.032;
   rows.forEach((at, i) => {
     const along = clamp(at / STIFF);
     const lifted = smooth(clamp(open * (1 + PEEL) - PEEL * (1 - along)));
@@ -355,8 +356,21 @@ export function createLetterScene(canvas, address, art) {
   sky.color.setRGB(...room);
   scene.add(sun, sun.target, sky);
 
-  // Worn paper: its picture says where it ends, with a smooth edge.
-  const worn = { alphaTest: 0.5, alphaToCoverage: true };
+  // Worn paper: its picture says where it ends, half way through its fade. The
+  // edge is drawn there, one pixel wide at any size. Part of it is coverage and
+  // part of it is transparency, so that what is behind shows through in any
+  // order; that is why there is a square root.
+  const worn = {
+    alphaTest: 0.5,
+    alphaToCoverage: true,
+    transparent: true,
+    onBeforeCompile(shader) {
+      shader.fragmentShader = shader.fragmentShader.replace('#include <alphatest_fragment>', `
+        float slope = length(vec2(dFdx(diffuseColor.a), dFdy(diffuseColor.a)));
+        diffuseColor.a = sqrt(clamp((diffuseColor.a - 0.5) / max(slope, 0.0001) + 0.5, 0.0, 1.0));
+        if (diffuseColor.a == 0.0) discard;`);
+    },
+  };
   const creases = toTexture(art.creases, false);
   const paperLike = (options) => new THREE.MeshLambertMaterial({
     ...worn, normalMap: creases, normalScale: new THREE.Vector2(0.75, 0.75), ...options,
@@ -381,7 +395,10 @@ export function createLetterScene(canvas, address, art) {
   add(shapes.back, paperLike({ map: outside, side: THREE.BackSide }), false);
   const sides = paperLike({ map: toTexture(art.sides), side: THREE.DoubleSide });
   shapes.sides.forEach((geometry) => add(geometry, sides));
-  add(shapes.front, paperLike({ map: toTexture(art.front), side: THREE.DoubleSide }));
+  // Both fold on the same corners, and this one is always over the sides.
+  add(shapes.front, paperLike({
+    map: toTexture(art.front), side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -12,
+  }));
   add(shapes.flap, paperLike({ map: toTexture(art.flap) }));
   add(shapes.flap, paperLike({ map: toTexture(cutLining(art.news, art.flap, { glue: 0.93, flipped: true })), side: THREE.BackSide }));
   shapes.flap.attributes.position.setUsage(THREE.DynamicDrawUsage);
@@ -414,7 +431,7 @@ export function createLetterScene(canvas, address, art) {
     new THREE.PlaneGeometry(WIDTH * 2, HEIGHT * 2.3),
     new THREE.MeshBasicMaterial({ map: toTexture(paintShade()), transparent: true, depthWrite: false }),
   );
-  shade.renderOrder = 2;
+  shade.renderOrder = -1;
   scene.add(envelope, shade);
 
   // The flowers rest behind the envelope, under its shadow.
@@ -429,7 +446,8 @@ export function createLetterScene(canvas, address, art) {
     new THREE.MeshBasicMaterial({ map: toTexture(paintShade(art.flowers)), transparent: true, depthWrite: false }),
   );
   under.position.set(0.02, -0.035, -0.05);
-  bunch.renderOrder = 1;
+  under.renderOrder = -3;
+  bunch.renderOrder = -2;
   flowers.add(under, bunch);
   scene.add(flowers);
 
