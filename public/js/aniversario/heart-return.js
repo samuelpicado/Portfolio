@@ -2,15 +2,20 @@ import { heartFlightDark, heartFlightReturn, playHeartFlight } from '../corazon/
 import { mountHeartTunnel } from '../corazon/heart-tunnel.js';
 import { mountHeartPortal } from '../corazon/welcome-heart.js';
 
-const plainClick = event => !(event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey);
+export const plainClick = event => !(event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey);
+
+// The window of the welcome, when this page is inside it
+export function findWelcome() {
+  try {
+    if (window.parent !== window && window.parent.document.getElementById('portfolio-welcome')) return window.parent;
+  } catch { /* Framed by another site. */ }
+  return undefined;
+}
 
 // Inside the welcome this page never navigates: the welcome owns the tunnel,
 // so nothing has to load again on either side of it.
 export function setupInsideWelcome({ welcomeLinks, portfolioLink, lock, film, mountLock, resetForm }) {
-  let welcome;
-  try {
-    if (window.parent !== window && window.parent.document.getElementById('portfolio-welcome')) welcome = window.parent;
-  } catch { /* Framed by another site. */ }
+  const welcome = findWelcome();
   if (!welcome) return false;
 
   const tell = name => welcome.dispatchEvent(new Event(name));
@@ -129,8 +134,8 @@ export function setupHeartReturn(links, sound, film) {
   }));
 
   // After a reload the Back button may only change the address.
-  window.addEventListener('popstate', () => {
-    if (location.pathname === here || leave) return;
+  window.addEventListener('popstate', event => {
+    if (location.pathname === here || leave || event.state?.letter) return;
     if (reducedMotion.matches) location.reload();
     else start(location.href);
   });

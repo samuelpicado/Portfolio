@@ -148,7 +148,9 @@ export function createHeartFilm(screen) {
     height = view.clientHeight;
     view.scrollTop = view.scrollHeight;
     follow();
-    // There has been no tap on this page yet: the song waits for the first one.
+    // There has been no tap on this page yet. Some browsers remember the ones of
+    // the page before; on the others the song waits for the first one.
+    song.prepare();
     const listen = new AbortController();
     const first = () => {
       listen.abort();
@@ -337,6 +339,13 @@ export function createHeartFilm(screen) {
     rest(0.35);
   }
 
+  // Something opens over this page, or closes: the film waits where it is.
+  function cover(value) {
+    away = value;
+    if (away) rest(0.35);
+    else play(0.6);
+  }
+
   // Halfway out and back again
   function resume() {
     away = false;
@@ -402,5 +411,5 @@ export function createHeartFilm(screen) {
     else play();
   });
 
-  return { prepare, wake, expect, arrive, roll, leave, resume, reset };
+  return { prepare, wake, expect, arrive, roll, cover, leave, resume, reset };
 }

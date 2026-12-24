@@ -34,6 +34,25 @@ const closeButton = mail.querySelector('.reader-close');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const sound = createHeartSound();
 
+// Open over the anniversary page, that page closes it. On its own after a
+// reload, the Back button may only change the address.
+const back = document.querySelector('.back-link');
+if (window.frameElement?.matches('.letter-frame')) {
+  back.addEventListener('click', (event) => {
+    if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    window.parent.dispatchEvent(new Event('letter:leave'));
+  });
+} else {
+  const here = location.pathname;
+  const { href, pathname } = back;
+  window.addEventListener('popstate', () => {
+    if (location.pathname === here) return;
+    if (location.pathname === pathname) history.replaceState(null, '', href);
+    location.reload();
+  });
+}
+
 const clamp = (value, min = 0, max = 1) => Math.min(max, Math.max(min, value));
 
 // `carta.txt` has what goes on the envelope, a line with ---, and the letter,

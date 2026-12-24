@@ -1,5 +1,6 @@
 import { createHeartFilm } from './heart-film.js';
 import { mountGloss } from './heart-gloss.js';
+import { setupLetter } from './heart-letter.js';
 import { mountHeartLock, OPENING } from './heart-lock.js';
 import { setupHeartReturn, setupInsideWelcome } from './heart-return.js';
 import { GROWTH, prepareHeartReveal } from './heart-reveal.js';
@@ -195,7 +196,8 @@ function setupForm() {
     showSuccess(user);
   });
 
-  // Back from the letter: nobody has to open the padlock twice.
+  // Back from the letter, when it was a page of its own: nobody has to open the
+  // padlock twice.
   function enterAgain(user) {
     access.forEach((element) => { element.inert = true; });
     successTitle.textContent = `Hola, ${user}`;
@@ -237,17 +239,17 @@ function setupForm() {
 }
 
 const resetForm = setupForm();
-// The Back button of the browser returns inside too.
-document.querySelectorAll('.beyond-letter, .success-letter').forEach((link) => {
-  link.addEventListener('click', () => {
-    if (window.parent === window) history.replaceState(history.state, '', INSIDE);
-  });
+setupLetter({
+  links: document.querySelectorAll('.beyond-letter, .success-letter'),
+  screen: document.getElementById('gate-success'),
+  film,
+  inside: INSIDE,
 });
 setupMotionAsk();
 const welcomeLinks = document.querySelectorAll('.back-link, .success-link');
 if (!setupInsideWelcome({
   welcomeLinks,
-  portfolioLink: document.querySelector('.success-alt'),
+  portfolioLink: document.querySelector('.success-alt:not(.success-letter)'),
   lock: document.querySelector('.lock-visual'),
   film,
   mountLock: setupLock,

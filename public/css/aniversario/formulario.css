@@ -608,6 +608,19 @@ body {
 
 .inside:focus { outline: none; }
 
+/* The letter, over everything. Its page has the same background. */
+.letter-frame {
+  position: fixed;
+  z-index: 40;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  border: 0;
+  background: var(--paper);
+}
+
+.inside[data-covered] { visibility: hidden; }
+
 /* On the way in, the background is the circle painted by heart-reveal.js. */
 .inside:is([data-preparing], [data-arriving=""]) { background: none; }
 
