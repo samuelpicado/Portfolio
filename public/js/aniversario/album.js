@@ -1,13 +1,17 @@
 import { createHeartSound } from '../corazon/heart-sound.js';
+import { createAdding } from './album-add.js';
 import { pickLoose } from './album-loose.js';
 import { arrange, isLeft, sheetsBefore } from './album-pages.js';
 import { createTilt } from './heart-tilt.js';
+import { createMoving } from './moving.js';
 import { createPhotoView } from './photo-view.js';
-import { printRatio, readData, readPhotos } from './photos.js';
+import { AT_HOME, EDGE, inCompany, movesOf, printRatio, readData, readPhotos } from './photos.js';
 
 // The album: a book that opens and whose pages are turned by hand. A page goes
 // with the finger that drags it, a touch by the edge turns it too, the tabs go to
 // each year and the ribbon to any page. A touch on a photo takes it off the paper.
+// The live ones move on the page: each one once when the book gets there, and again
+// under the mouse or under a finger that stays.
 
 // How far a finger goes, in pixels, before it is not a tap
 const TAP = 8;
@@ -18,10 +22,16 @@ const LEAD = 0.5;
 const RIFFLE = 6;
 const PEEK = 0.05;
 const KEPT = 'album:page';
+// How long a finger stays on a photo to see it move, and how long it takes to appear
+const STAY = 240;
+const APPEAR = 0.24;
+// New prints that are seen arriving at their page
+const ARRIVE = 4;
 
 const album = document.querySelector('.album');
 const canvas = album.querySelector('.album-canvas');
 const step = album.querySelector('.album-open');
+const addButton = document.querySelector('.album-add');
 const spots = album.querySelector('.album-spots');
 const tools = album.querySelector('.album-tools');
 const ribbon = tools.querySelector('input');
@@ -83,8 +93,8 @@ function spring(value, stiffness, damping) {
 }
 
 function mount({ createAlbumScene }, book, loose) {
-  const { pages, chapters, places, sheets } = book;
-  const last = pages.length - 1;
+  let { pages, chapters, places, sheets } = book;
+  let last = pages.length - 1;
   const cover = spring(0, 27, 9.6);
   const side = spring(1, 58, 14.5);
   const look = [spring(0, 50, 14), spring(0, 50, 14)];
@@ -96,7 +106,8 @@ function mount({ createAlbumScene }, book, loose) {
   const leaves = new Map();
   let turned = 0;
   let raised = null;
-  let taken = null;
+  // The prints that are not on their page
+  const gone = new Set();
   let grip = null;
   let hurry = false;
   let frame = 0;
@@ -194,6 +205,8 @@ function mount({ createAlbumScene }, book, loose) {
   function begin() {
     raised = null;
     rise.jump(0);
+    settle();
+    freeze();
     hideSpots();
     idleSince = now;
     start();
@@ -287,6 +300,7 @@ function mount({ createAlbumScene }, book, loose) {
     step.setAttribute('aria-disabled', 'false');
     if (inside) step.focus({ preventScroll: true });
     focused = null;
+    woken = '';
     tell();
     keep(null);
     return new Promise((resolve) => { closing = resolve; });
@@ -348,8 +362,8 @@ function mount({ createAlbumScene }, book, loose) {
         },
         style: {
           set visibility(value) {
-            if (value) taken = place;
-            else if (taken === place) taken = null;
+            if (value) gone.add(place);
+            else gone.delete(place);
             invalidate();
           },
         },
@@ -367,6 +381,7 @@ function mount({ createAlbumScene }, book, loose) {
       goTo(place.page);
       return printOf(place);
     },
+    onEdit: AT_HOME ? (chosen) => adding.edit(chosen) : undefined,
     onClose() {
       raised = null;
       rise.jump(0);
@@ -377,9 +392,79 @@ function mount({ createAlbumScene }, book, loose) {
   });
   function openPhoto(place) {
     raised = null;
+    settle();
+    freeze();
     hideSpots();
     photo.open(printOf(place));
   }
+
+  // -------------------------------------------------------------------------
+  // The live photos: one at a time, and nothing is drawn but for each new picture
+  // of the film.
+  // -------------------------------------------------------------------------
+  const film = document.createElement('video');
+  Object.assign(film, { muted: true, playsInline: true, preload: 'auto', disableRemotePlayback: true });
+  let alive = null;
+  let queue = [];
+  let waking = 0;
+
+  function follow() {
+    if (!alive) return;
+    alive.target = 1;
+    alive.isSeen = true;
+    invalidate();
+    if (film.requestVideoFrameCallback) film.requestVideoFrameCallback(follow);
+    else if (!film.paused) requestAnimationFrame(follow);
+  }
+  function enliven(place, again) {
+    clearTimeout(waking);
+    if (alive?.print === place.print && !film.ended && !film.paused) {
+      film.loop = again;
+      return;
+    }
+    freeze(false);
+    alive = { ...place, film, level: 0, target: 0 };
+    film.loop = again;
+    film.src = movesOf(place.print.photo);
+    // Its first picture is what brings it to the page.
+    const own = alive;
+    if (film.requestVideoFrameCallback) film.requestVideoFrameCallback(() => { if (own === alive) follow(); });
+    else film.addEventListener('playing', () => { if (own === alive) follow(); }, { once: true });
+    film.play().catch(() => { if (own === alive) freeze(); });
+  }
+  // At once, because the page is about to move
+  function freeze(all = true) {
+    clearTimeout(waking);
+    if (all) queue = [];
+    if (!alive) return;
+    alive = null;
+    film.pause();
+    invalidate();
+  }
+  function calmDown() {
+    clearTimeout(waking);
+    if (!alive?.isSeen) {
+      freeze();
+      return;
+    }
+    film.loop = false;
+    alive.target = 0;
+    film.pause();
+    start();
+  }
+  function nextAlive(after) {
+    clearTimeout(waking);
+    if (!queue.length || reducedMotion.matches) return;
+    waking = setTimeout(() => {
+      if (settled && !busy() && !grip && !document.hidden && !alive) enliven(queue.shift(), false);
+    }, after);
+  }
+  film.addEventListener('ended', () => {
+    if (!alive) return;
+    alive.target = 0;
+    alive.isSeen = true;
+    start();
+  });
 
   // Buttons over the photos and the tabs, for the keyboard and for whoever
   // listens to the page. The mouse and the fingers go through them.
@@ -389,7 +474,7 @@ function mount({ createAlbumScene }, book, loose) {
     spots.hidden = true;
   }
   function showSpots() {
-    if (!isOpen() || photo.isOpen) return;
+    if (!isOpen() || busy()) return;
     const seen = inView().sort((a, b) => a - b);
     const make = (words, of, act) => {
       const button = document.createElement('button');
@@ -482,10 +567,61 @@ function mount({ createAlbumScene }, book, loose) {
     return list;
   }
 
+  // The new prints fall on the page, each one in its place.
+  let arriving = [];
+  function land(some) {
+    some.slice(0, ARRIVE).forEach((place, i) => {
+      const { x, y, width, height, lean } = boxOf(place);
+      const { photo: own } = place.print;
+      const print = document.createElement('div');
+      const picture = new Image();
+      print.className = 'album-landing';
+      print.style.cssText = `left:${x - width / 2}px;top:${y - height / 2}px;width:${width}px;height:${height}px;--edge:${height * EDGE}`;
+      picture.src = own.medium;
+      picture.alt = '';
+      print.append(picture);
+      album.append(print);
+      const away = `translate(${view().width / 2 - x}px, ${view().height * 0.62 - y}px) rotate(${lean + (i % 2 ? 7 : -7)}deg) scale(${Math.min(2.1, (view().height * 0.62) / height)})`;
+      const fall = print.animate(
+        [{ opacity: 0, transform: away }, { opacity: 1, transform: away, offset: 0.22 }, { opacity: 1, transform: `rotate(${lean}deg)` }],
+        { duration: 980, delay: 120 + i * 260, easing: 'cubic-bezier(.4, 0, .2, 1)', fill: 'both' },
+      );
+      const done = () => {
+        gone.delete(place);
+        arriving = arriving.filter((other) => other !== item);
+        invalidate();
+        // What is under it has to be painted first.
+        requestAnimationFrame(() => requestAnimationFrame(() => print.remove()));
+        if (!arriving.length && settled) wakePage(700);
+      };
+      const item = { finish: () => { fall.onfinish = null; done(); print.remove(); } };
+      arriving.push(item);
+      fall.onfinish = () => {
+        sound.play('press', 0.4);
+        done();
+      };
+    });
+  }
+  const view = () => scene.view;
+  // Whoever goes on before they arrive finds them already there.
+  function settle() {
+    arriving.forEach((item) => item.finish());
+    arriving = [];
+  }
+  // Each time the book gets to a page, and not each time a corner of it moves
+  let woken = '';
+  function wakePage(after) {
+    const seen = inView().sort((a, b) => a - b);
+    if (seen.join() === woken) return;
+    woken = seen.join();
+    queue = places.filter(({ page: number, print }) => seen.includes(number) && print.photo.live);
+    nextAlive(after);
+  }
+
   // Whoever does nothing for a while sees that the book can be opened, and then
   // that its pages can be turned.
   function invite() {
-    if (reducedMotion.matches || grip || photo.isOpen) return 0;
+    if (reducedMotion.matches || grip || busy()) return 0;
     const part = ((now - idleSince - 2.2) % 5.2) / 1.7;
     if (!isOpen()) return cover.isCalm && part > 0 && part < 1 ? Math.sin(part * Math.PI) ** 2 * 0.13 : 0;
     if (!hasTurned && settled && !peeking && part > 0 && part < 0.6) peek(1, 1);
@@ -501,7 +637,8 @@ function mount({ createAlbumScene }, book, loose) {
       lookX: look[0].value,
       lookY: look[1].value,
       raise: raised && { ...raised, level: rise.value },
-      gone: taken,
+      gone: [...gone],
+      alive,
       breath: invite(),
     });
     scene.render();
@@ -515,7 +652,15 @@ function mount({ createAlbumScene }, book, loose) {
     waiting.forEach((resolve) => resolve());
     if (isOpen()) {
       showSpots();
-      if (!photo.isOpen) news.textContent = describe();
+      if (!busy()) {
+        news.textContent = describe();
+        const arrived = [...gone].filter(({ page: number }) => inView().includes(number));
+        if (arrived.length && !reducedMotion.matches) land(arrived);
+        else {
+          gone.clear();
+          wakePage(900);
+        }
+      }
     }
     closing?.();
     closing = null;
@@ -527,7 +672,7 @@ function mount({ createAlbumScene }, book, loose) {
     const seconds = lastTime ? Math.min((time - lastTime) / 1000, 0.05) : 1 / 60;
     lastTime = time;
     now += seconds;
-    const held = photo.isOpen ? null : tilt.read(seconds);
+    const held = busy() ? null : tilt.read(seconds);
     if (held) [look[0].target, look[1].target] = held;
     const before = cover.value;
     if (hurry) [cover.stiffness, cover.damping] = [62, 15];
@@ -538,12 +683,19 @@ function mount({ createAlbumScene }, book, loose) {
     if (cover.target === 0 && before > 0.02 && cover.value <= 0.02) sound.play('press', 0.34);
     step120(seconds);
     [side, rise, ...look].forEach((part) => part.follow(seconds));
+    if (alive) {
+      alive.level += clamp(alive.target - alive.level, -seconds / APPEAR, seconds / APPEAR);
+      if (alive.isSeen && !alive.target && alive.level < 0.001) {
+        alive = null;
+        nextAlive(450);
+      }
+    }
     draw();
     const done = !isMoving() && cover.isCalm && side.isCalm && !grip?.leaf;
     if (done && !settled) rest();
-    const still = settled && rise.isCalm && look.every(({ isCalm }) => isCalm) && !held;
+    const still = settled && rise.isCalm && look.every(({ isCalm }) => isCalm) && !held && (!alive || alive.level === alive.target);
     // With nothing to do it only wakes up to call.
-    if (!still || (!reducedMotion.matches && (!isOpen() || !hasTurned) && !photo.isOpen)) start(true);
+    if (!still || (!reducedMotion.matches && (!isOpen() || !hasTurned) && !busy())) start(true);
   }
 
   function start(goesOn) {
@@ -573,6 +725,15 @@ function mount({ createAlbumScene }, book, loose) {
       rise.target = 1;
     } else rise.target = 0;
     start();
+  }
+  // Looked at, it moves again and again.
+  function lookAt(place) {
+    if (place === raised && (place || !alive || !film.loop)) return;
+    raise(place);
+    if (place && movesOf(place.print.photo) && !reducedMotion.matches) {
+      queue = [];
+      enliven(place, true);
+    } else if (alive && film.loop) calmDown();
   }
 
   function grab(event, dx) {
@@ -677,11 +838,12 @@ function mount({ createAlbumScene }, book, loose) {
     }
     const place = settled ? placeAt(spot) : null;
     if (place) openPhoto(place);
+    else if (AT_HOME && settled && pages[spot.page]?.kind === 'last' && Math.abs(spot.x - 500) < 390) adding.open();
     else go(isSingle() ? (event.clientX > scene.view.width * 0.42 ? 1 : -1) : scene.reach(event.clientX, event.clientY)[0] > 0 ? 1 : -1);
   }
 
   canvas.addEventListener('pointerdown', (event) => {
-    if (grip || event.button || photo.isOpen) return;
+    if (grip || event.button || busy()) return;
     const spot = scene.hit(event.clientX, event.clientY);
     sound.wake();
     idleSince = now;
@@ -690,7 +852,19 @@ function mount({ createAlbumScene }, book, loose) {
     grip = {
       id: event.pointerId, x: event.clientX, y: event.clientY, time: event.timeStamp, lastX: event.clientX, lastTime: event.timeStamp, speed: 0, moved: 0, kind: '', leaf: null,
     };
-    if (settled) raise(placeAt(spot));
+    if (settled) {
+      const place = placeAt(spot);
+      raise(place);
+      const own = grip;
+      if (place && movesOf(place.print.photo) && event.pointerType !== 'mouse' && !reducedMotion.matches) {
+        own.staying = setTimeout(() => {
+          if (grip !== own || own.kind) return;
+          own.stayed = true;
+          queue = [];
+          enliven(place, true);
+        }, STAY);
+      }
+    }
     start();
   });
 
@@ -721,14 +895,18 @@ function mount({ createAlbumScene }, book, loose) {
     if (event.timeStamp - grip.lastTime > 90) grip.speed = 0;
     idleSince = now;
     canvas.style.cursor = '';
+    clearTimeout(grip.staying);
     if (grip.leaf) {
       release(event.type === 'pointercancel');
       return;
     }
-    const { moved, time } = grip;
+    const { moved, time, stayed } = grip;
     grip = null;
-    if (event.type === 'pointerup' && moved <= TAP && event.timeStamp - time < 700) tap(event);
-    else raise(null);
+    if (event.type === 'pointerup' && moved <= TAP && event.timeStamp - time < (stayed ? 420 : 700)) tap(event);
+    else {
+      raise(null);
+      if (stayed) calmDown();
+    }
     start();
   }
   canvas.addEventListener('pointerup', letGo);
@@ -739,19 +917,19 @@ function mount({ createAlbumScene }, book, loose) {
     look[0].target = (event.clientX / window.innerWidth) * 2 - 1;
     look[1].target = (event.clientY / window.innerHeight) * 2 - 1;
     start();
-    if (!settled && !peeking) return;
+    if ((!settled && !peeking) || busy()) return;
     const spot = scene.hit(event.clientX, event.clientY);
     canvas.style.cursor = spot ? 'pointer' : '';
     if (!isOpen()) return;
     const place = placeAt(spot);
-    raise(place);
+    lookAt(place);
     const edge = !place && spot?.page !== undefined && (isLeft(spot.page) ? spot.x < 130 : spot.x > 870);
     if (edge) peek(isLeft(spot.page) ? -1 : 1, (spot.y > 623 ? 1 : -1) * (isLeft(spot.page) ? -1 : 1));
     else if (hasTurned) peek(0);
   }
   document.documentElement.addEventListener('pointerleave', () => {
     look.forEach((part) => { part.target = 0; });
-    raise(null);
+    lookAt(null);
     peek(0);
     start();
   });
@@ -785,7 +963,7 @@ function mount({ createAlbumScene }, book, loose) {
     else goTo(value >= sheets ? last : value * 2);
   });
   document.addEventListener('keydown', (event) => {
-    if (photo.isOpen || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (busy() || event.altKey || event.ctrlKey || event.metaKey) return;
     const inRibbon = event.target === ribbon;
     const act = {
       ArrowRight: () => go(1), ArrowLeft: () => go(-1), PageDown: () => go(1), PageUp: () => go(-1), Home: () => goTo(0), End: () => goTo(last), Escape: () => { if (isOpen()) close(); },
@@ -828,6 +1006,7 @@ function mount({ createAlbumScene }, book, loose) {
       cancelAnimationFrame(frame);
       frame = 0;
       tilt.stop();
+      freeze();
     } else {
       tilt.start();
       start();
@@ -842,10 +1021,49 @@ function mount({ createAlbumScene }, book, loose) {
   // The page that takes it back waits until it is closed as it was.
   window.tidyRoom = async () => {
     if (photo.isOpen) await photo.close();
+    addButton.hidden = true;
     look.forEach((part) => { part.target = 0; });
     tools.hidden = true;
     step.hidden = true;
     if (cover.value > 0.001) await close(true);
+  };
+
+  // -------------------------------------------------------------------------
+  // Other photos in the same book: it goes where they are, and they arrive.
+  // -------------------------------------------------------------------------
+  const busy = () => photo.isOpen || Boolean(adding?.isOpen);
+  onChange = (next, ids, pictures) => {
+    const anchor = places.find(({ page: number }) => inView().includes(number))?.print.photo.id;
+    const [wasOpen, before] = [isOpen(), page()];
+    freeze();
+    settle();
+    woken = '';
+    gone.clear();
+    inHand.clear();
+    leaves.clear();
+    hideSpots();
+    ({ pages, chapters, places, sheets } = next);
+    last = pages.length - 1;
+    scene.change(next, pictures);
+    // Where it was, in the new book
+    const same = places.find(({ print }) => print.photo.id === anchor && anchor)?.page ?? clamp(before, 0, last);
+    turned = wasOpen ? sheetsBefore(same) : 0;
+    side.jump(wasOpen && isLeft(same) ? -1 : 1);
+    mark();
+    settled = false;
+    const arrived = places.filter(({ print }) => ids.includes(print.photo.id));
+    const [goal] = arrived;
+    if (!goal) {
+      if (wasOpen) arrive();
+      start();
+      return;
+    }
+    // Together on the same spread, they fall one after another.
+    const there = arrived.filter(({ page: number }) => (isSingle() ? number === goal.page : sheetsBefore(number) === sheetsBefore(goal.page)));
+    there.slice(0, ARRIVE).forEach((place) => gone.add(place));
+    if (wasOpen && goal.page === page()) arrive();
+    else goTo(goal.page);
+    start();
   };
 
   layOut();
@@ -877,6 +1095,7 @@ function mount({ createAlbumScene }, book, loose) {
     draw();
     step.hidden = false;
     tools.hidden = false;
+    addButton.hidden = !AT_HOME;
     album.classList.add('is-ready');
     tilt.start();
     start();
@@ -890,9 +1109,10 @@ function mount({ createAlbumScene }, book, loose) {
 }
 
 // Without 3D: the photos of each year, one after the other
-function list({ chapters, places }) {
+function list(book) {
   const sheet = album.querySelector('.album-list');
-  const cards = [];
+  const moving = createMoving();
+  let cards = [];
   const photo = createPhotoView(document.body, {
     reducedMotion,
     sound,
@@ -902,9 +1122,10 @@ function list({ chapters, places }) {
       next.scrollIntoView({ block: 'nearest' });
       return next;
     },
+    onEdit: AT_HOME ? (chosen) => adding.edit(chosen) : undefined,
     onClose() {},
   });
-  sheet.append(...chapters.map((chapter) => {
+  const fill = ({ chapters, places }) => sheet.replaceChildren(...chapters.map((chapter) => {
     const part = document.createElement('section');
     const title = document.createElement('h2');
     title.textContent = chapter.name;
@@ -923,38 +1144,68 @@ function list({ chapters, places }) {
       card.lean = 0;
       card.addEventListener('click', () => {
         sound.wake();
+        moving.stop();
         photo.open(card);
       });
+      if (movesOf(print.photo)) {
+        card.addEventListener('pointerenter', ({ pointerType }) => {
+          if (pointerType === 'mouse' && !reducedMotion.matches) moving.start(card, movesOf(print.photo), true);
+        });
+        card.addEventListener('pointerleave', moving.stop);
+      }
       cards.push(card);
       return card;
     }));
     part.append(title, row);
     return part;
   }));
+  fill(book);
   sheet.hidden = false;
+  addButton.hidden = !AT_HOME;
+  onChange = (next, [id]) => {
+    cards = [];
+    fill(next);
+    cards.find((card) => card.photo.id === id)?.scrollIntoView({ block: 'center' });
+  };
 }
 
+// The part where photos are added. What has it changed is read again, and the book,
+// or the list, takes it from there.
+let onChange = () => {};
+const loadLoose = (photos) => Promise.all(pickLoose(inCompany(photos)).map(async ({ small }) => {
+  const picture = new Image();
+  picture.src = small;
+  await picture.decode();
+  return picture;
+}));
 const data = await readData();
 const photos = await readPhotos(data.fotos);
+const adding = AT_HOME ? createAdding(document.body, {
+  reducedMotion,
+  sound,
+  async onKept(ids) {
+    const now = await readPhotos(data.fotos);
+    onChange(arrange(now, data.juntos), ids, await loadLoose(now));
+    if (holder) window.parent.dispatchEvent(new Event('photos:changed'));
+  },
+}) : null;
+addButton.addEventListener('click', () => {
+  sound.wake();
+  adding?.open();
+});
 const book = arrange(photos, data.juntos);
 const probe = document.createElement('canvas').getContext('webgl2');
 probe?.getExtension('WEBGL_lose_context')?.loseContext();
 let has3d = false;
 if (probe) {
   try {
-    const load = async ({ small }) => {
-      const picture = new Image();
-      picture.src = small;
-      await picture.decode();
-      return picture;
-    };
-    const [scene, ...loose] = await Promise.all([
+    const [scene, loose] = await Promise.all([
       import('./album-scene.js'),
-      ...pickLoose(photos).map(load),
+      loadLoose(photos),
       ...['italic 400 24px "Instrument Serif"', '400 24px "Archivo Black"', '600 24px Bricolage'].map((face) => document.fonts.load(face)),
     ]);
     album.classList.add('has-3d');
-    await mount(scene, book, loose.slice(0, 3));
+    await mount(scene, book, loose);
     has3d = true;
   } catch (problem) {
     console.error(problem);

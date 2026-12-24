@@ -233,7 +233,7 @@ export async function createLobbyScene(canvas, names, drawings, photos, album, b
     return veils.map(([, veil]) => veil);
   }
 
-  for (const name of names) {
+  function place(name) {
     const thing = createThing(name, kit, art);
     const materials = new Set();
     thing.root.traverse((mesh) => {
@@ -249,10 +249,13 @@ export async function createLobbyScene(canvas, names, drawings, photos, album, b
     seat.add(thing.root);
     thing.root.add(shade);
     scene.add(seat);
-    things.push({
+    return {
       ...thing, name, seat, shade, materials: [...materials], veils: createVeils(thing.root), level: 1,
       spot: { x: 0, y: 0, wide: 0, tall: 0, depth: 0 },
-    });
+    };
+  }
+  for (const name of names) {
+    things.push(place(name));
     await breathe();
   }
 
@@ -484,6 +487,21 @@ export async function createLobbyScene(canvas, names, drawings, photos, album, b
       });
       if (found !== null) return found;
       return inHeart ? 'heart' : null;
+    },
+
+    // The album, once there are other photos in it
+    async change(all, book) {
+      const [i, before] = [names.indexOf('album'), textures.length];
+      if (i < 0) return;
+      Object.assign(art, { album: book, ...await loadPhotos(all, book) });
+      const old = things[i];
+      things[i] = place('album');
+      scene.remove(old.seat);
+      old.root.traverse(({ material }) => { [material].flat().forEach((one) => one?.map?.dispose()); });
+      for (const texture of textures.slice(before)) {
+        renderer.initTexture(texture);
+        await breathe();
+      }
     },
 
     // Everything that would stop the first frame, little by little: the

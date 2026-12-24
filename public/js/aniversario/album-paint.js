@@ -1,7 +1,7 @@
 import { isLeft, PAPER } from './album-pages.js';
 import { dice } from './dice.js';
 import { board, darkEdges, drawHeart, fit, grain, words } from './lobby-paint.js';
-import { EDGE } from './photos.js';
+import { AT_HOME, EDGE } from './photos.js';
 
 // The pages of the album, painted: cream paper, the prints with their corners or
 // their washi tape, and what somebody wrote next to them.
@@ -166,11 +166,19 @@ function paintPrint(context, print, picture) {
   paintPicture(context, photo, picture, width - edge * 2, height - edge * 2);
 }
 
-function paintCaption(context, { photo, day, width, height }) {
+function paintCaption(context, { photo, day, width, height, says }) {
+  if (!says) return;
   const top = height / 2;
-  const room = Math.max(width * 1.02, 190);
-  const date = day ? written(day, { day: 'numeric', month: 'long' }) : photo.place;
-  if (photo.title) {
+  const room = says === 'title' ? width : Math.max(width * 1.02, 190);
+  // Where the day is already at the top, it is not said again.
+  const date = says === 'title' ? '' : day ? written(day, { day: 'numeric', month: 'long' }) : photo.place;
+  if (photo.title && width < 330 && !date) {
+    let text = photo.title;
+    const size = sizeFor(context, text, room, 36, 26);
+    words(context, '', 0, 0, size);
+    while (text.length > 4 && context.measureText(text).width > room * 1.04) text = `${text.slice(0, -2).trimEnd()}…`;
+    words(context, text, 0, top + 10 + size * 0.8, size);
+  } else if (photo.title) {
     let size = sizeFor(context, photo.title, room, 50, 1);
     let rows = [photo.title];
     if (size < 33) {
@@ -188,7 +196,7 @@ function paintCaption(context, { photo, day, width, height }) {
       words(context, text, 0, top + 20 + size * (0.74 + i * 0.92), size);
     });
     if (date) words(context, date, 0, top + 50 + size * (0.74 + (rows.length - 1) * 0.9), 23, { face: SANS, color: SOFT });
-  } else if (date) words(context, date, 0, top + 50, 25, { face: SANS, color: SOFT });
+  } else if (date) words(context, date, 0, top + 40, 25, { face: SANS, color: SOFT });
 }
 
 // ---------------------------------------------------------------------------
@@ -221,9 +229,9 @@ const DOODLES = [
 ];
 
 // Somewhere without photos or words, if there is any
-function paintDoodles(context, prints, seed) {
+function paintDoodles(context, prints, seed, opens) {
   const roll = dice(seed);
-  let left = prints.length > 3 ? 1 : 2;
+  let left = opens ? 0 : prints.length > 3 ? 1 : 2;
   for (let i = 0; i < 40 && left; i += 1) {
     const [x, y] = [roll(120, PAPER.width - 120), roll(80, PAPER.height - 80)];
     const free = prints.every((print) => (
@@ -305,26 +313,71 @@ function heartPath(scale) {
   return path;
 }
 
-function paintPhotos(context, { prints, seed, month }, pictures, left) {
+// What holds each print: its corners, or one tape, or two. It is always the same for
+// the same page.
+const holdsOf = ({ seed }) => {
   const roll = dice(seed);
-  const corner = CORNERS[Math.floor(roll(0, CORNERS.length))];
-  const tape = TAPES[Math.floor(roll(0, TAPES.length))];
-  if (month) {
-    words(context, capital(monthOf(month)), left ? 78 : PAPER.width - 78, 58, 27, { face: SANS, color: SOFT, align: left ? 'left' : 'right' });
+  return { corner: CORNERS[Math.floor(roll(0, CORNERS.length))], tape: TAPES[Math.floor(roll(0, TAPES.length))] };
+};
+function paintHold(context, page, print) {
+  const { width, height } = print;
+  const { corner, tape } = holdsOf(page);
+  const roll = dice(page.seed + 97 * (page.prints.indexOf(print) + 1));
+  const isSmall = page.prints.length > 4;
+  if (print.hold === 'corners') paintCorners(context, width, height, corner, Math.min(isSmall ? 40 : 64, height * 0.2));
+  // Up there, two strips would go over the words. On small prints they are too much.
+  else if (roll() < 0.5 || isSmall || print.y - height / 2 < 180) {
+    const [across, lean] = [roll(-0.16, 0.16) * width, roll(-0.09, 0.09)];
+    if (isSmall) {
+      context.save();
+      context.translate(across, -height / 2 - 2);
+      context.scale(0.66, 0.66);
+      paintTape(context, 0, 0, lean, Math.min(150, width * 0.6), tape);
+      context.restore();
+    } else paintTape(context, across, -height / 2 - 2, lean, Math.min(190, width * 0.46), tape);
+  } else {
+    [-1, 1].forEach((side) => paintTape(context, side * (width / 2 - 8), -height / 2 + 8, side * 0.74, Math.min(126, width * 0.36), tape));
   }
-  paintDoodles(context, prints, seed);
+}
+
+// Where a print can move, if its photo does: all of its picture but what holds it
+export function paintLiving(page, print) {
+  const edge = EDGE * print.height;
+  const [wide, tall] = [print.width - edge * 2, print.height - edge * 2];
+  const width = 320;
+  const [canvas, context] = board(width, Math.round((width * tall) / wide), '#fff');
+  context.setTransform(width / wide, 0, 0, width / wide, width / 2, canvas.height / 2);
+  context.globalCompositeOperation = 'destination-out';
+  paintHold(context, page, print);
+  context.setTransform(1, 0, 0, 1, 0, 0);
+  context.globalCompositeOperation = 'destination-over';
+  context.fillStyle = '#000';
+  context.fillRect(0, 0, width, canvas.height);
+  return canvas;
+}
+
+function paintPhotos(context, page, pictures, left) {
+  const { prints, seed, month, day, goesOn, opens } = page;
+  const [side, align] = left ? [78, 'left'] : [PAPER.width - 78, 'right'];
+  if (opens) {
+    // A day with a lot of photos opens with its name.
+    const middle = middleOf(left);
+    const name = written(opens.day, { day: 'numeric', month: 'long' });
+    words(context, name, middle, 158, sizeFor(context, name, 640, 118, 70));
+    words(context, `${plural(opens.count, 'recuerdo', 'recuerdos')} de ${opens.day.getFullYear()}`, middle, 212, 28, { face: SANS, color: SOFT });
+    drawHeart(context, middle - 392, 122, 0.34, { fill: '#e0227c', lean: -0.26 });
+    drawHeart(context, middle + 388, 112, 0.42, { stroke: '#e0227c', width: 4, lean: 0.24 });
+  } else if (day) {
+    const name = written(day, { day: 'numeric', month: 'long', year: 'numeric' });
+    words(context, goesOn ? `Sigue el ${written(day, { day: 'numeric', month: 'long' })}` : name, side, 58, 27, { face: SANS, color: SOFT, align });
+  } else if (month) words(context, capital(monthOf(month)), side, 58, 27, { face: SANS, color: SOFT, align });
+  paintDoodles(context, prints, seed, opens);
   prints.forEach((print) => {
-    const { width, height } = print;
     context.save();
     context.translate(print.x, print.y);
     context.rotate(print.lean);
     paintPrint(context, print, pictures.get(print.photo));
-    if (print.hold === 'corners') paintCorners(context, width, height, corner);
-    // Up there, two strips would go over the month.
-    else if (roll() < 0.5 || (month && print.y - height / 2 < 180)) paintTape(context, roll(-0.16, 0.16) * width, -height / 2 - 2, roll(-0.09, 0.09), Math.min(190, width * 0.46), tape);
-    else {
-      [-1, 1].forEach((side) => paintTape(context, side * (width / 2 - 8), -height / 2 + 8, side * 0.74, Math.min(126, width * 0.36), tape));
-    }
+    paintHold(context, page, print);
     paintCaption(context, print);
     context.restore();
   });
@@ -342,7 +395,7 @@ function paintLast(context, middle) {
     context.restore();
   });
   words(context, 'Aquí sigue', middle, 1094, 112);
-  words(context, 'Hay sitio para la próxima foto', middle, 1146, 29, { face: SANS, color: SOFT });
+  words(context, AT_HOME ? 'Toca aquí para añadir la próxima foto' : 'Hay sitio para la próxima foto', middle, 1146, 29, { face: SANS, color: SOFT });
 }
 
 // What is left on the page when its print is in the hand

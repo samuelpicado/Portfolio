@@ -1,0 +1,660 @@
+/* The table where photos are got ready for the album: a sheet of its paper, with the
+   print at one side and what is written about it at the other, as they will be. */
+
+.album-add {
+  position: absolute;
+  z-index: 20;
+  inset-block-start: 1.4rem;
+  inset-inline-start: 1.6rem;
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  padding: .45rem .95rem .45rem .7rem;
+  border: 0;
+  border-radius: 999px;
+  background: #ffeef6;
+  color: var(--plum);
+  font: 600 .95rem / 1.4 Bricolage, sans-serif;
+  cursor: pointer;
+  transition: background-color .2s ease, scale .15s ease-out;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.album-add svg {
+  inline-size: 1.15rem;
+  block-size: 1.15rem;
+}
+
+/* A new print on its way to its place on the page */
+.album-landing {
+  position: absolute;
+  z-index: 5;
+  padding: 0;
+  background: #fffaf5;
+  box-shadow: 0 2px 5px rgb(84 30 60 / .26), 0 18px 34px rgb(84 30 60 / .3);
+  pointer-events: none;
+}
+
+.album-landing img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  border: calc(var(--edge) * 1px) solid #fffaf5;
+  object-fit: cover;
+}
+
+.memory {
+  --ink: #6b4762;
+  --line: rgb(67 26 61 / .5);
+  position: fixed;
+  inset: 0;
+  inline-size: min(56rem, 100% - 3rem);
+  max-inline-size: none;
+  block-size: fit-content;
+  max-block-size: min(46rem, 100dvb - 1.5rem);
+  margin: auto;
+  padding: 0;
+  overflow: clip;
+  border: 0;
+  border-radius: 10px;
+  background:
+    linear-gradient(90deg, rgb(150 70 90 / .16), rgb(150 70 90 / 0) 3.5rem),
+    #fff6ec;
+  color: var(--plum);
+  box-shadow: 0 3px 8px rgb(40 8 30 / .24), 0 30px 70px rgb(40 8 30 / .42);
+  transition: opacity .18s ease-out, scale .18s ease-out;
+}
+
+.memory[open] {
+  display: flex;
+  flex-direction: column;
+  animation: memory-in .36s cubic-bezier(.2, .8, .2, 1);
+}
+
+@keyframes memory-in {
+  from {
+    opacity: 0;
+    scale: .98;
+    translate: 0 14px;
+  }
+}
+
+.memory::backdrop {
+  background: radial-gradient(75% 75% at 50% 42%, rgb(104 32 78 / .62), rgb(48 12 38 / .8));
+  opacity: 1;
+  transition: opacity .3s ease-out;
+}
+
+@starting-style {
+  .memory[open]::backdrop { opacity: 0; }
+}
+
+.memory[data-leaving] {
+  opacity: 0;
+  scale: .99;
+}
+
+.memory[data-leaving]::backdrop { opacity: 0; }
+
+.memory :is(p, h2) { margin: 0; }
+
+.memory :is(button, input, textarea) {
+  color: inherit;
+  font: inherit;
+}
+
+.memory svg {
+  inline-size: 1.35rem;
+  block-size: 1.35rem;
+}
+
+:is(.album-add, .memory) svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* 1. The top */
+.memory-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.25rem 1.25rem .5rem 2.2rem;
+}
+
+.memory-name {
+  outline: none;
+  font: italic 400 2.3rem / 1.1 "Instrument Serif", Georgia, serif;
+  letter-spacing: -.01em;
+}
+
+.memory .memory-close {
+  display: grid;
+  flex: none;
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+  transition: background-color .2s ease, scale .15s ease-out;
+}
+
+/* 2. The buttons */
+.memory :is(.memory-main, .memory-more, .memory-less, .memory-stay) {
+  min-block-size: 2.85rem;
+  padding: .5rem 1.3rem;
+  border: 0;
+  border-radius: 999px;
+  background: #ffe1ee;
+  font-weight: 650;
+  cursor: pointer;
+  transition: background-color .2s ease, opacity .2s ease-out, scale .15s ease-out;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.memory .memory-main {
+  background: #bb2664;
+  color: #fff;
+}
+
+.memory .memory-less {
+  margin-inline-end: auto;
+  padding-inline: .9rem;
+  background: none;
+}
+
+.memory-keep[aria-disabled="true"] {
+  opacity: .62;
+  cursor: default;
+}
+
+.memory :is(.memory-link, .memory-motion button) {
+  justify-self: start;
+  min-block-size: 2rem;
+  padding: .15rem 0;
+  border: 0;
+  background: none;
+  color: #a5165a;
+  font-weight: 600;
+  text-align: start;
+  text-decoration: underline;
+  text-decoration-color: rgb(165 22 90 / .4);
+  text-underline-offset: .2em;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (hover: hover) {
+  .album-add:hover { background: #fff; }
+
+  .memory .memory-close:hover { background: rgb(187 38 100 / .1); }
+
+  .memory :is(.memory-more, .memory-stay):hover { background: #ffd0e3; }
+
+  .memory .memory-less:hover { background: rgb(187 38 100 / .1); }
+
+  .memory .memory-main:not([aria-disabled="true"]):hover { background: #a21a54; }
+
+  .memory :is(.memory-link, .memory-motion button):hover { text-decoration-color: currentColor; }
+}
+
+:is(.album-add, .memory-close, .memory-more, .memory-less, .memory-stay, .memory-main:not([aria-disabled="true"])):active { scale: .96; }
+
+:is(.album-add, .memory button):focus-visible {
+  outline: 3px solid var(--plum);
+  outline-offset: 2px;
+}
+
+/* 3. Without photos: the place where they will go, with its corners */
+.memory:not([data-stage="empty"]) .memory-empty,
+.memory:not([data-stage="work"]) .memory-work { display: none; }
+
+.memory-empty {
+  padding: .75rem 2.2rem 1.6rem;
+}
+
+.memory-spot {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 1rem;
+  min-block-size: min(21rem, 52dvb);
+  padding: 2.4rem 1.5rem;
+  background:
+    linear-gradient(135deg, #cf9a3a 2.1rem, transparent 0) 0 0,
+    linear-gradient(225deg, #cf9a3a 2.1rem, transparent 0) 100% 0,
+    linear-gradient(45deg, #cf9a3a 2.1rem, transparent 0) 0 100%,
+    linear-gradient(315deg, #cf9a3a 2.1rem, transparent 0) 100% 100%,
+    linear-gradient(#f6e3d3, #f6e3d3);
+  background-repeat: no-repeat;
+  background-size: 4rem 4rem, 4rem 4rem, 4rem 4rem, 4rem 4rem, 100% 100%;
+  box-shadow: inset 0 0 0 1px rgb(120 60 60 / .14);
+  text-align: center;
+  transition: background-color .2s ease;
+}
+
+.memory-lead {
+  font: italic 400 clamp(1.9rem, 1.4rem + 2vw, 2.6rem) / 1.1 "Instrument Serif", Georgia, serif;
+}
+
+.memory-spot p:last-child {
+  max-inline-size: 36ch;
+  color: var(--ink);
+  line-height: 1.5;
+  text-wrap: balance;
+}
+
+.memory-where {
+  padding-block-start: .9rem;
+  color: var(--ink);
+  font-size: .95rem;
+  text-align: center;
+}
+
+.memory[data-over] :is(.memory-spot, .memory-work) { outline: 3px dashed #bb2664; }
+
+.memory[data-over] .memory-spot { outline-offset: -.9rem; }
+
+.memory[data-over] .memory-work { outline-offset: -.4rem; }
+
+.memory[data-reading] .memory-pick { opacity: .62; }
+
+/* 4. With them: the print, and what is written about it */
+.memory-work {
+  display: grid;
+  flex: 0 1 auto;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
+  gap: 2.2rem;
+  min-block-size: 0;
+  padding: .75rem 2.2rem 1.25rem;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+}
+
+.memory-side {
+  display: grid;
+  align-content: center;
+  gap: 1.1rem;
+}
+
+.memory-frame {
+  display: grid;
+  block-size: min(19.5rem, 44dvb);
+  place-items: center;
+  container-type: size;
+}
+
+.memory-print {
+  --ratio: 1.2;
+  position: relative;
+  inline-size: min(100cqw - 1rem, (100cqh - 1rem) * var(--ratio));
+  aspect-ratio: var(--ratio);
+  border: .55rem solid #fffdf9;
+  background: #f0c9d6;
+  box-shadow: 0 1px 3px rgb(84 30 60 / .3), 0 14px 28px rgb(84 30 60 / .26);
+  rotate: -1.4deg;
+}
+
+/* A strip of tape holds it. */
+.memory-print::after {
+  content: "";
+  position: absolute;
+  inset-block-start: -1.35rem;
+  inset-inline-start: 50%;
+  inline-size: 5.4rem;
+  block-size: 1.5rem;
+  background: repeating-linear-gradient(115deg, rgb(241 143 182 / .82) 0 .5rem, rgb(246 170 200 / .82) .5rem 1rem);
+  translate: -50%;
+  rotate: 2.4deg;
+}
+
+.memory-print img {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+
+.memory-print img:not([src]) { visibility: hidden; }
+
+.memory-print[data-state="ready"] img { animation: memory-develop .7s ease-out; }
+
+@keyframes memory-develop {
+  from {
+    opacity: 0;
+    filter: brightness(1.5) saturate(.3);
+  }
+}
+
+.memory-doing {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.memory-doing:empty { display: none; }
+
+.memory-motion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: .1rem 1rem;
+  min-block-size: 2rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.memory-fields {
+  display: grid;
+  align-content: center;
+  gap: 1.15rem;
+}
+
+.memory-fields > div {
+  display: grid;
+  gap: .3rem;
+}
+
+.memory-fields label { font-weight: 650; }
+
+.memory-fields label span {
+  color: var(--ink);
+  font-weight: 400;
+}
+
+.memory-fields :is(input:not([type="checkbox"]), textarea) {
+  inline-size: 100%;
+  min-block-size: 2.75rem;
+  padding: .4rem .7rem;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: rgb(255 255 255 / .62);
+  font-size: 1.06rem;
+  transition: background-color .2s ease;
+}
+
+#memory-title {
+  font: italic 400 1.6rem / 1.2 "Instrument Serif", Georgia, serif;
+}
+
+.memory-fields textarea {
+  display: block;
+  min-block-size: 6.4rem;
+  line-height: 1.5;
+  resize: none;
+  overscroll-behavior: contain;
+}
+
+.memory-fields :is(input:not([type="checkbox"]), textarea):focus-visible {
+  outline: 2px solid #bb2664;
+  outline-offset: 0;
+  background: #fff;
+}
+
+.memory-note {
+  color: var(--ink);
+  font-size: .95rem;
+  line-height: 1.4;
+}
+
+.memory-favorite {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  min-block-size: 2.75rem;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.memory-fields .memory-favorite { font-weight: 500; }
+
+.memory-favorite input {
+  position: absolute;
+  inset-inline-start: 0;
+  inline-size: 1.7rem;
+  block-size: 1.7rem;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.memory-favorite svg {
+  flex: none;
+  inline-size: 1.7rem;
+  block-size: 1.7rem;
+  color: #bb2664;
+  transition: fill .15s ease-out;
+}
+
+.memory-favorite input:checked + svg { fill: currentColor; }
+
+.memory-favorite input:focus-visible + svg {
+  border-radius: 6px;
+  outline: 3px solid var(--plum);
+  outline-offset: 2px;
+}
+
+/* With a row of them under it there is less room. */
+.memory:has(.memory-strip:not([hidden])) .memory-frame { block-size: min(19.5rem, 36dvb); }
+
+.memory:has(.memory-strip:not([hidden])) textarea { min-block-size: 4.9rem; }
+
+/* 5. All of them, by day */
+.memory-strip {
+  scroll-padding-inline: 2.2rem;
+  display: flex;
+  flex: none;
+  gap: 1.4rem;
+  padding: .55rem 2.2rem .8rem;
+  overflow: auto hidden;
+  overscroll-behavior: contain;
+  border-block-start: 1px solid rgb(67 26 61 / .14);
+  scrollbar-width: thin;
+  scrollbar-color: rgb(187 38 100 / .5) transparent;
+}
+
+.memory-group {
+  display: grid;
+  flex: none;
+  grid-auto-flow: column;
+  grid-template-rows: auto 4.2rem;
+  justify-content: start;
+  gap: .4rem .55rem;
+}
+
+.memory-group p {
+  grid-column: 1 / -1;
+  position: sticky;
+  inset-inline-start: 0;
+  justify-self: start;
+  color: var(--ink);
+  font-size: .95rem;
+  white-space: nowrap;
+}
+
+.memory-group button {
+  --ratio: 1;
+  position: relative;
+  grid-row: 2;
+  block-size: 4.2rem;
+  aspect-ratio: var(--ratio);
+  min-inline-size: 2.75rem;
+  padding: 3px;
+  border: 0;
+  background: #fffdf9;
+  box-shadow: 0 1px 3px rgb(84 30 60 / .4);
+  cursor: pointer;
+}
+
+.memory-group img {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  background: #f0c9d6;
+  object-fit: cover;
+}
+
+.memory-group img:not([src]) { content-visibility: hidden; }
+
+.memory-group button[aria-current] {
+  outline: 3px solid #bb2664;
+  outline-offset: 2px;
+}
+
+.memory-group button[data-busy] img { animation: memory-wait 1.1s ease-in-out infinite alternate; }
+
+@keyframes memory-wait {
+  to { opacity: .45; }
+}
+
+.memory-group button[data-moves]::after {
+  content: "";
+  position: absolute;
+  inset-block-end: .42rem;
+  inset-inline-end: .42rem;
+  inline-size: .8rem;
+  block-size: .8rem;
+  border: 2px dotted #fff;
+  border-radius: 50%;
+  background: radial-gradient(#fff 0 1.8px, transparent 2.4px);
+  filter: drop-shadow(0 0 2px rgb(48 12 38 / .9));
+}
+
+.memory-group button[data-state="failed"]::after {
+  content: "!";
+  position: absolute;
+  inset: 3px;
+  display: grid;
+  place-items: center;
+  background: #f0c9d6;
+  color: #8c0f45;
+  font-weight: 800;
+}
+
+/* 6. The end */
+.memory-told {
+  flex: none;
+  padding: .1rem 2.2rem .7rem;
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+
+.memory-told:empty { display: none; }
+
+.memory-foot,
+.memory-ask {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: end;
+  gap: .6rem;
+  padding: .9rem 1.6rem max(1.1rem, env(safe-area-inset-bottom)) 1.3rem;
+  border-block-start: 1px solid rgb(67 26 61 / .14);
+}
+
+.memory-ask p {
+  flex: 1 1 14rem;
+  padding-inline-start: .9rem;
+  font-weight: 650;
+}
+
+/* On a phone it takes the whole window. */
+@media (max-width: 44rem) {
+  .memory {
+    inline-size: 100%;
+    block-size: 100dvb;
+    max-block-size: none;
+    border-radius: 0;
+  }
+
+  .memory-head { padding: .8rem .7rem .3rem 1.2rem; }
+
+  .memory-name { font-size: 2rem; }
+
+  .memory-empty {
+    display: grid;
+    flex: 1;
+    grid-template-rows: 1fr auto;
+    padding: .5rem 1.2rem max(1.4rem, env(safe-area-inset-bottom));
+  }
+
+  .memory-work {
+    flex: 1 1 auto;
+    grid-template-columns: 100%;
+    gap: 1.1rem;
+    align-content: start;
+    padding: 1rem 1.2rem 1.2rem;
+  }
+
+  .memory .memory-frame { block-size: min(15rem, 29dvb); }
+
+  .memory:has(.memory-strip:not([hidden])) .memory-frame { block-size: min(13rem, 24dvb); }
+
+  .memory-side { gap: .5rem; }
+
+  .memory-strip {
+    padding-inline: 1.2rem;
+    scroll-padding-inline: 1.2rem;
+  }
+
+  .memory-group { grid-template-rows: auto 3.4rem; }
+
+  .memory-group button { block-size: 3.4rem; }
+
+  .memory-told { padding-inline: 1.2rem; }
+
+  .memory-foot,
+  .memory-ask {
+    gap: .4rem;
+    padding: .7rem .9rem max(.8rem, env(safe-area-inset-bottom)) .5rem;
+  }
+
+  .memory :is(.memory-main, .memory-more, .memory-less) { padding-inline: .85rem; }
+
+  .memory-ask { padding-inline-start: .9rem; }
+
+  .memory-ask p {
+    flex-basis: 100%;
+    padding: 0 0 .4rem;
+  }
+
+  .album-add { inset-inline-start: .9rem; }
+}
+
+@media (max-width: 25rem) {
+  .memory :is(.memory-main, .memory-more, .memory-less) { padding-inline: .65rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .memory[open] { animation: memory-fade .16s ease-out; }
+
+  .memory[data-leaving] { scale: 1; }
+
+  .memory-print[data-state="ready"] img { animation: none; }
+
+  .memory-group button[data-busy] img {
+    opacity: .6;
+    animation: none;
+  }
+
+  :is(.album-add, .memory button):active { scale: 1; }
+}
+
+@keyframes memory-fade {
+  from { opacity: 0; }
+}

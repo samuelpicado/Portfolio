@@ -2,7 +2,7 @@ import { arrange } from './album-pages.js';
 import { createTilt } from './heart-tilt.js';
 import { createWall } from './lobby-wall.js';
 import { createPhotoView } from './photo-view.js';
-import { readData, readPhotos } from './photos.js';
+import { AT_HOME, inCompany, movesOf, readData, readPhotos, spread } from './photos.js';
 
 // The lobby: the screen under the film. The heart is in the middle and the
 // parts of the web go around it, each one as the thing it keeps. Whoever is
@@ -13,13 +13,13 @@ import { readData, readPhotos } from './photos.js';
 // can be seen under it, and the keyboard goes through all of them.
 
 const ART = ['sides', 'front', 'flap', 'creases', 'wax', 'stamped'];
-// Parts that are not ready are only for who is making them.
-const AT_HOME = /^(localhost|127\.|\[::1\]|192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(location.hostname);
 
 // Pixels a finger goes before it is not a tap
 const TAP = 8;
 const PULL = 34;
 const DRAG = 11.4;
+// How long a finger stays on a photo to see it move
+const STAY = 260;
 const FASTEST = 15;
 const AWAY = 0.62;
 const GROWING = 0.72;
@@ -304,6 +304,7 @@ export function createLobby(screen, sound) {
       sound.play('part', !value);
     }
     wall.hover();
+    wall.wake(value);
     sync();
   }
 
@@ -321,6 +322,7 @@ export function createLobby(screen, sound) {
     const print = wall.pick(clientX, clientY);
     if (!print) return;
     held = true;
+    wall.hover();
     sync();
     photo.open(print);
   }
@@ -344,6 +346,17 @@ export function createLobby(screen, sound) {
     grip = { id: event.pointerId, x: event.clientX, y: event.clientY, last: event.clientX, time: event.timeStamp, speed: 0 };
     if (photosOnly) wall.grab(event.clientY);
     else pressed = spotAt(event);
+    // A finger that stays on a photo sees it move, as the mouse does.
+    if (event.pointerType !== 'mouse' && pressed === null) {
+      const own = grip;
+      const { clientX, clientY } = event;
+      own.staying = setTimeout(() => {
+        const print = grip === own && !own.moved && wall.pick(clientX, clientY);
+        if (!print || !movesOf(print.photo) || reducedMotion.matches) return;
+        own.stayed = true;
+        wall.hover(print);
+      }, STAY);
+    }
     sync();
   });
   stage.addEventListener('pointermove', (event) => {
@@ -363,6 +376,7 @@ export function createLobby(screen, sound) {
     if (!grip.moved) {
       // From here on it is a drag, wherever it goes.
       grip.moved = true;
+      if (grip.stayed) wall.hover();
       grip.turning = !photosOnly;
       grip.last = event.clientX;
       stage.setPointerCapture(grip.id);
@@ -385,7 +399,9 @@ export function createLobby(screen, sound) {
   });
   const letGo = (event) => {
     if (event.pointerId !== grip?.id) return;
-    const { moved, speed: thrown, time } = grip;
+    const { moved, speed: thrown, time, staying, stayed } = grip;
+    clearTimeout(staying);
+    if (stayed) wall.hover();
     grip = undefined;
     pressed = null;
     stage.style.cursor = '';
@@ -400,7 +416,7 @@ export function createLobby(screen, sound) {
         speed = 0;
       }
     }
-    if (event.type === 'pointerup' && !moved) touch(event);
+    if (event.type === 'pointerup' && !moved && !(stayed && event.timeStamp - time > 480)) touch(event);
     sync();
   };
   stage.addEventListener('pointerup', letGo);
@@ -482,7 +498,14 @@ export function createLobby(screen, sound) {
     const day = data.juntos && new Date(data.juntos.length > 10 ? data.juntos : `${data.juntos}T00:00`);
     if (day && !Number.isNaN(day.getTime()) && day < new Date()) since = day;
     const photos = await readPhotos(data.fotos);
-    wall.prepare(photos);
+    const company = inCompany(photos);
+    wall.prepare(spread(company));
+    // Somebody has added some, from the album.
+    window.addEventListener('photos:changed', async () => {
+      const now = await readPhotos(data.fotos);
+      wall.change(spread(inCompany(now)));
+      await scene?.change(inCompany(now), arrange(now, data.juntos)).catch(() => {});
+    });
 
     const probe = document.createElement('canvas').getContext('webgl2');
     probe?.getExtension('WEBGL_lose_context')?.loseContext();
@@ -494,7 +517,7 @@ export function createLobby(screen, sound) {
     ]);
     const art = await loadArt(ART);
     await breathe();
-    const built = await createLobbyScene(canvas, doors.map(({ name }) => name), art, photos, arrange(photos, data.juntos), breathe);
+    const built = await createLobbyScene(canvas, doors.map(({ name }) => name), art, company, arrange(photos, data.juntos), breathe);
     built.resize(stage.clientWidth || window.innerWidth, stage.clientHeight || window.innerHeight);
     await built.warm({ ...poseAt(0), rise: 1 });
     scene = built;

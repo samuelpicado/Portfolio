@@ -265,6 +265,7 @@
 }
 
 .album-card {
+  position: relative;
   block-size: clamp(8rem, 26vw, 13rem);
   aspect-ratio: var(--ratio);
   padding: .45rem;
@@ -285,6 +286,12 @@
   inline-size: 100%;
   block-size: 100%;
   object-fit: cover;
+}
+
+.album-card .moving {
+  inset: .45rem;
+  inline-size: calc(100% - .9rem);
+  block-size: calc(100% - .9rem);
 }
 
 /* A phone lying down has no room for the words. */

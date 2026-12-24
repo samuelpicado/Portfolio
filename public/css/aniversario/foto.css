@@ -89,6 +89,56 @@
   inset: 0;
 }
 
+/* A live photo, moving over its own picture */
+.moving {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .25s ease-out;
+}
+
+.moving[data-on] { opacity: 1; }
+
+.print-live {
+  position: absolute;
+  z-index: 1;
+  inset-block-start: .55rem;
+  inset-inline-start: .55rem;
+  display: grid;
+  width: 2.6rem;
+  height: 2.6rem;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(48 12 38 / .42);
+  color: #fff;
+  cursor: pointer;
+  transition: background-color .2s ease, scale .15s ease-out;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.print-live[hidden] { display: none; }
+
+.print-live svg {
+  width: 1.55rem;
+  height: 1.55rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+}
+
+@media (hover: hover) {
+  .print-live:hover { background: rgb(48 12 38 / .66); }
+}
+
+.print-live:active { scale: .96; }
+
 /* The light of the window goes over the paper as it leans. */
 .print-front::after {
   content: "";
@@ -97,6 +147,13 @@
   background: linear-gradient(112deg, transparent 32%, rgb(255 255 255 / .34) 44% 49%, transparent 60%) calc(50% + var(--gleam, 0) * 60%) 0 / 300% 100% no-repeat;
   box-shadow: inset 0 0 0 1px rgb(0 0 0 / .1);
   pointer-events: none;
+}
+
+/* The finger that stays on it is not asking for the menu of the browser. */
+.print-front {
+  -webkit-touch-callout: none;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 /* Photo paper has something printed all over its back. */
@@ -142,6 +199,8 @@
   text-wrap: pretty;
   white-space: pre-line;
 }
+
+.print-text[data-empty] { color: rgb(67 26 61 / .74); }
 
 /* A postmark with the day, or with a heart */
 .print-back .print-stamp {
@@ -198,10 +257,12 @@
 
 .print-tools .print-turn { min-width: 9.2rem; }
 
-.print-tools .print-step {
+.print-tools :is(.print-step, .print-edit) {
   width: 2.9rem;
   padding: 0;
 }
+
+.print-tools [hidden] { display: none; }
 
 .print-tools svg {
   width: 1.35rem;

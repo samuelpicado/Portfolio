@@ -1,7 +1,13 @@
+import { readMemories } from './memories.js';
+
 // The photos of the two of them, for the wall of the lobby and for the album.
 //
 // They are private, like the film: `fotos` in datos.json says which file lists
-// them. Without it there are some drawings in their place, with made-up days.
+// them, and there are also the ones added from the album. Without any there are
+// some drawings in their place, with made-up days.
+
+// What is not ready for everybody is only seen from the network of the house.
+export const AT_HOME = /^(localhost|127\.|\[::1\]|192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(location.hostname);
 
 const PRIVATE = new URL('../../assets/privado/', import.meta.url);
 const DRAWINGS = new URL('../../assets/imagenes/muestra/', import.meta.url);
@@ -26,7 +32,10 @@ const SAMPLES = [
   date,
   title,
   text: 'Aquí irá lo que estaban viviendo ese día.',
+  isSample: true,
 }));
+// With fewer than these, the drawings keep them company where there are many.
+const COMPANY = 12;
 
 // The white edge of a print, as a part of its height
 export const EDGE = 0.04;
@@ -41,21 +50,24 @@ export const readDay = (date) => {
 export const readData = () => fetch(new URL('datos.json', PRIVATE))
   .then((response) => (response.ok ? response.json() : {})).catch(() => ({}));
 
-// [{ archivo, medio, mini, video, ancho, alto, titulo, fecha, lugar, texto, favorita }]
+// [{ archivo, medio, mini, vivo, video, ancho, alto, titulo, fecha, lugar, texto,
+//    favorita }]
 // `mini` is the same photo, 380 pixels tall, for the wall, and `medio` the one
-// for the pages of the album. A video has its first frame as a photo.
-export async function readPhotos(file) {
-  if (!file) return SAMPLES;
+// for the pages of the album. `vivo` is how it moves, in a live photo. A video has
+// its first frame as a photo.
+async function readList(file) {
+  if (!file) return [];
   try {
     const address = new URL(file, PRIVATE);
     const response = await fetch(address);
-    if (!response.ok) return SAMPLES;
+    if (!response.ok) return [];
     const at = (path) => new URL(path, address).href;
-    const photos = (await response.json()).filter(({ archivo, ancho, alto }) => archivo && ancho && alto);
-    return photos.length ? photos.map((photo) => ({
+    return (await response.json()).filter(({ archivo, ancho, alto }) => archivo && ancho && alto).map((photo) => ({
+      id: photo.id ?? photo.archivo,
       source: at(photo.archivo),
       medium: at(photo.medio || photo.archivo),
       small: at(photo.mini || photo.archivo),
+      live: photo.vivo && at(photo.vivo),
       video: photo.video && at(photo.video),
       width: photo.ancho,
       height: photo.alto,
@@ -64,8 +76,51 @@ export async function readPhotos(file) {
       place: photo.lugar,
       text: photo.texto,
       favorite: Boolean(photo.favorita),
-    })) : SAMPLES;
+    }));
   } catch {
-    return SAMPLES;
+    return [];
   }
 }
+
+// The files of a memory only get an address when somebody looks at them. Read
+// again, the same file keeps the one it had.
+const FILES = ['source', 'medium', 'small', 'live', 'video'];
+const addresses = new Map();
+function toPhoto(memory) {
+  const photo = { ...memory };
+  FILES.filter((name) => memory[name]).forEach((name) => {
+    const key = `${memory.id} ${name} ${memory[name].size}`;
+    Object.defineProperty(photo, name, {
+      enumerable: true,
+      get() {
+        if (!addresses.has(key)) addresses.set(key, URL.createObjectURL(memory[name]));
+        return addresses.get(key);
+      },
+    });
+  });
+  return photo;
+}
+
+export async function readPhotos(file) {
+  const [list, memories] = await Promise.all([readList(file), readMemories()]);
+  const own = new Map(memories.map((memory) => [memory.id, memory]));
+  const photos = list.map((photo) => {
+    const change = own.get(photo.id);
+    own.delete(photo.id);
+    return change ? Object.defineProperties({}, { ...Object.getOwnPropertyDescriptors(photo), ...Object.getOwnPropertyDescriptors(toPhoto(change)) }) : photo;
+  });
+  own.forEach((memory) => { if (memory.source) photos.push(toPhoto(memory)); });
+  const left = photos.filter(({ gone }) => !gone);
+  return left.length ? left : SAMPLES;
+}
+
+// What there is to see when somebody looks at it for longer
+export const movesOf = ({ live, video }) => live ?? video;
+
+// Where a few photos would be the same one again and again
+export const inCompany = (photos) => (photos.length < COMPANY ? [...photos, ...SAMPLES.filter((sample) => !photos.includes(sample))] : photos);
+
+// Far from the ones of the same day: each one goes to the widest space there is left
+const GOLDEN = 0.6180339887;
+export const spread = (photos) => [...photos].sort((a, b) => (a.date ?? '').localeCompare(b.date ?? ''))
+  .map((photo, i) => [photo, (i * GOLDEN) % 1]).sort((a, b) => a[1] - b[1]).map(([photo]) => photo);

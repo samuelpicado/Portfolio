@@ -3,7 +3,8 @@ import { printRatio, readDay } from './photos.js';
 // A photo of the wall or of the album, in the hand: it leaves its place, grows,
 // turns over by itself and has the story written on its back. It leans as it is
 // looked at, and the next one can be picked too. Closing it takes it back. A
-// video plays, and only turns over when somebody asks.
+// video plays, and only turns over when somebody asks. A live photo moves once by
+// itself, in silence, and again with its sound for a finger that stays on it.
 //
 // What is opened can be an element, or something that answers like one: its
 // `photo`, its `lean`, its `offsetWidth`, its box, and `style.visibility`.
@@ -12,6 +13,8 @@ const LOOK = 1100;
 const TURN = 820;
 const SWIPE = 52;
 const LEAN = 8;
+// How long a finger stays before the photo moves again
+const STAY = 280;
 // The click of the touch that opened it arrives when it is already open.
 const DEAF = 420;
 
@@ -22,7 +25,12 @@ const STEP = (way, words, line) => `<button class="print-step" type="button" dat
 const PARTS = `
   <div class="print-place">
     <div class="print-card">
-      <div class="print-front"><img alt=""></div>
+      <div class="print-front">
+        <img alt="">
+        <button class="print-live" type="button" aria-label="Ver cómo se mueve, con sonido" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2.600" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="5.800"/><circle cx="12" cy="12" r="9.600" stroke-dasharray="1.200 2.150"/></svg>
+        </button>
+      </div>
       <div class="print-back">
         <p class="print-stamp" aria-hidden="true"><span></span><span></span></p>
         <h3 class="print-title"></h3>
@@ -35,10 +43,11 @@ const PARTS = `
     ${STEP(-1, 'Foto anterior', 'm14.500 5.500-6.500 6.500 6.500 6.500')}
     <button class="print-turn" type="button">Ver la historia</button>
     <button class="print-close" type="button">Cerrar</button>
+    <button class="print-edit" type="button" aria-label="Editar" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 19 1-4.200L15.800 5l3.200 3.200L9.200 18 5 19Zm8.600-11.800 3.200 3.200"/></svg></button>
     ${STEP(1, 'Foto siguiente', 'm9.500 5.500 6.500 6.500-6.500 6.500')}
   </div>`;
 
-export function createPhotoView(host, { reducedMotion, sound, tilt, beside, onClose }) {
+export function createPhotoView(host, { reducedMotion, sound, tilt, beside, onEdit, onClose }) {
   const dialog = document.createElement('dialog');
   dialog.className = 'print';
   dialog.setAttribute('aria-label', 'Una foto nuestra');
@@ -51,8 +60,12 @@ export function createPhotoView(host, { reducedMotion, sound, tilt, beside, onCl
   const [title, when, text, stamp] = ['.print-title', '.print-when', '.print-text', '.print-stamp'].map((part) => back.querySelector(part));
   const turnButton = dialog.querySelector('.print-turn');
   const closeButton = dialog.querySelector('.print-close');
+  const liveButton = dialog.querySelector('.print-live');
+  const editButton = dialog.querySelector('.print-edit');
   let print;
   let film;
+  // How a live photo moves
+  let motion;
   let turned = false;
   let waiting = 0;
   let closing = false;
@@ -80,8 +93,10 @@ export function createPhotoView(host, { reducedMotion, sound, tilt, beside, onCl
     const before = angle();
     turned = value;
     face();
-    if (turned) film?.pause();
-    else film?.play().catch(() => {});
+    if (turned) {
+      film?.pause();
+      hush();
+    } else film?.play().catch(() => {});
     sound.play('paper', 0.34, 0.5);
     const quick = reducedMotion.matches;
     card.animate(
@@ -137,7 +152,8 @@ export function createPhotoView(host, { reducedMotion, sound, tilt, beside, onCl
     const day = readDay(date);
     const written = day ? day.toLocaleDateString('es', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
     when.textContent = [written, where].filter(Boolean).join(', ');
-    text.textContent = story || '';
+    text.textContent = story || (canEdit() ? 'Todavía no has escrito su historia.' : '');
+    text.toggleAttribute('data-empty', !story);
     const lines = [title, when, text];
     lines.forEach((line) => { line.hidden = !line.textContent; });
     const month = day?.toLocaleDateString('es', { month: 'short' }).replace('.', '');
@@ -174,10 +190,49 @@ export function createPhotoView(host, { reducedMotion, sound, tilt, beside, onCl
     });
   }
 
+  // Its movement goes over the photo and leaves it as it was.
+  function prepareLive({ live }) {
+    motion?.pause();
+    motion?.remove();
+    motion = undefined;
+    liveButton.hidden = !live;
+    if (!live) return;
+    motion = document.createElement('video');
+    Object.assign(motion, { src: live, muted: true, playsInline: true, preload: 'auto', className: 'moving', disableRemotePlayback: true });
+    motion.addEventListener('playing', ({ target }) => { target.dataset.on = ''; });
+    picture.after(motion);
+  }
+  function hush() {
+    if (!motion) return;
+    motion.pause();
+    delete motion.dataset.on;
+  }
+  async function moveOnce(isHeard) {
+    if (!motion) return;
+    const own = motion;
+    own.muted = !isHeard;
+    own.currentTime = 0;
+    const ended = new Promise((resolve) => {
+      ['ended', 'pause', 'error'].forEach((name) => own.addEventListener(name, resolve, { once: true }));
+    });
+    try {
+      await own.play();
+    } catch {
+      own.muted = true;
+      if (!await own.play().then(() => true, () => false)) return;
+    }
+    await ended;
+    delete own.dataset.on;
+  }
+
+  const canEdit = () => Boolean(onEdit && !print.photo.isSample);
+
   function load() {
     const { photo } = print;
     turned = false;
     project(photo);
+    prepareLive(photo);
+    editButton.hidden = !canEdit();
     face();
     card.getAnimations().forEach((animation) => animation.cancel());
     // The small one is already here, and the big one arrives over it.
@@ -190,9 +245,30 @@ export function createPhotoView(host, { reducedMotion, sound, tilt, beside, onCl
     print.style.visibility = 'hidden';
   }
 
+  // It moves, and if there is something written on its back, it turns over.
   function turnLater(after) {
     const { photo } = print;
-    if (!film && (photo.title || photo.text || photo.date)) waiting = setTimeout(() => turn(true), after + LOOK);
+    if (film) return;
+    const own = motion;
+    const isWritten = Boolean(photo.title || photo.text);
+    const turnSoon = (time) => { if (isWritten) waiting = setTimeout(() => turn(true), time); };
+    if (!own || reducedMotion.matches) {
+      turnSoon(after + LOOK);
+      return;
+    }
+    waiting = setTimeout(async () => {
+      await moveOnce(false);
+      if (own === motion && !turned && !closing && !changing && !asked) turnSoon(LOOK * 0.7);
+    }, after + 160);
+  }
+
+  // Asked for, it is heard too, and it stays on this side.
+  let asked = false;
+  function relive() {
+    if (!motion || turned || closing || changing) return;
+    clearTimeout(waiting);
+    asked = true;
+    moveOnce(true);
   }
 
   // -------------------------------------------------------------------------
@@ -223,6 +299,7 @@ export function createPhotoView(host, { reducedMotion, sound, tilt, beside, onCl
     if (dialog.open) return;
     print = chosen;
     closing = false;
+    asked = false;
     dialog.removeAttribute('data-leaving');
     place.style.translate = '';
     Object.assign(lean, { x: 0, y: 0, toX: 0, toY: 0 });
@@ -256,6 +333,7 @@ export function createPhotoView(host, { reducedMotion, sound, tilt, beside, onCl
     await out.finished.catch(() => {});
     print.style.visibility = '';
     print = next;
+    asked = false;
     load();
     place.style.translate = '';
     out.cancel();
@@ -277,6 +355,7 @@ export function createPhotoView(host, { reducedMotion, sound, tilt, beside, onCl
     clearTimeout(waiting);
     await changing;
     clearTimeout(waiting);
+    hush();
     dialog.dataset.leaving = '';
     [lean.toX, lean.toY] = [0, 0];
     tilt.stop();
@@ -288,6 +367,7 @@ export function createPhotoView(host, { reducedMotion, sound, tilt, beside, onCl
     await flight.finished.catch(() => {});
     print.style.visibility = '';
     project({});
+    prepareLive({});
     dialog.close();
     flight.cancel();
     onClose();
@@ -298,6 +378,15 @@ export function createPhotoView(host, { reducedMotion, sound, tilt, beside, onCl
   // -------------------------------------------------------------------------
   turnButton.addEventListener('click', () => turn());
   closeButton.addEventListener('click', close);
+  liveButton.addEventListener('click', (event) => {
+    event.stopPropagation();
+    if (listening()) relive();
+  });
+  editButton.addEventListener('click', async () => {
+    const { photo } = print;
+    await close();
+    onEdit(photo);
+  });
   dialog.querySelectorAll('.print-step').forEach((button) => {
     button.addEventListener('click', () => step(Number(button.dataset.way)));
   });
@@ -323,10 +412,19 @@ export function createPhotoView(host, { reducedMotion, sound, tilt, beside, onCl
   // A finger to the side brings the next one.
   place.addEventListener('pointerdown', (event) => {
     if (!event.isPrimary) return;
+    clearTimeout(swipe?.staying);
     swipe = { id: event.pointerId, x: event.clientX, touch: event.pointerType !== 'mouse', moved: false, on: true };
+    if (!motion || turned || event.button) return;
+    const own = swipe;
+    // It is not a tap any more: it does not turn it over.
+    own.staying = setTimeout(() => {
+      if (!own.on || own.moved) return;
+      own.moved = 'stayed';
+      relive();
+    }, STAY);
   });
   place.addEventListener('pointermove', (event) => {
-    if (!swipe?.on || !swipe.touch || event.pointerId !== swipe.id || closing || changing) return;
+    if (!swipe?.on || !swipe.touch || swipe.moved === 'stayed' || event.pointerId !== swipe.id || closing || changing) return;
     const distance = event.clientX - swipe.x;
     if (!swipe.moved && Math.abs(distance) < 8) return;
     if (!swipe.moved) {
@@ -338,7 +436,8 @@ export function createPhotoView(host, { reducedMotion, sound, tilt, beside, onCl
   const letGo = (event) => {
     if (!swipe?.on || event.pointerId !== swipe.id) return;
     swipe.on = false;
-    if (!swipe.moved) return;
+    clearTimeout(swipe.staying);
+    if (!swipe.moved || swipe.moved === 'stayed') return;
     const distance = event.clientX - swipe.x;
     if (event.type === 'pointerup' && Math.abs(distance) > SWIPE) step(distance < 0 ? 1 : -1);
     if (changing) return;
@@ -357,6 +456,7 @@ export function createPhotoView(host, { reducedMotion, sound, tilt, beside, onCl
     if (closing) return;
     clearTimeout(waiting);
     project({});
+    prepareLive({});
     tilt.stop();
     print.style.visibility = '';
     onClose();

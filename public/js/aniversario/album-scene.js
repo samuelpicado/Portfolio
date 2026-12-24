@@ -1,7 +1,7 @@
 import * as THREE from '../../assets/librerias/three.module.min.js';
 import { albumUnit, COVER, createBehind, createBinding, createLoose, createRibbon, createTabs, RESTING, RIBBON } from './album-binding.js';
 import { LOOSE } from './album-loose.js';
-import { paintMount } from './album-paint.js';
+import { paintLiving, paintMount } from './album-paint.js';
 import { along, createLine, createPile, createPiles, createSheet, PAGE, partAt, trace } from './album-paper.js';
 import { isLeft, PAPER } from './album-pages.js';
 import { createPress } from './album-press.js';
@@ -9,6 +9,7 @@ import { addRoom, clamp, createStudio, smooth } from './letter-envelope.js';
 import { paintShade } from './letter-paint.js';
 import { createKit } from './lobby-kit.js';
 import { paintLines } from './lobby-paint.js';
+import { EDGE } from './photos.js';
 
 // The album in 3D. This file only knows how it looks for a given pose: album.js
 // decides the pose. The closed book is one unit tall, its spine is at x = 0 and it
@@ -28,7 +29,8 @@ const BELOW = 98;
 
 const mix = (from, to, part) => from + (to - from) * part;
 
-export function createAlbumScene(canvas, album, loose, { calm, onReady }) {
+export function createAlbumScene(canvas, first, loose, { calm, onReady }) {
+  let album = first;
   const renderer = new THREE.WebGLRenderer({
     canvas, alpha: true, antialias: true, powerPreference: 'high-performance',
   });
@@ -68,7 +70,7 @@ export function createAlbumScene(canvas, album, loose, { calm, onReady }) {
   stage.add(book);
   scene.add(stage);
 
-  const piles = createPiles(album.sheets);
+  let piles = createPiles(album.sheets);
   const lines = toTexture(paintLines(true));
   const stacks = { right: createPile(kit, lines, 1), left: createPile(kit, lines, -1) };
   paper.add(stacks.right.mesh, stacks.left.mesh);
@@ -80,23 +82,45 @@ export function createAlbumScene(canvas, album, loose, { calm, onReady }) {
 
   // What comes out of the pages goes with its sheet: `out` is how far from the
   // spine it is.
-  const last = album.sheets - 1;
   const ribbon = createRibbon(kit);
   const behind = createBehind(kit);
-  const markers = [
-    ...createTabs(kit, album.chapters.map(({ tab }) => tab)).map((root, i) => ({
-      root, out: COVER.width - 0.042 + HINGE, sheet: album.chapters[i].sheet, chapter: album.chapters[i],
-    })),
-    ...LOOSE.map((place, i) => ({
-      root: createLoose(kit, loose[i], place, behind), out: place[0] + HINGE, sheet: Math.min(last, Math.round(place[2] * album.sheets)),
-    })),
-    { root: ribbon, out: RIBBON[0] + HINGE, sheet: Math.min(last, Math.round(RIBBON[1] * album.sheets)) },
-  ];
-  markers.forEach(({ root }, i) => {
-    const tabs = album.chapters.length;
-    if (i >= tabs) root.position.y = (PAGE.height / 2) * (i < tabs + LOOSE.length ? 1 : -1);
-    paper.add(root);
-  });
+  const mark = { root: ribbon, out: RIBBON[0] + HINGE, depth: RIBBON[1] };
+  ribbon.position.y = -PAGE.height / 2;
+  paper.add(ribbon);
+  const takeAway = ({ root }) => {
+    paper.remove(root);
+    root.traverse(({ geometry, material }) => {
+      geometry?.dispose();
+      if (material === behind) return;
+      material?.map?.dispose();
+      material?.dispose();
+    });
+  };
+  let outside = [];
+  function placeLoose(pictures) {
+    outside.forEach(takeAway);
+    outside = LOOSE.map((place, i) => ({ root: createLoose(kit, pictures[i], place, behind), out: place[0] + HINGE, depth: place[2] }));
+    outside.forEach(({ root }) => {
+      root.position.y = PAGE.height / 2;
+      paper.add(root);
+    });
+  }
+  placeLoose(loose);
+  let tabs = [];
+  let markers = [];
+  function placeMarkers() {
+    const names = album.chapters.map(({ tab }) => tab);
+    if (names.join() !== tabs.map(({ name }) => name).join()) {
+      tabs.forEach(takeAway);
+      tabs = createTabs(kit, names).map((root, i) => ({ root, name: names[i], out: COVER.width - 0.042 + HINGE }));
+      tabs.forEach(({ root }) => paper.add(root));
+    }
+    tabs.forEach((tab, i) => Object.assign(tab, { chapter: album.chapters[i], sheet: album.chapters[i].sheet }));
+    const others = [...outside, mark];
+    others.forEach((one) => { one.sheet = Math.min(album.sheets - 1, Math.round(one.depth * album.sheets)); });
+    markers = [...tabs, ...others];
+  }
+  placeMarkers();
 
   // Its shadow on the table
   const shade = new THREE.Mesh(
@@ -123,9 +147,41 @@ export function createAlbumScene(canvas, album, loose, { calm, onReady }) {
   }
   const raised = createPatch(kit.paper({ map: lines }));
   raised.castShadow = true;
-  const mounts = [0, 1].map(() => createPatch(kit.paper({
+  const mounts = [0, 1, 2, 3].map(() => createPatch(kit.paper({
     map: toTexture(paintMount()), polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4,
   })));
+
+  // The picture of a live photo, moving inside its print
+  const living = createPatch(kit.paper({
+    map: lines, alphaMap: lines, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8,
+  }));
+  living.renderOrder = 3;
+  let filmed;
+  function dress({ film, page, print }) {
+    if (filmed?.film === film && filmed.print === print) return;
+    undress();
+    const picture = new THREE.VideoTexture(film);
+    picture.colorSpace = THREE.SRGBColorSpace;
+    picture.generateMipmaps = true;
+    picture.minFilter = THREE.LinearMipmapLinearFilter;
+    // As much of the film as the print can show
+    const edge = EDGE * print.height;
+    const inside = (print.width - edge * 2) / (print.height - edge * 2);
+    const own = film.videoWidth / film.videoHeight || inside;
+    picture.repeat.set(Math.min(1, inside / own), Math.min(1, own / inside));
+    picture.offset.set((1 - picture.repeat.x) / 2, (1 - picture.repeat.y) / 2);
+    living.material.map = picture;
+    living.material.alphaMap = toTexture(paintLiving(album.pages[page], print), false);
+    filmed = { film, print, edge };
+  }
+  function undress() {
+    if (!filmed) return;
+    living.material.map.dispose();
+    living.material.alphaMap.dispose();
+    living.material.map = lines;
+    living.material.alphaMap = lines;
+    filmed = undefined;
+  }
 
   const line = createLine();
   const point = new THREE.Vector3();
@@ -185,6 +241,16 @@ export function createAlbumScene(canvas, album, loose, { calm, onReady }) {
     view,
     press,
 
+    // The same book with other photos in it
+    change(next, pictures) {
+      album = next;
+      placeLoose(pictures);
+      piles = createPiles(album.sheets);
+      placeMarkers();
+      press.change(album.pages);
+      undress();
+    },
+
     resize() {
       view.width = canvas.clientWidth || 1;
       view.height = canvas.clientHeight || 1;
@@ -212,8 +278,9 @@ export function createAlbumScene(canvas, album, loose, { calm, onReady }) {
     // `cover` goes from 0, closed, to 1, open. `leaves` are the sheets that can be
     // seen, from the first one to the last one: [{ index, part, lead, curl, skew }].
     // `side` is the page in the middle of a narrow window: -1, 1 or on the way.
+    // `gone` are the prints that are not there, and `alive` the one that moves.
     pose({
-      cover, leaves, side, lookX, lookY, raise, gone, breath = 0,
+      cover, leaves, side, lookX, lookY, raise, gone, alive, breath = 0,
     }) {
       const open = smooth(clamp(cover));
       const flat = 1 - smooth(clamp((cover - 0.12) / 0.8));
@@ -287,7 +354,16 @@ export function createAlbumScene(canvas, album, loose, { calm, onReady }) {
         lay(raised, raise.page, raise.print, 0.002 + raise.level * 0.02, 1 + raise.level * 0.035);
         raised.material.map = press.texture(raise.page);
       }
-      if (gone) lay(mounts[0], gone.page, gone.print, 0.0008, 1.004, true);
+      gone.slice(0, mounts.length).forEach(({ page, print }, i) => lay(mounts[i], page, print, 0.0008, 1.004, true));
+      living.visible = false;
+      if (alive?.level > 0.004) {
+        dress(alive);
+        const { page, print, level } = alive;
+        const { edge } = filmed;
+        const up = raise?.print === print ? raise.level : 0;
+        lay(living, page, { ...print, width: print.width - edge * 2, height: print.height - edge * 2 }, 0.0022 + up * 0.0205, 1 + up * 0.035, true);
+        living.material.opacity = level;
+      } else if (!alive) undress();
 
       // Where the reader is
       const unit = mix(view.closed, view.open, open);
@@ -316,7 +392,6 @@ export function createAlbumScene(canvas, album, loose, { calm, onReady }) {
     hit(x, y) {
       aim(x, y);
       if (covered > 0.5) return ray.intersectObject(book, true).some(({ object }) => object !== shade) ? { cover: true } : null;
-      const tabs = markers.filter(({ chapter }) => chapter);
       const pages = sheets.filter((_, i) => shown[i]).flatMap(({ front, back }) => [front, back]);
       const [found] = ray.intersectObjects([...pages, ...tabs.map(({ root }) => root)], true);
       if (!found) return ray.intersectObjects([binding.front, binding.back], true).length ? { edge: true } : null;
@@ -370,7 +445,7 @@ export function createAlbumScene(canvas, album, loose, { calm, onReady }) {
     },
 
     compile: () => {
-      const hidden = [raised, ...mounts, ...sheets.map(({ root }) => root)].filter(({ visible }) => !visible);
+      const hidden = [raised, living, ...mounts, ...sheets.map(({ root }) => root)].filter(({ visible }) => !visible);
       hidden.forEach((part) => { part.visible = true; });
       return renderer.compileAsync(scene, camera).finally(() => hidden.forEach((part) => { part.visible = false; }));
     },
