@@ -120,6 +120,8 @@ body {
 
 .has-3d.is-ready .mail-canvas { opacity: 1; }
 
+.is-grown .mail-canvas { transition: none; }
+
 .mail-step {
   position: absolute;
   inset-block-end: max(2.2rem, 6svh, env(safe-area-inset-bottom));

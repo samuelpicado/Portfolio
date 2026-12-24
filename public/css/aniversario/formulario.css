@@ -797,8 +797,8 @@ body {
   pointer-events: none;
 }
 
-/* The screen under the film, on the pink of the padlock's page. Its words are
-   the ones around the padlock, on the same 576 x 497 board. */
+/* The screen under the film, on the pink of the padlock's page. What it has is
+   in lobby.css. */
 
 .beyond {
   --tall: clamp(3.5rem, 11.6cqmin, 5.75rem);
@@ -807,123 +807,6 @@ body {
   /* With what it takes for the hearts of its edge to go by */
   height: calc(100% + var(--tall) / 2);
   color: var(--plum);
-}
-
-.beyond-paper {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  /* Centred once the edge has gone by */
-  padding-block-start: calc(var(--tall) / 2);
-  overflow: clip;
-  background: var(--paper);
-}
-
-.beyond-title {
-  --board: min(88cqw, 100cqh);
-  position: relative;
-  width: var(--board);
-  aspect-ratio: 576 / 497;
-  margin: 0;
-  font-weight: 400;
-  white-space: nowrap;
-}
-
-.beyond-title > * {
-  position: absolute;
-  inset-inline: 0;
-}
-
-.beyond-word {
-  --from: 16cqh;
-  inset-block-start: 3%;
-  font-family: "Archivo Black", Bricolage, sans-serif;
-  font-size: calc(var(--board) * .236);
-  line-height: .82;
-  letter-spacing: -.045em;
-}
-
-.beyond-heart {
-  --from: 42cqh;
-  inset-block-start: 0;
-  width: 100%;
-  height: 100%;
-}
-
-.beyond-tagline {
-  --from: 74cqh;
-  inset-block-end: 3%;
-  font-family: "Instrument Serif", Georgia, serif;
-  font-size: calc(var(--board) * .234);
-  font-style: italic;
-  line-height: .8;
-  letter-spacing: -.03em;
-}
-
-/* The way to the letter: a small picture of its envelope */
-.beyond-letter {
-  position: absolute;
-  z-index: 1;
-  inset-block-end: max(3cqh, env(safe-area-inset-bottom));
-  inset-inline: 0;
-  display: grid;
-  justify-items: center;
-  width: max-content;
-  margin-inline: auto;
-  border-radius: 1rem;
-  color: var(--plum);
-  font: 700 1.05rem / 1.4 Bricolage, sans-serif;
-  text-decoration: none;
-  -webkit-tap-highlight-color: transparent;
-}
-
-/* As big as the room under the words allows */
-.beyond-letter img {
-  width: min(46cqw, 60cqh - 6.6rem - 46cqw);
-  height: auto;
-  margin-block-end: .7rem;
-  filter: drop-shadow(0 .8rem .8rem rgb(84 30 44 / .32));
-  transition: transform .35s var(--ease);
-}
-
-.beyond-letter span {
-  padding: .5rem 1.1rem;
-  border-radius: 999px;
-  background: #ffeef6;
-  transition: background-color .2s ease;
-}
-
-.beyond-letter:hover img { transform: translateY(-.35rem) rotate(-2.5deg); }
-
-.beyond-letter:hover span { background: #fff; }
-
-.beyond-letter:active img { transform: scale(.97); }
-
-.beyond-letter:focus-visible {
-  outline: 3px solid var(--plum);
-  outline-offset: 4px;
-}
-
-/* Almost square: the words leave it some room. */
-@media (min-aspect-ratio: 7 / 10) and (max-aspect-ratio: 8 / 5) {
-  .beyond-paper { padding-block-end: 12.5rem; }
-
-  .beyond-title { --board: min(88cqw, (100cqh - 14.5rem) / .863); }
-
-  .beyond-letter img { width: 9.5rem; }
-}
-
-/* With room on the sides, it goes next to them. */
-@media (min-aspect-ratio: 8 / 5) {
-  .beyond-letter {
-    inset-block: 0 7cqh;
-    inset-inline: auto max(2.5cqw, calc(25cqw - 25cqh - 10rem));
-    height: max-content;
-    margin: auto 0;
-  }
-
-  .beyond-letter img { width: min(19rem, 50cqw - 58cqh); }
 }
 
 .depth {
@@ -1063,9 +946,11 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
-.inside:is([data-film="waiting"], [data-film="on"]) .inside-links a:hover,
-.film-tools button:hover {
-  background: #d10085;
+@media (hover: hover) {
+  .inside:is([data-film="waiting"], [data-film="on"]) .inside-links a:hover,
+  .film-tools button:hover {
+    background: #d10085;
+  }
 }
 
 .film-tools button {

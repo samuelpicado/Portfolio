@@ -224,6 +224,43 @@ function createHeartGeometry(outline, heightSquared) {
   return { whole, door, back, insides };
 }
 
+// The same heart with one of every forty triangles, for the tiny ones
+function thinOut({ attributes }, segments) {
+  const rings = 40;
+  const indices = [];
+  for (const side of [0, 1]) {
+    const start = side * (rings + 1) * segments;
+    for (let ring = 0; ring < rings; ring += 5) {
+      for (let i = 0; i < segments; i += 8) {
+        const a = start + ring * segments + i;
+        const b = start + ring * segments + ((i + 8) % segments);
+        const c = a + segments * 5;
+        const d = b + segments * 5;
+        indices.push(...(side ? [a, d, c, a, b, d] : [a, c, d, a, d, b]));
+      }
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', attributes.position);
+  geometry.setAttribute('normal', attributes.normal);
+  geometry.setIndex(indices);
+  return geometry;
+}
+
+// Its shape takes a while to compute, so every heart shares it.
+let model;
+export function heartModel() {
+  if (!model) {
+    const outline = heartOutline.map(([x, y]) => [x + 0.5, y + 0.5]);
+    const heightSquared = inflate(outline, 78);
+    const geometry = createHeartGeometry(outline, heightSquared);
+    model = {
+      heightSquared, geometry, small: thinOut(geometry.whole, outline.length), picture: paintHeart(),
+    };
+  }
+  return model;
+}
+
 // ---------------------------------------------------------------------------
 // 3. Keyhole: a real cavity in the lacquer. A raised bevel, the walls going in
 //    and the floor, all lit by the same painting the flat version used.
@@ -533,18 +570,24 @@ const collarTest = `
         return false;
       }`;
 
-function createLacquer(heartMap, keyMap, showKey, ajar = { value: 0 }) {
+// `print` goes on the front half, in the place `rect` of the painted heart.
+// With `lock`, that is the keyhole and the heart has its hardware.
+export function createLacquer(heartMap, {
+  print = null, rect = KEY_MAP, lock = false, ajar = { value: 0 },
+} = {}) {
   return new THREE.ShaderMaterial({
     uniforms: {
       ...collarUniforms,
       ajar,
+      opacity: { value: 1 },
       heartMap: { value: heartMap },
-      keyMap: { value: keyMap },
-      showKey: { value: showKey ? 1 : 0 },
+      keyMap: { value: print },
+      printed: { value: print ? 1 : 0 },
+      showKey: { value: lock ? 1 : 0 },
       unit: { value: UNIT },
       offset: { value: new THREE.Vector2(PIVOT[0] - HEART_MAP.x, PIVOT[1] - HEART_MAP.y) },
       mapSize: { value: new THREE.Vector2(HEART_MAP.width, HEART_MAP.height) },
-      keyRect: { value: new THREE.Vector4(KEY_MAP.x, KEY_MAP.y, KEY_MAP.width, KEY_MAP.height) },
+      keyRect: { value: new THREE.Vector4(rect.x, rect.y, rect.width, rect.height) },
     },
     vertexShader: `
       varying vec3 vPoint;
@@ -559,7 +602,9 @@ function createLacquer(heartMap, keyMap, showKey, ajar = { value: 0 }) {
     fragmentShader: `
       uniform sampler2D heartMap;
       uniform sampler2D keyMap;
+      uniform float printed;
       uniform float showKey;
+      uniform float opacity;
       uniform float unit;
       uniform vec2 offset;
       uniform vec2 mapSize;
@@ -593,7 +638,7 @@ ${collarTest}
         color = mix(color, vec3(1.0, 0.36, 0.76), clamp(rim, 0.0, 1.0) * 0.7);
 
         vec2 key = (toMap(vPoint.xy) - keyRect.xy) / keyRect.zw;
-        if (showKey > 0.5 && vPoint.z > 0.0
+        if (printed > 0.5 && vPoint.z > 0.0
           && all(greaterThan(key, vec2(0.0))) && all(lessThan(key, vec2(1.0)))) {
           vec4 hole = texture2D(keyMap, vec2(key.x, 1.0 - key.y));
           color = mix(color, hole.rgb, hole.a);
@@ -612,7 +657,7 @@ ${collarTest}
             color = mix(color, vec3(1.0, 0.62, 0.93), lip * near);
           }
         }
-        gl_FragColor = vec4(color, 1.0);
+        gl_FragColor = vec4(color, opacity);
         #include <colorspace_fragment>
       }`,
   });
@@ -790,11 +835,9 @@ function buildLock(renderer) {
     return texture;
   };
 
-  const heartMap = toTexture(paintHeart());
+  const { geometry: heart, heightSquared, picture } = heartModel();
+  const heartMap = toTexture(picture);
   const keyMap = toTexture(paintKeyhole());
-  const outline = heartOutline.map(([x, y]) => [x + 0.5, y + 0.5]);
-  const heightSquared = inflate(outline, 78);
-  const heart = createHeartGeometry(outline, heightSquared);
 
   // How bright it is inside, and how far the front half is from closed
   const glow = { value: 0 };
@@ -820,14 +863,14 @@ function buildLock(renderer) {
   ));
   const door = hinged(
     onLock(119, 232),
-    new THREE.Mesh(heart.door, createLacquer(heartMap, keyMap, true, ajar)),
+    new THREE.Mesh(heart.door, createLacquer(heartMap, { print: keyMap, lock: true, ajar })),
     new THREE.Mesh(
       createKeyholeGeometry((x, y) => Math.sqrt(heightSquared(x, y, 0))),
       createKeyholeMaterial(heartMap, keyMap),
     ),
     insides[0],
   );
-  lock.add(new THREE.Mesh(heart.back, createLacquer(heartMap, keyMap, true)), insides[1]);
+  lock.add(new THREE.Mesh(heart.back, createLacquer(heartMap, { print: keyMap, lock: true })), insides[1]);
 
   const light = new THREE.Mesh(
     new THREE.PlaneGeometry(1, 1),
@@ -856,7 +899,7 @@ function buildLock(renderer) {
   }
 
   // Small companion heart
-  const smallHeart = new THREE.Mesh(heart.whole, createLacquer(heartMap, keyMap, false));
+  const smallHeart = new THREE.Mesh(heart.whole, createLacquer(heartMap));
   const smallBase = onLock(461.5, 271.5, 20);
   smallHeart.position.copy(smallBase);
   smallHeart.scale.setScalar(0.178);

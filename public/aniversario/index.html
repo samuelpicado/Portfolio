@@ -12,6 +12,7 @@
   <link rel="preload" href="../assets/fuentes/archivo-black.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="../assets/fuentes/instrument-serif-italic.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="../css/aniversario/formulario.css">
+  <link rel="stylesheet" href="../css/aniversario/lobby.css">
   <script type="module" src="../js/aniversario/formulario.js"></script>
 </head>
 <body>
@@ -153,15 +154,28 @@
       <div class="film drift"></div>
       <section class="beyond" aria-labelledby="beyond-title">
         <div class="beyond-paper">
-          <h2 class="beyond-title" id="beyond-title">
-            <span class="beyond-word drift">TERCER</span>
-            <svg class="beyond-heart drift" viewBox="0 0 576 497" aria-hidden="true"><use href="#small-heart"/></svg>
-            <span class="beyond-tagline drift">Aniversario</span>
-          </h2>
-          <a class="beyond-letter" href="carta/" target="_top">
-            <img src="../assets/imagenes/carta/sobre.webp" width="560" height="410" alt="">
-            <span>Abre tu carta</span>
-          </a>
+          <!-- lobby.js brings the photos and the 3D. Each door has its thing in
+               lobby-things.js; the ones that are not ready say so. -->
+          <div class="lobby">
+            <div class="wall" aria-hidden="true"></div>
+            <div class="wall-veil"></div>
+            <h2 class="lobby-title drift" id="beyond-title">Tercer <i>Aniversario</i></h2>
+            <svg class="lobby-flat" viewBox="0 0 576 497" aria-hidden="true"><use href="#small-heart"/></svg>
+            <canvas class="lobby-canvas" aria-hidden="true"></canvas>
+            <ul class="lobby-doors">
+              <li data-thing="carta"><a class="beyond-letter" href="carta/" target="_top">Tu carta</a></li>
+              <li data-thing="album" data-soon><button type="button">Nuestro álbum</button></li>
+              <li data-thing="mapa" data-soon><button type="button">Tres años</button></li>
+              <li data-thing="juegos" data-soon><button type="button">Juegos</button></li>
+              <li data-thing="frasco" data-soon><button type="button">Frasco de recuerdos</button></li>
+              <li data-thing="hoy" data-soon><button type="button">Hoy</button></li>
+            </ul>
+            <button class="lobby-only" type="button">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 6.500h13v11h-13zM7 6.500v-3h13.500v11h-4M4 15l3.500-3.500 3 3 2-2 3.500 3.500"/></svg>
+              <span>Solo fotos</span>
+            </button>
+            <p class="lobby-news unseen" role="status"></p>
+          </div>
         </div>
         <div class="depth" aria-hidden="true"></div>
       </section>
@@ -182,6 +196,23 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.400v5.200h3.300l4.700 4V5.400l-4.700 4z"/><path class="when-off line" d="M15 9.200a4 4 0 0 1 0 5.600M17.600 6.600a7.600 7.600 0 0 1 0 10.800"/><path class="when-on line" d="m15.600 9.600 4.800 4.800m0-4.800-4.800 4.800"/></svg>
       </button>
     </div>
+    <!-- A photo of the wall, and what is written on its back -->
+    <dialog class="print" aria-label="Una foto nuestra">
+      <div class="print-place">
+        <div class="print-card">
+          <div class="print-front"><img alt=""></div>
+          <div class="print-back">
+            <h3 class="print-title"></h3>
+            <p class="print-when"></p>
+            <p class="print-text"></p>
+          </div>
+        </div>
+      </div>
+      <div class="print-tools">
+        <button class="print-turn" type="button">Ver la historia</button>
+        <button class="print-close" type="button">Cerrar</button>
+      </div>
+    </dialog>
   </section>
 </body>
 </html>

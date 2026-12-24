@@ -6,8 +6,14 @@ import { findWelcome, plainClick } from './heart-return.js';
 //
 // The address changes all the same: the Back button closes the letter, and a
 // reload opens it on its own.
+//
+// From the lobby, the envelope that is going around the heart grows until it is
+// the one of the letter, which appears exactly over it.
 
-export function setupLetter({ links, screen, film, inside }) {
+// What the letter may take to be ready before it is shown as it is
+const PATIENCE = 6000;
+
+export function setupLetter({ links, screen, film, lobby, inside }) {
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   // Whoever has the address of the window
   const owner = findWelcome() ?? window;
@@ -24,14 +30,13 @@ export function setupLetter({ links, screen, film, inside }) {
     duration: reducedMotion.matches ? 120 : 320, easing: 'ease-out', fill: 'both',
   }).finished;
 
-  function open(address, link) {
+  async function open(address, link) {
     if (frame) return;
     const mine = document.createElement('iframe');
     frame = mine;
     opener = link;
     title = owner.document.title;
     leaving = false;
-    film.cover(true);
     screen.inert = true;
     mine.className = 'letter-frame';
     mine.title = 'Tu carta';
@@ -40,14 +45,30 @@ export function setupLetter({ links, screen, film, inside }) {
       owner.document.title = mine.contentDocument.title;
       mine.focus({ preventScroll: true });
     });
-    document.body.append(mine);
-    // Loading the 3D would freeze the fade, so it comes after. From then on
-    // nothing under it has to be painted.
-    fade(mine, [0, 1]).then(() => {
+    // Loading the 3D would freeze whatever is moving, so it comes after.
+    if (link.closest('.beyond') && await lobby.enter('carta')) {
       if (frame !== mine) return;
-      screen.dataset.covered = '';
+      film.cover(true);
+      mine.dataset.grown = '';
+      mine.style.opacity = 0;
+      const ready = new Promise((resolve) => {
+        window.addEventListener('letter:ready', resolve, { once: true });
+        setTimeout(resolve, PATIENCE);
+      });
       mine.src = address;
-    });
+      document.body.append(mine);
+      await ready;
+      if (frame !== mine) return;
+      await fade(mine, [0, 1]);
+    } else {
+      if (frame !== mine) return;
+      film.cover(true);
+      document.body.append(mine);
+      await fade(mine, [0, 1]);
+      if (frame === mine) mine.src = address;
+    }
+    // From here on nothing under it has to be painted.
+    if (frame === mine) screen.dataset.covered = '';
   }
 
   function close() {
@@ -63,7 +84,15 @@ export function setupLetter({ links, screen, film, inside }) {
       opener.focus({ preventScroll: true });
     }
     old.inert = true;
-    fade(old, [1, 0]).then(() => old.remove());
+    // Before it was even there
+    if (!old.isConnected) lobby.leave();
+    else {
+      old.getAnimations().forEach((animation) => animation.commitStyles());
+      fade(old, [Number(getComputedStyle(old).opacity), 0]).then(() => {
+        old.remove();
+        lobby.leave();
+      });
+    }
   }
 
   links.forEach((link) => link.addEventListener('click', (event) => {

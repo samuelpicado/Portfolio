@@ -6,6 +6,7 @@ import { setupHeartReturn, setupInsideWelcome } from './heart-return.js';
 import { GROWTH, prepareHeartReveal } from './heart-reveal.js';
 import { createHeartSound } from '../corazon/heart-sound.js';
 import { requestTilt, tiltNeedsPermission } from './heart-tilt.js';
+import { createLobby } from './lobby.js';
 
 // Entrada lúdica del lado del cliente, sin backend.
 // Define { username: '...', password: '...' } para exigir credenciales concretas.
@@ -26,7 +27,8 @@ function remembered() {
 
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const sound = createHeartSound();
-const film = createHeartFilm(document.getElementById('gate-success'));
+const lobby = createLobby(document.getElementById('gate-success'), sound);
+const film = createHeartFilm(document.getElementById('gate-success'), lobby);
 let lock = null;
 
 function setupLock() {
@@ -243,6 +245,7 @@ setupLetter({
   links: document.querySelectorAll('.beyond-letter, .success-letter'),
   screen: document.getElementById('gate-success'),
   film,
+  lobby,
   inside: INSIDE,
 });
 setupMotionAsk();

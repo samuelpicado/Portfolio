@@ -13,9 +13,9 @@ const FRICTION = 2.2;
 const FASTEST = 14;
 const CALM = 3;
 
-export function createSpin(reducedMotion) {
+export function createSpin(reducedMotion, first = 'address') {
   // It comes in showing the address, and turns to show the seal.
-  const now = SIDES.address.clone();
+  const now = SIDES[first].clone();
   const goal = SIDES.seal.clone();
   // Around the axes of the window
   const speed = new Vector3(0, 0.1, 0);

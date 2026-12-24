@@ -18,13 +18,6 @@ const LOOSE = [
   [4, 40, 6, 74, 1, 10],
   [73, 44, 8, 92, 0, -12],
 ];
-// These ones stay around the words.
-const SETTLED = [
-  [13, 40, 8, 22, 1, -16],
-  [82, 48, 11, 34, 0, 14],
-  [8, 87, 11, 14, 0, -12],
-  [86, 86, 13, 16, 1, 20],
-];
 const ROW = 56;
 
 export function paintDepth(place) {
@@ -32,9 +25,9 @@ export function paintDepth(place) {
   const shorter = Math.min(window.innerWidth, window.innerHeight);
   const sprites = paintHearts(Math.ceil(shorter * 0.13 * density));
 
-  const drift = (settled) => ([x, y, size, ahead, tint, lean]) => {
+  const drift = ([x, y, size, ahead, tint, lean]) => {
     const heart = document.createElement('canvas');
-    heart.className = settled ? 'depth-heart drift' : 'depth-heart drift is-loose';
+    heart.className = 'depth-heart drift is-loose';
     heart.width = Math.ceil((shorter * size * density) / 100);
     heart.height = heart.width;
     // Leaning on the canvas and not on the page, where it would rise askew
@@ -74,5 +67,5 @@ export function paintDepth(place) {
     if (image) row.style.backgroundImage = `url("${URL.createObjectURL(image)}")`;
   });
 
-  place.append(row, ...LOOSE.map(drift(false)), ...SETTLED.map(drift(true)));
+  place.append(row, ...LOOSE.map(drift));
 }

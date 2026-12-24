@@ -37,7 +37,10 @@ const sound = createHeartSound();
 // Open over the anniversary page, that page closes it. On its own after a
 // reload, the Back button may only change the address.
 const back = document.querySelector('.back-link');
-if (window.frameElement?.matches('.letter-frame')) {
+const holder = window.frameElement?.matches('.letter-frame') ? window.frameElement : null;
+if (holder) {
+  // Its envelope is already there, under this page.
+  mail.classList.toggle('is-grown', 'grown' in holder.dataset);
   back.addEventListener('click', (event) => {
     if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
@@ -108,7 +111,8 @@ function spring(value, stiffness, damping) {
 
 function mount({ createLetterScene, LETTER: shape }, { createSpin }, address, art) {
   const scene = createLetterScene(canvas, address, art);
-  const spin = createSpin(reducedMotion);
+  // The one that comes from the lobby is already showing the seal.
+  const spin = createSpin(reducedMotion, mail.classList.contains('is-grown') ? 'seal' : 'address');
   const flap = spring(0, 60, 11);
   const pull = spring(0, 75, 14);
   const apart = spring(0, 190, 15);
@@ -585,3 +589,4 @@ if (probe) {
     step.hidden = true;
   }
 }
+if (holder) requestAnimationFrame(() => window.parent.dispatchEvent(new Event('letter:ready')));

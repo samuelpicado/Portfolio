@@ -342,6 +342,36 @@ export function composeHeartSounds(context, output) {
       return length + 0.2;
     },
 
+    // Something of the lobby gets to the front. `step` picks the note.
+    pass(bus, at, step, level = 1) {
+      spacious(bus, 0.3);
+      strike(bus, { at, from: 330, to: 210, length: 0.045, level: 0.075 * level, type: 'triangle', attack: 0.001 });
+      chime(bus, at, tines[step % tines.length] / 2, 0.034 * level, 0.6);
+      return 0.8;
+    },
+
+    // The big heart, when somebody touches it
+    beat(bus, at) {
+      spacious(bus, 0.3);
+      heartbeat(bus, at, 0.42);
+      [2, 4, 7].forEach((step, i) => chime(bus, at + 0.05 + i * 0.06, tines[step], 0.03, 0.8, i * 0.4 - 0.4));
+      return 1.2;
+    },
+
+    // Everything makes room for something else, or comes back
+    part(bus, at, inwards) {
+      spacious(bus, 0.35);
+      [-0.6, 0.6].forEach((pan) => air(bus, {
+        at,
+        sweep: inwards ? [[0, 1500], [0.5, 380]] : [[0, 380], [0.5, 1700]],
+        swell: [[0.2, 0.075], [0.55, 0]],
+        q: 0.6,
+        pan,
+      }));
+      (inwards ? [4, 2, 0] : [0, 2, 4]).forEach((step, i) => chime(bus, at + 0.08 + i * 0.07, tines[step], 0.03, 0.7, i * 0.4 - 0.4));
+      return 1;
+    },
+
     // The small heart lights up again in its corner
     landing(bus, at) {
       spacious(bus, 0.4);

@@ -27,10 +27,10 @@ const BLACK = '400 {size}px "Archivo Black", sans-serif';
 
 const font = (face, size) => face.replace('{size}', size);
 
-export async function loadArt() {
-  const pictures = await Promise.all(Object.entries(FILES).map(async ([name, file]) => {
+export async function loadArt(names = Object.keys(FILES)) {
+  const pictures = await Promise.all(names.map(async (name) => {
     const picture = new Image();
-    picture.src = new URL(`${file}.webp`, PICTURES);
+    picture.src = new URL(`${FILES[name]}.webp`, PICTURES);
     await picture.decode();
     return [name, picture];
   }));

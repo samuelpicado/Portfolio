@@ -5,8 +5,9 @@ import { createSong } from './heart-song.js';
 // lives in the same page as the padlock, so there is nothing to load when it
 // appears, and it only appears once its first frame is ready.
 //
-// Under it there is another screen that slides over the film. The browser moves
-// each layer at its own speed; the song fades away with the picture.
+// Under it there is another screen, the lobby, that slides over the film. The
+// browser moves each layer at its own speed; the song fades away with the
+// picture.
 //
 // The files are private: they are not in the repository. Without them the
 // greeting stays, with its links.
@@ -21,7 +22,7 @@ const IDLE = 2800;
 const wait = (time) => new Promise((resolve) => { setTimeout(resolve, time); });
 const once = (target, name) => new Promise((resolve) => { target.addEventListener(name, resolve, { once: true }); });
 
-export function createHeartFilm(screen) {
+export function createHeartFilm(screen, lobby) {
   const view = screen.querySelector('.film-view');
   const film = screen.querySelector('.film');
   const copy = screen.querySelector('.inside-copy');
@@ -113,7 +114,8 @@ export function createHeartFilm(screen) {
     song.prepare();
     if (!painted) paintDepth(screen.querySelector('.depth'));
     painted = true;
-    load().catch(() => {});
+    // The lobby can only be reached through the film.
+    load().then(lobby.prepare).catch(() => {});
   }
 
   // Call it from the tap or the key press that sends the form.
@@ -140,6 +142,7 @@ export function createHeartFilm(screen) {
     label(playButton, paused, ['Pausar', 'Reproducir']);
     if (!painted) paintDepth(screen.querySelector('.depth'));
     painted = true;
+    lobby.prepare();
     screen.dataset.film = 'on';
     view.hidden = false;
     [film, ...words].forEach((element) => {
@@ -225,6 +228,7 @@ export function createHeartFilm(screen) {
     const seen = left < 1.5 ? 0 : Math.min(1, left / height);
     if (!timelines) view.style.setProperty('--s', 1 - seen);
     song.approach(seen);
+    lobby.follow(1 - seen);
     if (inSight !== seen > 0) {
       inSight = seen > 0;
       if (inSight) play(0.2);
@@ -334,6 +338,7 @@ export function createHeartFilm(screen) {
     if (stage === 'off') return;
     away = true;
     turn += 1;
+    lobby.rest(true);
     clearTimeout(idle);
     animations.forEach((animation) => animation.pause());
     rest(0.35);
@@ -342,6 +347,7 @@ export function createHeartFilm(screen) {
   // Something opens over this page, or closes: the film waits where it is.
   function cover(value) {
     away = value;
+    lobby.rest(value);
     if (away) rest(0.35);
     else play(0.6);
   }
@@ -349,6 +355,7 @@ export function createHeartFilm(screen) {
   // Halfway out and back again
   function resume() {
     away = false;
+    lobby.rest(false);
     if (stage === 'due') roll(200);
     else if (stage === 'on') {
       animations.forEach((animation) => animation.finish());
@@ -367,6 +374,7 @@ export function createHeartFilm(screen) {
     current?.video.pause();
     if (current) delete current.frame.dataset.shown;
     current = undefined;
+    lobby.reset();
     top();
     delete screen.dataset.idle;
     if (themeColor) themeColor.content = pageColor;
@@ -398,7 +406,8 @@ export function createHeartFilm(screen) {
   window.addEventListener('resize', () => {
     if (stage !== 'on') return;
     height = view.clientHeight || height;
-    view.scrollTop = place * height;
+    // All the way down it is a bit more than one screen.
+    view.scrollTop = place >= 1 ? view.scrollHeight : place * height;
     follow();
   });
   ['pointermove', 'pointerdown', 'keydown', 'focusin'].forEach((name) => {
