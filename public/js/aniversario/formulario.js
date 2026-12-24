@@ -7,11 +7,7 @@ import { setupRooms } from './heart-rooms.js';
 import { createHeartSound } from '../corazon/heart-sound.js';
 import { requestTilt, tiltNeedsPermission } from './heart-tilt.js';
 import { createLobby } from './lobby.js';
-
-// Entrada lúdica del lado del cliente, sin backend.
-// Define { username: '...', password: '...' } para exigir credenciales concretas.
-// Con null se acepta cualquier usuario de 2+ caracteres y contraseña de 4+.
-const ACCESS = null;
+import { session, signIn } from './server.js';
 
 // The address of this page for someone who is already in, and who that is
 const INSIDE = '#dentro';
@@ -84,9 +80,11 @@ function setupForm() {
   const username = document.getElementById('username');
   const password = document.getElementById('password');
   const reveal = form.querySelector('.reveal');
+  const submit = form.querySelector('.login-submit');
   let entry = 0;
   let crossing;
   let entering = false;
+  let asking = false;
 
   function clearError() {
     error.hidden = true;
@@ -119,7 +117,6 @@ function setupForm() {
     success.style.setProperty('--letters', successTitle.textContent.length);
     remember(user);
 
-    film.wake();
     film.expect();
     if (reducedMotion.matches) {
       success.hidden = false;
@@ -173,8 +170,15 @@ function setupForm() {
     film.prepare();
   }, { once: true });
 
-  form.addEventListener('submit', (event) => {
+  function setAsking(value) {
+    asking = value;
+    form.toggleAttribute('data-asking', value);
+    submit.setAttribute('aria-busy', String(value));
+  }
+
+  form.addEventListener('submit', async (event) => {
     event.preventDefault();
+    if (asking || entering) return;
     clearError();
 
     const user = username.value.trim();
@@ -190,12 +194,22 @@ function setupForm() {
       return;
     }
 
-    if (ACCESS && (user !== ACCESS.username || pass !== ACCESS.password)) {
-      showError('Usuario o contraseña incorrectos. Inténtalo de nuevo.', password);
-      return;
+    // Phones only let a page sound from the tap itself, and the answer comes later.
+    film.wake();
+    sound.wake();
+    entry += 1;
+    const current = entry;
+    setAsking(true);
+    try {
+      const name = await signIn(user, pass);
+      if (current !== entry) return;
+      setAsking(false);
+      showSuccess(name);
+    } catch (problem) {
+      if (current !== entry) return;
+      setAsking(false);
+      showError(problem.message, problem.status === 401 ? password : undefined);
     }
-
-    showSuccess(user);
   });
 
   // Back from a room, when it was a page of its own: nobody has to open the
@@ -210,11 +224,20 @@ function setupForm() {
   }
   const guest = location.hash === INSIDE && remembered();
   if (guest) enterAgain(guest);
+  // The server has the last word: too long after the last time, it asks again.
+  const isOut = ({ name, hasServer }) => hasServer && !name;
+  session().then((who) => {
+    if (!guest || !isOut(who)) return;
+    history.replaceState(history.state, '', location.pathname);
+    reset();
+    document.querySelector('.lock-visual')?.dispatchEvent(new Event('heartlock:wake'));
+  }, () => {});
 
   // Back to a blank form for the next visit
   function reset() {
     entry += 1;
     entering = false;
+    setAsking(false);
     crossing?.cancel();
     crossing = undefined;
     lock?.close();
@@ -231,6 +254,10 @@ function setupForm() {
   // Leaving halfway through the animation
   window.addEventListener('access:rest', () => {
     sound.hush(0.3);
+    if (asking) {
+      entry += 1;
+      setAsking(false);
+    }
     if (!entering) return;
     entry += 1;
     crossing?.hold();

@@ -58,7 +58,12 @@ export function createPress(renderer, first, { anisotropy, calm, onReady }) {
       const image = new Image();
       image.decoding = 'async';
       image.src = address;
-      item.ready = image.decode().then(() => { item.picture = image; }, () => {});
+      // One that is lost on its way is asked for again.
+      const again = () => new Promise((resolve) => { setTimeout(resolve, 900); }).then(() => {
+        image.src = address;
+        return image.decode();
+      });
+      item.ready = image.decode().catch(again).then(() => { item.picture = image; }, () => {});
       pictures.set(address, item);
     }
     return pictures.get(address);

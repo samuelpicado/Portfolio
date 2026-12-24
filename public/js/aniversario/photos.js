@@ -1,4 +1,5 @@
 import { readMemories } from './memories.js';
+import { fileOf } from './server.js';
 
 // The photos of the two of them, for the wall of the lobby and for the album.
 //
@@ -6,10 +7,6 @@ import { readMemories } from './memories.js';
 // them, and there are also the ones added from the album. Without any there are
 // some drawings in their place, with made-up days.
 
-// What is not ready for everybody is only seen from the network of the house.
-export const AT_HOME = /^(localhost|127\.|\[::1\]|192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(location.hostname);
-
-const PRIVATE = new URL('../../assets/privado/', import.meta.url);
 const DRAWINGS = new URL('../../assets/imagenes/muestra/', import.meta.url);
 const SAMPLES = [
   ['mar', 920, 690, '2024-02-18', 'Una tarde en el mar'],
@@ -47,8 +44,15 @@ export const readDay = (date) => {
 };
 
 // Whatever is private about the two of them, or nothing
-export const readData = () => fetch(new URL('datos.json', PRIVATE))
-  .then((response) => (response.ok ? response.json() : {})).catch(() => ({}));
+export async function readData() {
+  try {
+    const address = await fileOf('datos.json');
+    const response = address && await fetch(address);
+    return response?.ok ? await response.json() : {};
+  } catch {
+    return {};
+  }
+}
 
 // [{ archivo, medio, mini, vivo, video, ancho, alto, titulo, fecha, lugar, texto,
 //    favorita }]
@@ -58,17 +62,18 @@ export const readData = () => fetch(new URL('datos.json', PRIVATE))
 async function readList(file) {
   if (!file) return [];
   try {
-    const address = new URL(file, PRIVATE);
-    const response = await fetch(address);
-    if (!response.ok) return [];
-    const at = (path) => new URL(path, address).href;
-    return (await response.json()).filter(({ archivo, ancho, alto }) => archivo && ancho && alto).map((photo) => ({
+    const address = await fileOf(file);
+    const response = address && await fetch(address);
+    if (!response?.ok) return [];
+    const folder = file.slice(0, file.lastIndexOf('/') + 1);
+    const at = (path) => path && fileOf(folder + path);
+    return await Promise.all((await response.json()).filter(({ archivo, ancho, alto }) => archivo && ancho && alto).map(async (photo) => ({
       id: photo.id ?? photo.archivo,
-      source: at(photo.archivo),
-      medium: at(photo.medio || photo.archivo),
-      small: at(photo.mini || photo.archivo),
-      live: photo.vivo && at(photo.vivo),
-      video: photo.video && at(photo.video),
+      source: await at(photo.archivo),
+      medium: await at(photo.medio || photo.archivo),
+      small: await at(photo.mini || photo.archivo),
+      live: await at(photo.vivo),
+      video: await at(photo.video),
       width: photo.ancho,
       height: photo.alto,
       title: photo.titulo,
@@ -76,19 +81,19 @@ async function readList(file) {
       place: photo.lugar,
       text: photo.texto,
       favorite: Boolean(photo.favorita),
-    }));
+    })));
   } catch {
     return [];
   }
 }
 
-// The files of a memory only get an address when somebody looks at them. Read
-// again, the same file keeps the one it had.
+// The files kept by this browser only get an address when somebody looks at them.
+// Read again, the same file keeps the one it had.
 const FILES = ['source', 'medium', 'small', 'live', 'video'];
 const addresses = new Map();
 function toPhoto(memory) {
   const photo = { ...memory };
-  FILES.filter((name) => memory[name]).forEach((name) => {
+  FILES.filter((name) => memory[name] instanceof Blob).forEach((name) => {
     const key = `${memory.id} ${name} ${memory[name].size}`;
     Object.defineProperty(photo, name, {
       enumerable: true,
@@ -112,6 +117,21 @@ export async function readPhotos(file) {
   own.forEach((memory) => { if (memory.source) photos.push(toPhoto(memory)); });
   const left = photos.filter(({ gone }) => !gone);
   return left.length ? left : SAMPLES;
+}
+
+// A photo comes from far away and may be lost on the way. The second time it usually
+// arrives; if not, a drawing takes its place, because the rest can do without one.
+export async function loadPicture(address) {
+  for (const [source, rest] of [[address, 0], [address, 600], [SAMPLES[0].small, 0]]) {
+    if (rest) await new Promise((resolve) => { setTimeout(resolve, rest); });
+    const picture = new Image();
+    picture.src = source;
+    try {
+      await picture.decode();
+      return picture;
+    } catch { /* The next one */ }
+  }
+  throw new Error('Sin fotos');
 }
 
 // What there is to see when somebody looks at it for longer

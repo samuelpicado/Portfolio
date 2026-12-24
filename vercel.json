@@ -6,5 +6,8 @@
     { "source": "/portfolio/formulario.html", "destination": "/aniversario/", "permanent": false },
     { "source": "/portfolio", "destination": "/", "permanent": false },
     { "source": "/portfolio/(.*)", "destination": "/", "permanent": false }
+  ],
+  "rewrites": [
+    { "source": "/api/aniversario/(.*)", "destination": "/api/aniversario" }
   ]
 }

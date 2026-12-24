@@ -1,2 +1,5 @@
 # Fotos, videos y canción del aniversario: solo en este equipo
 /public/assets/privado/
+
+# Llaves de Cloudinary y cuentas del candado
+/.env*

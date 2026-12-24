@@ -1,7 +1,7 @@
 import { isLeft, PAPER } from './album-pages.js';
 import { dice } from './dice.js';
 import { board, darkEdges, drawHeart, fit, grain, words } from './lobby-paint.js';
-import { AT_HOME, EDGE } from './photos.js';
+import { EDGE } from './photos.js';
 
 // The pages of the album, painted: cream paper, the prints with their corners or
 // their washi tape, and what somebody wrote next to them.
@@ -395,7 +395,7 @@ function paintLast(context, middle) {
     context.restore();
   });
   words(context, 'Aquí sigue', middle, 1094, 112);
-  words(context, AT_HOME ? 'Toca aquí para añadir la próxima foto' : 'Hay sitio para la próxima foto', middle, 1146, 29, { face: SANS, color: SOFT });
+  words(context, 'Toca aquí para añadir la próxima foto', middle, 1146, 29, { face: SANS, color: SOFT });
 }
 
 // What is left on the page when its print is in the hand

@@ -1,12 +1,12 @@
 import { createHeartSound } from '../corazon/heart-sound.js';
 import { createTilt } from './heart-tilt.js';
 import { loadArt, paintPanel, readWords } from './letter-paint.js';
+import { fileOf, requireInside } from './server.js';
 
 // The letter: turn the envelope any way, hold the wax until it breaks in two,
 // lift the flap, pull the paper out and read it. Every step follows the finger, and the
 // button under the envelope does it for whoever prefers to press.
 
-const LETTER = new URL('../../assets/privado/carta.txt', import.meta.url);
 const STEPS = {
   front: 'Dale la vuelta',
   sealed: 'Mantén pulsado el sello',
@@ -63,8 +63,9 @@ const clamp = (value, min = 0, max = 1) => Math.min(max, Math.max(min, value));
 async function readLetter() {
   const address = { ...ADDRESS };
   try {
-    const response = await fetch(LETTER, { cache: 'no-cache' });
-    if (!response.ok) return address;
+    const file = await fileOf('carta.txt');
+    const response = file && await fetch(file, { cache: 'no-cache' });
+    if (!response?.ok) return address;
     const [, head, body] = (await response.text()).replace(/\r\n?/g, '\n').replace(/^\uFEFF/, '')
       .match(/^([\s\S]*?)\n-{3,}[ \t]*\n([\s\S]*)$/) ?? [];
     const paragraphs = body?.trim().split(/\n\s*\n/).filter(Boolean) ?? [];
@@ -568,6 +569,7 @@ function mount({ createLetterScene, LETTER: shape }, { createSpin }, address, ar
   });
 }
 
+await requireInside();
 const address = await readLetter();
 // Before the page is laid out for the 3D, to know if there will be any
 const probe = document.createElement('canvas').getContext('webgl2');

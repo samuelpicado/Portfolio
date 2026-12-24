@@ -11,8 +11,10 @@ public/                 lo que se publica
   css/                  estilos: portfolio, bienvenida y aniversario
   js/                   código: portfolio, bienvenida, aniversario y corazon (lo que comparten las dos últimas)
   assets/               fuentes, imagenes, sonidos y librerias
+api/, servidor/         funciones de Vercel: el candado del aniversario y sus archivos privados
+herramientas/           servidor local completo y subida de los archivos privados
 docs/                   investigación académica original
-vercel.json             carpeta publicada y redirecciones de las direcciones antiguas
+vercel.json             carpeta publicada, redirecciones de las direcciones antiguas y dirección de la API
 index.html, 404.html    solo redirigen: a public/ en local y al dominio desde GitHub Pages
 ```
 
@@ -28,9 +30,9 @@ python3 -m http.server 4173
 
 Abre <http://localhost:4173/>, que redirige a `public/`. El sitio no necesita instalación, compilación ni recursos de terceros durante la visita. Los textos, los casos y los enlaces de contacto también funcionan sin JavaScript.
 
-El formulario de `public/aniversario/` es una entrada lúdica del lado del cliente, sin backend. Para exigir un usuario y una contraseña concretos, define `ACCESS` en `public/js/aniversario/formulario.js` (por ejemplo, `{ username: 'tu-usuario', password: 'tu-contraseña' }`); si queda en `null`, acepta cualquier usuario de al menos 2 caracteres y contraseña de al menos 4.
+Así, sin su servidor, el candado de `public/aniversario/` se abre con cualquier usuario de al menos 2 caracteres y contraseña de al menos 4, y los archivos privados se leen de su carpeta. Esto solo ocurre en `localhost` y en la red local: en cualquier otra dirección, sin servidor no entra nadie.
 
-El video y la canción del aniversario son privados: viven en `public/assets/privado/`, que `.gitignore` deja fuera del repositorio y, por tanto, del sitio publicado. Sin esos archivos la pantalla muestra solo el saludo y sus enlaces. El texto de la carta también es privado y va en `carta.txt`, en la misma carpeta; sin él, la carta enseña un texto de muestra. Para el video, la carpeta contiene `movil.mp4`, `pc.mp4`, `cancion.mp3` y `datos.json`:
+El video y la canción del aniversario son privados: viven en `public/assets/privado/`, que `.gitignore` deja fuera del repositorio. Al sitio publicado llegan por otro camino, que explica [Acceso y archivos privados](#acceso-y-archivos-privados). Sin esos archivos la pantalla muestra solo el saludo y sus enlaces. El texto de la carta también es privado y va en `carta.txt`, en la misma carpeta; sin él, la carta enseña un texto de muestra. Para el video, la carpeta contiene `movil.mp4`, `pc.mp4`, `cancion.mp3` y `datos.json`:
 
 ```json
 {
@@ -53,7 +55,7 @@ El video y la canción del aniversario son privados: viven en `public/assets/pri
 
 `mini` es la misma foto con 380 píxeles de alto, la que pasa por el muro, y `medio` la que se pega en las páginas del álbum, con unos 900 píxeles en su lado largo. En un video, `archivo` es su primera imagen. Una foto en vivo lleva además `"vivo"`, con la dirección de su video corto. Las favoritas ocupan más sitio en el álbum. Solo hacen falta `archivo`, `ancho` y `alto`; sin `fecha`, la foto va al final.
 
-Al abrir la página desde `localhost` o la red local, el álbum tiene además un botón «Añadir fotos». Admite fotos HEIC, JPEG, PNG o WebP, videos y el `.mov` de cada foto en vivo, que se empareja solo por su nombre. El día sale de la propia foto; el título, la descripción y el `.mov` son opcionales. Todo se convierte en el navegador y se guarda solo en él, sin enviarse a ningún sitio ni tocar el repositorio. Para convertir HEIC y videos hace falta un navegador con WebCodecs y `localhost` o HTTPS; Safari abre las fotos HEIC por su cuenta.
+El álbum tiene además un botón «Añadir fotos». Admite fotos HEIC, JPEG, PNG o WebP, videos y el `.mov` de cada foto en vivo, que se empareja solo por su nombre. El día sale de la propia foto; el título, la descripción y el `.mov` son opcionales. Todo se convierte y se reduce en el navegador. En el sitio publicado se guarda en Cloudinary y lo ven las dos cuentas; en la vista local, sin servidor, se queda solo en ese navegador. Para convertir HEIC y videos hace falta un navegador con WebCodecs y `localhost` o HTTPS; Safari abre las fotos HEIC por su cuenta.
 
 `carta.txt` empieza con lo que va escrito en el sobre, sigue con una línea de tres guiones y termina con la carta, con una línea vacía entre párrafos:
 
@@ -69,9 +71,40 @@ Con todo mi amor,
 Samuel
 ```
 
+## Acceso y archivos privados
+
+En el sitio publicado, el candado lo abre una función de Vercel, y las fotos, el video, la canción y la carta están en Cloudinary como archivos `authenticated`, que no se abren sin firma. La función es la única que sabe firmar: comprueba la sesión, pide el archivo y lo entrega, sin dar nunca su dirección. No hace falta instalar ningún paquete.
+
+- `api/aniversario.mjs` recibe todo lo que hay bajo `/api/aniversario/` y `servidor/routes.mjs` lo reparte.
+- `servidor/accounts.mjs` comprueba las cuentas y firma la sesión, una cookie que la página no puede leer y que dura 30 días. Cambiar una contraseña cierra las sesiones de esa cuenta.
+- `servidor/cloudinary.mjs` sube, firma, lee y borra. El navegador envía las fotos directamente a Cloudinary, con un permiso para un solo archivo que caduca en una hora.
+- `servidor/diary.mjs` guarda títulos, días y descripciones en pequeños archivos JSON junto a las fotos. Cada cambio es un archivo nuevo, así que dos personas pueden añadir a la vez.
+- En el navegador, `js/aniversario/server.js` abre la sesión y da las direcciones, y `memories.js` elige entre el servidor (`memories-server.js`) y el propio navegador (`memories-here.js`).
+
+Las llaves son variables de entorno, en Vercel y en un archivo `.env` o `.env.local` que `.gitignore` deja fuera:
+
+```
+CLOUDINARY_URL=cloudinary://llave:secreto@nube
+ANIVERSARIO_CUENTA=usuario:contraseña
+```
+
+Si hay más de una cuenta, llevan número: `ANIVERSARIO_CUENTA_1`, `ANIVERSARIO_CUENTA_2`. Cada contraseña necesita 8 caracteres o más. Sin `CLOUDINARY_URL` o sin ninguna cuenta, el candado no se abre. El usuario es el nombre con el que saluda la página.
+
+Para subir lo que hay en `public/assets/privado/`, y otra vez después de cada cambio, con Node 22 o posterior:
+
+```bash
+node herramientas/subir-privado.mjs
+```
+
+Para ver el sitio completo en el equipo, con el mismo acceso y las mismas fotos que el publicado:
+
+```bash
+node herramientas/servidor-local.mjs
+```
+
 ## Publicación
 
-Vercel publica la carpeta `public/` en <https://samuelpicado.dpdns.org/>, sin compilación. Los recursos usan rutas relativas. `vercel.json` redirige las direcciones antiguas (`/portfolio/` y `/portfolio/formulario.html`) y añade la barra final que necesita `/aniversario/`. GitHub Pages sirve la raíz de `main`, donde `index.html` y `404.html` llevan al dominio.
+Vercel publica la carpeta `public/` en <https://samuelpicado.dpdns.org/>, sin compilación, y la función de `api/`. Los recursos usan rutas relativas. `vercel.json` redirige las direcciones antiguas (`/portfolio/` y `/portfolio/formulario.html`) y añade la barra final que necesita `/aniversario/`. GitHub Pages sirve la raíz de `main`, donde `index.html` y `404.html` llevan al dominio.
 
 La portada toma como referencia la jerarquía de [Daniel Ingrassia](https://ingrassiadaniel.it/). El recorrido vertical y la transición de tema se inspiran en [Eugene Tykva](https://eugenetkv.com/). Para el panel lateral, [Liquid Glass React](https://github.com/rdev/liquid-glass-react) sirvió de referencia para las capas de vidrio y el brillo del canto. La secuencia de Mahjong usa [Anime.js](https://animejs.com/) desde el módulo local `public/assets/librerias/animation.js`. El candado 3D de la pantalla de acceso usa [Three.js](https://threejs.org/) desde el módulo local `public/assets/librerias/three.module.min.js`. Las licencias de las bibliotecas y de las fuentes incluidas (Bricolage, Archivo Black, Instrument Serif e IBM Plex Mono) están junto a cada archivo.
 
@@ -86,7 +119,7 @@ Las rutas parten de `public/`.
 - `js/portfolio/portfolio.js` enlaza los extremos del carrusel en ambos sentidos con desplazamiento nativo, sincroniza el mapa con el caso visible, guarda el tema y añade la secuencia de Mahjong y la copia del correo. Sin JavaScript los casos quedan disponibles como lista.
 - `assets/imagenes/mahjong.webp` es la captura original de una partida local con dos jugadores ficticios. La secuencia de tres pasos explica el mecanismo de sincronización.
 - En `js/corazon/`, `welcome-heart.js`, `heart-shape.js`, `heart-light.js`, `heart-tunnel.js` y `heart-flight.js` dibujan el corazón LED de la bienvenida, el túnel y su vuelo. La pantalla de acceso se carga dentro de la bienvenida y el túnel la abre sin cambiar de página; solo se actualiza la dirección. El vuelo es reversible, y `js/aniversario/heart-return.js` conecta ambas pantallas y cubre la vuelta cuando `/aniversario/` se abre directamente. `heart-sound.js` genera en el momento, sin archivos de audio, los sonidos del túnel y del acceso: latidos, metal del candado y una caja de música para los corazones. Solo suenan tras un toque o una tecla y siguen los tiempos de cada animación.
-- `aniversario/index.html`, `css/aniversario/formulario.css` y, en `js/aniversario/`, `formulario.js`, `heart-lock.js`, `heart-paint.js`, `heart-tilt.js`, `heart-gloss.js` y `heart-reveal.js` forman la pantalla de acceso, que cabe en la ventana sin scroll. `heart-lock.js` construye el candado 3D (corazón rosa, arco cromado, ojo de cerradura con profundidad real, corazón pequeño y destellos), que sigue al puntero y se balancea; en el móvil, `heart-tilt.js` lo hace girar con el giroscopio, que los navegadores solo ofrecen en `localhost` o con HTTPS; `heart-paint.js` dibuja sus reflejos. El formulario usa los mismos materiales (campos de tubo cromado y botón de esmalte con ojo de cerradura, cuyos reflejos calcula `heart-gloss.js` según el giro del candado), escribe la contraseña con corazones mediante la fuente propia `assets/fuentes/heart-dots.woff` y valida usuario y contraseña del lado del cliente. Al entrar, el arco salta, el corazón se abre como un relicario y `heart-reveal.js` hace crecer desde su interior la pantalla siguiente, con un borde de corazones que se sueltan, suben y se desvanecen.
+- `aniversario/index.html`, `css/aniversario/formulario.css` y, en `js/aniversario/`, `formulario.js`, `heart-lock.js`, `heart-paint.js`, `heart-tilt.js`, `heart-gloss.js` y `heart-reveal.js` forman la pantalla de acceso, que cabe en la ventana sin scroll. `heart-lock.js` construye el candado 3D (corazón rosa, arco cromado, ojo de cerradura con profundidad real, corazón pequeño y destellos), que sigue al puntero y se balancea; en el móvil, `heart-tilt.js` lo hace girar con el giroscopio, que los navegadores solo ofrecen en `localhost` o con HTTPS; `heart-paint.js` dibuja sus reflejos. El formulario usa los mismos materiales (campos de tubo cromado y botón de esmalte con ojo de cerradura, cuyos reflejos calcula `heart-gloss.js` según el giro del candado), escribe la contraseña con corazones mediante la fuente propia `assets/fuentes/heart-dots.woff` y pregunta al servidor si el usuario y la contraseña son correctos. Al entrar, el arco salta, el corazón se abre como un relicario y `heart-reveal.js` hace crecer desde su interior la pantalla siguiente, con un borde de corazones que se sueltan, suben y se desvanecen.
 - `js/aniversario/heart-film.js` convierte ese saludo en el video, sin cambiar de página: lo carga entero en memoria mientras se rellena el formulario, elige la versión vertical u horizontal según la ventana y solo anima opacidad y tamaño. Los botones se ocultan cuando no se usan. `js/aniversario/heart-song.js` reproduce la canción aparte del video, con Web Audio, para que el bucle no tenga huecos. Al bajar, el volumen sigue a la parte del video que queda a la vista; cuando no queda nada, los dos se detienen y al subir continúan donde estaban.
 - El parallax de esa pantalla está en `css/aniversario/formulario.css` (`.film-view`, `.beyond` y `.drift`) y usa animaciones ligadas al scroll; donde el navegador no las tiene, `heart-film.js` indica el avance en `--s`. `js/aniversario/heart-depth.js` pinta los corazones del borde y los que suben sobre el video. Con movimiento reducido solo queda el desplazamiento normal.
 - Bajo el video está el lobby, con sus estilos en `css/aniversario/lobby.css`. `js/aniversario/lobby.js` lleva los gestos y los estados, y se prepara mientras se rellena el formulario; `lobby-scene.js` dibuja con Three.js el corazón y los objetos que giran alrededor, `lobby-things.js` construye cada objeto con las formas y los materiales de `lobby-kit.js` y los dibujos de `lobby-paint.js`, `lobby-wall.js` mueve el muro de fotos, colgadas de hilos con las pinzas de `assets/imagenes/lobby/`, y `photo-view.js`, con `css/aniversario/foto.css`, agranda una foto o reproduce un video, lo inclina, le da la vuelta y pasa al siguiente; el álbum usa la misma vista. `photos.js` lee la lista de fotos para los dos y le suma las añadidas desde el álbum. Las fotos en vivo se mueven (`moving.js`) al pasar por encima o al dejar el dedo quieto, y en «Solo fotos» una de las que se ven despierta sola cada poco. En una ventana vertical la órbita es casi plana, pasa por delante del corazón y deja ver el muro a través de lo que va detrás. Las filas las mueve el navegador y solo existen las fotos que se ven, así que el muro pesa lo mismo con diez que con mil. El metal y las cuerdas de cada objeto van unidos en una sola pieza (`joined`), que es lo que mantiene fluido el giro en el móvil. Cada objeto tiene su enlace o botón en `aniversario/index.html`; los que llevan `data-soon` aún no tienen sección y solo aparecen al abrir la página desde la red local. Sin WebGL quedan un corazón plano y la lista de puertas.

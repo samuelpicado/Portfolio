@@ -5,7 +5,8 @@ import { arrange, isLeft, sheetsBefore } from './album-pages.js';
 import { createTilt } from './heart-tilt.js';
 import { createMoving } from './moving.js';
 import { createPhotoView } from './photo-view.js';
-import { AT_HOME, EDGE, inCompany, movesOf, printRatio, readData, readPhotos } from './photos.js';
+import { EDGE, inCompany, loadPicture, movesOf, printRatio, readData, readPhotos } from './photos.js';
+import { requireInside } from './server.js';
 
 // The album: a book that opens and whose pages are turned by hand. A page goes
 // with the finger that drags it, a touch by the edge turns it too, the tabs go to
@@ -381,7 +382,7 @@ function mount({ createAlbumScene }, book, loose) {
       goTo(place.page);
       return printOf(place);
     },
-    onEdit: AT_HOME ? (chosen) => adding.edit(chosen) : undefined,
+    onEdit: (chosen) => adding.edit(chosen),
     onClose() {
       raised = null;
       rise.jump(0);
@@ -838,7 +839,7 @@ function mount({ createAlbumScene }, book, loose) {
     }
     const place = settled ? placeAt(spot) : null;
     if (place) openPhoto(place);
-    else if (AT_HOME && settled && pages[spot.page]?.kind === 'last' && Math.abs(spot.x - 500) < 390) adding.open();
+    else if (settled && pages[spot.page]?.kind === 'last' && Math.abs(spot.x - 500) < 390) adding.open();
     else go(isSingle() ? (event.clientX > scene.view.width * 0.42 ? 1 : -1) : scene.reach(event.clientX, event.clientY)[0] > 0 ? 1 : -1);
   }
 
@@ -1095,7 +1096,7 @@ function mount({ createAlbumScene }, book, loose) {
     draw();
     step.hidden = false;
     tools.hidden = false;
-    addButton.hidden = !AT_HOME;
+    addButton.hidden = false;
     album.classList.add('is-ready');
     tilt.start();
     start();
@@ -1122,7 +1123,7 @@ function list(book) {
       next.scrollIntoView({ block: 'nearest' });
       return next;
     },
-    onEdit: AT_HOME ? (chosen) => adding.edit(chosen) : undefined,
+    onEdit: (chosen) => adding.edit(chosen),
     onClose() {},
   });
   const fill = ({ chapters, places }) => sheet.replaceChildren(...chapters.map((chapter) => {
@@ -1161,7 +1162,7 @@ function list(book) {
   }));
   fill(book);
   sheet.hidden = false;
-  addButton.hidden = !AT_HOME;
+  addButton.hidden = false;
   onChange = (next, [id]) => {
     cards = [];
     fill(next);
@@ -1172,15 +1173,11 @@ function list(book) {
 // The part where photos are added. What has it changed is read again, and the book,
 // or the list, takes it from there.
 let onChange = () => {};
-const loadLoose = (photos) => Promise.all(pickLoose(inCompany(photos)).map(async ({ small }) => {
-  const picture = new Image();
-  picture.src = small;
-  await picture.decode();
-  return picture;
-}));
+const loadLoose = (photos) => Promise.all(pickLoose(inCompany(photos)).map(({ small }) => loadPicture(small)));
+await requireInside();
 const data = await readData();
 const photos = await readPhotos(data.fotos);
-const adding = AT_HOME ? createAdding(document.body, {
+const adding = createAdding(document.body, {
   reducedMotion,
   sound,
   async onKept(ids) {
@@ -1188,10 +1185,10 @@ const adding = AT_HOME ? createAdding(document.body, {
     onChange(arrange(now, data.juntos), ids, await loadLoose(now));
     if (holder) window.parent.dispatchEvent(new Event('photos:changed'));
   },
-}) : null;
+});
 addButton.addEventListener('click', () => {
   sound.wake();
-  adding?.open();
+  adding.open();
 });
 const book = arrange(photos, data.juntos);
 const probe = document.createElement('canvas').getContext('webgl2');

@@ -560,6 +560,20 @@ body {
   opacity: 1;
 }
 
+/* The key is in, and the server has not answered yet. */
+.login-form[data-asking] .login-submit {
+  cursor: progress;
+}
+
+.login-form[data-asking] .keyhole-glow {
+  animation: keyhole-try .55s ease-in-out infinite alternate;
+}
+
+@keyframes keyhole-try {
+  from { opacity: 1; }
+  to { opacity: .2; }
+}
+
 .login-submit:hover {
   filter: brightness(1.05) saturate(1.05);
 }

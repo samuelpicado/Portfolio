@@ -1,5 +1,6 @@
 import { paintDepth } from './heart-depth.js';
 import { createSong } from './heart-song.js';
+import { fileOf, isInside } from './server.js';
 
 // The screen the heart leads to: our film over and over, with its song. It
 // lives in the same page as the padlock, so there is nothing to load when it
@@ -9,10 +10,10 @@ import { createSong } from './heart-song.js';
 // browser moves each layer at its own speed; the song fades away with the
 // picture.
 //
-// The files are private: they are not in the repository. Without them the
-// greeting stays, with its links.
+// The files are private: they are not in the repository, and once published they
+// only come after opening the padlock. Without them the greeting stays, with its
+// links.
 
-const FILES = new URL('../../assets/privado/', import.meta.url);
 // Time to read the greeting, and what it takes to turn into the film
 const GREETING = 1300;
 const FADE = 950;
@@ -54,12 +55,18 @@ export function createHeartFilm(screen, lobby) {
   let idle = 0;
   let animations = [];
 
+  async function read(name) {
+    const address = await fileOf(name);
+    const response = address && await fetch(address);
+    if (!response?.ok) throw new Error(`Sin ${name}`);
+    return response;
+  }
+
   // The whole file goes to memory first: it can then start again as many times
   // as needed without asking the server for anything.
   function version(name) {
     versions[name] ??= (async () => {
-      const response = await fetch(new URL(files[name], FILES));
-      if (!response.ok) throw new Error(`Sin video: ${response.status}`);
+      const response = await read(files[name]);
       const frame = document.createElement('div');
       const video = document.createElement('video');
       frame.className = 'film-frame';
@@ -90,13 +97,11 @@ export function createHeartFilm(screen, lobby) {
   let loading;
   function load() {
     loading ??= (async () => {
-      const response = await fetch(new URL('datos.json', FILES));
-      if (!response.ok) throw new Error('Sin película');
-      files = await response.json();
+      files = await (await read('datos.json')).json();
       // The film can do without its song, but not the other way round.
       const [ready] = await Promise.all([
         version(wanted()),
-        song.load(new URL(files.cancion.archivo, FILES), files.cancion).catch(() => {}),
+        fileOf(files.cancion.archivo).then((address) => song.load(address, files.cancion)).catch(() => {}),
       ]);
       return ready;
     })();
@@ -114,7 +119,9 @@ export function createHeartFilm(screen, lobby) {
     song.prepare();
     if (!painted) paintDepth(screen.querySelector('.depth'));
     painted = true;
-    // The lobby can only be reached through the film.
+    // The lobby can only be reached through the film. Until the padlock opens there
+    // is no film to wait for, and building it later would shake what is moving.
+    isInside().then((isIn) => { if (!isIn) lobby.prepare(); });
     load().then(lobby.prepare).catch(() => {});
   }
 
@@ -310,6 +317,7 @@ export function createHeartFilm(screen, lobby) {
     height = view.clientHeight;
     if (document.activeElement === screen) view.focus({ preventScroll: true });
     follow();
+    lobby.settle();
   }
 
   // Turning the phone round: the other version goes on from the same second.

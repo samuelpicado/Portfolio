@@ -2,7 +2,8 @@ import { arrange } from './album-pages.js';
 import { createTilt } from './heart-tilt.js';
 import { createWall } from './lobby-wall.js';
 import { createPhotoView } from './photo-view.js';
-import { AT_HOME, inCompany, movesOf, readData, readPhotos, spread } from './photos.js';
+import { inCompany, movesOf, readData, readPhotos, spread } from './photos.js';
+import { AT_HOME, inside, isInside } from './server.js';
 
 // The lobby: the screen under the film. The heart is in the middle and the
 // parts of the web go around it, each one as the thing it keeps. Whoever is
@@ -493,19 +494,31 @@ export function createLobby(screen, sound) {
     else setTimeout(resolve, 20);
   });
 
-  async function build() {
+  let calm;
+  const calmed = new Promise((resolve) => { calm = resolve; });
+
+  // What is private about the two of them: the day it all began, and the photos
+  async function read() {
     const data = await readData();
+    const photos = await readPhotos(data.fotos);
     const day = data.juntos && new Date(data.juntos.length > 10 ? data.juntos : `${data.juntos}T00:00`);
     if (day && !Number.isNaN(day.getTime()) && day < new Date()) since = day;
-    const photos = await readPhotos(data.fotos);
-    const company = inCompany(photos);
-    wall.prepare(spread(company));
+    return { all: inCompany(photos), book: arrange(photos, data.juntos) };
+  }
+  async function change({ all, book }) {
+    wall.change(spread(all));
+    await scene?.change(all, book);
+  }
+
+  async function build() {
+    // Before the padlock opens nothing private can be read: everything is built with
+    // the drawings, and the photos take their place once the film is on.
+    const isEarly = !(await isInside());
+    const { all, book } = isEarly ? { all: inCompany([]), book: arrange(inCompany([])) } : await read();
+    wall.prepare(spread(all));
+    if (isEarly) inside.then(read).then((found) => Promise.all([calmed, preparing]).then(() => change(found))).catch(() => {});
     // Somebody has added some, from the album.
-    window.addEventListener('photos:changed', async () => {
-      const now = await readPhotos(data.fotos);
-      wall.change(spread(inCompany(now)));
-      await scene?.change(inCompany(now), arrange(now, data.juntos)).catch(() => {});
-    });
+    window.addEventListener('photos:changed', () => read().then(change).catch(() => {}));
 
     const probe = document.createElement('canvas').getContext('webgl2');
     probe?.getExtension('WEBGL_lose_context')?.loseContext();
@@ -517,7 +530,7 @@ export function createLobby(screen, sound) {
     ]);
     const art = await loadArt(ART);
     await breathe();
-    const built = await createLobbyScene(canvas, doors.map(({ name }) => name), art, company, arrange(photos, data.juntos), breathe);
+    const built = await createLobbyScene(canvas, doors.map(({ name }) => name), art, all, book, breathe);
     built.resize(stage.clientWidth || window.innerWidth, stage.clientHeight || window.innerHeight);
     await built.warm({ ...poseAt(0), rise: 1 });
     scene = built;
@@ -549,6 +562,9 @@ export function createLobby(screen, sound) {
         flatten();
       });
     },
+
+    // The film is on, and nothing else moves.
+    settle() { calm(); },
 
     // From 0, all film, to 1, all lobby
     follow(part) {

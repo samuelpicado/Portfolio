@@ -1,6 +1,7 @@
 import { dropMemory, keepMemories, newId, readMemories } from './memories.js';
 import { createMoving } from './moving.js';
 import { printRatio, readDay } from './photos.js';
+import { Refusal, session } from './server.js';
 
 // The table where photos are got ready before they go into the album: whoever has
 // some drops them here, one or a hundred, and each one gets its day, its title, its
@@ -25,7 +26,7 @@ const PARTS = `
       <button class="memory-pick memory-main" type="button">Elegir fotos</button>
       <p>Si alguna es una foto en vivo, elige también su archivo .mov y se moverá en el álbum.</p>
     </div>
-    <p class="memory-where">De momento se guardan solo en este navegador.</p>
+    <p class="memory-where"></p>
   </div>
   <div class="memory-work">
     <div class="memory-side">
@@ -87,6 +88,9 @@ export function createAdding(host, { reducedMotion, sound, onKept }) {
   const moving = createMoving();
   // Nothing can be dropped with a finger.
   if (matchMedia('(hover: none)').matches) part('lead').textContent = 'Elige las fotos';
+  session().then(({ hasServer }) => {
+    part('where').textContent = hasServer ? 'Se guardan en privado: solo ustedes dos las ven.' : 'Se guardan solo en este navegador.';
+  }, () => {});
 
   // Each photo on the table, and the one that is being written on
   let items = [];
@@ -100,6 +104,8 @@ export function createAdding(host, { reducedMotion, sound, onKept }) {
   // Everything of a table that has been cleared is of no use when it arrives.
   let turn = 0;
   let onYes;
+  // Already safe, for the album to show them once the table is out of the way
+  const landed = [];
   // What there was to say of the last files that arrived
   let news = '';
 
@@ -257,6 +263,8 @@ export function createAdding(host, { reducedMotion, sound, onKept }) {
     else keepButton.textContent = ready.length > 1 && ready.some(({ isVideo }) => isVideo) ? `Guardar los ${ready.length}` : `Guardar ${many(ready.length, 'foto', 'fotos')}`;
     const off = Boolean(keeping || left || !ready.length);
     keepButton.setAttribute('aria-disabled', String(off));
+    // On their way, nothing about them can change.
+    [part('work'), strip, lessButton, moreButton].forEach((element) => { element.inert = keeping; });
     lessButton.textContent = editing ? 'Quitar del álbum' : 'Quitar';
     moreButton.hidden = Boolean(editing);
   }
@@ -284,7 +292,7 @@ export function createAdding(host, { reducedMotion, sound, onKept }) {
     reading += 1;
     dialog.toggleAttribute('data-reading', true);
     tell(files.length > 3 ? 'Mirando los archivos…' : '');
-    const [{ sortOut, nameOf, areApart }, kept] = await Promise.all([intake(), readMemories()]);
+    const [{ sortOut, nameOf, areApart }, kept] = await Promise.all([intake(), readMemories().catch(() => [])]);
     const { all, strange } = await sortOut(files);
     if (mine !== turn) return;
     reading -= 1;
@@ -423,25 +431,54 @@ export function createAdding(host, { reducedMotion, sound, onKept }) {
           return { id: item.id, origin: item.origin, ...words(item), width, height, source, medium, small, ...(video ? { video } : {}), ...(item.live && !item.filmProblem ? { live: item.live } : {}) };
         });
       }
-      await keepMemories(some);
+      await keepMemories(some, (part) => { keepButton.textContent = `Guardando ${Math.min(99, Math.floor(part * 100))} %`; });
+      landed.push(...some.map(({ id }) => id));
       await leave();
       sound.play('press', 0.4);
-      await onKept(some.map(({ id }) => id));
     } catch (problem) {
-      console.warn(problem);
-      tell(problem?.name === 'QuotaExceededError' ? 'No queda sitio en este navegador. Prueba a guardar menos fotos cada vez.' : 'No se pudo guardar. Vuelve a intentarlo.');
+      const { kept = [] } = problem;
+      if (kept.length) {
+        landed.push(...kept);
+        items = items.filter(({ id }) => !kept.includes(id));
+        layOut();
+        show(items[0]);
+      }
+      tell([kept.length && `${many(kept.length, 'ya está guardada', 'ya están guardadas')}. Falta lo que ves aquí.`, whyNot(problem)].filter(Boolean).join(' '));
     } finally {
       keeping = false;
       if (dialog.open) showFoot();
     }
+    if (!dialog.open) await arrive();
+  }
+  function whyNot(problem) {
+    console.warn(problem);
+    if (problem.name === 'QuotaExceededError') return 'No queda sitio en este navegador. Prueba a guardar menos fotos cada vez.';
+    if (problem.status === 401) return 'El candado se ha cerrado. Recarga la página para abrirlo otra vez.';
+    return problem instanceof Refusal ? problem.message : 'No se pudo guardar. Vuelve a intentarlo.';
+  }
+  async function arrive() {
+    const ids = landed.splice(0);
+    if (ids.length) await onKept(ids);
   }
 
   async function takeAway() {
     const { id } = editing;
-    const known = (await readMemories()).find((memory) => memory.id === id);
-    // One of the list cannot be deleted from here, only left out.
-    if (known?.source) await dropMemory(id);
-    else await keepMemories([{ ...known, id, gone: true }]);
+    hideAsk(false);
+    keeping = true;
+    showFoot();
+    keepButton.textContent = 'Quitando…';
+    try {
+      const known = (await readMemories()).find((memory) => memory.id === id);
+      // One of the list cannot be deleted from here, only left out.
+      if (known?.source) await dropMemory(id);
+      else await keepMemories([{ ...known, id, gone: true }]);
+    } catch (problem) {
+      tell(whyNot(problem));
+      return;
+    } finally {
+      keeping = false;
+      showFoot();
+    }
     await leave();
     sound.play('paper', 0.3, 0.42);
     await onKept([]);
@@ -506,12 +543,14 @@ export function createAdding(host, { reducedMotion, sound, onKept }) {
   function askToLeave() {
     if (keeping) return;
     if (!ask.hidden) hideAsk();
-    else if (editing && isChanged()) showAsk('¿Salir sin guardar los cambios?', 'Salir', leave);
+    else if (editing && isChanged()) showAsk('¿Salir sin guardar los cambios?', 'Salir', goAway);
     else if (!editing && items.length) {
       const [one, all] = items.some(({ isVideo }) => isVideo) ? ['el video', `los ${items.length} recuerdos`] : ['la foto', `las ${items.length} fotos`];
-      showAsk(`¿Salir sin guardar ${items.length === 1 ? one : all}?`, 'Salir', leave);
-    } else leave();
+      showAsk(`¿Salir sin guardar ${items.length === 1 ? one : all}?`, 'Salir', goAway);
+    } else goAway();
   }
+  const goAway = () => leave().then(arrive);
+  window.addEventListener('beforeunload', (event) => { if (keeping) event.preventDefault(); });
 
   part('pick').addEventListener('click', () => picker.click());
   moreButton.addEventListener('click', () => picker.click());

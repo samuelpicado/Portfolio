@@ -6,6 +6,7 @@ import { dice } from './dice.js';
 import { createEnvelope, createPaper, evenly } from './letter-envelope.js';
 import { cord, gather, joined, outlined, repeated, rounded, slab, TAU, turned } from './lobby-kit.js';
 import { board, paintCork, paintLabel, paintLines, paintMap, paintNote, paintPrint, paintToday, paintTwine } from './lobby-paint.js';
+import { loadPicture } from './photos.js';
 
 export { createKit } from './lobby-kit.js';
 
@@ -18,13 +19,7 @@ export { createKit } from './lobby-kit.js';
 // The photos of the album that can be seen from here: the one of its first page
 // and the ones that come out of it
 export async function loadPhotos(photos, { pages }) {
-  const load = async (source) => {
-    const picture = new Image();
-    picture.src = source;
-    await picture.decode();
-    return picture;
-  };
-  const [first, ...loose] = await Promise.all([pages[0].photo, ...pickLoose(photos)].map(({ small }) => load(small)));
+  const [first, ...loose] = await Promise.all([pages[0].photo, ...pickLoose(photos)].map(({ small }) => loadPicture(small)));
   return { first, loose };
 }
 

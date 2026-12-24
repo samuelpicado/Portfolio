@@ -253,6 +253,8 @@
   text-wrap: balance;
 }
 
+.memory-foot [inert] { opacity: .5; }
+
 .memory-where {
   padding-block-start: .9rem;
   color: var(--ink);
