@@ -2,6 +2,14 @@
    a veil of the page's pink that keeps it quiet, the title, the heart with its
    things, and the names and buttons. */
 
+/* White with a chrome edge. With more colors than these, the graphics card
+   stops for a fifth of a second the first time it paints it. */
+.inside {
+  --chrome:
+    linear-gradient(#ffeef8, #fff 46%) padding-box,
+    linear-gradient(97deg, #b9b2bf, #fff 16%, #c0b9c6 34%, #fff 50%, #a9a3b0 76%, #fff 90%) border-box;
+}
+
 .beyond-paper {
   position: absolute;
   inset: 0;
@@ -29,7 +37,7 @@
   white-space: nowrap;
 }
 
-/* 1. The wall */
+/* 1. The wall: photos that hang from threads */
 
 .wall {
   position: absolute;
@@ -41,6 +49,15 @@
 .wall-row {
   position: absolute;
   inset-inline: 0;
+}
+
+.wall-row::before {
+  content: "";
+  position: absolute;
+  inset: -7px 0 auto;
+  height: 2px;
+  background: #fff7ee;
+  box-shadow: 0 1px 1px rgb(126 40 84 / .5), 0 5px 5px rgb(126 40 84 / .16);
 }
 
 .wall-lane {
@@ -56,8 +73,10 @@
   border: calc(var(--edge, 5) * 1px) solid #fffaf5;
   border-radius: 3px;
   background: #f3bdd2;
-  box-shadow: 0 2px 6px rgb(84 30 60 / .26);
+  box-shadow: 0 1px 2px rgb(84 30 60 / .24), 0 5px 12px rgb(84 30 60 / .24);
   rotate: var(--lean, 0deg);
+  transform-origin: 50% -7px;
+  transition: scale .3s cubic-bezier(.2, 0, 0, 1), box-shadow .3s ease-out;
 }
 
 .photo img {
@@ -65,14 +84,51 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+  opacity: 0;
   pointer-events: none;
+  transition: opacity .35s ease-out;
 }
 
-/* Lighter in the middle than next to the words */
+.photo[data-shown] img { opacity: 1; }
+
+/* Glossy paper: a line around the picture and the light of a window */
+.photo::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(112deg, rgb(255 255 255 / .3), rgb(255 255 255 / .05) 27%, transparent 27.500% 68%, rgb(255 255 255 / .12));
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / .1);
+}
+
+/* Its two pegs, over the thread */
+.photo::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset: calc(var(--edge, 5) * -1px - 13px) 0 auto;
+  height: 26px;
+  background:
+    url("../../assets/imagenes/lobby/pinza.svg") 13% 0 / 10px 26px no-repeat,
+    url("../../assets/imagenes/lobby/pinza.svg") 87% 0 / 10px 26px no-repeat;
+}
+
+/* The one under the mouse comes closer. */
+.photo[data-near] {
+  z-index: 1;
+  box-shadow: 0 2px 4px rgb(84 30 60 / .24), 0 14px 26px rgb(84 30 60 / .34);
+  scale: 1.045;
+}
+
+/* From the top down: clear air for the title, the light that comes in from the
+   left, darker corners, and the pink that keeps the photos quiet */
 .wall-veil {
   position: absolute;
   inset: calc(var(--tall) / -2) 0 0;
-  background: linear-gradient(rgb(255 217 233 / .9), rgb(255 217 233 / .56) 26%, rgb(255 217 233 / .56) 76%, rgb(255 217 233 / .78));
+  background:
+    radial-gradient(64% 21% at 50% calc(var(--tall) / 2 + 3%), rgb(255 233 243 / .92), rgb(255 233 243 / .66) 46%, rgb(255 233 243 / 0)),
+    linear-gradient(116deg, transparent 6%, rgb(255 255 255 / .3) 13% 19%, transparent 25% 29%, rgb(255 255 255 / .2) 34% 37%, transparent 44%),
+    radial-gradient(92% 84% at 50% 48%, transparent 58%, rgb(205 62 134 / .3)),
+    linear-gradient(rgb(255 217 233 / .74), rgb(255 217 233 / .5) 26%, rgb(255 217 233 / .5) 76%, rgb(255 217 233 / .68));
   pointer-events: none;
   transition: opacity .55s ease-out;
 }
@@ -95,6 +151,23 @@
 .lobby-title i {
   font: italic 400 1.16em / .8 "Instrument Serif", Georgia, serif;
   letter-spacing: -.03em;
+}
+
+/* An i with a heart for a dot */
+.lobby-title b {
+  position: relative;
+  font-weight: inherit;
+}
+
+.lobby-title b::after {
+  content: "";
+  position: absolute;
+  inset-block-start: .27em;
+  inset-inline-start: .1em;
+  width: .2em;
+  height: .19em;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 22'%3E%3Cpath fill='%23f000a8' d='M12 21C4.600 15.600 1 12 1 7.400A5.900 5.900 0 0 1 12 4.600 5.900 5.900 0 0 1 23 7.400C23 12 19.400 15.600 12 21Z'/%3E%3C/svg%3E") center / contain no-repeat;
+  rotate: 10deg;
 }
 
 /* Closer to the edge on a wide window, where the things go right under it */
@@ -121,7 +194,9 @@
   transition: opacity .5s ease-out;
 }
 
-/* 4. Names and buttons */
+/* 4. Names and buttons. The name of the thing at the front is the way in, and
+   it is made of the heart's enamel, like the button of the form. The rest is
+   white with the chrome of its fields. */
 
 .lobby-doors {
   position: absolute;
@@ -141,18 +216,19 @@
   justify-items: center;
   translate: 0 -50%;
   opacity: 0;
-  transition: opacity .16s ease-out;
 }
 
 .lobby-doors li[data-front] { opacity: 1; }
 
 .lobby-doors :is(a, button),
-.lobby-only {
+.lobby-only,
+.lobby-turns button {
   display: inline-flex;
   align-items: center;
-  gap: .5rem;
-  min-height: 2.75rem;
-  padding: .4rem 1.25rem;
+  justify-content: center;
+  gap: .55rem;
+  min-height: 2.9rem;
+  padding: .4rem 1.45rem;
   border: 0;
   border-radius: 999px;
   color: var(--plum);
@@ -160,16 +236,60 @@
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color .2s ease, scale .15s ease-out;
   -webkit-tap-highlight-color: transparent;
 }
 
 .lobby-doors :is(a, button) {
-  background: #fff5fa;
-  box-shadow: 0 2px 10px rgb(126 28 84 / .22);
+  position: relative;
+  isolation: isolate;
+  min-width: 9.4rem;
+  background: linear-gradient(#ff3cc4, #de0098 24%, #c80086 68%, #f0189c);
+  box-shadow:
+    inset 0 0 0 1.5px #ff8bd8,
+    inset .4rem -.15rem .7rem -.2rem rgb(255 0 72 / .5),
+    inset 0 -.3rem .6rem -.2rem rgb(255 130 220 / .7),
+    0 1px 2px rgb(120 0 74 / .4),
+    0 .7rem 1.1rem -.5rem rgb(190 0 122 / .62);
+  color: #fff;
+  font-weight: 750;
+  text-shadow: 0 1px 1px rgb(120 0 74 / .55);
+  transition: filter .2s ease, scale .15s ease-out;
+}
+
+/* Its reflections: the window at the left, and what is left of it at the right */
+.lobby-doors :is(a, button)::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 90 46'%3E%3Cg fill='%23fff'%3E%3Cpath d='M6 25C5.700 14 13 6.600 24.500 5.200C30 4.600 33 6.300 31 8.500C28.500 10.500 23.500 10 19 13.200C13.600 17 12.200 22 11.800 27C11.500 31 6.300 30 6 25Z'/%3E%3Cpath d='M38.500 5C54 3.600 68 3.700 84 4.600C88 4.900 87.500 7.300 83.500 7.600C66 8.700 55 8 41 9.700C35.500 10.200 33.500 5.600 38.500 5Z' opacity='.86'/%3E%3C/g%3E%3Cpath d='M14.500 36C18 39.600 23 41.400 29.500 41.700' fill='none' stroke='%23ffa8e6' stroke-width='1.700' stroke-linecap='round'/%3E%3C/svg%3E") left center / auto 100% no-repeat,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 46'%3E%3Cpath d='M54 21.500C54.700 31.500 48.600 38.400 38.500 40.200C33.500 41 31.300 39 34.200 37.300C37.800 35.200 42 35.200 45.700 31C48.500 27.300 48.900 23.700 49.100 19.400C49.200 15.400 53.600 16.500 54 21.500Z' fill='%23fff' opacity='.92'/%3E%3C/svg%3E") right center / auto 100% no-repeat;
 }
 
 .lobby-doors li[data-front] :is(a, button) { pointer-events: auto; }
+
+/* Not ready yet: the light goes out of it. */
+.lobby-doors [data-told] button {
+  background: #fff5fa;
+  color: var(--plum);
+  text-shadow: none;
+  box-shadow: inset 0 0 0 1.5px #ffb9de, 0 .5rem 1rem -.4rem rgb(126 28 84 / .4);
+}
+
+.lobby-doors [data-told] button::before { opacity: 0; }
+
+.lobby-only,
+.lobby-turns button {
+  border: 3px solid transparent;
+  background: var(--chrome);
+  box-shadow:
+    0 0 0 1px #c3a3b8,
+    inset 0 0 0 1px #dcc4d4,
+    0 .6rem 1rem -.5rem rgb(67 26 61 / .6);
+  transition: color .2s ease, scale .15s ease-out;
+}
 
 .lobby-only {
   position: absolute;
@@ -177,33 +297,67 @@
   inset-inline: 0;
   width: max-content;
   margin-inline: auto;
-  background: var(--plum);
-  color: #fff;
+  padding: .3rem 1.15rem .3rem .95rem;
   font-size: 1rem;
   font-weight: 650;
 }
 
-.lobby-only svg {
-  width: 1.25rem;
-  height: 1.25rem;
+.lobby-icons { display: grid; }
+
+.lobby-icons svg {
+  grid-area: 1 / 1;
+  transition: opacity .3s cubic-bezier(.2, 0, 0, 1), scale .3s cubic-bezier(.2, 0, 0, 1), filter .3s cubic-bezier(.2, 0, 0, 1);
+}
+
+.inside:not([data-photos]) .lobby-icons svg:last-child,
+.inside[data-photos] .lobby-icons svg:first-child {
+  opacity: 0;
+  scale: .25;
+  filter: blur(4px);
+}
+
+:is(.lobby-only, .lobby-turns, .print-step) svg {
+  width: 1.35rem;
+  height: 1.35rem;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.8;
+  stroke-width: 2;
+  stroke-linecap: round;
   stroke-linejoin: round;
 }
 
-@media (hover: hover) {
-  .lobby-doors :is(a, button):hover { background: #fff; }
-
-  .lobby-only:hover { background: #d10085; }
-
-  .print-tools button:hover { background: #ffd9e9; }
+/* One at each side of the name, always in the same place */
+.lobby-turns {
+  position: absolute;
+  inset-block-start: var(--name, 78%);
+  inset-inline: 0;
+  display: flex;
+  justify-content: center;
+  gap: min(15.6rem, 100cqw - 7.400rem);
+  translate: 0 -50%;
+  pointer-events: none;
+  transition: opacity .3s ease-out;
 }
 
-.lobby-doors :is(a, button):active,
-.lobby-only:active { scale: .96; }
+.lobby-turns button {
+  width: 2.9rem;
+  padding: 0;
+  pointer-events: auto;
+}
 
-:is(.lobby-doors :is(a, button), .lobby-only, .print button):focus-visible {
+.beyond:not([data-ready]) .lobby-turns { display: none; }
+
+@media (hover: hover) {
+  .lobby-doors :is(a, button):hover { filter: brightness(1.07) saturate(1.05); }
+
+  :is(.lobby-only, .lobby-turns button):hover { color: #c4008a; }
+
+  .print-tools button:hover { color: #c4008a; }
+}
+
+:is(.lobby-doors :is(a, button), .lobby-only, .lobby-turns button):active { scale: .96; }
+
+:is(.lobby-doors :is(a, button), .lobby-only, .lobby-turns button, .print button):focus-visible {
   outline: 3px solid var(--plum);
   outline-offset: 3px;
   box-shadow: 0 0 0 3px #fff;
@@ -214,11 +368,23 @@
   .lobby-only { inset-inline: auto max(1.4rem, env(safe-area-inset-right)); }
 }
 
+/* A phone on its side: no room for its words next to the arrows */
+@media (min-aspect-ratio: 85 / 100) and (max-width: 46rem) {
+  .lobby-only { padding-inline: .75rem; }
+
+  .lobby-only > :last-child {
+    position: absolute;
+    width: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
 /* 5. Only the photos */
 
 .inside[data-photos] .wall-veil { opacity: 0; }
 
-.inside[data-photos] :is(.lobby-title, .lobby-doors) {
+.inside[data-photos] :is(.lobby-title, .lobby-doors, .lobby-turns) {
   opacity: 0;
   visibility: hidden;
 }
@@ -231,7 +397,7 @@
 
 /* 6. One of the things takes the whole window */
 
-.beyond[data-opening] :is(.wall, .wall-veil, .lobby-title, .lobby-doors, .lobby-only) {
+.beyond[data-opening] :is(.wall, .wall-veil, .lobby-title, .lobby-doors, .lobby-turns, .lobby-only) {
   opacity: 0;
   pointer-events: none;
   transition: opacity .42s ease-out;
@@ -292,11 +458,11 @@
   display: grid;
   align-content: center;
   justify-items: center;
-  gap: 1.1rem;
+  gap: 1.4rem;
 }
 
 .print::backdrop {
-  background: rgb(67 22 52 / .74);
+  background: radial-gradient(75% 75% at 50% 42%, rgb(104 32 78 / .7), rgb(48 12 38 / .88));
   opacity: 1;
   transition: opacity .4s ease-out;
 }
@@ -311,6 +477,7 @@
   width: var(--wide);
   height: var(--tall);
   perspective: 1500px;
+  touch-action: pan-y pinch-zoom;
 }
 
 .print-card {
@@ -326,9 +493,10 @@
   position: absolute;
   inset: 0;
   border-radius: 5px;
+  touch-action: pan-y pinch-zoom;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
-  box-shadow: 0 14px 34px rgb(40 8 30 / .4);
+  box-shadow: 0 2px 5px rgb(40 8 30 / .3), 0 22px 46px rgb(40 8 30 / .46);
 }
 
 /* The same white edge as on the wall */
@@ -344,6 +512,17 @@
   object-fit: cover;
 }
 
+/* The light of the window goes over the paper as it leans. */
+.print-front::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(112deg, transparent 32%, rgb(255 255 255 / .34) 44% 49%, transparent 60%) calc(50% + var(--gleam, 0) * 60%) 0 / 300% 100% no-repeat;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / .1);
+  pointer-events: none;
+}
+
+/* Photo paper has something printed all over its back. */
 .print-back {
   --size: calc(var(--letter, 1.3) * 1rem);
   display: flex;
@@ -353,16 +532,19 @@
   overflow: hidden auto;
   overscroll-behavior: contain;
   transform: rotateY(180deg);
-  background: #fff8ee linear-gradient(160deg, rgb(255 255 255 / .7), rgb(226 190 170 / .2));
+  background:
+    linear-gradient(160deg, rgb(255 255 255 / .6), rgb(226 190 170 / .22)),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='210' height='120'%3E%3Cg fill='none' stroke='%23c4306c' stroke-opacity='.11' stroke-width='1.500' transform='rotate(-18 105 60)'%3E%3Cpath d='M38 48C28 40.700 23 36 23 30a7.700 7.700 0 0 1 15-2.700A7.700 7.700 0 0 1 53 30c0 6-5 10.700-15 18Z'/%3E%3Cpath d='M143 108c-10-7.300-15-12-15-18a7.700 7.700 0 0 1 15-2.700A7.700 7.700 0 0 1 158 90c0 6-5 10.700-15 18Z'/%3E%3C/g%3E%3Cg fill='%23c4306c' fill-opacity='.13' font-family='Georgia,serif' font-style='italic' font-size='19' transform='rotate(-18 105 60)'%3E%3Ctext x='64' y='44'%3Enosotros%3C/text%3E%3Ctext x='170' y='104'%3Enosotros%3C/text%3E%3Ctext x='-40' y='104'%3Enosotros%3C/text%3E%3C/g%3E%3C/svg%3E"),
+    #fff8ee;
   font-size: var(--size);
   scrollbar-width: thin;
   user-select: text;
   -webkit-user-select: text;
 }
 
-.print-back > :first-child { margin-block-start: auto; }
+.print-back > :nth-child(1 of :not(.print-stamp, [hidden])) { margin-block-start: auto; }
 
-.print-back > :last-child { margin-block-end: auto; }
+.print-back > :nth-last-child(1 of :not([hidden])) { margin-block-end: auto; }
 
 .print-back p,
 .print-title { margin: 0; }
@@ -384,31 +566,73 @@
   white-space: pre-line;
 }
 
+/* A postmark with the day, or with a heart */
+.print-back .print-stamp {
+  position: absolute;
+  inset-block-start: calc(var(--tall) * .05);
+  inset-inline-end: calc(var(--tall) * .05);
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: .08em;
+  width: 5.6em;
+  height: 5.6em;
+  border: .13em solid #c4306c;
+  border-radius: 50%;
+  outline: .07em solid #c4306c;
+  outline-offset: -.5em;
+  color: #c4306c;
+  font-size: clamp(.62rem, calc(var(--tall) * .026), 1rem);
+  opacity: .62;
+  rotate: 13deg;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.print-stamp span:first-child {
+  font: 400 1.5em / 1 "Archivo Black", Bricolage, sans-serif;
+}
+
+.print-stamp span:last-child {
+  font: italic 400 1.05em / 1 "Instrument Serif", Georgia, serif;
+}
+
 .print-tools {
   display: flex;
-  gap: .6rem;
+  align-items: center;
+  gap: .55rem;
   transition: opacity .2s ease-out;
 }
 
 .print-tools button {
-  min-height: 2.75rem;
-  padding: .4rem 1.2rem;
-  border: 0;
+  display: inline-grid;
+  place-items: center;
+  min-height: 2.9rem;
+  padding: .3rem 1.15rem;
+  border: 3px solid transparent;
   border-radius: 999px;
-  background: #fff;
+  background: var(--chrome);
   color: var(--plum);
   font: 650 1rem / 1.3 Bricolage, sans-serif;
   cursor: pointer;
-  transition: background-color .2s ease, scale .15s ease-out;
+  transition: color .2s ease, scale .15s ease-out;
   -webkit-tap-highlight-color: transparent;
 }
 
 .print-tools .print-turn { min-width: 9.2rem; }
+
+.print-tools .print-step {
+  width: 2.9rem;
+  padding: 0;
+}
 
 .print-tools button:active { scale: .96; }
 
 .print[data-leaving] .print-tools { opacity: 0; }
 
 @media (prefers-reduced-motion: reduce) {
-  :is(.wall, .wall-veil, .lobby-title, .lobby-doors, .lobby-doors li, .print::backdrop) { transition-duration: .15s; }
+  :is(.wall, .wall-veil, .lobby-title, .lobby-doors, .lobby-turns, .print::backdrop) { transition-duration: .15s; }
+
+  .photo,
+  .lobby-icons svg { transition: none; }
 }

@@ -475,7 +475,7 @@ function createCollarGeometry() {
 // ---------------------------------------------------------------------------
 // 5. Four-point chrome star, stretched to the tips measured on the board
 // ---------------------------------------------------------------------------
-function createSparkleGeometry(center, tips) {
+export function createSparkleGeometry(center, tips) {
   const [top, right, bottom, left] = tips.map(([x, y]) => [
     toUnits(x - center[0]), toUnits(center[1] - y),
   ]);

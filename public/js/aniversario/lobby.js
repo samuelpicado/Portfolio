@@ -12,7 +12,6 @@ import { createWall } from './lobby-wall.js';
 
 const DATA = new URL('../../assets/privado/datos.json', import.meta.url);
 const ART = ['sides', 'front', 'flap', 'creases', 'wax', 'stamped'];
-const SAMPLE = new URL('../../assets/imagenes/muestra/mar.webp', import.meta.url);
 // Parts that are not ready are only for who is making them.
 const AT_HOME = /^(localhost|127\.|\[::1\]|192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(location.hostname);
 
@@ -24,6 +23,7 @@ const FASTEST = 15;
 const AWAY = 0.62;
 const GROWING = 0.72;
 const BEAT = 1.45;
+const RIPPLE = 1300;
 
 const clamp = (value, min = 0, max = 1) => Math.min(max, Math.max(min, value));
 const wrap = (value, size) => ((value % size) + size) % size;
@@ -59,6 +59,7 @@ export function createLobby(screen, sound) {
   const list = place.querySelector('.lobby-doors');
   const onlyButton = place.querySelector('.lobby-only');
   const news = place.querySelector('.lobby-news');
+  const turns = place.querySelectorAll('.lobby-turns button');
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const wall = createWall(place.querySelector('.wall'), reducedMotion);
   const tilt = createTilt();
@@ -98,10 +99,13 @@ export function createLobby(screen, sound) {
   const touched = doors.map(() => 0);
   const look = { x: 0, y: 0, toX: 0, toY: 0 };
   let under = null;
+  let pressed = null;
 
   const photo = createPhotoView(screen.querySelector('.print'), {
     reducedMotion,
     sound,
+    tilt,
+    beside: wall.beside,
     onClose: () => {
       held = false;
       sync();
@@ -139,8 +143,19 @@ export function createLobby(screen, sound) {
     return Math.round((from + apart) / step) * step;
   }
 
+  // The new name comes from the side the things come from, and the old one goes
+  // on to the other.
   function show(i) {
-    doors.forEach(({ item }, k) => item.toggleAttribute('data-front', k === i));
+    const way = Math.sign(speed) * 18;
+    doors.forEach(({ item }, k) => {
+      const before = item.hasAttribute('data-front');
+      if (before === (k === i)) return;
+      item.toggleAttribute('data-front', !before);
+      if (!scene || seen < 0.5) return;
+      const aside = reducedMotion.matches ? '0 -50%' : `${before ? way : -way}px -50%`;
+      const there = [{ opacity: 0, translate: aside }, { opacity: 1, translate: '0 -50%' }];
+      item.animate(before ? there.reverse() : there, { duration: before ? 130 : 240, easing: 'cubic-bezier(.2, 0, 0, 1)' });
+    });
   }
 
   function meet() {
@@ -182,7 +197,8 @@ export function createLobby(screen, sound) {
     const quiet = Math.abs(speed) < 1.2 && !photosOnly && opening < 0;
     doors.forEach((_, i) => {
       levels[i] += ((quiet && i === facing && seen > 0.7 ? 1 : 0) - levels[i]) * (1 - Math.exp(-seconds * 5));
-      touched[i] += ((under === i ? 1 : 0) - touched[i]) * (1 - Math.exp(-seconds * 12));
+      const press = pressed === i && !grip?.moved ? -0.8 : Number(under === i);
+      touched[i] += (press - touched[i]) * (1 - Math.exp(-seconds * 16));
     });
 
     const lean = tilt.read(seconds);
@@ -205,25 +221,28 @@ export function createLobby(screen, sound) {
     if (since2 < 0.7) beat += Math.sin(Math.min(1, since2 / 0.7) * Math.PI) * 1.7 * Math.exp(-since2 * 3);
   }
 
+  const poseAt = (time) => ({
+    time,
+    turn,
+    speed,
+    away,
+    rise: reducedMotion.matches ? 1 : seen,
+    lookX: look.x,
+    lookY: look.y,
+    beat: reducedMotion.matches ? 0 : beat,
+    wave: reducedMotion.matches || !beatAt ? 0 : clamp((time - beatAt) / RIPPLE),
+    opening,
+    grown,
+    levels,
+    touched,
+    still: reducedMotion.matches,
+  });
+
   function draw(time) {
     if (!scene) return;
     write();
-    scene.pose({
-      time,
-      turn,
-      speed,
-      away,
-      rise: reducedMotion.matches ? 1 : seen,
-      lookX: look.x,
-      lookY: look.y,
-      beat: reducedMotion.matches ? 0 : beat,
-      opening,
-      grown,
-      levels,
-      touched,
-      still: reducedMotion.matches,
-    });
-    scene.render();
+    scene.pose(poseAt(time));
+    scene.render(Math.abs(speed) < 0.6 && seen > 0.99 && opening < 0 && away === 0);
   }
 
   const inSight = () => seen > 0.004 && !held && !covered && !document.hidden;
@@ -310,6 +329,7 @@ export function createLobby(screen, sound) {
     if (spot === 'heart') {
       beatAt = performance.now();
       sound.play('beat');
+      navigator.vibrate?.([14, 110, 22]);
       if (!reducedMotion.matches) scene.burst();
       sync();
     } else if (spot === null) pickPhoto(event);
@@ -322,6 +342,7 @@ export function createLobby(screen, sound) {
     sound.wake();
     grip = { id: event.pointerId, x: event.clientX, y: event.clientY, last: event.clientX, time: event.timeStamp, speed: 0 };
     if (photosOnly) wall.grab(event.clientY);
+    else pressed = spotAt(event);
     sync();
   });
   stage.addEventListener('pointermove', (event) => {
@@ -332,7 +353,7 @@ export function createLobby(screen, sound) {
         const spot = event.target.closest('a, button') ? null : spotAt(event);
         under = typeof spot === 'number' ? spot : null;
         const print = photosOnly || spot === null ? event.target.closest('.photo') : null;
-        if (photosOnly) wall.hover(print);
+        wall.hover(print);
         stage.style.cursor = spot !== null || print ? 'pointer' : '';
       }
     }
@@ -365,6 +386,7 @@ export function createLobby(screen, sound) {
     if (event.pointerId !== grip?.id) return;
     const { moved, speed: thrown, time } = grip;
     grip = undefined;
+    pressed = null;
     stage.style.cursor = '';
     // Stopped before letting go
     const force = event.timeStamp - time > 90 ? 0 : thrown;
@@ -402,6 +424,7 @@ export function createLobby(screen, sound) {
   }, { passive: false });
 
   onlyButton.addEventListener('click', () => setPhotos(!photosOnly));
+  turns.forEach((button) => button.addEventListener('click', () => go(goal + Number(button.dataset.way) * step)));
 
   doors.forEach(({ button, soon, item }, i) => {
     button.addEventListener('focus', () => {
@@ -413,7 +436,7 @@ export function createLobby(screen, sound) {
     button.addEventListener('click', () => {
       clearTimeout(timer);
       item.dataset.told = '';
-      button.textContent = 'Todavía lo estoy preparando';
+      button.textContent = 'Lo estoy preparando';
       sound.play('pass', 0, 1.4);
       timer = setTimeout(() => {
         delete item.dataset.told;
@@ -462,19 +485,16 @@ export function createLobby(screen, sound) {
     const probe = document.createElement('canvas').getContext('webgl2');
     probe?.getExtension('WEBGL_lose_context')?.loseContext();
     if (!probe) throw new Error('Sin WebGL');
-    const sample = new Image();
-    sample.src = SAMPLE;
     const [{ createLobbyScene }, { loadArt }] = await Promise.all([
       import('./lobby-scene.js'),
       import('./letter-paint.js'),
-      sample.decode(),
       ...['italic 400 24px "Instrument Serif"', '400 24px "Archivo Black"'].map((face) => document.fonts.load(face)),
     ]);
-    const art = { ...await loadArt(ART), photo: sample };
+    const art = await loadArt(ART);
     await breathe();
     const built = await createLobbyScene(canvas, doors.map(({ name }) => name), art, breathe);
     built.resize(stage.clientWidth || window.innerWidth, stage.clientHeight || window.innerHeight);
-    await built.warm();
+    await built.warm({ ...poseAt(0), rise: 1 });
     scene = built;
     measure();
     // The first one takes the longest.

@@ -159,7 +159,7 @@
           <div class="lobby">
             <div class="wall" aria-hidden="true"></div>
             <div class="wall-veil"></div>
-            <h2 class="lobby-title drift" id="beyond-title">Tercer <i>Aniversario</i></h2>
+            <h2 class="lobby-title drift" id="beyond-title" aria-label="Tercer Aniversario">Tercer <i>An<b>ı</b>versar<b>ı</b>o</i></h2>
             <svg class="lobby-flat" viewBox="0 0 576 497" aria-hidden="true"><use href="#small-heart"/></svg>
             <canvas class="lobby-canvas" aria-hidden="true"></canvas>
             <ul class="lobby-doors">
@@ -170,8 +170,15 @@
               <li data-thing="frasco" data-soon><button type="button">Frasco de recuerdos</button></li>
               <li data-thing="hoy" data-soon><button type="button">Hoy</button></li>
             </ul>
+            <div class="lobby-turns">
+              <button type="button" data-way="1" aria-label="Anterior"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.500 5.500-6.500 6.500 6.500 6.500"/></svg></button>
+              <button type="button" data-way="-1" aria-label="Siguiente"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.500 5.500 6.500 6.500-6.500 6.500"/></svg></button>
+            </div>
             <button class="lobby-only" type="button">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 6.500h13v11h-13zM7 6.500v-3h13.500v11h-4M4 15l3.500-3.500 3 3 2-2 3.500 3.500"/></svg>
+              <span class="lobby-icons" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="M3.500 6.500h13v11h-13zM7 6.500v-3h13.500v11h-4M4 15l3.500-3.500 3 3 2-2 3.500 3.500"/></svg>
+                <svg viewBox="0 0 24 24"><path d="M12 19.500C7 15.700 3.800 12.800 3.800 9.200A4.300 4.300 0 0 1 12 7.300a4.300 4.300 0 0 1 8.200 1.900c0 3.600-3.200 6.500-8.200 10.300Z"/></svg>
+              </span>
               <span>Solo fotos</span>
             </button>
             <p class="lobby-news unseen" role="status"></p>
@@ -202,6 +209,7 @@
         <div class="print-card">
           <div class="print-front"><img alt=""></div>
           <div class="print-back">
+            <p class="print-stamp" aria-hidden="true"><span></span><span></span></p>
             <h3 class="print-title"></h3>
             <p class="print-when"></p>
             <p class="print-text"></p>
@@ -209,8 +217,10 @@
         </div>
       </div>
       <div class="print-tools">
+        <button class="print-step" type="button" data-way="-1" aria-label="Foto anterior"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.500 5.500-6.500 6.500 6.500 6.500"/></svg></button>
         <button class="print-turn" type="button">Ver la historia</button>
         <button class="print-close" type="button">Cerrar</button>
+        <button class="print-step" type="button" data-way="1" aria-label="Foto siguiente"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.500 5.500 6.500 6.500-6.500 6.500"/></svg></button>
       </div>
     </dialog>
   </section>

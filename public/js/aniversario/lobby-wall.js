@@ -1,4 +1,5 @@
-// The wall of photos behind the lobby: rows that never stop, one to each side.
+// The wall of photos behind the lobby: they hang from threads that never stop,
+// one to each side.
 // The browser moves each row by itself. A row only has the photos in sight and
 // one more at each end, so it weighs the same with ten photos or with a
 // thousand.
@@ -32,8 +33,10 @@ const SAMPLES = [
 // How far a row goes, in pixels, before it has to be put back in the middle
 const LANE = 40000;
 const GAP = 12;
+// Room over each row for its thread and the pegs
+const HANG = 24;
 // The white edge of the print, as a part of its height
-export const EDGE = 0.04;
+const EDGE = 0.04;
 const FEWEST = 7;
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
@@ -114,9 +117,12 @@ function createRow(place, index, photos, { top, height }) {
     const which = wrap(slot, photos.length);
     const photo = photos[which];
     if (print.photo !== photo) {
-      print.firstChild.removeAttribute('src');
-      print.firstChild.src = photo.small;
+      const picture = print.firstChild;
+      picture.removeAttribute('src');
+      delete print.dataset.shown;
+      picture.src = photo.small;
       print.photo = photo;
+      picture.decode().then(() => { if (print.photo === photo) print.dataset.shown = ''; }, () => {});
     }
     print.hidden = false;
     print.lean = Math.sin(slot * 12.9 + index * 4.1) * 1.3;
@@ -124,8 +130,8 @@ function createRow(place, index, photos, { top, height }) {
     shown.set(slot, print);
   }
 
-  // Which photos there have to be right now
-  function fill(width) {
+  // Which photos there have to be right now, and `more` pixels at each end
+  function fill(width, more = 0) {
     let x = at();
     if (Math.abs(x) > LANE * 0.8) {
       const turns = Math.round(x / cycle);
@@ -137,8 +143,8 @@ function createRow(place, index, photos, { top, height }) {
         return [moved, print];
       }));
     }
-    const from = -x - height * 1.6;
-    const to = -x + width + height * 1.6;
+    const from = -x - height * 1.6 - more;
+    const to = -x + width + height * 1.6 + more;
     let slot = Math.floor(from / cycle) * photos.length;
     while (startOf(slot + 1) < from) slot += 1;
     const first = slot;
@@ -152,9 +158,30 @@ function createRow(place, index, photos, { top, height }) {
     for (let key = first; key < slot; key += 1) if (!shown.has(key)) put(key);
   }
 
+  // The one that hangs next to a print. The row takes `glide` milliseconds to
+  // leave it in the middle of the window.
+  function beside(print, way, width, glide) {
+    const slotOf = () => [...shown].find(([, other]) => other === print)?.[0];
+    if (slotOf() === undefined) return null;
+    // Everything that will go by has to be there first.
+    fill(width, width + height * 3);
+    const next = slotOf() + way;
+    const from = at();
+    const to = (width - widths[wrap(next, photos.length)] + GAP) / 2 - startOf(next);
+    const start = performance.now();
+    const move = (now) => {
+      const part = glide ? clamp((now - start) / glide, 0, 1) : 1;
+      go(from + (to - from) * (1 - (1 - part) ** 3));
+      if (part < 1) requestAnimationFrame(move);
+    };
+    move(start);
+    return shown.get(next) ?? null;
+  }
+
   return {
     element,
     fill,
+    beside,
     play() { if (speed === null) motion.play(); },
     pause: () => motion.pause(),
     pace: (rate) => motion.updatePlaybackRate(rate),
@@ -184,6 +211,7 @@ export function createWall(place, reducedMotion) {
   let running = false;
   let timer = 0;
   let held;
+  let near;
 
   const width = () => place.clientWidth || window.innerWidth;
   const height = () => place.clientHeight || window.innerHeight * 1.04;
@@ -202,6 +230,7 @@ export function createWall(place, reducedMotion) {
     size = [wide, tall];
     rows.forEach((row) => row.element.remove());
     held = undefined;
+    near = undefined;
     const count = clamp(Math.round(tall / (wide < tall ? 134 : 188)), 3, 9);
     const pitch = (tall + GAP) / count;
     // Each row has its own photos, unless there are too few of them.
@@ -210,7 +239,7 @@ export function createWall(place, reducedMotion) {
       const own = shared
         ? photos.map((_photo, k) => photos[(k + i * 4) % photos.length])
         : photos.filter((_photo, k) => k % count === i);
-      return createRow(place, i, own, { top: i * pitch, height: pitch - GAP });
+      return createRow(place, i, own, { top: i * pitch + HANG - GAP, height: pitch - HANG });
     });
     rows.forEach((row) => row.fill(wide));
     sync();
@@ -261,8 +290,14 @@ export function createWall(place, reducedMotion) {
     },
     // It slows down under the mouse, to be able to look.
     hover(print) {
-      rows.forEach((row) => row.pace(print && row.element.contains(print) ? 0.25 : 1));
+      if (print === near) return;
+      near?.removeAttribute('data-near');
+      near = print;
+      near?.setAttribute('data-near', '');
+      rows.forEach((row) => row.pace(near && row.element.contains(near) ? 0.25 : 1));
     },
+    // The next print of the same thread, or the one before
+    beside: (print, way) => rows.find((row) => row.element.contains(print))?.beside(print, way, size[0], reducedMotion.matches ? 0 : 420),
     pick: (x, y) => document.elementsFromPoint(x, y).find((element) => element.matches('.photo')),
   };
 }

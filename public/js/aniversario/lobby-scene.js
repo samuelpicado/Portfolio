@@ -1,8 +1,11 @@
 import * as THREE from '../../assets/librerias/three.module.min.js';
-import { createLacquer, heartModel } from './heart-lock.js';
+import { createLacquer, createSparkleGeometry, heartModel } from './heart-lock.js';
+import { paintSparkle } from './heart-paint.js';
 import { addRoom, clamp, createStudio, envelopeUnit, smooth, WIDTH as ENVELOPE } from './letter-envelope.js';
 import { paintShade } from './letter-paint.js';
-import { BLACK, createKit, createThing, SERIF } from './lobby-things.js';
+import { dice, TAU } from './lobby-kit.js';
+import { paintAir, paintWave, paintWords } from './lobby-paint.js';
+import { createKit, createThing, loadPhotos } from './lobby-things.js';
 
 // The lobby in 3D: the padlock's heart, and the things that go around it. This
 // file only knows how it looks for a given pose; lobby.js decides the pose.
@@ -50,33 +53,82 @@ export function layOut(width, height) {
   };
 }
 
-// The words on the heart, from big to small
-function paintWords(context, lines) {
-  const { width, height } = context.canvas;
-  context.clearRect(0, 0, width, height);
-  context.textAlign = 'center';
-  context.textBaseline = 'alphabetic';
-  let y = 0;
-  lines.forEach(({ text, size, serif, gap = 0 }) => {
-    y += gap + size * (serif ? 0.86 : 0.8);
-    context.font = (serif ? SERIF : BLACK).replace('{}', size);
-    context.letterSpacing = serif ? '0px' : `${size * -0.035}px`;
-    const fits = Math.min(1, (width * 0.93) / context.measureText(text).width);
-    context.save();
-    context.translate(width / 2, y);
-    context.scale(fits, fits);
-    context.shadowColor = 'rgba(150, 0, 92, .85)';
-    context.shadowBlur = 16;
-    context.shadowOffsetY = 5;
-    context.fillStyle = '#fff';
-    context.fillText(text, 0, 0);
-    context.restore();
-  });
+// What is in front of the heart leaves its shade on the enamel. Each one is a
+// soft box, in the heart's own units: its middle and half its size.
+function castOn(lacquer, count) {
+  const casts = Array.from({ length: count }, () => new THREE.Vector4(0, 0, 1, 1));
+  const depths = new Float32Array(count);
+  Object.assign(lacquer.uniforms, { casts: { value: casts }, depths: { value: depths } });
+  lacquer.fragmentShader = lacquer.fragmentShader
+    .replace('void main() {', `uniform vec4 casts[${count}];
+      uniform float depths[${count}];
+      void main() {`)
+    .replace('gl_FragColor = vec4(color, opacity);', `if (vPoint.z > 0.0) {
+          float shade = 0.0;
+          for (int i = 0; i < ${count}; i += 1) {
+            vec2 apart = max(abs(vPoint.xy - casts[i].xy) - casts[i].zw * 0.72, 0.0);
+            shade = max(shade, depths[i] * (1.0 - smoothstep(0.0, 0.62, length(apart))));
+          }
+          color = mix(color, color * vec3(0.4, 0.06, 0.3), shade * 0.72);
+        }
+        gl_FragColor = vec4(color, opacity);`);
+  return { casts, depths };
+}
+
+// Specks of light in the air, some of them closer than the heart
+const MOTES = 34;
+function createMotes() {
+  const roll = dice(77);
+  const seeds = new Float32Array(MOTES * 4);
+  for (let i = 0; i < seeds.length; i += 1) seeds[i] = roll();
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(MOTES * 3), 3));
+  geometry.setAttribute('seed', new THREE.BufferAttribute(seeds, 4));
+  const motes = new THREE.Points(geometry, new THREE.ShaderMaterial({
+    transparent: true,
+    depthTest: false,
+    depthWrite: false,
+    uniforms: {
+      time: { value: 0 }, opacity: { value: 1 }, size: { value: 10 }, look: { value: new THREE.Vector2() },
+    },
+    vertexShader: `
+      attribute vec4 seed;
+      uniform float time;
+      uniform float size;
+      uniform vec2 look;
+      varying float vBright;
+      varying float vSoft;
+      void main() {
+        float near = seed.z;
+        vec2 place = vec2(
+          fract(seed.x + sin(time * 0.11 + seed.w * 40.0) * 0.02),
+          fract(seed.y + time * (0.008 + near * 0.012))
+        );
+        // It comes in and goes out little by little, never at once.
+        float ends = smoothstep(0.0, 0.14, place.y) * (1.0 - smoothstep(0.8, 1.0, place.y));
+        vBright = ends * (0.35 + 0.65 * pow(0.5 + 0.5 * sin(time * (0.5 + seed.w) + seed.x * 50.0), 2.0));
+        vSoft = near;
+        gl_Position = vec4(place * 2.2 - 1.1 + look * vec2(-0.05, 0.05) * (0.3 + near), 0.0, 1.0);
+        gl_PointSize = size * mix(0.32, 1.9, near * near);
+      }`,
+    fragmentShader: `
+      uniform float opacity;
+      varying float vBright;
+      varying float vSoft;
+      void main() {
+        float far = length(gl_PointCoord - 0.5) * 2.0;
+        float disc = 1.0 - smoothstep(mix(0.1, 0.72, vSoft), 1.0, far);
+        gl_FragColor = vec4(mix(vec3(1.0), vec3(1.0, 0.86, 0.94), vSoft), disc * vBright * mix(0.95, 0.3, vSoft) * opacity);
+      }`,
+  }));
+  motes.frustumCulled = false;
+  return motes;
 }
 
 // `breathe` lets the page have a frame: it is called between one piece and the
 // next, because somebody may be typing meanwhile.
-export async function createLobbyScene(canvas, names, art, breathe) {
+export async function createLobbyScene(canvas, names, drawings, breathe) {
+  const art = { ...drawings, ...await loadPhotos() };
   const renderer = new THREE.WebGLRenderer({
     canvas, alpha: true, antialias: true, powerPreference: 'high-performance',
   });
@@ -115,10 +167,38 @@ export async function createLobbyScene(canvas, names, art, breathe) {
   const print = toTexture(words);
   const lacquer = createLacquer(kit.heartMap, { print, rect: LETTERS });
   lacquer.transparent = true;
+  const { casts, depths } = castOn(lacquer, names.length);
   const heart = new THREE.Group();
   heart.add(new THREE.Mesh(heartModel().geometry.whole, lacquer));
   heart.children[0].position.set(0.02, 0.143, 0);
   scene.add(heart);
+
+  // The two chrome stars of the padlock
+  const star = new THREE.MeshBasicMaterial({ map: toTexture(paintSparkle()), transparent: true });
+  const stars = [
+    { place: [1.72, 1.06, 0.5], scale: 0.62, center: [479.2, 167.5], tips: [[480, 133.5], [516.5, 165], [473.3, 212.5], [429.8, 168.3]] },
+    { place: [-1.72, -0.62, 0.5], scale: 0.6, center: [97.7, 308], tips: [[88.5, 281], [122, 298.3], [102, 345.7], [55.4, 320.5]] },
+  ].map(({ place, scale, center, tips }) => {
+    const mesh = new THREE.Mesh(createSparkleGeometry(center, tips), star);
+    mesh.position.set(...place);
+    heart.add(mesh);
+    return { mesh, scale };
+  });
+
+  // Behind everything: clear air, and the ring that a touch leaves
+  const backdrop = new THREE.Group();
+  const flat = (picture) => {
+    const mesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: toTexture(picture), transparent: true, depthWrite: false, depthTest: false }),
+    );
+    backdrop.add(mesh);
+    return mesh;
+  };
+  const air = flat(paintAir());
+  const ring = flat(paintWave());
+  ring.renderOrder = 1;
+  backdrop.renderOrder = -1;
+  scene.add(backdrop);
   await breathe();
 
   // -------------------------------------------------------------------------
@@ -195,6 +275,9 @@ export async function createLobbyScene(canvas, names, art, breathe) {
   sparks.visible = false;
   flight.add(sparks);
   scene.add(flight);
+  const motes = createMotes();
+  motes.renderOrder = 1;
+  flight.add(motes);
   const pieces = Array.from({ length: SPARKS }, () => ({ life: 0 }));
   const piece = new THREE.Object3D();
   // The enamel is not made to be painted many times at once.
@@ -205,6 +288,7 @@ export async function createLobbyScene(canvas, names, art, breathe) {
 
   let plan = layOut(1200, 700);
   const goal = { scale: 1 };
+  let odd = false;
 
   return {
     things,
@@ -214,6 +298,7 @@ export async function createLobbyScene(canvas, names, art, breathe) {
       plan = layOut(width, height);
       const density = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(4.2e6 / (width * height)));
       renderer.setPixelRatio(density);
+      motes.material.uniforms.size.value = plan.size * 0.085 * density;
       renderer.setSize(width, height, false);
       const tall = height / plan.size;
       camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(tall / 2 / DISTANCE));
@@ -236,23 +321,26 @@ export async function createLobbyScene(canvas, names, art, breathe) {
 
     // `turn` is how far it has gone around, `away` how much everything has made
     // room for the photos, and `rise` how much of the lobby is in sight.
-    // `opening` is the thing that takes the whole window, and how much.
+    // `opening` is the thing that takes the whole window, and how much, and
+    // `wave` how far the ring of the last touch has gone, from 0 to 1.
     pose({
-      time, turn, speed, away, rise, lookX, lookY, beat, opening, grown, levels, touched, still,
+      time, turn, speed, away, rise, lookX, lookY, beat, wave, opening, grown, levels, touched, still,
     }) {
       const seconds = still ? 0 : time / 1000;
       const { size, width, height } = plan;
       const gone = smooth(Math.max(away, grown));
       const far = 1 + gone * 1.5;
-      const step = (Math.PI * 2) / things.length;
+      const step = TAU / things.length;
       const late = 1 - smooth(clamp(rise));
+      // The ring pushes the things as it goes by them.
+      const push = Math.sin(clamp((wave - 0.08) / 0.6) * Math.PI) * 0.075;
 
       const order = [];
       things.forEach((thing, i) => {
         const angle = turn + i * step + late * 1.25;
         const front = Math.cos(angle);
         const chosen = opening === i ? smooth(grown) : 0;
-        const spread = mix(far, 1, chosen);
+        const spread = mix(far, 1, chosen) + push * (1 - chosen);
         // The ones that come from farther down take longer to get there.
         const below = still ? 0 : late * height * (0.24 + 0.13 * ((i * 3) % 5));
         const bob = Math.sin(seconds * 0.9 + i * 1.7) * size * 0.022 * (1 - chosen);
@@ -292,8 +380,9 @@ export async function createLobbyScene(canvas, names, art, breathe) {
 
       const swell = 1 + beat * 0.06;
       const grow = plan.heart / HEART_WIDTH / size;
+      const top = (height / 2 - plan.heartY - late * height * 0.16) / size;
       heart.visible = gone < 1;
-      heart.position.set(0, (height / 2 - plan.heartY - late * height * 0.16) / size, 0);
+      heart.position.set(0, top, 0);
       heart.scale.setScalar(grow * swell * (1 - gone * 0.5) * (1 - late * 0.25));
       heart.rotation.set(
         lookY * 0.2 + Math.sin(seconds * 0.42 + 1) * 0.03,
@@ -301,9 +390,37 @@ export async function createLobbyScene(canvas, names, art, breathe) {
         lookX * -0.04 + Math.sin(seconds * 0.5 + 0.4) * 0.012,
       );
       lacquer.uniforms.opacity.value = 1 - gone;
+      star.opacity = (1 - gone) * (1 - late);
+      stars.forEach(({ mesh, scale }, i) => {
+        // They shine one after the other.
+        const shine = still ? 0 : Math.max(0, Math.sin(seconds * 1.15 + i * 2.4)) ** 6;
+        mesh.scale.setScalar(scale * (0.86 + shine * 0.26 + beat * 0.12));
+        mesh.rotation.set(0, Math.sin(seconds * 0.8 + i * 2) * 0.5, shine * 0.16);
+      });
+      const unit = heart.scale.x;
+      things.forEach(({ spot, level }, i) => {
+        depths[i] = level * smooth(clamp(spot.depth / REACH)) * (1 - late) * (opening === i ? 1 - smooth(grown) : 1);
+        casts[i].set(
+          ((spot.x - width / 2) / size) / unit + 0.16, ((height / 2 - spot.y) / size - top) / unit - 0.2, spot.wide / size / unit, spot.tall / size / unit,
+        );
+      });
+
+      const reach = plan.heart / size;
+      backdrop.visible = gone < 1;
+      air.position.set(0, top - reach * 0.02, -1.6);
+      air.scale.setScalar(reach * (plan.upright ? 2.05 : 2.5) * (1.18 + beat * 0.05) * (1 - late * 0.3));
+      air.material.opacity = (1 - gone) * (1 - late) * 0.92;
+      ring.visible = wave > 0 && wave < 1;
+      ring.position.set(0, top, -1.5);
+      ring.scale.setScalar(reach * 1.18 * mix(1, plan.upright ? 2.6 : 3.4, 1 - (1 - clamp(wave)) ** 2.4));
+      ring.material.opacity = (1 - clamp(wave)) ** 1.5 * (1 - gone);
+      motes.material.uniforms.time.value = seconds;
+      motes.material.uniforms.look.value.set(lookX, lookY);
+      motes.material.uniforms.opacity.value = (1 - gone) * (1 - late);
       order.push([0, heart]);
       order.sort(([a], [b]) => a - b).forEach(([, group], i) => { group.renderOrder = i; });
       flight.renderOrder = order.length;
+      flight.visible = sparks.visible || gone < 1;
     },
 
     // From the heart, up and to the sides
@@ -311,7 +428,7 @@ export async function createLobbyScene(canvas, names, art, breathe) {
       sparks.visible = true;
       const wide = plan.heart / plan.size;
       pieces.forEach((spark) => {
-        const angle = Math.random() * Math.PI * 2;
+        const angle = Math.random() * TAU;
         Object.assign(spark, {
           life: 1 + Math.random() * 0.35,
           x: Math.cos(angle) * wide * 0.3,
@@ -319,7 +436,7 @@ export async function createLobbyScene(canvas, names, art, breathe) {
           z: 0.55 + Math.random() * 0.4,
           speedX: Math.cos(angle) * (0.5 + Math.random() * 1.1),
           speedY: 0.9 + Math.sin(angle) * 0.7 + Math.random() * 0.9,
-          size: (0.035 + Math.random() * 0.045) * Math.min(1.4, wide),
+          size: (0.02 + Math.random() ** 2 * 0.05) * Math.min(1.4, wide),
           lean: (Math.random() - 0.5) * 1.2,
           spin: (Math.random() - 0.5) * 5,
         });
@@ -365,22 +482,41 @@ export async function createLobbyScene(canvas, names, art, breathe) {
       return inHeart ? 'heart' : null;
     },
 
-    // Everything that would stop the first frame, little by little
-    async warm() {
+    // Everything that would stop the first frame, little by little: the
+    // pictures, the programs, and then each piece painted once by itself,
+    // because the graphics card leaves its own work for that moment.
+    async warm(pose) {
       for (const texture of textures) {
         renderer.initTexture(texture);
         await breathe();
       }
-      things.forEach(({ veils }) => veils.forEach((veil) => { veil.visible = true; }));
+      const veiled = (value) => things.forEach(({ veils, level }) => veils.forEach((veil) => { veil.visible = value || level <= 0.995; }));
+      veiled(true);
       sparks.visible = true;
       await Promise.race([
         renderer.compileAsync(scene, camera).catch(() => {}),
         new Promise((resolve) => { setTimeout(resolve, 5000); }),
       ]);
-      things.forEach(({ veils, level }) => veils.forEach((veil) => { veil.visible = level <= 0.995; }));
+      const parts = [heart, backdrop, flight, ...things.map(({ seat }) => seat)];
+      for (const part of parts) {
+        this.pose(pose);
+        veiled(true);
+        ring.visible = true;
+        parts.forEach((other) => { other.visible = other === part; });
+        renderer.render(scene, camera);
+        await breathe();
+      }
+      parts.forEach((part) => { part.visible = true; });
+      veiled(false);
       sparks.visible = false;
     },
-    render: () => renderer.render(scene, camera),
+    // Shadows of things that hardly move can wait for the next frame.
+    render(calm = false) {
+      sun.shadow.autoUpdate = !calm;
+      odd = !odd;
+      if (calm && odd) sun.shadow.needsUpdate = true;
+      renderer.render(scene, camera);
+    },
     info: renderer.info,
   };
 }
