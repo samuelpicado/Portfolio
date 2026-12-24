@@ -893,53 +893,40 @@ body {
   50% { transform: translateY(.22rem); }
 }
 
-/* Meanwhile, the greeting is only a greeting. */
-.inside[data-film="soon"] :is(.inside-copy, .inside-links),
+/* The links are for the greeting that stays, without a film. */
+.inside[data-film="soon"] .inside-copy,
+.inside[data-film] .inside-links,
 .inside:not([data-film="on"]) .film-tools {
   display: none;
 }
-
-/* The film has its own way to the letter, under it. */
-.inside:is([data-film="waiting"], [data-film="on"]) .inside-links .success-letter { display: none; }
 
 .inside[data-film="on"] { background: #000; }
 
 .inside[data-film="on"][data-idle] { cursor: none; }
 
-.inside:is([data-film="waiting"], [data-film="on"]) .inside-links,
 .film-tools {
   position: absolute;
   z-index: 2;
+  inset-block-end: max(clamp(.6rem, 2vw, 1.4rem), env(safe-area-inset-bottom));
   inset-inline: max(clamp(.6rem, 2vw, 1.4rem), env(safe-area-inset-left)) max(clamp(.6rem, 2vw, 1.4rem), env(safe-area-inset-right));
   display: flex;
-  flex-wrap: nowrap;
   justify-content: space-between;
   gap: .6rem;
-  margin: 0;
   pointer-events: none;
   transition: opacity .3s ease-out;
 }
 
-.inside:is([data-film="waiting"], [data-film="on"]) .inside-links {
-  inset-block-start: max(clamp(.6rem, 2vw, 1.4rem), env(safe-area-inset-top));
-}
-
-.film-tools { inset-block-end: max(clamp(.6rem, 2vw, 1.4rem), env(safe-area-inset-bottom)); }
-
-.inside:is([data-film="waiting"], [data-film="on"]) .inside-links a,
 .film-tools button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 2.75rem;
-  padding: 0 clamp(.7rem, 2.6vw, 1.2rem);
+  width: 2.9rem;
+  height: 2.9rem;
+  padding: 0;
   border: 0;
   border-radius: 999px;
   background: rgba(53, 18, 47, .72);
   color: #fff;
-  font: 650 clamp(.82rem, 3.6vw, 1rem) / 1 Bricolage, sans-serif;
-  text-decoration: none;
-  white-space: nowrap;
   cursor: pointer;
   pointer-events: auto;
   transition: background-color .2s ease, scale .15s ease-out;
@@ -947,16 +934,7 @@ body {
 }
 
 @media (hover: hover) {
-  .inside:is([data-film="waiting"], [data-film="on"]) .inside-links a:hover,
-  .film-tools button:hover {
-    background: #d10085;
-  }
-}
-
-.film-tools button {
-  width: 2.9rem;
-  height: 2.9rem;
-  padding: 0;
+  .film-tools button:hover { background: #d10085; }
 }
 
 .film-tools button:active { scale: .96; }
@@ -995,9 +973,9 @@ body {
 }
 
 /* Out of the way until the pointer moves, a finger touches or a key is used */
-.inside[data-idle] :is(.inside-links, .film-tools):not(:has(:focus-visible)) { opacity: 0; }
+.inside[data-idle] .film-tools:not(:has(:focus-visible)) { opacity: 0; }
 
-.inside[data-idle] :is(.inside-links, .film-tools) * { pointer-events: none; }
+.inside[data-idle] .film-tools * { pointer-events: none; }
 
 /* The circle that brings the screen, with hearts coming off its edge */
 .heart-edge {

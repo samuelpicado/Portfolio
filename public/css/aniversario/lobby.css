@@ -82,7 +82,7 @@
 .lobby-title {
   --from: 26cqh;
   position: absolute;
-  inset-block-start: max(clamp(4.1rem, 10.5cqh, 5.4rem), env(safe-area-inset-top) + 3.6rem);
+  inset-block-start: max(clamp(1.8rem, 6cqh, 3.2rem), env(safe-area-inset-top) + 1rem);
   inset-inline: 0;
   margin: 0;
   font: 400 clamp(1.75rem, 8.4cqw, 2.7rem) / 1 "Archivo Black", Bricolage, sans-serif;
@@ -97,7 +97,7 @@
   letter-spacing: -.03em;
 }
 
-/* Between the links, where there is room for both */
+/* Closer to the edge on a wide window, where the things go right under it */
 @media (min-width: 60rem), (min-aspect-ratio: 85 / 100) and (min-width: 39rem) {
   .lobby-title {
     inset-block-start: max(clamp(1.05rem, 2.5cqh, 1.9rem), env(safe-area-inset-top));
@@ -228,12 +228,6 @@
 .inside:not([data-photos]) .lobby-title { transition: opacity .3s ease-out; }
 
 .inside[data-photos] .lobby { cursor: grab; }
-
-.inside:is([data-photos], [data-opening]) .inside-links {
-  opacity: 0;
-  visibility: hidden;
-  transition: opacity .3s ease-out, visibility 0s linear .3s;
-}
 
 /* 6. One of the things takes the whole window */
 

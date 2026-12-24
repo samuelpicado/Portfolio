@@ -397,11 +397,9 @@ export function createHeartFilm(screen, lobby) {
   });
   view.addEventListener('scroll', follow, { passive: true });
   // The buttons float over the page: the wheel has to reach it through them.
-  screen.querySelectorAll('.inside-links, .film-tools').forEach((group) => {
-    group.addEventListener('wheel', (event) => {
-      if (stage === 'on') view.scrollBy(0, event.deltaY * (event.deltaMode ? 32 : 1));
-    }, { passive: true });
-  });
+  screen.querySelector('.film-tools').addEventListener('wheel', (event) => {
+    if (stage === 'on') view.scrollBy(0, event.deltaY * (event.deltaMode ? 32 : 1));
+  }, { passive: true });
   // The same place in the new size
   window.addEventListener('resize', () => {
     if (stage !== 'on') return;

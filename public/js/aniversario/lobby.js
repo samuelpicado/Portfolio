@@ -530,7 +530,6 @@ export function createLobby(screen, sound) {
       opening = i;
       growing = 1;
       place.dataset.opening = '';
-      screen.dataset.opening = '';
       sound.play('part', false);
       sync();
       await new Promise((resolve) => { settled = resolve; });
@@ -540,7 +539,6 @@ export function createLobby(screen, sound) {
       if (opening < 0) return;
       growing = -1;
       delete place.dataset.opening;
-      delete screen.dataset.opening;
       settled?.();
       settled = () => {
         opening = -1;
@@ -554,7 +552,6 @@ export function createLobby(screen, sound) {
       if (photo.isOpen) photo.close();
       setPhotos(false, true);
       delete place.dataset.opening;
-      delete screen.dataset.opening;
       settled?.();
       settled = undefined;
       [opening, growing, grown, away, speed, turn, goal, seen] = [-1, 0, 0, 0, 0, 0, 0, 0];
