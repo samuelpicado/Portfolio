@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#ffd9e9">
+  <meta name="robots" content="noindex">
+  <meta name="description" content="Una mesa con juegos hechos con fotos.">
+  <title>Juegos · Tercer Aniversario</title>
+  <script src="../../js/aniversario/doorstep.js"></script>
+  <link rel="icon" href="../../favicon.ico" type="image/x-icon" sizes="16x16 32x32 48x48">
+  <link rel="preload" href="../../assets/fuentes/bricolage.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="../../assets/fuentes/archivo-black.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="../../assets/fuentes/instrument-serif-italic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../css/aniversario/sala.css">
+  <link rel="stylesheet" href="../../css/aniversario/foto.css">
+  <link rel="stylesheet" href="../../css/aniversario/juegos.css">
+  <script type="module" src="../../js/aniversario/juegos.js"></script>
+</head>
+<body>
+  <main class="games" data-stage="">
+    <svg class="games-coats" aria-hidden="true">
+      <linearGradient id="coat-rose" x1=".2" y1="0" x2=".7" y2="1"><stop stop-color="#ff62d0"/><stop offset=".42" stop-color="#e4009f"/><stop offset="1" stop-color="#a80072"/></linearGradient>
+      <linearGradient id="coat-chrome" x1=".1" y1="0" x2=".8" y2="1"><stop stop-color="#fff"/><stop offset=".36" stop-color="#d9d2df"/><stop offset=".52" stop-color="#fff"/><stop offset="1" stop-color="#9c94a7"/></linearGradient>
+    </svg>
+    <div class="games-cloth" aria-hidden="true"></div>
+    <canvas class="games-pad" aria-hidden="true"></canvas>
+
+    <section class="shelf" aria-labelledby="shelf-title">
+      <h1 class="shelf-title" id="shelf-title">¿A qué jugamos?</h1>
+      <div class="shelf-boxes"></div>
+    </section>
+
+    <form class="setup" aria-labelledby="setup-title" hidden>
+      <div class="setup-seat" aria-hidden="true"></div>
+      <div class="setup-side">
+        <h2 class="setup-title" id="setup-title"></h2>
+        <div class="setup-fields"></div>
+        <div class="games-row">
+          <button class="games-main" type="submit"></button>
+          <button class="games-plain" type="button" data-act="resume" hidden>Seguir el de antes</button>
+        </div>
+      </div>
+    </form>
+
+    <section class="table table-puzzle" aria-label="Rompecabezas" hidden>
+      <canvas class="puzzle-canvas" tabindex="0" role="application" aria-label="Piezas del rompecabezas. Con el teclado: Espacio toma y suelta una pieza, y las flechas la mueven."></canvas>
+      <div class="puzzle-tools">
+        <button class="games-plain" type="button">Ordenar</button>
+        <button class="games-plain" type="button" aria-pressed="false">Ver la foto</button>
+      </div>
+    </section>
+
+    <section class="table table-cards" aria-label="Memorama" hidden>
+      <div class="cards-felt"></div>
+    </section>
+
+    <section class="relay" aria-labelledby="relay-title" hidden>
+      <span class="relay-heart" aria-hidden="true"></span>
+      <h2 id="relay-title"></h2>
+      <p></p>
+      <button class="games-main" type="button">Empezar</button>
+    </section>
+
+    <section class="ending" aria-labelledby="ending-title" hidden>
+      <div class="ending-prints"></div>
+      <div class="ending-side">
+        <h2 id="ending-title"></h2>
+        <p class="ending-text"></p>
+        <div class="games-row">
+          <button class="games-main" type="button" data-act="again"></button>
+          <button class="games-plain" type="button" data-act="look"></button>
+          <button class="games-plain" type="button" data-act="shelf">Otro juego</button>
+        </div>
+      </div>
+    </section>
+
+    <header class="games-head">
+      <button class="duel" type="button" data-act="names" hidden></button>
+      <p class="games-count"></p>
+    </header>
+    <p class="unseen games-says" role="status"></p>
+    <canvas class="games-cheer" aria-hidden="true" hidden></canvas>
+  </main>
+
+  <dialog class="names" aria-labelledby="names-title">
+    <form method="dialog">
+      <h2 id="names-title">¿Quiénes juegan?</h2>
+      <label><span class="names-heart" data-who="0"></span><input type="text" maxlength="16" autocomplete="off" aria-label="Nombre del corazón rosa"></label>
+      <label><span class="names-heart" data-who="1"></span><input type="text" maxlength="16" autocomplete="off" aria-label="Nombre del corazón plateado"></label>
+      <div class="games-row">
+        <button class="games-main" type="submit" value="keep">Listo</button>
+        <button class="games-plain" type="button" data-act="clear">Poner el marcador a cero</button>
+      </div>
+    </form>
+  </dialog>
+
+  <a class="back-link" href="../#dentro">
+    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M9.5 3 4.5 8l5 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    Volver
+  </a>
+</body>
+</html>

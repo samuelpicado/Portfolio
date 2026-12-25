@@ -1,0 +1,153 @@
+import { carve, castShadow, cutPieces } from './puzzle-cut.js';
+
+const [WIDE, TALL] = [560, 700];
+const HEART = 'M0 34C-28 13-40-1-40-16C-40-29-31-37-20-37C-11-37-4-32 0-24C4-32 11-37 20-37C31-37 40-29 40-16C40-1 28 13 0 34Z';
+
+function blank() {
+  const canvas = document.createElement('canvas');
+  canvas.width = WIDE;
+  canvas.height = TALL;
+  return canvas;
+}
+
+function cover(context, picture, x, y, width, height) {
+  const zoom = Math.max(width / picture.naturalWidth, height / picture.naturalHeight);
+  const [wide, tall] = [width / zoom, height / zoom];
+  context.drawImage(picture, (picture.naturalWidth - wide) / 2, (picture.naturalHeight - tall) / 2, wide, tall, x, y, width, height);
+}
+
+function title(context, [first, second], note) {
+  context.textAlign = 'left';
+  context.textBaseline = 'alphabetic';
+  let size = 118;
+  const face = (value) => `400 ${value}px "Archivo Black", Bricolage, sans-serif`;
+  context.font = face(size);
+  size = Math.min(size, (size * (WIDE - 88)) / Math.max(...[first, second].map((line) => context.measureText(line).width)));
+  context.font = face(size);
+  context.letterSpacing = `${-size * 0.035}px`;
+  context.fillStyle = '#fff';
+  context.shadowColor = 'rgba(60, 6, 44, .55)';
+  context.shadowBlur = 16;
+  context.shadowOffsetY = 4;
+  context.fillText(first, 42, TALL - 92 - size * 0.86);
+  context.fillText(second, 42, TALL - 92);
+  context.letterSpacing = '0px';
+  context.shadowBlur = 8;
+  context.font = '600 30px Bricolage, sans-serif';
+  context.fillText(note, 44, TALL - 40);
+  context.shadowColor = 'transparent';
+}
+
+function wear(context) {
+  const light = context.createLinearGradient(0, 0, WIDE, TALL);
+  light.addColorStop(0, 'rgba(255, 255, 255, .3)');
+  light.addColorStop(0.3, 'rgba(255, 255, 255, .05)');
+  light.addColorStop(1, 'rgba(48, 6, 36, .12)');
+  context.fillStyle = light;
+  context.fillRect(0, 0, WIDE, TALL);
+  context.strokeStyle = 'rgba(255, 255, 255, .5)';
+  context.lineWidth = 3;
+  context.strokeRect(1.5, 1.5, WIDE - 3, TALL - 3);
+}
+
+function paintPuzzle([picture], lines, note) {
+  const canvas = blank();
+  const context = canvas.getContext('2d');
+  const whole = blank();
+  cover(whole.getContext('2d'), picture, 0, 0, WIDE, TALL);
+  context.drawImage(whole, 0, 0);
+  const cut = cutPieces({ columns: 4, rows: 5, width: WIDE, height: TALL, seed: 7 });
+  const loose = cut.pieces[6];
+  cut.pieces.forEach((piece) => {
+    context.save();
+    context.translate(piece.x, piece.y);
+    context.lineWidth = 3;
+    context.strokeStyle = 'rgba(255, 255, 255, .5)';
+    context.translate(1.4, 1.8);
+    context.stroke(piece.path);
+    context.lineWidth = 2.6;
+    context.strokeStyle = 'rgba(52, 8, 40, .62)';
+    context.translate(-1.4, -1.8);
+    context.stroke(piece.path);
+    context.restore();
+  });
+  context.save();
+  context.translate(loose.x, loose.y);
+  context.fillStyle = '#7d1457';
+  context.fill(loose.path);
+  context.clip(loose.path);
+  context.shadowColor = 'rgba(30, 0, 22, .9)';
+  context.shadowBlur = 22;
+  context.shadowOffsetY = 9;
+  context.lineWidth = 12;
+  context.strokeStyle = '#5a0d3e';
+  context.stroke(loose.path);
+  context.restore();
+
+  const shade = context.createLinearGradient(0, TALL * 0.4, 0, TALL);
+  shade.addColorStop(0, 'rgba(84, 10, 62, 0)');
+  shade.addColorStop(0.45, 'rgba(84, 10, 62, .74)');
+  shade.addColorStop(1, 'rgba(84, 10, 62, .95)');
+  context.fillStyle = shade;
+  context.fillRect(0, 0, WIDE, TALL);
+  wear(context);
+
+  const { face, board, margin } = carve(loose, { ...cut, picture: whole, width: WIDE, height: TALL, density: 1 });
+  context.save();
+  context.translate(loose.x + cut.wide / 2 + 62, loose.y + cut.tall / 2 - 70);
+  context.rotate(0.3);
+  context.scale(1.12, 1.12);
+  context.translate(-cut.wide / 2, -cut.tall / 2);
+  castShadow(context, { blur: 22, drop: 20, color: 'rgba(40, 2, 30, .6)', density: 1 }, (some) => some.fill(loose.path));
+  [board, face].forEach((layer) => context.drawImage(layer, -margin, -margin));
+  context.restore();
+  title(context, lines, note);
+  return canvas;
+}
+
+function paintCards(pictures, lines, note) {
+  const canvas = blank();
+  const context = canvas.getContext('2d');
+  const coat = context.createLinearGradient(0, 0, WIDE * 0.5, TALL);
+  coat.addColorStop(0, '#ff4fc6');
+  coat.addColorStop(0.36, '#e2059f');
+  coat.addColorStop(1, '#8f0a63');
+  context.fillStyle = coat;
+  context.fillRect(0, 0, WIDE, TALL);
+  const heart = new Path2D(HEART);
+  context.fillStyle = 'rgba(255, 255, 255, .13)';
+  for (let row = 0; row < 9; row += 1) {
+    for (let column = -1; column < 7; column += 1) {
+      context.save();
+      context.translate(column * 92 + (row % 2) * 46 + 30, row * 80 + 28);
+      context.scale(0.42, 0.42);
+      context.fill(heart);
+      context.restore();
+    }
+  }
+  wear(context);
+  [[164, 210, -0.17, 0], [WIDE - 168, 236, 0.13, 0]].forEach(([x, y, lean, which]) => {
+    const [wide, tall] = [232, 283];
+    context.save();
+    context.translate(x, y);
+    context.rotate(lean);
+    context.shadowColor = 'rgba(50, 2, 36, .55)';
+    context.shadowBlur = 30;
+    context.shadowOffsetY = 16;
+    context.fillStyle = '#fffaf5';
+    context.beginPath();
+    context.roundRect(-wide / 2, -tall / 2, wide, tall, 16);
+    context.fill();
+    context.shadowColor = 'transparent';
+    context.beginPath();
+    context.roundRect(-wide / 2 + 13, -tall / 2 + 13, wide - 26, tall - 26, 8);
+    context.clip();
+    cover(context, pictures[which], -wide / 2 + 13, -tall / 2 + 13, wide - 26, tall - 26);
+    context.restore();
+  });
+  title(context, lines, note);
+  return canvas;
+}
+
+const PAINTERS = { puzzle: paintPuzzle, cards: paintCards };
+export const paintLid = (name, pictures, lines, note) => PAINTERS[name](pictures, lines, note);

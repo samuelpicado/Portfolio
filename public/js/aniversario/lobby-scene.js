@@ -7,6 +7,7 @@ import { addRoom, clamp, createStudio, envelopeUnit, smooth, WIDTH as ENVELOPE }
 import { paintShade } from './letter-paint.js';
 import { frameUnit } from './lobby-frame.js';
 import { TAU } from './lobby-kit.js';
+import { padUnit } from './lobby-pad.js';
 import { paintAir, paintWave, paintWords } from './lobby-paint.js';
 import { createSparks } from './lobby-sparks.js';
 import { createKit, createThing, loadPhotos } from './lobby-things.js';
@@ -261,7 +262,7 @@ export async function createLobbyScene(canvas, names, drawings, photos, album, b
   await breathe();
 
   let plan = layOut(1200, 700);
-  const goals = { carta: { scale: 1, lean: 0.05 }, album: { scale: 1, lean: RESTING }, hoy: { scale: 1, lean: 0 } };
+  const goals = { carta: { scale: 1, lean: 0.05 }, album: { scale: 1, lean: RESTING }, hoy: { scale: 1, lean: 0 }, juegos: { scale: 1, lean: 0 } };
   let odd = false;
 
   return {
@@ -288,6 +289,7 @@ export async function createLobbyScene(canvas, names, drawings, photos, album, b
       goals.carta.scale = (envelopeUnit(width, height) * ENVELOPE) / plan.size / 1.08;
       goals.album.scale = albumUnit(width, height) / plan.size;
       goals.hoy.scale = frameUnit(width, height) / plan.size;
+      goals.juegos.scale = padUnit(width, height) / plan.size;
     },
 
     write(lines) {

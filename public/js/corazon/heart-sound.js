@@ -364,6 +364,66 @@ export function composeHeartSounds(context, output) {
       return length + 1.8;
     },
 
+    pick(bus, at) {
+      click(bus, at, 0.16, 2500);
+      strike(bus, { at, from: 260, to: 340, length: 0.04, level: 0.05, type: 'triangle', attack: 0.002 });
+      return 0.1;
+    },
+
+    fit(bus, at, along) {
+      spacious(bus, 0.22);
+      click(bus, at, 0.42, 1900);
+      click(bus, at + 0.028, 0.3, 3300);
+      strike(bus, { at: at + 0.026, from: 300, to: 130, length: 0.06, level: 0.2, type: 'triangle', attack: 0.001 });
+      const step = Math.round(Math.min(1, along) * (tines.length - 1));
+      chime(bus, at + 0.05, tines[step] / 2, 0.05, 0.8);
+      return 0.9;
+    },
+
+    spill(bus, at, length) {
+      const span = length / 1000;
+      spacious(bus, 0.2);
+      rustle(bus, at, span * 0.5, 0.5);
+      const count = Math.round(span * 26);
+      for (let i = 0; i < count; i += 1) {
+        const moment = at + 0.08 + (i / count) ** 1.2 * span + Math.random() * 0.03;
+        const level = 0.12 + Math.random() * 0.26;
+        click(bus, moment, level, 1500 + Math.random() * 2200);
+        strike(bus, { at: moment, from: 230 + Math.random() * 150, to: 130, length: 0.035, level: level * 0.3, type: 'triangle', attack: 0.001 });
+      }
+      return span + 0.4;
+    },
+
+    deal(bus, at, count, apart) {
+      spacious(bus, 0.12);
+      for (let i = 0; i < count; i += 1) {
+        const moment = at + (i * apart) / 1000 + Math.random() * 0.012;
+        air(bus, {
+          at: moment, sweep: [[0, 2300], [0.09, 5200]], swell: [[0.03, 0.09], [0.1, 0]], q: 0.8, pan: (Math.random() - 0.5) * 0.9,
+        });
+        click(bus, moment + 0.3, 0.13 + Math.random() * 0.08, 2100);
+      }
+      return (count * apart) / 1000 + 0.5;
+    },
+
+    flip(bus, at, isUp) {
+      spacious(bus, 0.12);
+      air(bus, {
+        at, sweep: isUp ? [[0, 1700], [0.16, 4600]] : [[0, 4200], [0.16, 1500]], swell: [[0.06, 0.13], [0.17, 0]], q: 0.8,
+      });
+      click(bus, at + 0.19, 0.24, isUp ? 2700 : 1900);
+      return 0.3;
+    },
+
+    complete(bus, at) {
+      spacious(bus, 0.5);
+      [-0.6, 0.6].forEach((pan) => air(bus, {
+        at, sweep: [[0, 500], [0.8, 3200], [1.3, 900]], swell: [[0.7, 0.08], [1.3, 0]], q: 0.6, pan,
+      }));
+      [0, 2, 4, 5, 7, 9].forEach((step, i) => chime(bus, at + i * 0.13, tines[step] / 2, 0.07, 1.1, i * 0.24 - 0.6));
+      return 0.9 + this.arrive(bus, at + 0.86);
+    },
+
     landing(bus, at) {
       spacious(bus, 0.4);
       chime(bus, at, tines[4] / 2, 0.075, 0.9, 0.5);

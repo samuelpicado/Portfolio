@@ -423,6 +423,8 @@ const BUMPER = [
   [0.49, 0.3835], [0.4975, 0.376], [0.499, 0.366], [0.499, 0.28],
 ];
 
+export const padUnit = (width, height) => Math.min(height * 0.62, width * 0.68, 520);
+
 export function createPad(kit) {
   const thing = gather('juegos', [1.3, 0.96]);
   const { add, root } = thing;

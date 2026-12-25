@@ -1,6 +1,6 @@
 (() => {
   if (window !== window.top) return;
-  const [, room] = location.pathname.match(/\/(carta|album|hoy)\/(?:index\.html)?$/) ?? [];
+  const [, room] = location.pathname.match(/\/(carta|album|hoy|juegos)\/(?:index\.html)?$/) ?? [];
   if (room) location.replace(`../#dentro/${room}${location.hash.replace('#', '/')}`);
   else if (location.hash.startsWith('#dentro')) document.documentElement.dataset.inside = '';
 })();

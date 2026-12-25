@@ -1,0 +1,799 @@
+import { createHeartSound } from '../corazon/heart-sound.js';
+import { paintLid } from './game-boxes.js';
+import { choosePairs, createCards, hasMoment } from './game-cards.js';
+import { createCheer } from './game-cheer.js';
+import { createPuzzle, readKept } from './game-puzzle.js';
+import { createScore } from './game-score.js';
+import { createTilt } from './heart-tilt.js';
+import { createMoving } from './moving.js';
+import { createPhotoView } from './photo-view.js';
+import { inCompany, loadPicture, movesOf, printRatio, readData, readDay, readPhotos, spread } from './photos.js';
+import { requireInside } from './server.js';
+
+const FEW = 23;
+const OPENING = 620;
+const HEART = '<svg viewBox="-46 -44 92 84" aria-hidden="true"><path d="M0 34C-28 13-40-1-40-16C-40-29-31-37-20-37C-11-37-4-32 0-24C4-32 11-37 20-37C31-37 40-29 40-16C40-1 28 13 0 34Z"/></svg>';
+
+const GAMES = {
+  puzzle: {
+    name: 'Rompecabezas',
+    lines: ['Rompe', 'cabezas'],
+    note: '12, 24 o 48 piezas',
+    start: 'Abrir la caja',
+    fields: [
+      { name: 'mode', says: 'Cómo', options: [
+        ['calm', 'Con calma', 'Solo o entre los dos, sin reloj.'],
+        ['race', 'Carrera', 'Cada quien arma una foto sorpresa y gana el menor tiempo.'],
+      ] },
+      { name: 'count', says: 'Piezas', options: [['12', '12'], ['24', '24'], ['48', '48']] },
+      { name: 'photo', says: 'La foto', isPhotos: true },
+    ],
+    defaults: { mode: 'calm', count: '24', photo: 'surprise' },
+  },
+  cards: {
+    name: 'Memorama',
+    lines: ['Memo', 'rama'],
+    note: '6, 8 o 10 parejas',
+    start: 'Repartir',
+    fields: [
+      { name: 'mode', says: 'Quién juega', options: [
+        ['versus', 'Uno contra uno', 'Quien encuentra una pareja repite turno.'],
+        ['team', 'En equipo', 'Uno destapa la primera y el otro busca la pareja.'],
+        ['solo', 'Solo yo', 'Encuéntralas todas en los menos intentos posibles.'],
+      ] },
+      { name: 'kind', says: 'Qué se empareja', options: [
+        ['same', 'Fotos iguales', 'Las dos cartas llevan la misma foto.'],
+        ['moment', 'Foto y momento', 'Una carta lleva la foto y la otra, qué día fue.'],
+      ] },
+      { name: 'count', says: 'Parejas', options: [['6', '6'], ['8', '8'], ['10', '10']] },
+    ],
+    defaults: { mode: 'versus', kind: 'same', count: '8' },
+  },
+};
+
+const games = document.querySelector('.games');
+const find = (query, from = games) => from.querySelector(query);
+const [padCanvas, shelf, boxesPlace, setup, seat, fields, relay, ending, duel, count, says] = [
+  '.games-pad', '.shelf', '.shelf-boxes', '.setup', '.setup-seat', '.setup-fields', '.relay', '.ending', '.duel', '.games-count', '.games-says',
+].map((query) => find(query));
+const tables = { puzzle: find('.table-puzzle'), cards: find('.table-cards') };
+const startButton = find('[type="submit"]', setup);
+const resumeButton = find('[data-act="resume"]');
+const [againButton, lookButton] = ['again', 'look'].map((name) => find(`[data-act="${name}"]`));
+const prints = find('.ending-prints');
+const dialog = document.querySelector('.names');
+const back = document.querySelector('.back-link');
+const holder = window.frameElement?.matches('.room-frame') ? window.frameElement : null;
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const sound = createHeartSound();
+const tilt = createTilt();
+const moving = createMoving();
+const cheer = createCheer(find('.games-cheer'), reducedMotion);
+
+const clamp = (value, min = 0, max = 1) => Math.min(max, Math.max(min, value));
+const smooth = (part) => part * part * (3 - 2 * part);
+const wait = (time) => new Promise((resolve) => { setTimeout(resolve, time); });
+const clock = (time) => `${Math.floor(time / 60000)}:${String(Math.floor(time / 1000) % 60).padStart(2, '0')}`;
+const many = (value, one, more) => `${value} ${value === 1 ? one : more}`;
+const center = () => ({ x: games.clientWidth / 2, y: games.clientHeight / 2 });
+const pickOne = (list) => list[Math.floor(Math.random() * list.length)];
+
+let photos = [];
+let score;
+let stage = '';
+let chosen;
+let offered = [];
+let running = 0;
+let again = () => {};
+let ticking = 0;
+let pad;
+let frame = 0;
+let last = 0;
+let starter = 0;
+const boxes = {};
+const look = { x: 0, y: 0, toX: 0, toY: 0 };
+const pose = { rest: 0, toRest: 0, away: 0, toAway: 0, level: 0 };
+
+const puzzle = createPuzzle(tables.puzzle, { sound, reducedMotion, say: tellPuzzle });
+const cards = createCards(tables.cards, {
+  sound, reducedMotion, cheer, showTurn, say: (text) => { if (text) says.textContent = text; }, openPhoto: (card) => view.open(card.isWords ? cards.cards.find(({ photo }) => photo === card.photo) : card),
+});
+const view = createPhotoView(document.body, {
+  reducedMotion,
+  sound,
+  tilt: createTilt(),
+  beside(print, way) {
+    const all = chosen === 'cards' ? cards.cards : [...prints.querySelectorAll('.memory')];
+    return all.length > 1 ? all[(all.indexOf(print) + way + all.length) % all.length] : null;
+  },
+  onClose() {},
+});
+
+function draw(time) {
+  if (!pad) return;
+  const { height, unit } = pad.view;
+  const isUpright = pad.view.width < height * 0.85;
+  const fit = isUpright ? 0.92 : 0.62;
+  const home = height / 2 - unit * fit * (isUpright ? 0.36 : 0.27);
+  pad.pose({
+    time, lookX: look.x, lookY: look.y, rest: smooth(pose.rest), lift: -(home + smooth(pose.away) * unit * fit * 1.1), fit, level: pose.level, still: reducedMotion.matches,
+  });
+  pad.render();
+}
+
+const isLively = () => ['', 'shelf', 'setup', 'leaving'].includes(stage) || pose.away < 1;
+function tick(time) {
+  frame = 0;
+  if (document.hidden || !isLively()) return;
+  const passed = last ? Math.min(0.05, (time - last) / 1000) : 1 / 60;
+  last = time;
+  const held = tilt.read(passed);
+  if (held) [look.toX, look.toY] = held;
+  const wasSeen = pose.away < 1;
+  const follow = reducedMotion.matches ? 1 : 1 - Math.exp(-passed * 6);
+  look.x += (look.toX - look.x) * follow;
+  look.y += (look.toY - look.y) * follow;
+  [['rest', 'toRest', 0.62], ['away', 'toAway', 0.42]].forEach(([own, goal, lasts]) => {
+    const way = Math.sign(pose[goal] - pose[own]);
+    pose[own] = reducedMotion.matches ? pose[goal] : way > 0 ? Math.min(pose[goal], pose[own] + passed / lasts) : Math.max(pose[goal], pose[own] - passed / lasts);
+  });
+  pose.level = Math.max(0, pose.level - passed * 0.5);
+  games.style.setProperty('--look-x', look.x.toFixed(4));
+  games.style.setProperty('--look-y', look.y.toFixed(4));
+  if (wasSeen || pose.away < 1) draw(time);
+  if (reducedMotion.matches && !pose.level) return;
+  frame = requestAnimationFrame(tick);
+}
+function stir() {
+  if (frame || document.hidden || !isLively()) return;
+  last = 0;
+  if (!reducedMotion.matches) tilt.start();
+  frame = requestAnimationFrame(tick);
+}
+
+const spot = (element) => {
+  let [x, y] = [0, 0];
+  for (let some = element; some && some !== games; some = some.offsetParent) {
+    x += some.offsetLeft - (some === element ? 0 : some.scrollLeft);
+    y += some.offsetTop - (some === element ? 0 : some.scrollTop);
+  }
+  return { x: x + element.offsetWidth / 2, y: y + element.offsetHeight / 2, width: element.offsetWidth };
+};
+
+function moveBox(box, goal) {
+  if (!goal) {
+    box.style.translate = '';
+    box.style.scale = '';
+    return;
+  }
+  const from = spot(box);
+  box.style.translate = `${(goal.x - from.x).toFixed(1)}px ${(goal.y - from.y).toFixed(1)}px`;
+  box.style.scale = (goal.width / from.width).toFixed(4);
+}
+
+let seatWidth = 0;
+function placeBoxes() {
+  if (stage === 'setup') seatWidth = seat.offsetWidth;
+  Object.entries(boxes).forEach(([name, box]) => {
+    const isChosen = name === chosen;
+    box.toggleAttribute('data-chosen', isChosen);
+    if (isChosen && stage === 'setup') moveBox(box, spot(seat));
+    else if (isChosen) moveBox(box, { ...center(), width: seatWidth });
+    else moveBox(box);
+  });
+}
+
+function go(name) {
+  stage = name;
+  games.dataset.stage = name;
+  shelf.inert = name !== 'shelf';
+  setup.hidden = name !== 'setup';
+  relay.hidden = name !== 'relay';
+  ending.hidden = name !== 'ending';
+  Object.entries(tables).forEach(([game, table]) => { table.hidden = game !== chosen || !['playing', 'ending'].includes(name); });
+  const isGrown = name === '' || name === 'leaving';
+  pose.toRest = isGrown ? 0 : 1;
+  pose.toAway = isGrown || name === 'shelf' ? 0 : 1;
+  placeBoxes();
+  stir();
+  if (!isLively()) tilt.stop();
+}
+
+function showDuel({ values, active, isButton = false } = {}) {
+  duel.hidden = !values && active === undefined;
+  if (duel.hidden) return;
+  duel.disabled = !isButton;
+  if (duel.childElementCount !== 2) {
+    duel.innerHTML = [0, 1].map((who) => `<span class="duelist" data-who="${who}"><span class="duel-heart">${HEART}<b></b></span><span class="duel-name"></span></span>`).join('');
+  }
+  [...duel.children].forEach((duelist, who) => {
+    const number = find('b', duelist);
+    const text = values ? String(values[who]) : '';
+    if (number.textContent && number.textContent !== text && !reducedMotion.matches) {
+      number.parentElement.animate({ scale: [1, 1.35, 1] }, { duration: 420, easing: 'cubic-bezier(.3, 0, .2, 1)' });
+    }
+    number.textContent = text;
+    find('.duel-name', duelist).textContent = score.names[who];
+    duelist.toggleAttribute('data-active', active === who);
+    duelist.toggleAttribute('data-idle', active !== undefined && active !== who);
+  });
+  const [one, other] = score.names;
+  duel.setAttribute('aria-label', isButton ? `Marcador: ${one} ${values[0]}, ${other} ${values[1]}. Cambiar los nombres` : '');
+}
+
+function showTurn({ mode, player, isSecond, pairs, tries, found, total }) {
+  if (mode === 'solo') {
+    showDuel();
+    count.textContent = `${found} de ${total}, ${many(tries, 'intento', 'intentos')}`;
+    return;
+  }
+  showDuel({ values: mode === 'versus' ? pairs : undefined, active: player });
+  count.textContent = mode === 'team' ? `${score.names[player]} ${isSecond ? 'busca la pareja' : 'destapa una'}` : '';
+  if (!isSecond) says.textContent = `Le toca a ${score.names[player]}.`;
+}
+
+let placedText = '';
+let hasClock = false;
+function tellPuzzle(text, isNews) {
+  if (isNews) says.textContent = text;
+  placedText = text;
+  showProgress();
+}
+function showProgress() {
+  count.textContent = hasClock ? `${clock(puzzle.spent)}, ${placedText}` : placedText;
+}
+function runClock(value) {
+  hasClock = value;
+  clearInterval(ticking);
+  if (value) ticking = setInterval(showProgress, 250);
+}
+
+function showShelf() {
+  running += 1;
+  puzzle.stop();
+  cards.stop();
+  moving.stop();
+  runClock(false);
+  const from = chosen;
+  chosen = undefined;
+  count.textContent = '';
+  showDuel({ values: score.wins, isButton: true });
+  markKept();
+  Object.values(boxes).forEach((box) => { delete box.dataset.open; });
+  go('shelf');
+  if (from) boxes[from].focus({ preventScroll: true });
+}
+
+function markKept() {
+  const kept = readKept(photos);
+  const badge = find('.box-badge', boxes.puzzle);
+  badge.hidden = !kept;
+  badge.textContent = kept ? `A medias: ${kept.done} de ${kept.count}` : '';
+  boxes.puzzle.setAttribute('aria-label', kept ? `Rompecabezas. ${badge.textContent} piezas` : 'Rompecabezas');
+  return kept;
+}
+
+function offerPhotos() {
+  offered = spread(photos).sort(() => (photos.length > FEW ? Math.random() - 0.5 : 0)).slice(0, FEW);
+}
+
+function radio(game, field, [value, text, hint], isOn) {
+  const label = document.createElement('label');
+  const input = document.createElement('input');
+  Object.assign(input, { type: 'radio', name: field, value, checked: isOn });
+  input.dataset.hint = hint ?? '';
+  label.append(input);
+  label.insertAdjacentHTML('beforeend', '<span></span>');
+  label.lastElementChild.textContent = text;
+  return label;
+}
+
+function photoChoices(group, now) {
+  const row = document.createElement('div');
+  row.className = 'choice-photos';
+  const surprise = radio('puzzle', 'photo', ['surprise', 'Sorpresa'], true);
+  surprise.className = 'choice-surprise';
+  surprise.insertAdjacentHTML('beforeend', HEART);
+  row.append(surprise, ...offered.map((photo, i) => {
+    const label = radio('puzzle', 'photo', [String(i), photo.title || readDay(photo.date)?.toLocaleDateString('es', { day: 'numeric', month: 'long', year: 'numeric' }) || `Foto ${i + 1}`], now === String(i));
+    const picture = new Image();
+    Object.assign(picture, { alt: '', loading: 'lazy', src: photo.small, width: Math.round((photo.width / photo.height) * 76), height: 76 });
+    label.append(picture);
+    return label;
+  }));
+  if (photos.length > FEW) {
+    const other = document.createElement('button');
+    Object.assign(other, { type: 'button', className: 'games-plain', textContent: 'Ver otras' });
+    other.addEventListener('click', () => {
+      offerPhotos();
+      row.replaceWith(photoChoices(group, 'surprise'));
+    });
+    row.append(other);
+  }
+  return row;
+}
+
+function fillSetup() {
+  const game = GAMES[chosen];
+  find('.setup-title').textContent = game.name;
+  startButton.textContent = game.start;
+  fields.replaceChildren(...game.fields.map((field) => {
+    const group = document.createElement('fieldset');
+    const legend = document.createElement('legend');
+    legend.textContent = field.says;
+    const now = field.isPhotos ? 'surprise' : score.choice(chosen, field.name) ?? game.defaults[field.name];
+    group.dataset.field = field.name;
+    group.append(legend);
+    if (field.isPhotos) {
+      offerPhotos();
+      group.append(photoChoices(group, now));
+      return group;
+    }
+    const options = document.createElement('div');
+    options.className = 'choice';
+    options.append(...field.options.map((option) => radio(chosen, field.name, option, option[0] === now)));
+    group.append(options);
+    if (field.options.some(([, , hint]) => hint)) group.insertAdjacentHTML('beforeend', '<p class="choice-hint"></p>');
+    return group;
+  }));
+  const kept = chosen === 'puzzle' ? readKept(photos) : undefined;
+  resumeButton.hidden = !kept;
+  refreshSetup();
+}
+
+const choices = () => Object.fromEntries(new FormData(setup));
+function refreshSetup() {
+  fields.querySelectorAll('fieldset').forEach((group) => {
+    const hint = find('.choice-hint', group);
+    if (hint) hint.textContent = find('input:checked', group)?.dataset.hint ?? '';
+  });
+  const photoField = find('[data-field="photo"]', fields);
+  if (photoField) photoField.hidden = choices().mode === 'race';
+  if (stage === 'setup') placeBoxes();
+}
+fields.addEventListener('change', () => {
+  sound.play('pick');
+  refreshSetup();
+});
+
+function choose(name) {
+  if (stage !== 'shelf') return;
+  chosen = name;
+  sound.wake();
+  sound.play('paper', 0.26, 0.5);
+  count.textContent = '';
+  setup.hidden = false;
+  fillSetup();
+  go('setup');
+  startButton.focus({ preventScroll: true });
+}
+
+async function openBox(work) {
+  go('opening');
+  duel.hidden = true;
+  const box = boxes[chosen];
+  const own = running;
+  await wait(reducedMotion.matches ? 0 : 330);
+  if (own !== running) return undefined;
+  box.dataset.open = '';
+  sound.play('press', 0.24);
+  const [result] = await Promise.all([work, wait(reducedMotion.matches ? 120 : OPENING * 0.62)]);
+  return result;
+}
+
+function memory(photo, picture, words, who) {
+  const figure = document.createElement('figure');
+  const print = document.createElement('button');
+  print.type = 'button';
+  print.className = 'memory';
+  print.setAttribute('aria-label', `Ver la foto: ${photo.title || 'sin título'}`);
+  print.append(picture);
+  print.style.setProperty('--ratio', printRatio({ width: picture.naturalWidth, height: picture.naturalHeight }).toFixed(4));
+  Object.assign(print, { photo, lean: 0 });
+  print.addEventListener('click', () => {
+    moving.stop();
+    view.open(print);
+  });
+  figure.append(print);
+  if (words) {
+    const caption = document.createElement('figcaption');
+    caption.innerHTML = who === undefined ? '' : `<span class="names-heart" data-who="${who}">${HEART}</span>`;
+    caption.append(words);
+    figure.append(caption);
+  }
+  return figure;
+}
+
+function enliven(print) {
+  const film = movesOf(print.photo);
+  if (reducedMotion.matches) return;
+  if (film) moving.start(print, film, true);
+  else find('img', print).animate({ scale: [1, 1.07] }, { duration: 9000, direction: 'alternate', iterations: Infinity, easing: 'ease-in-out' });
+}
+
+async function land(print, box) {
+  if (reducedMotion.matches || !box) return;
+  const now = print.getBoundingClientRect();
+  const move = [box.left + box.width / 2 - now.left - now.width / 2, box.top + box.height / 2 - now.top - now.height / 2];
+  await print.animate(
+    { transform: [`translate(${move[0]}px, ${move[1]}px) scale(${box.width / now.width})`, 'none'] },
+    { duration: 720, easing: 'cubic-bezier(.3, 0, .1, 1)', fill: 'backwards' },
+  ).finished.catch(() => {});
+}
+
+function finish({ title, text, main, look: lookText, onAgain, figures = [] }) {
+  find('#ending-title').textContent = title;
+  find('.ending-text').textContent = text;
+  againButton.textContent = main;
+  lookButton.hidden = !lookText;
+  lookButton.textContent = lookText ?? '';
+  again = onAgain;
+  count.textContent = '';
+  prints.replaceChildren(...figures);
+  ending.dataset.game = chosen;
+  ending.dataset.prints = figures.length;
+  delete ending.dataset.folded;
+  go('ending');
+  againButton.focus({ preventScroll: true });
+}
+
+async function playPuzzle(settings, kept) {
+  running += 1;
+  const own = running;
+  const total = Number(settings.count);
+  if (settings.mode === 'race' && !kept) {
+    race(total);
+    return;
+  }
+  const photo = kept?.photo ?? (settings.photo === 'surprise' ? surprise(1)[0] : offered[Number(settings.photo)]);
+  const picture = await openBox(loadPicture(photo.source));
+  if (own !== running || !picture) return;
+  go('playing');
+  showDuel();
+  const playing = puzzle.play({ photo, picture, count: kept?.count ?? total, from: center(), kept, isKept: true });
+  tables.puzzle.querySelector('canvas').focus({ preventScroll: true });
+  const result = await playing;
+  if (own !== running || !result) return;
+  const { isNew, before } = score.isBest(`puzzle-${result.count}`, Math.round(result.time));
+  const day = readDay(photo.date)?.toLocaleDateString('es', { day: 'numeric', month: 'long', year: 'numeric' });
+  const told = isNew ? 'Es su mejor tiempo.' : before ? `Su mejor tiempo es ${clock(before)}.` : '';
+  const figure = memory(photo, picture);
+  finish({
+    title: photo.title || day || 'Completo',
+    text: [photo.title && day && `${day}.`, `${result.count} piezas en ${clock(result.time)}.`, told].filter(Boolean).join(' '),
+    main: 'Otra foto',
+    look: photo.text && !photo.isSample ? 'Leer la historia' : 'Ver la foto',
+    onAgain: () => playPuzzle({ ...settings, photo: 'surprise', count: String(result.count) }),
+    figures: [figure],
+  });
+  await cheerFor(figure.firstElementChild, result.box);
+}
+
+async function cheerFor(print, box) {
+  const own = running;
+  const { left, top, width, height } = box ?? print.getBoundingClientRect();
+  cheer({ x: left + width / 2, y: top + height / 2, wide: width, count: 34, force: 1.25 });
+  await land(print, box);
+  if (own === running && stage === 'ending' && !view.isOpen) enliven(print);
+}
+
+let shown = [];
+function surprise(number) {
+  const list = photos.filter((photo) => !shown.includes(photo));
+  const pool = list.length >= number ? list : photos;
+  const found = [];
+  while (found.length < number) {
+    const photo = pickOne(pool.filter((some) => !found.includes(some)));
+    if (!photo) break;
+    found.push(photo);
+  }
+  shown = [...shown, ...found].slice(-Math.floor(photos.length / 2));
+  return found;
+}
+
+function handOver(who, text) {
+  relay.dataset.who = who;
+  find('.relay-heart').innerHTML = HEART;
+  find('#relay-title').textContent = `Le toca a ${score.names[who]}`;
+  find('p', relay).textContent = text;
+  go('relay');
+  const button = find('button', relay);
+  button.focus({ preventScroll: true });
+  return new Promise((resolve) => { button.addEventListener('click', resolve, { once: true }); });
+}
+
+async function race(total) {
+  running += 1;
+  const own = running;
+  const two = surprise(2);
+  const pictures = two.map((photo) => loadPicture(photo.source));
+  const order = [starter, 1 - starter];
+  starter = 1 - starter;
+  const results = [];
+  showDuel();
+  count.textContent = '';
+  for (const [i, who] of order.entries()) {
+    await handOver(who, i ? `${score.names[order[0]]} tardó ${clock(results[order[0]].time)}. A ver si lo mejoras con otra foto.` : `${total} piezas y una foto sorpresa. El reloj empieza al tocar el botón.`);
+    if (own !== running) return;
+    sound.wake();
+    const picture = await pictures[i];
+    if (own !== running) return;
+    go('playing');
+    runClock(true);
+    const result = await puzzle.play({ photo: two[i], picture, count: total, from: center() });
+    if (own !== running || !result) return;
+    runClock(false);
+    results[who] = { ...result, picture };
+    if (i === 0) await wait(reducedMotion.matches ? 300 : 700);
+    if (own !== running) return;
+  }
+  puzzle.stop();
+  const apart = Math.abs(results[0].time - results[1].time);
+  const winner = results[0].time <= results[1].time ? 0 : 1;
+  score.win(winner);
+  finish({
+    title: `Gana ${score.names[winner]}`,
+    text: `Por ${apart < 1000 ? 'menos de un segundo' : many(Math.round(apart / 1000), 'segundo', 'segundos')}.`,
+    main: 'Revancha',
+    onAgain: () => race(total),
+    figures: results.map((result, who) => memory(result.photo, result.picture, clock(result.time), who)),
+  });
+  showDuel({ values: score.wins });
+  const print = prints.children[winner].firstElementChild;
+  const { left, top, width, height } = print.getBoundingClientRect();
+  cheer({ x: left + width / 2, y: top + height / 2, wide: width, count: 34, coat: winner ? 'chrome' : 'pink' });
+  sound.play('arrive');
+  if (!reducedMotion.matches) {
+    [...prints.children].forEach((figure, i) => figure.animate({ opacity: [0, 1], translate: ['0 14px', '0 0'] }, { duration: 420, delay: i * 90, easing: 'ease-out', fill: 'backwards' }));
+  }
+  enliven(print);
+}
+
+async function playCards(settings) {
+  running += 1;
+  const own = running;
+  const { mode, kind } = settings;
+  const all = inCompany(photos);
+  const pairs = choosePairs(all, Number(settings.count), kind === 'moment');
+  const isFirst = stage === 'setup';
+  const ready = Promise.race([Promise.allSettled(pairs.map((photo) => loadPicture(photo.medium ?? photo.small))), wait(5000)]);
+  if (isFirst) await openBox(ready);
+  else await ready;
+  if (own !== running) return;
+  const first = mode === 'solo' ? 0 : starter;
+  starter = 1 - starter;
+  go('playing');
+  const result = await cards.play({ photos: pairs, mode, kind, from: center(), first });
+  if (own !== running || !result) return;
+  const replay = () => playCards(settings);
+  if (mode === 'versus') {
+    const [one, other] = result.pairs;
+    const winner = one === other ? undefined : Number(other > one);
+    if (winner !== undefined) score.win(winner);
+    finish({
+      title: winner === undefined ? 'Empate' : `Gana ${score.names[winner]}`,
+      text: winner === undefined ? `${many(one, 'pareja', 'parejas')} cada quien. Se decide con un beso.` : `${many(result.pairs[winner], 'pareja', 'parejas')} contra ${result.pairs[1 - winner]}.`,
+      main: 'Revancha', look: 'Ver las fotos', onAgain: replay,
+    });
+    showDuel({ values: score.wins });
+    celebrate(winner);
+    return;
+  }
+  const { isNew, before } = score.isBest(`cards-${mode}-${kind}-${result.total}`, result.tries);
+  const told = isNew ? 'Es la mejor marca.' : before ? `La mejor marca es ${before}.` : '';
+  finish({
+    title: mode === 'team' ? 'Buen equipo' : 'Las encontraste todas',
+    text: `${result.total} parejas en ${result.tries} intentos. ${told}`.trim(),
+    main: 'Otra vez', look: 'Ver las fotos', onAgain: replay,
+  });
+  if (mode === 'solo') showDuel();
+  else showDuel({ values: score.wins });
+  celebrate();
+}
+
+function celebrate(winner) {
+  sound.play('arrive');
+  const { x, y } = center();
+  cheer({ x, y, wide: 300, count: 40, force: 1.4, coat: winner === 1 ? 'chrome' : 'pink' });
+  if (winner === undefined) cheer({ x, y, wide: 300, count: 20, force: 1.4, coat: 'chrome' });
+}
+
+setup.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  if (stage !== 'setup' || dialog.open) return;
+  sound.wake();
+  const settings = choices();
+  if (['versus', 'team', 'race'].includes(settings.mode) && !score.isNamed) {
+    await askNames();
+    if (stage !== 'setup') return;
+  }
+  const { photo, ...lasting } = settings;
+  score.choose(chosen, lasting);
+  if (chosen === 'puzzle') playPuzzle(settings);
+  else playCards(settings);
+});
+resumeButton.addEventListener('click', () => {
+  const kept = readKept(photos);
+  sound.wake();
+  if (kept) playPuzzle({ mode: 'calm', count: String(kept.count) }, kept);
+});
+againButton.addEventListener('click', () => {
+  sound.wake();
+  moving.stop();
+  again();
+});
+lookButton.addEventListener('click', () => {
+  if (chosen === 'puzzle') prints.querySelector('.memory').click();
+  else {
+    ending.dataset.folded = '';
+    cards.cards[0].focus({ preventScroll: true });
+  }
+});
+ending.addEventListener('click', (event) => { if ('folded' in ending.dataset && event.target.closest('.ending-side')) delete ending.dataset.folded; }, true);
+find('[data-act="shelf"]').addEventListener('click', showShelf);
+
+const clearButton = find('[data-act="clear"]', dialog);
+function askNames() {
+  dialog.querySelectorAll('input').forEach((input, i) => {
+    input.placeholder = score.usual(i);
+    input.value = score.names[i] === score.usual(i) ? '' : score.names[i];
+  });
+  dialog.querySelectorAll('.names-heart').forEach((place) => { place.innerHTML = HEART; });
+  clearButton.hidden = !score.wins.some(Boolean);
+  clearButton.textContent = 'Poner el marcador a cero';
+  delete clearButton.dataset.sure;
+  dialog.returnValue = '';
+  dialog.showModal();
+  return new Promise((resolve) => { dialog.addEventListener('close', resolve, { once: true }); });
+}
+dialog.addEventListener('close', () => {
+  score.rename(dialog.returnValue === 'keep' ? [...dialog.querySelectorAll('input')].map(({ value }) => value) : score.names);
+  if (['shelf', 'setup'].includes(stage)) showDuel({ values: score.wins, isButton: true });
+});
+duel.addEventListener('click', () => {
+  sound.wake();
+  sound.play('tap');
+  askNames();
+});
+dialog.addEventListener('click', (event) => { if (event.target === dialog) dialog.close(); });
+clearButton.addEventListener('click', () => {
+  if (!('sure' in clearButton.dataset)) {
+    clearButton.dataset.sure = '';
+    clearButton.textContent = 'Toca otra vez para borrarlo';
+    return;
+  }
+  score.clear();
+  dialog.close('keep');
+});
+
+games.addEventListener('pointermove', (event) => {
+  if (event.pointerType !== 'mouse') return;
+  look.toX = clamp((event.clientX / window.innerWidth) * 2 - 1, -1, 1);
+  look.toY = clamp((event.clientY / window.innerHeight) * 2 - 1, -1, 1);
+  stir();
+});
+document.documentElement.addEventListener('pointerleave', () => Object.assign(look, { toX: 0, toY: 0 }));
+games.addEventListener('click', (event) => {
+  if (stage !== 'shelf' || event.target.closest('button') || !pad?.spot(event.clientX, event.clientY)) return;
+  pose.level = 1;
+  sound.wake();
+  sound.play('beat');
+  navigator.vibrate?.([14, 110, 22]);
+  stir();
+});
+
+function leave() {
+  if (['shelf', ''].includes(stage)) return true;
+  sound.play('paper', 0.2, 0.4);
+  showShelf();
+  return false;
+}
+back.addEventListener('click', (event) => {
+  if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  if (!leave()) {
+    event.preventDefault();
+    return;
+  }
+  if (!holder) return;
+  event.preventDefault();
+  window.parent.dispatchEvent(new Event('room:leave'));
+});
+document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && !dialog.open && !view.isOpen && stage !== 'shelf') leave(); });
+
+window.tidyRoom = async () => {
+  running += 1;
+  puzzle.stop();
+  cards.stop();
+  moving.stop();
+  runClock(false);
+  if (dialog.open) dialog.close();
+  chosen = undefined;
+  games.classList.remove('is-awake');
+  Object.assign(look, { toX: 0, toY: 0 });
+  if (pose.away > 0.5) pose.rest = 0.6;
+  go('leaving');
+  await wait(reducedMotion.matches ? 0 : 640);
+};
+
+function buildBoxes(pictures) {
+  Object.entries(GAMES).forEach(([name, { name: title, lines, note }], i) => {
+    const box = document.createElement('button');
+    box.type = 'button';
+    box.className = 'box';
+    box.dataset.game = name;
+    box.setAttribute('aria-label', title);
+    box.innerHTML = `<span class="box-body">
+      <span class="box-tray"></span>
+      <span class="box-lid"><i data-side="top"></i><i data-side="right"></i><i data-side="bottom"></i><i data-side="left"></i></span>
+    </span><span class="box-badge" hidden></span>`;
+    find('.box-lid', box).prepend(paintLid(name, pictures.slice(i, i + 2), lines, note));
+    box.addEventListener('click', () => choose(name));
+    boxes[name] = box;
+    boxesPlace.append(box);
+  });
+}
+
+async function buildPad() {
+  const probe = document.createElement('canvas').getContext('webgl2');
+  probe?.getExtension('WEBGL_lose_context')?.loseContext();
+  if (!probe) return;
+  try {
+    const { createGamePad } = await import('./game-pad.js');
+    pad = createGamePad(padCanvas);
+    pad.resize();
+    padCanvas.addEventListener('webglcontextlost', () => { pad = undefined; });
+    await Promise.race([pad.compile().catch(() => {}), wait(4000)]);
+  } catch (problem) {
+    console.error(problem);
+    pad = undefined;
+  }
+}
+
+function wake() {
+  games.classList.add('is-awake');
+  showShelf();
+  Object.values(boxes).forEach((box, i) => box.animate(
+    reducedMotion.matches ? { opacity: [0, 1] } : { opacity: [0, 1], translate: ['0 3rem', '0 0'] },
+    { duration: 460, delay: 120 + i * 100, easing: 'cubic-bezier(.2, .8, .2, 1)', fill: 'backwards' },
+  ));
+  setTimeout(() => sound.prepare(), 900);
+}
+
+let resizing = 0;
+window.addEventListener('resize', () => {
+  cancelAnimationFrame(resizing);
+  resizing = requestAnimationFrame(() => {
+    pad?.resize();
+    placeBoxes();
+    draw(performance.now());
+  });
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    cancelAnimationFrame(frame);
+    frame = 0;
+    tilt.stop();
+  } else stir();
+});
+
+go('');
+await requireInside();
+const data = await readData();
+photos = await readPhotos(data.fotos);
+score = createScore(data.nombres);
+const lids = spread(photos).filter(({ video }) => !video);
+const faces = lids.length > 2 ? lids : inCompany(photos);
+const [pictures] = await Promise.all([
+  Promise.all([1, 2, 4].map((i) => loadPicture(faces[i % faces.length].medium))),
+  buildPad(),
+  ...['400 24px "Archivo Black"', '600 24px Bricolage', 'italic 400 24px "Instrument Serif"'].map((face) => document.fonts.load(face)),
+]);
+buildBoxes(pictures);
+if (!photos.some(hasMoment)) GAMES.cards.fields.splice(1, 1);
+if (holder) games.classList.toggle('is-grown', 'grown' in holder.dataset);
+draw(performance.now());
+games.classList.add('is-ready');
+stir();
+if (holder && 'grown' in holder.dataset) window.addEventListener('room:shown', wake, { once: true });
+else wake();
+if (holder) requestAnimationFrame(() => window.parent.dispatchEvent(new Event('room:ready')));
