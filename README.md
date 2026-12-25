@@ -76,7 +76,7 @@ Samuel
 En el sitio publicado, el candado lo abre una función de Vercel, y las fotos, el video, la canción y la carta están en Cloudinary como archivos `authenticated`, que no se abren sin firma. La función es la única que sabe firmar: comprueba la sesión, pide el archivo y lo entrega, sin dar nunca su dirección. No hace falta instalar ningún paquete.
 
 - `api/aniversario.mjs` recibe todo lo que hay bajo `/api/aniversario/` y `servidor/routes.mjs` lo reparte.
-- `servidor/accounts.mjs` comprueba las cuentas y firma la sesión, una cookie que la página no puede leer y que dura 30 días. Cambiar una contraseña cierra las sesiones de esa cuenta.
+- `servidor/accounts.mjs` comprueba las cuentas y firma la sesión, una cookie que la página no puede leer y que dura 24 horas. Cambiar una contraseña cierra las sesiones de esa cuenta.
 - `servidor/cloudinary.mjs` sube, firma, lee y borra. El navegador envía las fotos directamente a Cloudinary, con un permiso para un solo archivo que caduca en una hora.
 - `servidor/diary.mjs` guarda títulos, días y descripciones en pequeños archivos JSON junto a las fotos. Cada cambio es un archivo nuevo, así que dos personas pueden añadir a la vez.
 - En el navegador, `js/aniversario/server.js` abre la sesión y da las direcciones, y `memories.js` elige entre el servidor (`memories-server.js`) y el propio navegador (`memories-here.js`).

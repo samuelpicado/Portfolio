@@ -2,7 +2,7 @@ import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { secret } from './cloudinary.mjs';
 
 const SHORTEST = 8;
-const LASTS = 30 * 24 * 60 * 60;
+const LASTS = 24 * 60 * 60;
 const TRIES = 8;
 const REST = 10 * 60 * 1000;
 
@@ -20,7 +20,7 @@ export function accounts() {
   }).filter(Boolean);
 }
 
-const keyOf = ({ name, password }) => createHmac('sha256', secret()).update(`session\n${plain(name)}\n${password}`).digest();
+const keyOf = ({ name, password }) => createHmac('sha256', secret()).update(`session ${LASTS}\n${plain(name)}\n${password}`).digest();
 const sign = (account, body) => createHmac('sha256', keyOf(account)).update(body).digest('base64url');
 
 const cookieName = (isSafe) => (isSafe ? '__Host-aniversario' : 'aniversario');
