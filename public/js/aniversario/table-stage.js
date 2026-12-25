@@ -2,9 +2,13 @@ import * as THREE from '../../assets/librerias/three.module.min.js';
 import { createStudio } from './letter-envelope.js';
 import { paintShade } from './letter-paint.js';
 import { createKit } from './lobby-kit.js';
+import { SHADOW, tableDensity } from './sharpness.js';
 
 const FOV = 24;
 const SPAN = 6;
+const SHARES = [1, 0.8, 0.64, 0.5];
+const SLOW = 23;
+const WATCHED = 36;
 const never = () => new Promise(() => {});
 export const smooth = (part) => part * part * (3 - 2 * part);
 export const swift = (part) => 1 - (1 - part) ** 3;
@@ -14,12 +18,15 @@ export function blank(width, height, draw) {
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
-  draw(canvas.getContext('2d'), width, height);
+  const brush = canvas.getContext('2d');
+  brush.imageSmoothingQuality = 'high';
+  draw(brush, width, height);
   return canvas;
 }
 
 function paintMark(kind) {
-  return blank(128, 128, (brush) => {
+  return blank(512, 512, (brush) => {
+    brush.scale(4, 4);
     brush.translate(64, 64);
     const ring = (radius, width, color) => {
       brush.lineWidth = width;
@@ -30,7 +37,7 @@ function paintMark(kind) {
     };
     if (kind === 'goal') {
       brush.shadowColor = 'rgba(60, 6, 46, .5)';
-      brush.shadowBlur = 8;
+      brush.shadowBlur = 32;
       brush.fillStyle = '#fff';
       brush.beginPath();
       brush.arc(0, 0, 21, 0, Math.PI * 2);
@@ -64,10 +71,10 @@ function light(scene) {
   sun.position.set(-3.6, 5.4, 8);
   sun.intensity = Math.PI / (sun.position.z / sun.position.length());
   sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.mapSize.set(SHADOW, SHADOW);
   sun.shadow.bias = -0.0005;
   sun.shadow.normalBias = 0.012;
-  sun.shadow.radius = 3.2;
+  sun.shadow.radius = SHADOW / 760;
   Object.assign(sun.shadow.camera, { left: -4.1, right: 4.1, top: 4.1, bottom: -4.1, near: 2, far: 20 });
   const sky = new THREE.AmbientLight(room, Math.PI);
   scene.add(sun, sun.target, sky);
@@ -130,7 +137,7 @@ export function createStage(canvas, tagsPlace, { reducedMotion }) {
   renderer.shadowMap.autoUpdate = false;
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(FOV, 1, 0.5, 90);
-  const anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  const anisotropy = Math.min(16, renderer.capabilities.getMaxAnisotropy());
   const toTexture = (picture, color = true) => {
     const texture = new THREE.CanvasTexture(picture);
     if (color) texture.colorSpace = THREE.SRGBColorSpace;
@@ -162,11 +169,11 @@ export function createStage(canvas, tagsPlace, { reducedMotion }) {
   scene.add(shade, cloth);
   const markPlane = new THREE.PlaneGeometry(1, 1);
   const markMaps = Object.fromEntries(['goal', 'take', 'able', 'last'].map((kind) => [kind, toTexture(paintMark(kind))]));
+  Object.values(markMaps).forEach((map) => renderer.initTexture(map));
 
   const view = {
     width: 1, height: 1, tilt: 0.5, size: [8, 8, 1], at: [0, 0], thick: 0.4, inset: [0, 0, 0, 0], scale: 1, far: 20, shift: [0, 0],
   };
-  const sway = { x: 0, y: 0, toX: 0, toY: 0 };
   const running = new Set();
   const lively = new Map();
   const marks = [];
@@ -176,13 +183,13 @@ export function createStage(canvas, tagsPlace, { reducedMotion }) {
   let isDirty = false;
   let frame = 0;
   let last = 0;
+  let share = 0;
+  let beats = [];
   const [spot, ray] = [new THREE.Vector3(), new THREE.Raycaster()];
   const level = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
 
   function aim() {
-    const tilt = clamp(view.tilt + sway.y * 0.055, 0.02, 1.2);
-    const turn = sway.x * 0.075;
-    camera.position.set(Math.sin(turn) * Math.cos(tilt), -Math.sin(tilt), Math.cos(turn) * Math.cos(tilt)).multiplyScalar(view.far);
+    camera.position.set(0, -Math.sin(view.tilt), Math.cos(view.tilt)).multiplyScalar(view.far);
     camera.lookAt(0, 0, 0);
     camera.updateMatrixWorld();
   }
@@ -194,8 +201,6 @@ export function createStage(canvas, tagsPlace, { reducedMotion }) {
 
   function fit() {
     const { width, height, size: [wide, tall, top], at, thick, inset } = view;
-    const held = [sway.x, sway.y];
-    [sway.x, sway.y] = [0, 0];
     camera.clearViewOffset();
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
@@ -217,7 +222,6 @@ export function createStage(canvas, tagsPlace, { reducedMotion }) {
     const [[left, right], [up, down]] = measure();
     view.shift = [(left + right) / 2 - (inset[3] + roomWide / 2), (up + down) / 2 - (inset[0] + roomTall / 2)];
     camera.setViewOffset(width, height, ...view.shift, width, height);
-    [sway.x, sway.y] = held;
     aim();
   }
 
@@ -228,9 +232,26 @@ export function createStage(canvas, tagsPlace, { reducedMotion }) {
     });
   }
 
+  function sharpen() {
+    renderer.setPixelRatio(tableDensity(view.width, view.height, SHARES[share]));
+    renderer.setSize(view.width, view.height, false);
+  }
+  function watch(beat) {
+    if (share === SHARES.length - 1 || beat > 120) return;
+    beats.push(beat);
+    if (beats.length < WATCHED) return;
+    const middle = beats.sort((one, other) => one - other)[WATCHED / 2];
+    beats = [];
+    if (middle < SLOW) return;
+    share += 1;
+    sharpen();
+    isDirty = true;
+  }
+
   function step(time) {
     frame = 0;
     if (!isOpen || document.hidden) return;
+    if (last) watch(time - last);
     const passed = last ? Math.min(0.05, (time - last) / 1000) : 1 / 60;
     last = time;
     let isMoved = isDirty;
@@ -249,21 +270,13 @@ export function createStage(canvas, tagsPlace, { reducedMotion }) {
       if (isQuiet) isCalm = true;
       else isMoved = true;
     });
-    const [farX, farY] = [sway.toX - sway.x, sway.toY - sway.y];
-    const isSwaying = Math.abs(farX) + Math.abs(farY) > 0.002;
-    if (isSwaying) {
-      const follow = 1 - Math.exp(-passed * 7);
-      sway.x += farX * follow;
-      sway.y += farY * follow;
-      aim();
-    }
     isDirty = false;
     if (isMoved) renderer.shadowMap.needsUpdate = true;
-    if (isMoved || isCalm || isSwaying) {
+    if (isMoved || isCalm) {
       renderer.render(scene, camera);
       placeTags();
     }
-    if (running.size || lively.size || isSwaying || isDirty) stir(false);
+    if (running.size || lively.size || isDirty) stir(false);
     else last = 0;
   }
   function stir(isNew = true) {
@@ -279,6 +292,14 @@ export function createStage(canvas, tagsPlace, { reducedMotion }) {
     object.removeFromParent();
   }
   let own = [];
+  function addMark() {
+    const mesh = new THREE.Mesh(markPlane, stage.keep(new THREE.MeshBasicMaterial({ map: markMaps.goal, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })));
+    mesh.renderOrder = 3;
+    mesh.visible = false;
+    world.add(mesh);
+    marks.push(mesh);
+    return mesh;
+  }
 
   const stage = {
     kit, coats, world, view, renderer, camera, scene, toTexture,
@@ -297,6 +318,7 @@ export function createStage(canvas, tagsPlace, { reducedMotion }) {
       shade.position.set(0.06, -0.1, low + 0.002);
       shade.scale.set(size[0] * view.scale * 1.32, size[1] * view.scale * 1.32, 1);
       sun.shadow.needsUpdate = true;
+      addMark();
       stage.resize();
     },
     close() {
@@ -326,8 +348,7 @@ export function createStage(canvas, tagsPlace, { reducedMotion }) {
       view.height = canvas.clientHeight || 1;
       const isWide = view.width > view.height;
       if (view.tilts) view.tilt = view.tilts[Number(isWide)];
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-      renderer.setSize(view.width, view.height, false);
+      sharpen();
       world.updateMatrixWorld(true);
       fit();
       stir();
@@ -345,11 +366,6 @@ export function createStage(canvas, tagsPlace, { reducedMotion }) {
       placeTags();
     },
     stir,
-    look(x, y) {
-      if (reducedMotion.matches) return;
-      Object.assign(sway, { toX: x, toY: y });
-      stir(false);
-    },
 
     project,
     perUnit(x, y, z = 0) {
@@ -424,17 +440,10 @@ export function createStage(canvas, tagsPlace, { reducedMotion }) {
     mark(list) {
       marks.forEach((some) => { some.visible = false; });
       list.forEach(({ x, y, z = 0, kind, size = 1 }, i) => {
-        let mesh = marks[i];
-        if (!mesh) {
-          mesh = new THREE.Mesh(markPlane, stage.keep(new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })));
-          mesh.renderOrder = 3;
-          world.add(mesh);
-          marks[i] = mesh;
-        }
+        const mesh = marks[i] ?? addMark();
         mesh.visible = true;
         mesh.material.map = markMaps[kind];
         mesh.material.opacity = kind === 'last' ? 0.62 : 1;
-        mesh.material.needsUpdate = true;
         mesh.position.set(x, y, z + 0.012);
         mesh.scale.setScalar(size);
       });

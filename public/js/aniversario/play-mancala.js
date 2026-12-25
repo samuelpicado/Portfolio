@@ -44,8 +44,8 @@ export default {
         hole.absarc(x, y - tall + PIT * 0.2, PIT, Math.PI, Math.PI * 2, false);
       } else hole.absarc(x, y, PIT, 0, Math.PI * 2, false);
       shape.holes.push(hole);
-      const bowl = lathe([[0, -DEEP], [PIT * 0.42, -DEEP + 0.035], [PIT * 0.76, -DEEP * 0.66], [PIT * 0.95, -DEEP * 0.26], [PIT + 0.02, 0.02]], { segments: 36, bevel: 0 });
-      const ring = lathe([[PIT + 0.095, 0], [PIT + 0.06, 0.035], [PIT + 0.015, 0.035], [PIT - 0.02, 0]], { segments: 44, bevel: 0 });
+      const bowl = lathe([[0, -DEEP], [PIT * 0.42, -DEEP + 0.035], [PIT * 0.76, -DEEP * 0.66], [PIT * 0.95, -DEEP * 0.26], [PIT + 0.02, 0.02]], { segments: 72, bevel: 0 });
+      const ring = lathe([[PIT + 0.095, 0], [PIT + 0.06, 0.035], [PIT + 0.015, 0.035], [PIT - 0.02, 0]], { segments: 96, bevel: 0 });
       if (!tall) {
         bowls.push([bowl, [x, y, 0]]);
         lips.push([ring, [x, y, 0]]);
@@ -61,8 +61,8 @@ export default {
         lips.push([stretch(ring), [x, y, 0]]);
       }
     }
-    stage.add(flat(slab(shape, 0.5, 0.06, { segments: 4, curve: 18 })), coats.plum, { at: [0, 0, -0.31], parent: board });
-    const under = slab(rounded(WIDE - 0.02, TALL - 0.02, 2.5), 0.2, 0.03, { segments: 3, curve: 18 });
+    stage.add(flat(slab(shape, 0.5, 0.06, { segments: 5, curve: 36 })), coats.plum, { at: [0, 0, -0.31], parent: board });
+    const under = slab(rounded(WIDE - 0.02, TALL - 0.02, 2.5), 0.2, 0.03, { segments: 3, curve: 36 });
     stage.add(under, coats.deep, { at: [0, 0, -0.69], parent: board });
     const inside = stage.keep(stage.kit.shiny({ color: '#8f3a80', envMapIntensity: 0.3, roughness: 0.5, side: THREE.DoubleSide }));
     stage.add(joined(bowls), inside, { parent: board, casts: false });
@@ -70,10 +70,10 @@ export default {
     [0, 1].forEach((side) => stage.add(joined(own(side)), coats[coatsOf[side]], { parent: board, casts: false }));
     const belt = rounded(WIDE + 0.03, TALL + 0.03, 2.51);
     belt.holes.push(rounded(WIDE - 0.12, TALL - 0.12, 2.44, THREE.Path));
-    stage.add(slab(belt, 0.05, 0.012, { segments: 2, curve: 18 }), coats.chrome, { at: [0, 0, -0.57], parent: board });
+    stage.add(slab(belt, 0.05, 0.012, { segments: 3, curve: 36 }), coats.chrome, { at: [0, 0, -0.57], parent: board });
     scatter(stage, pictures, isUpright ? [8.4, WIDE] : [13.4, 11]);
 
-    const stoneShape = new THREE.SphereGeometry(0.215, 22, 15).scale(1, 0.9, 0.74);
+    const stoneShape = new THREE.SphereGeometry(0.215, 32, 22).scale(1, 0.9, 0.74);
     const random = dice(41);
     let piles = Array.from({ length: 14 }, () => []);
     const stones = [];

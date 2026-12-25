@@ -19,7 +19,7 @@ function half(way) {
   }
   zig.slice(1, -1).reverse().forEach((point) => shape.lineTo(...point));
   shape.closePath();
-  return slab(shape, 0.08, 0.03, { segments: 3, curve: 8 });
+  return slab(shape, 0.08, 0.03, { segments: 4, curve: 16 });
 }
 
 export function buildProps(stage) {
@@ -31,7 +31,7 @@ export function buildProps(stage) {
     parts.forEach(([pieces, material]) => stage.add(joined(pieces), material, { parent: root }));
     return root;
   };
-  const posts = (places, radius, tall, z = 0) => places.map(([x, y]) => [lathe([[0, 0], [radius, 0], [radius, tall], [0, tall]], { segments: 14, bevel: 0.006 }), [x, y, z]]);
+  const posts = (places, radius, tall, z = 0) => places.map(([x, y]) => [lathe([[0, 0], [radius, 0], [radius, tall], [0, tall]], { segments: 24, bevel: 0.006 }), [x, y, z]]);
 
   return {
     heart() {
@@ -44,9 +44,9 @@ export function buildProps(stage) {
       arch.lineTo(0.28, 0);
       arch.quadraticCurveTo(0, 0.24, -0.28, 0);
       arch.closePath();
-      const deck = slab(arch, 0.2, 0.015, { segments: 2, curve: 14 }).rotateX(Math.PI / 2);
+      const deck = slab(arch, 0.2, 0.015, { segments: 3, curve: 28 }).rotateX(Math.PI / 2);
       const rail = new THREE.QuadraticBezierCurve3(new THREE.Vector3(-0.4, 0, 0.16), new THREE.Vector3(0, 0, 0.58), new THREE.Vector3(0.4, 0, 0.16));
-      const rails = [-0.11, 0.11].map((y) => [new THREE.TubeGeometry(rail, 18, 0.018, 7), [0, y, 0]]);
+      const rails = [-0.11, 0.11].map((y) => [new THREE.TubeGeometry(rail, 36, 0.018, 12), [0, y, 0]]);
       const legs = [-0.36, -0.18, 0, 0.18, 0.36].flatMap((x) => [-0.11, 0.11].flatMap((y) => posts([[x, y]], 0.013, 0.17, 0.2 - 1.3 * x * x)));
       const stream = slab(rounded(0.3, 0.44, 0.1), 0.012, 0.004, { segments: 1 });
       return group([[[[deck, undefined]], coats.ivory], [[...rails, ...legs], coats.gold], [[[stream, [0, 0, 0.01]]], water]]);
@@ -67,14 +67,14 @@ export function buildProps(stage) {
       ]);
     },
     well() {
-      const wall = lathe([[0.2, 0.05], [0.2, 0.2], [0.27, 0.2], [0.28, 0], [0.2, 0]], { segments: 26, bevel: 0.01 });
-      const stones = Array.from({ length: 11 }, (_, i) => [ball(0.045, [0, 0, 0], 10), [Math.cos(i * 0.571) * 0.272, Math.sin(i * 0.571) * 0.272, 0.055 + (i % 2) * 0.085]]);
+      const wall = lathe([[0.2, 0.05], [0.2, 0.2], [0.27, 0.2], [0.28, 0], [0.2, 0]], { segments: 48, bevel: 0.01 });
+      const stones = Array.from({ length: 11 }, (_, i) => [ball(0.045, [0, 0, 0], 16), [Math.cos(i * 0.571) * 0.272, Math.sin(i * 0.571) * 0.272, 0.055 + (i % 2) * 0.085]]);
       const roof = lathe([[0.25, 0], [0.24, 0.02], [0.02, 0.15], [0, 0.15]], { segments: 6, bevel: 0 });
-      const bucket = lathe([[0, 0], [0.04, 0], [0.055, 0.08], [0.045, 0.08], [0, 0.02]], { segments: 14, bevel: 0 });
+      const bucket = lathe([[0, 0], [0.04, 0], [0.055, 0.08], [0.045, 0.08], [0, 0.02]], { segments: 28, bevel: 0 });
       return group([
         [[[wall, undefined], ...stones], coats.chrome],
-        [[[new THREE.CircleGeometry(0.2, 24), [0, 0, 0.08]]], water],
-        [[...posts([[-0.23, 0], [0.23, 0]], 0.022, 0.5), [new THREE.CylinderGeometry(0.015, 0.015, 0.46, 8).rotateZ(Math.PI / 2), [0, 0, 0.4]]], coats.gold],
+        [[[new THREE.CircleGeometry(0.2, 48), [0, 0, 0.08]]], water],
+        [[...posts([[-0.23, 0], [0.23, 0]], 0.022, 0.5), [new THREE.CylinderGeometry(0.015, 0.015, 0.46, 16).rotateZ(Math.PI / 2), [0, 0, 0.4]]], coats.gold],
         [[[roof, [0, 0.05, 0.48]]], coats.rose],
         [[[bucket, [0.03, 0, 0.24]], ...posts([[0.03, 0]], 0.006, 0.1, 0.3)], coats.plum],
       ]);
@@ -92,7 +92,7 @@ export function buildProps(stage) {
       const ring = rounded(0.6, 0.6, 0.05);
       ring.holes.push(rounded(0.46, 0.46, 0.02, THREE.Path));
       const frame = slab(ring, 0.04, 0.012, { segments: 2 });
-      const lock = group([[[[slab(rounded(0.13, 0.12, 0.02), 0.03, 0.01, { segments: 2 }).rotateX(Math.PI / 2), [0, -0.275, 0.2]], [new THREE.TorusGeometry(0.042, 0.012, 8, 16, Math.PI).rotateX(Math.PI / 2), [0, -0.275, 0.26]]], coats.gold]]);
+      const lock = group([[[[slab(rounded(0.13, 0.12, 0.02), 0.03, 0.01, { segments: 2 }).rotateX(Math.PI / 2), [0, -0.275, 0.2]], [new THREE.TorusGeometry(0.042, 0.012, 12, 28, Math.PI).rotateX(Math.PI / 2), [0, -0.275, 0.26]]], coats.gold]]);
       const cage = group([[[...posts(bars, 0.016, 0.42, 0.03)], coats.chrome], [[[plate, [0, 0, 0.03]], [frame, [0, 0, 0.47]]], coats.plum], [[[kit.heartShape(0.3, 0.9), [0, 0, 0.13]]], coats.rose]]);
       cage.add(lock);
       return cage;
@@ -107,12 +107,12 @@ export function buildProps(stage) {
       return root;
     },
     goal() {
-      const root = group([[[[lathe([[0, 0], [0.42, 0], [0.42, 0.05], [0.33, 0.09], [0.33, 0.14], [0.1, 0.2], [0.07, 0.3], [0, 0.3]], { segments: 44 }), undefined]], coats.gold]]);
+      const root = group([[[[lathe([[0, 0], [0.42, 0], [0.42, 0.05], [0.33, 0.09], [0.33, 0.14], [0.1, 0.2], [0.07, 0.3], [0, 0.3]], { segments: 72 }), undefined]], coats.gold]]);
       root.userData.heart = stage.add(kit.heartShape(0.66, 0.9).rotateX(Math.PI / 2), coats.rose, { parent: root, at: [0, 0, 0.6], turn: [-0.35, 0, 0] });
       return root;
     },
     token(coat) {
-      const foot = lathe([[0, 0], [0.2, 0], [0.2, 0.035], [0.17, 0.06], [0.06, 0.1], [0.04, 0.17], [0, 0.17]], { segments: 30, bevel: 0.01 });
+      const foot = lathe([[0, 0], [0.2, 0], [0.2, 0.035], [0.17, 0.06], [0.06, 0.1], [0.04, 0.17], [0, 0.17]], { segments: 56, bevel: 0.01 });
       const root = group([[[[foot, undefined]], coat === 'gold' ? coats.plum : coats.gold], [[[kit.heartShape(0.5, 0.95).rotateX(Math.PI / 2 - 0.62), [0, 0.02, 0.36]]], coats[coat]]]);
       root.scale.setScalar(1.34);
       return root;

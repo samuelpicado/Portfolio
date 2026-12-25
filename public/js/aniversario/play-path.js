@@ -4,6 +4,7 @@ import { buildProps } from './path-props.js';
 import {
   begin, effect, END, kindOf, spiral, walk,
 } from './rules-path.js';
+import { FINE } from './sharpness.js';
 import { createDie, throwDie } from './table-dice.js';
 import { drawHeart, joined, rounded, slab, THREE, tray } from './table-set.js';
 import { blank } from './table-stage.js';
@@ -29,7 +30,9 @@ const PLACES = { inn: 'el hotel', well: 'el pozo', jail: 'la cárcel', maze: 'el
 
 function paintPath({ wide, tall, places, faces }) {
   const cell = 256;
-  return blank(wide * cell, tall * cell, (brush) => {
+  const fine = FINE / 8 / cell;
+  return blank(wide * cell * fine, tall * cell * fine, (brush) => {
+    brush.scale(fine, fine);
     places.forEach(([column, row], i) => {
       const number = i + 1;
       const kind = kindOf(number);
@@ -53,8 +56,8 @@ function paintPath({ wide, tall, places, faces }) {
         brush.translate(x + cell / 2, y + cell * 0.47);
         brush.rotate(-0.1);
         brush.shadowColor = 'rgba(120, 0, 74, .35)';
-        brush.shadowBlur = 14;
-        brush.shadowOffsetY = 6;
+        brush.shadowBlur = 14 * fine;
+        brush.shadowOffsetY = 6 * fine;
         brush.fillStyle = '#fffaf5';
         brush.beginPath();
         brush.roundRect(-58, -76, 116, 152, 14);
@@ -111,7 +114,7 @@ export default {
 
     tray(stage, { wide: wide + 0.06, tall: tall + 0.06, thick: 0.55, rim: 0.6, radius: 0.6 });
     const where = (cell) => (cell ? [places[cell - 1][0] - (wide - 1) / 2, places[cell - 1][1] - (tall - 1) / 2] : [-(wide - 1) / 2 - 0.24, -tall / 2 - 0.33]);
-    const tile = slab(rounded(0.93, 0.93, 0.09), HIGH - 0.03, 0.015, { segments: 2, curve: 4 });
+    const tile = slab(rounded(0.93, 0.93, 0.09), HIGH - 0.03, 0.015, { segments: 3, curve: 8 });
     const floor = joined(places.map((_, i) => [tile, [...where(i + 1), HIGH / 2]]));
     const { position } = floor.attributes;
     const uv = new Float32Array(position.count * 2);

@@ -28,28 +28,28 @@ function horse() {
   shape.bezierCurveTo(-0.075, 0.31, -0.03, 0.33, -0.005, 0.355);
   shape.bezierCurveTo(0, 0.27, -0.13, 0.19, -0.19, 0);
   shape.closePath();
-  return slab(shape, 0.17, 0.055, { segments: 4, curve: 8 }).rotateX(Math.PI / 2);
+  return slab(shape, 0.17, 0.055, { segments: 6, curve: 14 }).rotateX(Math.PI / 2);
 }
 
 const mane = () => [[0.262, 0.5, 0.05], [0.262, 0.585, 0.052], [0.238, 0.665, 0.052], [0.205, 0.74, 0.05], [0.158, 0.81, 0.047], [0.1, 0.862, 0.042], [0.262, 0.415, 0.047]]
-  .map(([x, z, size]) => ball(size, [0, 0, 0], 14).scale(1, 1.15, 1).translate(x, 0, z));
+  .map(([x, z, size]) => ball(size, [0, 0, 0], 20).scale(1, 1.15, 1).translate(x, 0, z));
 
 function shapes(kit) {
-  const crown = (count, radius, height, size) => Array.from({ length: count }, (_, i) => ball(size, [Math.cos((i / count) * TAU) * radius, Math.sin((i / count) * TAU) * radius, height], 10));
+  const crown = (count, radius, height, size) => Array.from({ length: count }, (_, i) => ball(size, [Math.cos((i / count) * TAU) * radius, Math.sin((i / count) * TAU) * radius, height], 16));
   const parts = {
     [PAWN]: [lathe([...foot(0.29), [0.12, 0.3], [0.095, 0.4], [0.17, 0.43], [0.17, 0.46], [0.1, 0.48], ...arcProfile(0.57, 0.145, -0.9, Math.PI / 2)])],
     [ROOK]: [
       lathe([...foot(0.325), [0.19, 0.3], [0.175, 0.56], [0.25, 0.6], [0.25, 0.72], [0.17, 0.72], [0.17, 0.65], [0, 0.65]]),
       ...Array.from({ length: 6 }, (_, i) => ringPart(0.175, 0.252, (i / 6) * TAU + 0.16, ((i + 1) / 6) * TAU - 0.16, 0.09, 0.765)),
     ],
-    [KNIGHT]: [lathe([...foot(0.325), [0.2, 0.22], [0.19, 0.25], [0, 0.25]]), horse().translate(0.02, 0, 0.21), ...mane(), ball(0.024, [-0.09, -0.135, 0.74], 10), ball(0.024, [-0.09, 0.135, 0.74], 10)],
+    [KNIGHT]: [lathe([...foot(0.325), [0.2, 0.22], [0.19, 0.25], [0, 0.25]]), horse().translate(0.02, 0, 0.21), ...mane(), ball(0.024, [-0.09, -0.135, 0.74], 14), ball(0.024, [-0.09, 0.135, 0.74], 14)],
     [BISHOP]: [
       lathe([...foot(0.315), [0.135, 0.34], [0.105, 0.55], [0.19, 0.58], [0.19, 0.61], [0.12, 0.635], [0.165, 0.7], [0.172, 0.77], [0.13, 0.87], [0.06, 0.955], [0, 0.96]]),
-      ball(0.05, [0, 0, 0.985], 14),
+      ball(0.05, [0, 0, 0.985], 20),
     ],
     [QUEEN]: [
       lathe([...foot(0.345), [0.16, 0.36], [0.115, 0.66], [0.215, 0.69], [0.215, 0.725], [0.135, 0.755], [0.16, 0.86], [0.235, 1.01], [0.2, 1.02], [0.12, 0.97], [0, 1.03]]),
-      ...crown(9, 0.216, 1.03, 0.035), ball(0.062, [0, 0, 1.08], 14),
+      ...crown(9, 0.216, 1.03, 0.035), ball(0.062, [0, 0, 1.08], 22),
     ],
     [KING]: [
       lathe([...foot(0.355), [0.17, 0.36], [0.125, 0.7], [0.225, 0.73], [0.225, 0.765], [0.145, 0.795], [0.165, 0.9], [0.225, 1.03], [0.21, 1.06], [0.1, 1.11], [0, 1.12]]),

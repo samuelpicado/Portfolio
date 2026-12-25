@@ -1,5 +1,6 @@
 import * as THREE from '../../assets/librerias/three.module.min.js';
 import { joined, rounded, slab } from './lobby-kit.js';
+import { FINE } from './sharpness.js';
 import { blank } from './table-stage.js';
 
 export const HEART = new Path2D('M0 34C-28 13-40-1-40-16C-40-29-31-37-20-37C-11-37-4-32 0-24C4-32 11-37 20-37C31-37 40-29 40-16C40-1 28 13 0 34Z');
@@ -15,7 +16,7 @@ export function drawHeart(brush, x, y, width, fill, lean = 0) {
   brush.restore();
 }
 
-export function lathe(points, { segments = 40, bevel = 0.014 } = {}) {
+export function lathe(points, { segments = 64, bevel = 0.014 } = {}) {
   const profile = [];
   points.forEach(([radius, height], i) => {
     const [before, after] = [points[i - 1], points[i + 1]];
@@ -46,7 +47,7 @@ export function flat(geometry) {
   return geometry;
 }
 
-export function ball(radius, at = [0, 0, 0], detail = 20) {
+export function ball(radius, at = [0, 0, 0], detail = 28) {
   return new THREE.SphereGeometry(radius, detail, Math.round(detail * 0.7)).translate(...at);
 }
 
@@ -62,20 +63,20 @@ export function ringPart(inner, outer, from, to, depth, at = 0) {
   shape.absarc(0, 0, outer, from, to, false);
   shape.absarc(0, 0, inner, to, from, true);
   shape.closePath();
-  return slab(shape, depth, 0.012, { segments: 2, curve: 5 }).translate(0, 0, at);
+  return slab(shape, depth, 0.012, { segments: 3, curve: 9 }).translate(0, 0, at);
 }
 
 export function tray(stage, { wide, tall, thick, rim = 0.5, coat = 'plum', trim = 'chrome', radius = 0.45, parent }) {
   const { coats } = stage;
   const [fullWide, fullTall] = [wide + rim * 2, tall + rim * 2];
-  const body = stage.add(flat(slab(rounded(fullWide, fullTall, radius), thick - 0.1, 0.05, { segments: 5, curve: 12 })), coats[coat] ?? coat, { at: [0, 0, -thick / 2 - 0.03], parent });
+  const body = stage.add(flat(slab(rounded(fullWide, fullTall, radius), thick - 0.1, 0.05, { segments: 6, curve: 28 })), coats[coat] ?? coat, { at: [0, 0, -thick / 2 - 0.03], parent });
   const line = 0.055;
   const edge = rounded(wide + line * 2, tall + line * 2, 0.09);
   edge.holes.push(rounded(wide, tall, 0.04, THREE.Path));
-  stage.add(slab(edge, 0.05, 0.012, { segments: 2, curve: 4 }), coats[trim], { at: [0, 0, 0.004], parent });
+  stage.add(slab(edge, 0.05, 0.012, { segments: 3, curve: 8 }), coats[trim], { at: [0, 0, 0.004], parent });
   const belt = rounded(fullWide + 0.03, fullTall + 0.03, radius + 0.015);
   belt.holes.push(rounded(fullWide - 0.1, fullTall - 0.1, radius - 0.05, THREE.Path));
-  stage.add(slab(belt, 0.045, 0.012, { segments: 2, curve: 12 }), coats[trim], { at: [0, 0, -thick + 0.16], parent });
+  stage.add(slab(belt, 0.045, 0.012, { segments: 3, curve: 28 }), coats[trim], { at: [0, 0, -thick + 0.16], parent });
   return body;
 }
 
@@ -85,7 +86,7 @@ export function sheet(stage, canvas, wide, tall, { z = 0, gloss = true, ...optio
   return stage.add(new THREE.PlaneGeometry(wide, tall), material, { at: [0, 0, z], casts: false });
 }
 
-export function paintChecks({ size = 1536, light = ['#ffeaf3', '#ffd3e5'], dark = ['#7c3473', '#531a4e'], isDarkFirst = true }) {
+export function paintChecks({ size = FINE, light = ['#ffeaf3', '#ffd3e5'], dark = ['#7c3473', '#531a4e'], isDarkFirst = true }) {
   return blank(size, size, (brush) => {
     const cell = size / 8;
     for (let row = 0; row < 8; row += 1) {
@@ -121,7 +122,8 @@ export function paintChecks({ size = 1536, light = ['#ffeaf3', '#ffd3e5'], dark 
 
 export function letterFrame(stage, wide, rim) {
   const side = wide + rim * 2;
-  const canvas = blank(1536, 1536, (brush, size) => {
+  const detail = Math.round(FINE / 1.5);
+  const canvas = blank(detail, detail, (brush, size) => {
     const unit = size / side;
     brush.font = `600 ${unit * 0.25}px Bricolage, sans-serif`;
     brush.textAlign = 'center';
@@ -156,7 +158,8 @@ export function scatter(stage, pictures, [wide, high = wide]) {
     const ratio = Math.min(1.5, Math.max(0.67, picture.naturalWidth / picture.naturalHeight));
     const [across, tall] = ratio > 1 ? [size, size / ratio] : [size * ratio, size];
     const edge = size * 0.055;
-    const canvas = blank(512, Math.round(512 / ((across + edge * 2) / (tall + edge * 2))), (brush, width, height) => {
+    const detail = Math.round(FINE / 3);
+    const canvas = blank(detail, Math.round(detail / ((across + edge * 2) / (tall + edge * 2))), (brush, width, height) => {
       brush.fillStyle = '#fffaf5';
       brush.fillRect(0, 0, width, height);
       const border = (edge / (across + edge * 2)) * width;

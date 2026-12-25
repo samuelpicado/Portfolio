@@ -1,5 +1,6 @@
 import { carve, castShadow, cutPieces, gridFor, MARGIN } from './puzzle-cut.js';
 import { EDGE } from './photos.js';
+import { inkDensity } from './sharpness.js';
 
 const NEAR = 0.3;
 const FINGER = 30;
@@ -574,7 +575,7 @@ export function createPuzzle(table, { sound, reducedMotion, say }) {
 
   function fit() {
     stage = { width: canvas.clientWidth || 1, height: canvas.clientHeight || 1 };
-    density = Math.min(window.devicePixelRatio || 1, 2);
+    density = inkDensity();
     [canvas, still].forEach((some) => {
       some.width = Math.round(stage.width * density);
       some.height = Math.round(stage.height * density);

@@ -5,9 +5,11 @@ import {
 import {
   joined, lathe, scatter, THREE, tray,
 } from './table-set.js';
+import { FINE } from './sharpness.js';
 import { blank } from './table-stage.js';
 
 const WEB = 2;
+const DETAIL = Math.round(FINE / 1.5);
 const RIM = 0.72;
 const FULL = SIDE + RIM * 2;
 const SMALL = 0.66;
@@ -22,7 +24,7 @@ const middleOf = (place, own) => {
 };
 
 function paintSea() {
-  return blank(1280, 1280, (brush, size) => {
+  return blank(DETAIL, DETAIL, (brush, size) => {
     const cell = size / SIDE;
     const coat = brush.createLinearGradient(0, 0, size * 0.5, size);
     coat.addColorStop(0, '#6f9cf6');
@@ -38,7 +40,7 @@ function paintSea() {
       }
     }
     brush.strokeStyle = 'rgba(235, 244, 255, .5)';
-    brush.lineWidth = 3;
+    brush.lineWidth = size * 0.0023;
     for (let i = 1; i < SIDE; i += 1) {
       brush.beginPath();
       brush.moveTo(i * cell, 0);
@@ -51,7 +53,7 @@ function paintSea() {
 }
 
 function paintRim() {
-  return blank(1430, 1430, (brush, size) => {
+  return blank(DETAIL, DETAIL, (brush, size) => {
     const unit = size / FULL;
     brush.font = `700 ${unit * 0.4}px Bricolage, sans-serif`;
     brush.textAlign = 'center';
@@ -115,8 +117,8 @@ export default {
     const letters = stage.keep(new THREE.MeshBasicMaterial({ map: stage.picture(paintRim()), transparent: true, depthWrite: false, opacity: 0.92 }));
     const rim = stage.keep(stage.kit.shiny({ color: '#5f2157', roughness: 0.66, envMapIntensity: 0.14, clearcoat: 0, specularIntensity: 0.25 }));
     const build = createYard(stage);
-    const miss = joined([[new THREE.TorusGeometry(0.21, 0.045, 10, 26), [0, 0, 0.05]], [lathe([[0, 0], [0.11, 0], [0.12, 0.07], [0.07, 0.15], [0, 0.17]], { segments: 18, bevel: 0.02 }), [0, 0, 0.02]]]);
-    const scorch = lathe([[0, 0], [0.34, 0], [0.31, 0.04], [0, 0.04]], { segments: 26, bevel: 0.01 });
+    const miss = joined([[new THREE.TorusGeometry(0.21, 0.045, 14, 56), [0, 0, 0.05]], [lathe([[0, 0], [0.11, 0], [0.12, 0.07], [0.07, 0.15], [0, 0.17]], { segments: 36, bevel: 0.02 }), [0, 0, 0.02]]]);
+    const scorch = lathe([[0, 0], [0.34, 0], [0.31, 0.04], [0, 0.04]], { segments: 48, bevel: 0.01 });
     const wound = stage.kit.heartShape(0.46, 0.9);
     const many = (geometry, material, parent, count) => {
       const mesh = new THREE.InstancedMesh(geometry, material, count);

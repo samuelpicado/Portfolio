@@ -7,7 +7,7 @@ const PIPS = {
 };
 const UP = new THREE.Vector3(0, 0, 1);
 
-function cube(size, round, steps = 7) {
+function cube(size, round, steps = 12) {
   const geometry = new THREE.BoxGeometry(size, size, size, steps, steps, steps);
   const { position, normal } = geometry.attributes;
   const inner = size / 2 - round;
@@ -26,7 +26,8 @@ function cube(size, round, steps = 7) {
 
 function paintPips() {
   const side = 192;
-  return blank(side * 3, side * 2, (brush) => {
+  return blank(side * 6, side * 4, (brush) => {
+    brush.scale(2, 2);
     for (let value = 1; value <= 6; value += 1) {
       const [x, y] = [((value - 1) % 3) * side + side / 2, Math.floor((value - 1) / 3) * side + side / 2];
       if (value === 1) {
@@ -47,6 +48,15 @@ function paintPips() {
   });
 }
 
+let kept = {};
+function inkOf(stage) {
+  if (kept.stage !== stage || kept.session !== stage.session) {
+    const { session } = stage;
+    kept = { stage, session, ink: stage.keep(new THREE.MeshLambertMaterial({ map: stage.picture(paintPips()), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })) };
+  }
+  return kept.ink;
+}
+
 const settled = new Map();
 function turnFor(value) {
   if (!settled.has(value)) settled.set(value, new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(...FACES[value - 1]), UP));
@@ -56,7 +66,7 @@ function turnFor(value) {
 export function createDie(stage, { size = 1, coat = 'ivory', sound }) {
   const die = new THREE.Group();
   stage.add(cube(size, size * 0.17), stage.coats[coat], { parent: die });
-  const ink = stage.keep(new THREE.MeshLambertMaterial({ map: stage.picture(paintPips()), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
+  const ink = inkOf(stage);
   FACES.forEach((face, i) => {
     const plate = new THREE.PlaneGeometry(size * 0.86, size * 0.86);
     const { uv } = plate.attributes;

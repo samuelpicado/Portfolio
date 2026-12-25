@@ -1,10 +1,11 @@
 import { createDie, throwDie } from './table-dice.js';
+import { FINE } from './sharpness.js';
 import {
   arcProfile, drawHeart, lathe, scatter, settle, sheet, THREE, tray,
 } from './table-set.js';
 import { blank } from './table-stage.js';
 import {
-  begin, choose, GOAL, isDone, isSafe, LANE, moves, pass, play, sendHome, squareOf, worthOf,
+  begin, choose, GOAL, helped, isDone, isSafe, LANE, moves, pass, play, sendHome, squareOf, worthOf,
 } from './rules-parchis.js';
 
 const WEB = 2;
@@ -29,7 +30,7 @@ const homeAt = (seat, i) => {
 };
 
 function paintBoard(inks, pictures) {
-  return blank(2048, 2048, (brush, size) => {
+  return blank(FINE, FINE, (brush, size) => {
     const unit = size / SIDE;
     const flat = ([x, y]) => [(x + SIDE / 2) * unit, (SIDE / 2 - y) * unit];
     brush.fillStyle = '#fff4f9';
@@ -150,7 +151,7 @@ export default {
     tray(stage, { wide: SIDE, tall: SIDE, thick: 0.7, rim: 0.5, radius: 0.9 });
     sheet(stage, paintBoard(coatOf.map((coat) => coat || 'none'), pictures), SIDE, SIDE);
     scatter(stage, pictures.slice(4), [SIDE + 1]);
-    const pawn = lathe([[0, 0], [0.56, 0], [0.56, 0.12], [0.5, 0.2], [0.32, 0.42], [0.2, 0.82], [0.28, 0.9], [0.28, 0.96], [0.18, 1.02], ...arcProfile(1.29, 0.33, -0.95, Math.PI / 2)], { segments: 28, bevel: 0.02 });
+    const pawn = lathe([[0, 0], [0.56, 0], [0.56, 0.12], [0.5, 0.2], [0.32, 0.42], [0.2, 0.82], [0.28, 0.9], [0.28, 0.96], [0.18, 1.02], ...arcProfile(1.29, 0.33, -0.95, Math.PI / 2)], { segments: 56, bevel: 0.02 });
     const pieces = state.steps.map((own, seat) => own.map(() => stage.add(pawn, stage.coats[coatOf[seat]])));
     const die = createDie(stage, { size: 1.7, sound });
 
@@ -229,7 +230,7 @@ export default {
       }
       const text = isRoll ? rolled(who, count) : `${why} cuenta ${count}`;
       showTurn({ mode, who, note: text });
-      say(mode === 'solo' ? `${text}.` : `${nameOf(state.seat)}: ${text}.`);
+      say(mode === 'solo' ? `${text}.` : `${nameOf(state.by ?? state.seat)}: ${text}.`);
       let [move] = list;
       if (who === WEB) {
         await stage.wait(stage.isStill ? 200 : 380);
@@ -255,11 +256,13 @@ export default {
     }
 
     for (;;) {
-      const { seat } = state;
+      state = helped(state);
+      const seat = state.by ?? state.seat;
       const who = ownerOf(seat);
+      const aid = seat !== state.seat && who !== WEB ? `Mueve las fichas de ${names[ownerOf(state.seat)]}` : '';
       keep({ state });
-      showTurn({ mode, who, note: state.sixes ? (who === WEB ? 'La web tira otra vez' : 'Seis: tira otra vez') : '' });
-      say(state.sixes ? 'Tira otra vez.' : who === WEB ? 'Le toca a la web.' : mode === 'solo' ? 'Te toca tirar.' : `Le toca a ${names[who]}.`);
+      showTurn({ mode, who, note: state.sixes ? (who === WEB ? 'La web tira otra vez' : 'Seis: tira otra vez') : aid });
+      say(state.sixes ? 'Tira otra vez.' : who === WEB ? 'Le toca a la web.' : mode === 'solo' ? 'Te toca tirar.' : `Le toca a ${names[who]}. ${aid}`);
       stage.mark([]);
       if (who === WEB) await stage.wait(stage.isStill ? 200 : 420);
       else {
@@ -290,6 +293,7 @@ export default {
       const queue = [[worthOf(state, value), true]];
       while (queue.length) {
         const [count, isRoll, why] = queue.shift();
+        state = helped(state);
         await use(count, isRoll, who, why);
         queue.push(...state.owed.map((owed) => [owed, false, owed === 20 ? 'Por comer' : 'Por llegar a la meta']));
         state = { ...state, owed: [] };
@@ -301,13 +305,7 @@ export default {
           return { winner, text: `Todas sus fichas llegaron a la meta. Al otro lado le ${rest === 1 ? 'faltaba 1' : `faltaban ${rest}`}.`, at: [0, 0] };
         }
       }
-      if (value !== 6) {
-        state = pass(state);
-        while (isDone(state, state.seat)) state = pass(state);
-      } else if (isDone(state, seat)) {
-        state = pass(state);
-        while (isDone(state, state.seat)) state = pass(state);
-      }
+      if (value !== 6) state = pass(state);
     }
   },
 };

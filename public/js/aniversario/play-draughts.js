@@ -21,12 +21,12 @@ export default {
     scatter(stage, pictures, [9]);
     const disc = lathe([
       [0, 0], [0.38, 0], [0.4, 0.03], [0.4, 0.15], [0.375, 0.19], [0.335, 0.19], [0.32, 0.165], [0.29, 0.165], [0.275, 0.19], [0.255, 0.19], [0.24, 0.155], [0, 0.155],
-    ], { segments: 56, bevel: 0.01 });
+    ], { segments: 80, bevel: 0.01 });
     const badge = kit.heartShape(0.3, 0.42).translate(0, 0, 0.17);
     const man = joined([[disc, undefined], [badge, undefined]]);
     const crown = joined([
-      [lathe([[0.2, 0], [0.215, 0], [0.215, 0.05], [0.245, 0.17], [0.225, 0.17], [0.19, 0.06], [0.2, 0]], { segments: 40, bevel: 0.006 }), undefined],
-      ...Array.from({ length: 6 }, (_, i) => [new THREE.SphereGeometry(0.036, 12, 8), [Math.cos((i / 6) * Math.PI * 2) * 0.235, Math.sin((i / 6) * Math.PI * 2) * 0.235, 0.185]]),
+      [lathe([[0.2, 0], [0.215, 0], [0.215, 0.05], [0.245, 0.17], [0.225, 0.17], [0.19, 0.06], [0.2, 0]], { segments: 64, bevel: 0.006 }), undefined],
+      ...Array.from({ length: 6 }, (_, i) => [new THREE.SphereGeometry(0.036, 18, 12), [Math.cos((i / 6) * Math.PI * 2) * 0.235, Math.sin((i / 6) * Math.PI * 2) * 0.235, 0.185]]),
     ]);
     let pieces = Array(64);
     let taken = [0, 0];
@@ -53,13 +53,13 @@ export default {
     };
     const spotOf = (square, label) => ({ id: square, x: place(square)[0], y: place(square)[1], label, r: 0.48, z: 0.1 });
     let trail = [];
+    let fallen = [];
     const marksFor = (option, list) => [
       ...trail.map((square) => ({ x: place(square)[0], y: place(square)[1], kind: 'last', size: 1.1 })),
       ...(option ? list.map(({ x, y, isTake }) => ({ x, y, kind: isTake ? 'take' : 'goal' })) : list ?? []).filter(({ kind }) => kind),
     ];
 
     async function jump(piece, path, victims, isFirstDone) {
-      const falls = [];
       for (const [i, square] of path.entries()) {
         const goal = [...place(square), 0];
         const far = Math.hypot(piece.position.x - goal[0], piece.position.y - goal[1]);
@@ -67,18 +67,23 @@ export default {
         await stage.hop(piece, goal, { duration: isNear ? 130 : 220 + far * 46, arc: isNear ? 0 : victims[i] === undefined ? 0.16 : 0.72 });
         sound.play('place', victims[i] === undefined ? 0.6 : 0.9);
         if (victims[i] !== undefined) {
-          const fallen = pieces[victims[i]];
+          fallen.push(pieces[victims[i]]);
           pieces[victims[i]] = undefined;
-          falls.push(stage.hop(fallen, layAt(1 - piece.userData.side), { duration: 460, arc: 1.5, delay: 60 }));
         }
       }
-      return Promise.all(falls);
+    }
+    async function clear(side) {
+      const gone = fallen;
+      fallen = [];
+      if (gone.length > 1) sound.play('clack', 0.6);
+      await Promise.all(gone.map((piece, i) => stage.hop(piece, layAt(side), { duration: 460, arc: 1.5, delay: 60 + i * 70 })));
     }
 
     return {
       set({ board }, moves = []) {
         [...stage.world.children].filter(({ userData }) => userData.isPiece).forEach((piece) => stage.release(piece));
         taken = [0, 0];
+        fallen = [];
         trail = moves.length ? [moves.at(-1).from, moves.at(-1).path.at(-1)] : [];
         pieces = board.map((code, square) => {
           if (!code) return undefined;
@@ -93,7 +98,11 @@ export default {
         stage.mark(marksFor());
       },
 
-      note: (state) => (rules.moves(state)[0]?.taken.length ? 'Hay que comer' : ''),
+      note(state) {
+        if (rules.moves(state)[0]?.taken.length) return 'Hay que comer';
+        const left = rules.PATIENCE - Math.floor(state.duel / 2);
+        return state.duel ? `Tres damas contra una: ${left === 1 ? 'queda 1 jugada' : `quedan ${left} jugadas`}` : '';
+      },
       async ask(state, moves) {
         const isTake = moves[0].taken.length > 0;
         const from = [...new Set(moves.map((move) => move.from))];
@@ -138,6 +147,7 @@ export default {
         pieces[move.from] = undefined;
         pieces[to] = piece;
         settle(piece, [...place(to), 0]);
+        await clear(1 - state.side);
         trail = [move.from, to];
         if (isQueen(next.board[to]) && !piece.userData.crown) {
           const top = crownIt(piece, state.side);
@@ -157,7 +167,7 @@ export default {
       },
       tell: ({ why }, { board }, winner) => {
         const left = winner === undefined ? 0 : board.filter((code) => code && sideOf(code) === winner).length;
-        return { bare: `Se comió todas las fichas y le quedaron ${left}.`, stuck: 'El otro lado se quedó sin jugadas.', calm: 'Cuarenta jugadas de damas sin comer.' }[why];
+        return { bare: `Se comió todas las fichas y le quedaron ${left}.`, stuck: 'El otro lado se quedó sin jugadas.', calm: 'Cuarenta jugadas de damas sin comer.', duel: 'Tres damas contra una, y en trece jugadas nadie ganó.', again: 'La misma posición salió tres veces.' }[why];
       },
     };
   },

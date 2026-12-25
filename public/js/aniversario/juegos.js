@@ -78,7 +78,7 @@ const GAMES = {
     is3D: true,
     fields: [WHO('Empieza uno distinto en cada partida.', TOGETHER), LEVEL],
     defaults: { mode: 'versus', level: 'easy' },
-    help: ['Toca una pieza para ver adónde puede ir, o arrástrala.', 'Gana quien da jaque mate: el rey está amenazado y no tiene escape.', 'Se puede enrocar, capturar al paso y elegir en qué se convierte un peón.'],
+    help: ['Toca una pieza para ver adónde puede ir, o arrástrala.', 'Gana quien da jaque mate: el rey está amenazado y no tiene escape.', 'Se puede enrocar, capturar al paso y elegir en qué se convierte un peón.', 'Quedan en tablas si quien mueve no tiene jugadas y no está en jaque, si la misma posición sale tres veces o tras cincuenta jugadas de cada quien sin capturas ni peones.'],
   },
   draughts: {
     name: 'Damas',
@@ -88,7 +88,7 @@ const GAMES = {
     is3D: true,
     fields: [WHO('Gana quien deja al otro sin fichas o sin jugadas.', TOGETHER), LEVEL],
     defaults: { mode: 'versus', level: 'normal' },
-    help: ['Las fichas avanzan en diagonal y comen saltando hacia adelante.', 'Si puedes comer, tienes que hacerlo, y siempre por donde comas más.', 'Al llegar al fondo, la ficha se corona: la dama recorre toda la diagonal.'],
+    help: ['Las fichas avanzan en diagonal y comen saltando hacia adelante.', 'Si puedes comer, tienes que hacerlo, y siempre por donde comas más.', 'Al llegar al fondo, la ficha se corona: la dama recorre toda la diagonal.', 'Quedan en tablas si la misma posición sale tres veces, tras cuarenta jugadas de damas sin comer, o si tres damas no ganan a una en trece jugadas.'],
   },
   reversi: {
     name: 'Reversi',
@@ -108,7 +108,7 @@ const GAMES = {
     is3D: true,
     fields: [WHO('Gana quien guarda más piedras en su casa.', TOGETHER), LEVEL],
     defaults: { mode: 'versus', level: 'normal' },
-    help: ['Toma las piedras de uno de tus hoyos y siémbralas de una en una hacia tu casa.', 'Si la última cae en tu casa, repites turno.', 'Si cae en un hoyo tuyo vacío, te llevas esa y las de enfrente.'],
+    help: ['Toma las piedras de uno de tus hoyos y siémbralas de una en una hacia tu casa.', 'Si la última cae en tu casa, repites turno.', 'Si cae en un hoyo tuyo vacío y enfrente hay piedras, te llevas esa y las de enfrente.', 'Cuando un lado se queda vacío se acaba: cada quien guarda las piedras que le quedaban en el suyo.'],
   },
   path: {
     name: 'Nuestro camino',
@@ -127,12 +127,12 @@ const GAMES = {
     start: 'Poner las fichas',
     is3D: true,
     fields: [
-      WHO('Cada quien lleva un color.', 'Rosa y plata contra dos colores de la web. Ganan cuando los dos terminan.'),
+      WHO('Cada quien lleva un color.', 'Rosa y plata contra dos colores de la web. Ganan cuando los dos terminan, y quien acaba primero ayuda al otro.'),
       { name: 'each', says: 'Fichas', options: [['2', '2, rápido'], ['4', '4, completo']] },
       LEVEL,
     ],
     defaults: { mode: 'versus', each: '4', level: 'normal' },
-    help: ['Con un 5 sacas una ficha de casa. Con un 6 repites, y si ya sacaste todas vale 7.', 'Si caes donde hay una ficha del otro te la comes y cuentas 20. En las casillas con corazón nadie come.', 'Dos fichas iguales juntas son una barrera: nadie pasa.', 'Al meter una ficha en la meta cuentas 10. Con tres seises seguidos, la última que moviste vuelve a casa.'],
+    help: ['Con un 5 sacas una ficha de casa. Con un 6 repites, y si ya sacaste todas vale 7.', 'Si caes donde hay una ficha del otro te la comes y cuentas 20. En las casillas con corazón nadie come, salvo quien sale de casa si ya había dos fichas.', 'Dos fichas iguales juntas son una barrera: nadie pasa.', 'Al meter una ficha en la meta cuentas 10. Con tres seises seguidos, la última que moviste vuelve a casa, si no estaba ya en el pasillo.'],
   },
   domino: {
     name: 'Dominó',
@@ -256,7 +256,7 @@ function draw(time) {
   pad.render();
 }
 
-const isLively = () => ['', 'shelf', 'setup', 'leaving'].includes(stage) || pose.away < 1 || (isTable() && stage === 'playing' && matchMedia('(pointer: coarse)').matches);
+const isLively = () => ['', 'shelf', 'setup', 'leaving'].includes(stage) || pose.away < 1;
 function tick(time) {
   frame = 0;
   if (document.hidden || !isLively()) return;
@@ -276,7 +276,6 @@ function tick(time) {
   games.style.setProperty('--look-x', look.x.toFixed(4));
   games.style.setProperty('--look-y', look.y.toFixed(4));
   if (wasSeen || pose.away < 1) draw(time);
-  if (isTable() && stage === 'playing') table.look(look.x, look.y);
   if (reducedMotion.matches && !pose.level) return;
   frame = requestAnimationFrame(tick);
 }
@@ -927,7 +926,6 @@ games.addEventListener('pointermove', (event) => {
   if (event.pointerType !== 'mouse') return;
   look.toX = clamp((event.clientX / window.innerWidth) * 2 - 1, -1, 1);
   look.toY = clamp((event.clientY / window.innerHeight) * 2 - 1, -1, 1);
-  if (isTable() && stage === 'playing') table.look(look.toX, look.toY);
   stir();
 });
 shelf.addEventListener('scroll', () => {

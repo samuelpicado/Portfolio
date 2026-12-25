@@ -119,7 +119,8 @@ function advance({ board, side, rights, kings }, move) {
 
 const isSafe = (next, side) => !isHit(next.board, next.kings[side], 1 - side);
 const legal = (now) => pseudo(now).filter((move) => isSafe(advance(now, move), now.side));
-const keyOf = ({ board, side, rights, passing }) => `${board.join('')}|${side}${rights}${passing}`;
+const canPass = (state) => state.passing >= 0 && legal(state).some((move) => kindOfMove(move) === PASSING);
+const keyOf = (state) => `${state.board.join('')}|${state.side}${state.rights}${canPass(state) ? state.passing : -1}`;
 
 export function begin({ first = 0 } = {}) {
   const board = Array(64).fill(0);
@@ -156,8 +157,9 @@ export function verdict(state) {
   if (!legal(state).length) return isCheck(state) ? { winner: 1 - side, why: 'mate' } : { why: 'stuck' };
   if (calm >= 100) return { why: 'calm' };
   if (seen.filter((key) => key === seen.at(-1)).length > 2) return { why: 'again' };
-  const left = board.filter(Boolean).map(kindOf).filter((kind) => kind !== KING);
-  if (!left.length || (left.length === 1 && [KNIGHT, BISHOP].includes(left[0]))) return { why: 'bare' };
+  const left = board.flatMap((code, square) => (code && kindOf(code) !== KING ? [{ kind: kindOf(code), shade: ((square >> 3) + square) % 2 }] : []));
+  const isLone = left.length < 2 && left.every(({ kind }) => kind === KNIGHT || kind === BISHOP);
+  if (isLone || left.every(({ kind, shade }) => kind === BISHOP && shade === left[0].shade)) return { why: 'bare' };
   return undefined;
 }
 

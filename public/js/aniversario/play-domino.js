@@ -1,6 +1,7 @@
 import {
   begin, choose, draw, ends, layOut, moves, pass, play, verdict,
 } from './rules-domino.js';
+import { FINE } from './sharpness.js';
 import {
   ball, drawHeart, joined, rounded, scatter, sheet, slab, THREE, tray,
 } from './table-set.js';
@@ -10,6 +11,7 @@ const WEB = 2;
 const HALF = 0.22;
 const APART = 1.07;
 const CELL = [320, 160];
+const CLOSE = 1.6;
 const INKS = ['', '#e0008f', '#7a35c9', '#0b8580', '#cc3d2e', '#2a61cc', '#4a1443'];
 const DOTS = {
   2: [[-1, 1], [1, -1]],
@@ -23,7 +25,8 @@ const SET = Array.from({ length: 7 }, (_, one) => Array.from({ length: 7 - one }
 
 function paintSet() {
   const [wide, tall] = CELL;
-  return blank(wide * 7, tall * 5, (brush) => {
+  return blank(wide * 7 * CLOSE, tall * 5 * CLOSE, (brush) => {
+    brush.scale(CLOSE, CLOSE);
     const dent = (x, y, radius, color) => {
       brush.fillStyle = color;
       brush.beginPath();
@@ -84,9 +87,9 @@ function covered(geometry, index, isPlain) {
   return geometry;
 }
 function buildTile(index) {
-  const front = covered(slab(rounded(1.96, 0.95, 0.11), 0.16, 0.05, { segments: 3, curve: 5 }), 29, true);
-  const back = covered(slab(rounded(1.96, 0.95, 0.11), 0.1, 0.04, { segments: 3, curve: 5 }), 30, true);
-  const pin = covered(ball(0.062, [0, 0, 0], 12), 31, true);
+  const front = covered(slab(rounded(1.96, 0.95, 0.11), 0.16, 0.05, { segments: 4, curve: 9 }), 29, true);
+  const back = covered(slab(rounded(1.96, 0.95, 0.11), 0.1, 0.04, { segments: 4, curve: 9 }), 30, true);
+  const pin = covered(ball(0.062, [0, 0, 0], 20), 31, true);
   return joined([
     [front, [0, 0, HALF - 0.13]], [back, [0, 0, 0.09 - HALF]], [pin, [0, 0, HALF - 0.022]],
     [covered(new THREE.PlaneGeometry(1.8, 0.8), index), [0, 0, HALF + 0.002]],
@@ -95,7 +98,7 @@ function buildTile(index) {
 }
 
 function paintCloth(wide, tall) {
-  const unit = Math.min(96, 2048 / Math.max(wide, tall));
+  const unit = Math.min(144, FINE / Math.max(wide, tall));
   return blank(Math.round(wide * unit), Math.round(tall * unit), (brush, width, height) => {
     const coat = brush.createRadialGradient(width * 0.42, height * 0.4, unit, width / 2, height / 2, Math.max(width, height) * 0.62);
     coat.addColorStop(0, '#9b3a86');
@@ -104,7 +107,7 @@ function paintCloth(wide, tall) {
     brush.fillRect(0, 0, width, height);
     for (let i = 0; i < 9000; i += 1) {
       brush.fillStyle = i % 2 ? 'rgba(255, 190, 232, .05)' : 'rgba(30, 0, 28, .06)';
-      brush.fillRect(Math.random() * width, Math.random() * height, 1 + Math.random() * 5, 1.2);
+      brush.fillRect(Math.random() * width, Math.random() * height, unit * (0.01 + Math.random() * 0.052), unit * 0.0125);
     }
     brush.strokeStyle = 'rgba(255, 205, 232, .42)';
     brush.lineWidth = unit * 0.045;
@@ -152,7 +155,7 @@ export default {
     scatter(stage, pictures, [wide * (isUpright ? 1 : 0.86), tall]);
     const skin = stage.keep(stage.kit.shiny({ map: stage.picture(paintSet()), color: '#f8f1f5', roughness: 0.5, envMapIntensity: 0.12, clearcoat: 0.22, clearcoatRoughness: 0.3, specularIntensity: 0.4 }));
     const tiles = Object.fromEntries(SET.map((tile, i) => [keyOf(tile), stage.add(buildTile(i), skin)]));
-    const rail = slab(rounded(wide - 0.9, 0.34, 0.15), 0.26, 0.05, { segments: 3, curve: 6 });
+    const rail = slab(rounded(wide - 0.9, 0.34, 0.15), 0.26, 0.05, { segments: 4, curve: 12 });
     const rows = isUpright ? 2 : 1;
     const lines = Array.from({ length: rows }, (_, row) => -tall / 2 + 1.5 + row * 2.5);
     const rails = lines.map((y) => stage.add(rail, stage.coats.gold, { at: [0, y + 0.5, 0.18] }));

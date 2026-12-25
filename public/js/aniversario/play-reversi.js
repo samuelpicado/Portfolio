@@ -1,4 +1,5 @@
 import * as rules from './rules-reversi.js';
+import { FINE } from './sharpness.js';
 import {
   joined, lathe, scatter, settle, sheet, THREE, tray,
 } from './table-set.js';
@@ -9,8 +10,10 @@ const nameOf = (square) => `${'abcdefgh'[square & 7]}${(square >> 3) + 1}`;
 const HIGH = 0.17;
 
 function paintFelt() {
-  return blank(1536, 1536, (brush, size) => {
+  return blank(FINE, FINE, (brush, full) => {
+    const size = 1536;
     const cell = size / 8;
+    brush.scale(full / size, full / size);
     const coat = brush.createRadialGradient(size * 0.4, size * 0.3, 0, size / 2, size / 2, size * 0.8);
     coat.addColorStop(0, '#a13d8c');
     coat.addColorStop(1, '#6d2063');
@@ -47,7 +50,7 @@ export default {
     tray(stage, { wide: 8, tall: 8, thick: 0.5, rim: 0.42 });
     sheet(stage, paintFelt(), 8, 8, { gloss: false });
     scatter(stage, pictures, [9]);
-    const half = lathe([[0.3, 0], [0.385, 0], [0.41, 0.02], [0.4, 0.06], [0.355, HIGH / 2], [0.31, HIGH / 2], [0.29, HIGH / 2 - 0.02], [0, HIGH / 2 - 0.02]], { segments: 52, bevel: 0.012 });
+    const half = lathe([[0.3, 0], [0.385, 0], [0.41, 0.02], [0.4, 0.06], [0.355, HIGH / 2], [0.31, HIGH / 2], [0.29, HIGH / 2 - 0.02], [0, HIGH / 2 - 0.02]], { segments: 72, bevel: 0.012 });
     const heart = kit.heartShape(0.3, 0.3).translate(0, 0, HIGH / 2 - 0.02);
     const face = joined([[half, undefined], [heart, undefined]]);
     let discs = Array(64);

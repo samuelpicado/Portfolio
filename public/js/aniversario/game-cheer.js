@@ -1,3 +1,5 @@
+import { inkDensity } from './sharpness.js';
+
 const HEART = 'M0 34C-28 13-40-1-40-16C-40-29-31-37-20-37C-11-37-4-32 0-24C4-32 11-37 20-37C31-37 40-29 40-16C40-1 28 13 0 34Z';
 const COATS = {
   pink: ['#ff5ccd', '#e4009f', '#a80072', 'rgba(255, 255, 255, .92)'],
@@ -73,7 +75,7 @@ export function createCheer(canvas, reducedMotion) {
     coats[coat] ??= paintHeart(COATS[coat]);
     if (!frame) {
       canvas.hidden = false;
-      density = Math.min(window.devicePixelRatio || 1, 2);
+      density = inkDensity();
       canvas.width = Math.round(window.innerWidth * density);
       canvas.height = Math.round(window.innerHeight * density);
       frame = requestAnimationFrame(step);

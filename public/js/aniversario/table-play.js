@@ -200,7 +200,6 @@ export function createTable(section, {
       hands?.end();
       stage?.close();
     },
-    look: (x, y) => stage?.look(x, y),
     resize() {
       if (!canvas.clientWidth || !stage) return;
       stage.setInset(insets());

@@ -1,5 +1,6 @@
 import { castShadow } from './puzzle-cut.js';
 import { COLUMNS, FOOT, LEGS, paintBar, paintBase, paintDisc, paintPanel, POST, RIM, ROWS, WHO } from './four-paint.js';
+import { inkDensity } from './sharpness.js';
 
 const WEB = 2;
 const DISC = 0.455;
@@ -58,7 +59,7 @@ export function createFour(table, { sound, reducedMotion, cheer, names, showTurn
     const [width, height] = [canvas.clientWidth || 1, canvas.clientHeight || 1];
     const cell = Math.min((width - 14) / SPAN, (height - 14) / HEIGHT, 92);
     place = { cell, width, height, x: (width - cell * COLUMNS) / 2, y: (height - cell * HEIGHT) / 2 + cell * 1.3 };
-    density = Math.min(window.devicePixelRatio || 1, 2);
+    density = inkDensity();
     [canvas, ...Object.values(layers)].forEach((some) => {
       some.width = Math.round(width * density);
       some.height = Math.round(height * density);
@@ -87,6 +88,7 @@ export function createFour(table, { sound, reducedMotion, cheer, names, showTurn
     brush.beginPath();
     brush.rect(0, 0, wide, tall);
     brush.clip();
+    brush.imageSmoothingQuality = 'high';
     brush.drawImage(game.picture, (wide - naturalWidth * zoom) / 2, (tall - naturalHeight * zoom) / 2, naturalWidth * zoom, naturalHeight * zoom);
     if (!isLit) {
       brush.fillStyle = 'rgba(58, 12, 52, .74)';

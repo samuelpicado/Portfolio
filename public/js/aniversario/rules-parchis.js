@@ -8,7 +8,7 @@ export const squareOf = (seat, step) => (step < 1 || step > LANE ? 0 : ((4 + sea
 
 export function begin({ seats, first, each = 4 }) {
   return {
-    steps: Array.from({ length: 4 }, (_, seat) => (seats.includes(seat) ? Array(each).fill(0) : [])), seats, seat: first, sixes: 0, last: -1, owed: [],
+    steps: Array.from({ length: 4 }, (_, seat) => (seats.includes(seat) ? Array(each).fill(0) : [])), came: [[], [], [], []], beat: 0, seats, seat: first, sixes: 0, last: -1, owed: [],
   };
 }
 
@@ -28,7 +28,8 @@ export function reach(state, piece, count) {
     if (here.filter((some) => some.seat === seat).length > 1) return undefined;
     const others = here.filter((some) => some.seat !== seat);
     if (here.length < 2) return { piece, from, to: 1, taken: [] };
-    return { piece, from, to: 1, taken: [others.at(-1)] };
+    const cameAt = (some) => state.came?.[some.seat]?.[some.piece] ?? 0;
+    return { piece, from, to: 1, taken: [others.reduce((one, other) => (cameAt(other) > cameAt(one) ? other : one))] };
   }
   const to = from + count;
   if (to > GOAL) return undefined;
@@ -64,12 +65,15 @@ export function play(state, { piece, to, taken }) {
   const steps = state.steps.map((own) => [...own]);
   steps[state.seat][piece] = to;
   taken.forEach((some) => { steps[some.seat][some.piece] = 0; });
-  return { ...state, steps, last: piece, owed: [...state.owed, ...taken.map(() => 20), ...(to === GOAL ? [10] : [])] };
+  const beat = (state.beat ?? 0) + 1;
+  const came = (state.came ?? [[], [], [], []]).map((own) => [...own]);
+  came[state.seat][piece] = beat;
+  return { ...state, steps, came, beat, last: piece, owed: [...state.owed, ...taken.map(() => 20), ...(to === GOAL ? [10] : [])] };
 }
 
 export function pass(state) {
-  const at = state.seats.indexOf(state.seat);
-  return { ...state, seat: state.seats[(at + 1) % state.seats.length], sixes: 0, last: -1, owed: [] };
+  const at = state.seats.indexOf(state.by ?? state.seat);
+  return { ...state, seat: state.seats[(at + 1) % state.seats.length], by: undefined, sixes: 0, last: -1, owed: [] };
 }
 
 export function sendHome(state) {
@@ -80,6 +84,12 @@ export function sendHome(state) {
 }
 
 export const isDone = ({ steps }, seat) => steps[seat].every((step) => step === GOAL);
+export function helped(state) {
+  const { seat, seats } = state;
+  const mate = (seat + 2) % 4;
+  if (seats.length < 4 || !isDone(state, seat) || isDone(state, mate)) return state;
+  return { ...state, seat: mate, by: state.by ?? seat, last: -1 };
+}
 
 function peril(state, seat, step, isMate) {
   const square = squareOf(seat, step);
