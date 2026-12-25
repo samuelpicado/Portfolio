@@ -4,8 +4,9 @@ import { LOOSE, pickLoose } from './album-loose.js';
 import { createBrush } from './album-paint.js';
 import { dice } from './dice.js';
 import { createEnvelope, createPaper, evenly } from './letter-envelope.js';
-import { cord, gather, joined, outlined, repeated, rounded, slab, TAU, turned } from './lobby-kit.js';
+import { cord, gather, joined, repeated, rounded, slab, TAU, turned } from './lobby-kit.js';
 import { board, paintCork, paintLabel, paintLines, paintMap, paintNote, paintPrint, paintToday, paintTwine } from './lobby-paint.js';
+import { createPad } from './lobby-pad.js';
 import { loadPicture } from './photos.js';
 
 export { createKit } from './lobby-kit.js';
@@ -105,124 +106,6 @@ function createMap(kit) {
       pin.position.z = z + hop * 0.07;
       heart.rotation.y = level * Math.sin(time * 3 - i * 0.9) * 0.45;
     });
-  };
-  return thing;
-}
-
-function createPad(kit) {
-  const thing = gather('juegos', [1.28, 0.86]);
-  const { add, root } = thing;
-  const outline = new THREE.Shape();
-  outline.moveTo(0, 0.31);
-  outline.lineTo(0.3, 0.33);
-  outline.bezierCurveTo(0.54, 0.35, 0.62, 0.02, 0.63, -0.24);
-  outline.bezierCurveTo(0.63, -0.47, 0.44, -0.47, 0.34, -0.29);
-  outline.bezierCurveTo(0.28, -0.19, 0.22, -0.18, 0.14, -0.18);
-  outline.lineTo(-0.14, -0.18);
-  outline.bezierCurveTo(-0.22, -0.18, -0.28, -0.19, -0.34, -0.29);
-  outline.bezierCurveTo(-0.44, -0.47, -0.63, -0.47, -0.63, -0.24);
-  outline.bezierCurveTo(-0.62, 0.02, -0.54, 0.35, -0.3, 0.33);
-  outline.closePath();
-  const lilac = kit.shiny({ color: '#9a86ee' });
-  lilac.onBeforeCompile = (shader) => {
-    shader.vertexShader = shader.vertexShader.replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
-      objectNormal.xy += position.xy * vec2(0.5, 0.75) * smoothstep(0.06, 0.1, position.z);`);
-  };
-  add(slab(outline, 0.05, 0.085, { segments: 8, curve: 18 }), lilac);
-  const chrome = kit.metal({ color: '#f3e9f4', roughness: 0.46, metalness: 0.7 });
-
-  const face = 0.11;
-  const white = kit.shiny({ color: '#fff3fb' });
-  const dark = kit.shiny({ color: '#3d2154', roughness: 0.55, clearcoat: 0.35, envMapIntensity: 0.5 });
-  const deep = kit.paper({ color: '#5c47a8' });
-  const soft = kit.paper({ color: '#8c79dd' });
-
-  const trigger = slab(rounded(0.27, 0.15, 0.06), 0.05, 0.04, { curve: 7, segments: 6 }).rotateX(-0.2);
-  add(repeated(trigger, [-1, 1].map((side) => [side * 0.36, 0.29, -0.035, 1, side * -0.12])), dark);
-
-  const seat = turned([[0, 0.0015], [0.118, 0.0015], [0.124, 0.006], [0.132, 0.006], [0.138, 0]], 44);
-  const [thin, long] = [0.036, 0.102];
-  const cross = slab(outlined([
-    [-thin, long], [thin, long], [thin, thin], [long, thin], [long, -thin], [thin, -thin],
-    [thin, -long], [-thin, -long], [-thin, -thin], [-long, -thin], [-long, thin], [-thin, thin],
-  ]), 0.024, 0.012, { segments: 5 });
-  const arrows = add(cross, white, { at: [-0.37, 0.09, face + 0.022] });
-  const arrow = new THREE.ShapeGeometry(outlined([[0, 0.017], [0.016, -0.008], [-0.016, -0.008]]));
-  const ways = [0, 1, 2, 3].map((i) => [Math.sin(i * TAU * 0.25) * 0.07, Math.cos(i * TAU * 0.25) * 0.07, 0.0255, 1, -i * TAU * 0.25]);
-  add(repeated(arrow, ways), kit.paper({ color: '#a390f0' }), { parent: arrows, casts: false });
-
-  const well = turned([[0.05, 0.001], [0.052, 0.007], [0.058, 0.007], [0.062, 0]], 32);
-  const spots = [[0, 0.082], [-0.082, 0], [0.082, 0], [0, -0.082]];
-  add(joined([[seat, [-0.37, 0.09, face]], ...spots.map(([x, y]) => [well, [0.37 + x, 0.09 + y, face]])]), soft, { casts: false });
-  const cap = turned([[0, 0.036], [0.016, 0.0355], [0.03, 0.033], [0.04, 0.027], [0.0452, 0.018], [0.0465, 0.006], [0.0465, 0]], 32);
-  const star = Array.from({ length: 10 }, (_, i) => {
-    const reach = i % 2 ? 0.0088 : 0.02;
-    return [Math.sin((i * TAU) / 10) * reach, Math.cos((i * TAU) / 10) * reach];
-  });
-  const moon = new THREE.Shape();
-  moon.absarc(0, 0, 0.018, 0.7, TAU - 0.7, false);
-  moon.absarc(0.0125, 0, 0.0117, TAU - 1.65, 1.65, true);
-  const flower = [0, 1, 2, 3, 4].map((i) => [Math.sin((i * TAU) / 5) * 0.0105, Math.cos((i * TAU) / 5) * 0.0105]);
-  const drawings = [
-    ['#ffd166', '#b8720d', new THREE.ShapeGeometry(outlined(star))],
-    ['#7fdccb', '#1b7f70', new THREE.ShapeGeometry(moon)],
-    ['#fff3fb', '#c4306c', repeated(new THREE.CircleGeometry(0.0085, 12), flower)],
-  ];
-  const buttons = drawings.map(([color, ink, drawing], i) => {
-    const button = add(cap, kit.shiny({ color }), { at: [0.37 + spots[i][0], 0.09 + spots[i][1], face] });
-    add(drawing, kit.paper({ color: ink }), { at: [0, 0, 0.0368], parent: button, casts: false });
-    return button;
-  });
-  const love = kit.heart(0.112, 1);
-  love.position.set(0.37, 0.009, face + 0.014);
-  root.add(love);
-  buttons.push(love);
-
-  const rim = turned([[0.062, -0.02], [0.074, -0.004], [0.082, 0.007], [0.089, 0.008], [0.095, 0]], 44);
-  const pit = turned([[0, 0.0012], [0.078, 0.002]], 32);
-  const top = turned([[0, 0.05], [0.026, 0.051], [0.044, 0.056], [0.052, 0.061], [0.059, 0.061], [0.064, 0.056], [0.065, 0.047], [0.058, 0.04], [0.034, 0.034], [0.03, 0]], 40);
-  const notch = new THREE.BoxGeometry(0.005, 0.004, 0.012);
-  const notches = repeated(notch, Array.from({ length: 28 }, (_, i) => {
-    const angle = (i / 28) * TAU;
-    return [Math.cos(angle) * 0.0645, Math.sin(angle) * 0.0645, 0.051, 1, angle];
-  }));
-  const lever = joined([[top], [notches]]);
-  const seats = [-1, 1].map((side) => [side * 0.165, -0.045, face]);
-  add(repeated(pit, seats), kit.paper({ color: '#2b1540' }), { casts: false });
-  const line = slab(outline, 0.012, 0.007, { segments: 3, curve: 18, grow: 0.011 });
-  add(joined([[line], ...seats.map((place) => [rim, place])]), chrome, { casts: false });
-  const sticks = [-1, 1].map((side) => {
-    const stick = new THREE.Object3D();
-    stick.position.set(side * 0.165, -0.045, face - 0.012);
-    add(lever, dark, { parent: stick });
-    root.add(stick);
-    return stick;
-  });
-
-  const halo = turned([[0.058, 0.001], [0.062, 0.006], [0.07, 0.006], [0.074, 0]], 40);
-  const light = kit.paper({ color: '#cdbfff', emissive: '#ff4fb8', emissiveIntensity: 0 });
-  add(halo, light, { at: [0, 0.165, face], casts: false });
-  const home = kit.heart(0.098, 0.6);
-  home.position.set(0, 0.165, face + 0.004);
-  root.add(home);
-  const key = slab(rounded(0.052, 0.02, 0.0095), 0.006, 0.004, { curve: 5, segments: 3 });
-  add(repeated(key, [[-0.118, 0.205, face + 0.004, 1, 0.3], [0.118, 0.205, face + 0.004, 1, -0.3]]), white, { casts: false });
-  const hole = new THREE.CircleGeometry(0.0055, 10);
-  const holes = [];
-  for (let row = 0; row < 2; row += 1) for (let i = 0; i < 5 - row; i += 1) holes.push([(i - (4 - row) / 2) * 0.021, -0.118 - row * 0.019, face + 0.0012]);
-  add(repeated(hole, holes), deep, { casts: false });
-
-  const rest = buttons.map((button) => button.position.z);
-  thing.live = (time, level) => {
-    sticks.forEach((stick, i) => {
-      stick.rotation.set(Math.sin(time * 4 + i * 2) * 0.3 * level, Math.cos(time * 4 + i * 2) * 0.3 * level, 0);
-    });
-    buttons.forEach((button, i) => {
-      button.position.z = rest[i] - 0.017 * level * Math.max(0, Math.sin(time * 6 - i * 1.57)) ** 4;
-    });
-    arrows.rotation.set(Math.sin(time * 5) * 0.09 * level, Math.cos(time * 3.1) * 0.09 * level, 0);
-    light.emissiveIntensity = level * (0.75 + 0.45 * Math.sin(time * 5.2));
-    root.rotation.z += Math.sin(time * 5.2) * 0.035 * level;
   };
   return thing;
 }
