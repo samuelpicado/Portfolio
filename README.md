@@ -42,7 +42,7 @@ El video y la canción del aniversario son privados: viven en `public/assets/pri
 }
 ```
 
-`desde` y `dura` marcan, en segundos, la parte de la canción que se repite. Dos datos más son opcionales: `"juntos": "AAAA-MM-DD"` pone un contador en vivo en el corazón del lobby, y `"fotos": "fotos.json"` cambia las ilustraciones de ejemplo del muro y del álbum por las fotos de esa lista. Con `juntos`, el álbum se divide por años de relación; sin esa fecha, por años del calendario:
+`desde` y `dura` marcan, en segundos, la parte de la canción que se repite. Tres datos más son opcionales. `"juntos": "AAAA-MM-DD"`, el día en que empezó el noviazgo, pone un contador en vivo en el corazón del lobby. Con `"saliendo": "AAAA-MM-DD"`, el día de la primera cita, al tocar el corazón cuenta desde entonces, y otro toque vuelve al primero. Y `"fotos": "fotos.json"` cambia las ilustraciones de ejemplo del muro y del álbum por las fotos de esa lista. Con `juntos`, el álbum se divide por años de relación, y con `saliendo`, los meses anteriores forman el capítulo «Primeras citas»; sin `juntos`, se divide por años del calendario:
 
 ```json
 [

@@ -41,6 +41,11 @@ function countFrom(start, now) {
   };
 }
 
+function startOf(text) {
+  const day = text && new Date(text.length > 10 ? text : `${text}T00:00`);
+  return day && day < new Date() ? day : undefined;
+}
+
 const many = (count, one, more) => `${count} ${count === 1 ? one : more}`;
 
 export function createLobby(screen, sound) {
@@ -62,7 +67,8 @@ export function createLobby(screen, sound) {
   const step = (Math.PI * 2) / doors.length;
 
   let scene;
-  let since;
+  let counts = [];
+  let counting = 0;
   let preparing;
   let seen = 0;
   let held = false;
@@ -103,13 +109,15 @@ export function createLobby(screen, sound) {
 
   function write() {
     let lines;
-    if (since) {
-      const { years, months, days, clock } = countFrom(since, new Date());
+    const count = counts[counting % counts.length];
+    if (count) {
+      const { years, months, days, clock } = countFrom(count.start, new Date());
       const rest = [months && many(months, 'mes', 'meses'), days && many(days, 'día', 'días')].filter(Boolean).join(' y ');
       lines = [
-        { text: many(years, 'año', 'años'), size: 186 },
-        { text: rest || '¡hoy!', size: 92, serif: true, gap: 34 },
-        { text: clock, size: 84, gap: 36 },
+        { text: count.says, size: 66, serif: true },
+        { text: many(years, 'año', 'años'), size: 162, gap: 12 },
+        { text: rest || '¡hoy!', size: 82, serif: true, gap: 24 },
+        { text: clock, size: 72, gap: 22 },
       ];
     } else lines = [{ text: '3 años', size: 206, gap: 40 }, { text: 'y contando', size: 118, serif: true, gap: 40 }];
     const now = lines.map(({ text }) => text).join();
@@ -192,8 +200,8 @@ export function createLobby(screen, sound) {
 
     const pulse = ((time / 1000) % BEAT) / BEAT;
     beat = Math.exp(-(((pulse - 0.08) * 16) ** 2)) * 0.34 + Math.exp(-(((pulse - 0.25) * 16) ** 2)) * 0.2;
-    const since2 = (time - beatAt) / 1000;
-    if (since2 < 0.7) beat += Math.sin(Math.min(1, since2 / 0.7) * Math.PI) * 1.7 * Math.exp(-since2 * 3);
+    const since = (time - beatAt) / 1000;
+    if (since < 0.7) beat += Math.sin(Math.min(1, since / 0.7) * Math.PI) * 1.7 * Math.exp(-since * 3);
   }
 
   const poseAt = (time) => ({
@@ -296,6 +304,7 @@ export function createLobby(screen, sound) {
     const spot = spotAt(event);
     if (spot === 'heart') {
       beatAt = performance.now();
+      counting += 1;
       sound.play('beat');
       navigator.vibrate?.([14, 110, 22]);
       if (!reducedMotion.matches) scene.burst();
@@ -454,9 +463,8 @@ export function createLobby(screen, sound) {
   async function read() {
     const data = await readData();
     const photos = await readPhotos(data.fotos);
-    const day = data.juntos && new Date(data.juntos.length > 10 ? data.juntos : `${data.juntos}T00:00`);
-    if (day && !Number.isNaN(day.getTime()) && day < new Date()) since = day;
-    return { all: inCompany(photos), book: arrange(photos, data.juntos) };
+    counts = [['novios', data.juntos], ['saliendo', data.saliendo]].map(([says, text]) => ({ says, start: startOf(text) })).filter(({ start }) => start);
+    return { all: inCompany(photos), book: arrange(photos, data) };
   }
   async function change({ all, book }) {
     wall.change(spread(all));

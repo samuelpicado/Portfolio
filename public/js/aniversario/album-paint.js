@@ -272,8 +272,8 @@ function paintChapter(context, { chapter, photo, count, from, to }, pictures, mi
   context.restore();
   const size = sizeFor(context, chapter.name, 760, 176, 80);
   words(context, chapter.name, middle, 984, size);
-  drawHeart(context, middle - 300, 866, 0.3, { fill: '#e0227c', lean: -0.3 });
-  drawHeart(context, middle + 322, 846, 0.42, { stroke: '#e0227c', width: 4, lean: 0.26 });
+  drawHeart(context, middle - 318, 832, 0.3, { fill: '#e0227c', lean: -0.3 });
+  drawHeart(context, middle + 330, 812, 0.42, { stroke: '#e0227c', width: 4, lean: 0.26 });
   if (from && to) words(context, spanOf(from, to), middle, 1056, 30, { face: SANS, color: SOFT });
   words(context, plural(count, 'recuerdo', 'recuerdos'), middle, 1102, 30, { face: SANS, color: SOFT });
 }

@@ -1099,7 +1099,7 @@ const adding = createAdding(document.body, {
   sound,
   async onKept(ids) {
     const now = await readPhotos(data.fotos);
-    onChange(arrange(now, data.juntos), ids);
+    onChange(arrange(now, data), ids);
     if (holder) window.parent.dispatchEvent(new Event('photos:changed'));
   },
 });
@@ -1107,7 +1107,7 @@ addButton.addEventListener('click', () => {
   sound.wake();
   adding.open();
 });
-const book = arrange(photos, data.juntos);
+const book = arrange(photos, data);
 const probe = document.createElement('canvas').getContext('webgl2');
 probe?.getExtension('WEBGL_lose_context')?.loseContext();
 let has3d = false;

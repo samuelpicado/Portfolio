@@ -16,31 +16,34 @@ const TABS = ['uno', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 
 export const isLeft = (page) => page % 2 === 1;
 export const sheetsBefore = (page) => Math.floor((page + 1) / 2);
 
-function yearOf(day, start) {
+const dateOf = (day) => day && day.getFullYear() * 1e4 + day.getMonth() * 100 + day.getDate();
+
+function yearOf(day, start, dates) {
   if (!day) return Infinity;
   if (!start) return day.getFullYear();
   const early = day.getMonth() - start.getMonth() || day.getDate() - start.getDate();
-  return Math.max(-1, day.getFullYear() - start.getFullYear() - (early < 0 ? 1 : 0));
+  const year = day.getFullYear() - start.getFullYear() - (early < 0 ? 1 : 0);
+  if (year >= 0) return year;
+  return dates && dateOf(day) >= dateOf(dates) ? -1 : -2;
 }
 
 function nameOf(year, start) {
   if (year === Infinity) return { name: 'Sin fecha', tab: 'más' };
   if (!start) return { name: String(year), tab: String(year) };
-  if (year < 0) return { name: 'Antes de todo', tab: 'antes' };
+  if (year < 0) return year === -1 ? { name: 'Primeras citas', tab: 'citas' } : { name: 'Antes de todo', tab: 'antes' };
   return YEARS[year] ? { name: `${YEARS[year]} año`, tab: TABS[year] } : { name: `Año ${year + 1}`, tab: String(year + 1) };
 }
 
-const dateOf = (day) => day && day.getFullYear() * 1e4 + day.getMonth() * 100 + day.getDate();
 const monthOf = (day) => day && day.getFullYear() * 12 + day.getMonth();
 
-function divide(photos, start) {
+function divide(photos, start, dates) {
   const dated = photos.map((photo, i) => {
     const day = readDay(photo.date);
     return { photo, day, date: dateOf(day), i };
   }).sort((a, b) => (a.day ?? Infinity) - (b.day ?? Infinity) || a.i - b.i);
   const chapters = [];
   dated.forEach((item) => {
-    const year = yearOf(item.day, start);
+    const year = yearOf(item.day, start, dates);
     if (chapters.at(-1)?.year !== year) chapters.push({ year, ...nameOf(year, start), items: [] });
     chapters.at(-1).items.push(item);
   });
@@ -227,9 +230,9 @@ function seedOf(items) {
   return seed + 1;
 }
 
-export function arrange(photos, together) {
-  const start = readDay(together);
-  const chapters = divide(photos, start);
+export function arrange(photos, { juntos, saliendo } = {}) {
+  const start = readDay(juntos);
+  const chapters = divide(photos, start, readDay(saliendo));
   const items = chapters.flatMap((chapter) => chapter.items);
   const dated = items.filter(({ day }) => day);
   const pages = [{
