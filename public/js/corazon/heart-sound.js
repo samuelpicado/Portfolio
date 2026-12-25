@@ -424,6 +424,30 @@ export function composeHeartSounds(context, output) {
       return 0.3;
     },
 
+    thud(bus, at) {
+      heartbeat(bus, at, 0.3);
+      return 0.6;
+    },
+
+    timber(bus, at, level) {
+      const force = Math.min(1.2, level);
+      const tone = 620 + Math.random() * 420;
+      spacious(bus, 0.2);
+      click(bus, at, 0.22 * force, 1300 + force * 900);
+      strike(bus, { at, from: tone, to: tone * 0.86, length: 0.055, level: 0.17 * force, type: 'triangle', attack: 0.001 });
+      strike(bus, { at: at + 0.001, from: tone * 2.42, to: tone * 2.2, length: 0.028, level: 0.06 * force, attack: 0.001 });
+      strike(bus, { at, from: 210, to: 120, length: 0.05, level: 0.14 * force, attack: 0.001 });
+      return 0.2;
+    },
+
+    scrape(bus, at, level) {
+      const tone = 700 + Math.random() * 500;
+      air(bus, {
+        at, sweep: [[0, tone], [0.13, tone * 1.35]], swell: [[0.03, 0.085 * level], [0.09, 0.06 * level], [0.15, 0]], q: 1.6,
+      });
+      return 0.2;
+    },
+
     shake(bus, at) {
       spacious(bus, 0.2);
       for (let i = 0; i < 4; i += 1) {

@@ -5,10 +5,13 @@ import { SHADOW, SOFT, tableDensity } from './sharpness.js';
 
 const FOV = 24;
 const SPAN = 6;
+const SUN = [-3.6, 5.4, 8];
 const SHARES = [1, 0.8, 0.64, 0.5];
 const SLOW = 23;
 const WATCHED = 36;
 const RESTING = 700;
+const SQUARE = [[-1, -1], [-1, 1], [1, -1], [1, 1]];
+const ROUND = Array.from({ length: 16 }, (_, i) => [Math.cos((i * Math.PI) / 8), Math.sin((i * Math.PI) / 8)]);
 const LONGEST = 4000;
 const never = () => new Promise(() => {});
 export const smooth = (part) => part * part * (3 - 2 * part);
@@ -66,11 +69,15 @@ function paintMark(kind) {
   });
 }
 
+function shineFrom(sun, place) {
+  sun.position.set(...place);
+  sun.intensity = Math.PI / (sun.position.z / sun.position.length());
+}
+
 function light(scene) {
   const room = new THREE.Color().setRGB(0.5, 0.42, 0.49);
   const sun = new THREE.DirectionalLight(new THREE.Color().setRGB(1.06 - room.r, 1.06 - room.g, 1.06 - room.b), 1);
-  sun.position.set(-3.6, 5.4, 8);
-  sun.intensity = Math.PI / (sun.position.z / sun.position.length());
+  shineFrom(sun, SUN);
   sun.castShadow = true;
   sun.shadow.mapSize.set(SHADOW, SHADOW);
   sun.shadow.bias = -0.0005;
@@ -175,7 +182,7 @@ export function createStage(canvas, tagsPlace, { reducedMotion }) {
   Object.values(markMaps).forEach((map) => renderer.initTexture(map));
 
   const view = {
-    width: 1, height: 1, tilt: 0.5, size: [8, 8, 1], at: [0, 0], thick: 0.4, inset: [0, 0, 0, 0], scale: 1, far: 20, shift: [0, 0],
+    width: 1, height: 1, tilt: 0.5, size: [8, 8, 1], at: [0, 0], thick: 0.4, inset: [0, 0, 0, 0], scale: 1, far: 20, shift: [0, 0], lift: 0,
   };
   const running = new Set();
   const lively = new Map();
@@ -195,7 +202,8 @@ export function createStage(canvas, tagsPlace, { reducedMotion }) {
 
   function aim() {
     camera.position.set(0, -Math.sin(view.tilt), Math.cos(view.tilt)).multiplyScalar(view.far);
-    camera.lookAt(0, 0, 0);
+    camera.position.z += view.lift;
+    camera.lookAt(0, 0, view.lift);
     camera.updateMatrixWorld();
   }
 
@@ -205,12 +213,15 @@ export function createStage(canvas, tagsPlace, { reducedMotion }) {
   };
 
   function fit() {
-    const { width, height, size: [wide, tall, top], at, thick, inset } = view;
+    const {
+      width, height, size: [wide, tall, top], at, thick, inset, isRound,
+    } = view;
     camera.clearViewOffset();
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
     const [roomWide, roomTall] = [Math.max(80, width - inset[1] - inset[3]), Math.max(80, height - inset[0] - inset[2])];
-    const corners = [-1, 1].flatMap((x) => [-1, 1].flatMap((y) => [-thick, top].map((z) => [at[0] + (x * wide) / 2, at[1] + (y * tall) / 2, z])));
+    const edges = isRound ? ROUND : SQUARE;
+    const corners = edges.flatMap(([x, y]) => [-thick, top].map((z) => [at[0] + (x * wide) / 2, at[1] + (y * tall) / 2, z]));
     const measure = () => {
       aim();
       const all = corners.map((corner) => project(...corner));
@@ -330,15 +341,23 @@ export function createStage(canvas, tagsPlace, { reducedMotion }) {
     get drawn() { return drawn; },
     get isStill() { return reducedMotion.matches; },
 
-    open({ size, at = [0, 0], thick = 0.4, tilt = [0.42, 0.62], inset = [0, 0, 0, 0] }) {
+    open({
+      size, at = [0, 0], thick = 0.4, tilt = [0.42, 0.62], inset = [0, 0, 0, 0], span = SPAN, from = SUN, isRound = false, isBare = false,
+    }) {
       stage.close();
       clearTimeout(resting);
       isOpen = true;
       isHeld = true;
       drawn = new Promise((resolve) => { tellDrawn = resolve; });
-      Object.assign(view, { size, at, thick, tilts: tilt, inset });
-      view.scale = SPAN / Math.max(size[0], size[1]);
+      Object.assign(view, {
+        size, at, thick, tilts: tilt, inset, isRound, lift: 0,
+      });
+      view.scale = span / Math.max(size[0], size[1]);
       world.scale.setScalar(view.scale);
+      world.rotation.z = 0;
+      shineFrom(sun, from);
+      cloth.visible = !isBare;
+      shade.visible = !isBare;
       const low = -thick * view.scale;
       cloth.position.z = low;
       cloth.scale.set(40, 40, 1);
@@ -405,6 +424,11 @@ export function createStage(canvas, tagsPlace, { reducedMotion }) {
       fit();
       stir();
     },
+    refit() {
+      world.updateMatrixWorld(true);
+      fit();
+      stir();
+    },
     setInset(inset) {
       view.inset = inset;
       stage.resize();
@@ -440,6 +464,10 @@ export function createStage(canvas, tagsPlace, { reducedMotion }) {
     perUnit(x, y, z = 0) {
       const [one, other] = [project(x - 0.5, y, z), project(x + 0.5, y, z)];
       return Math.hypot(one.x - other.x, one.y - other.y);
+    },
+    rayAt(px, py) {
+      ray.setFromCamera(new THREE.Vector2((px / view.width) * 2 - 1, 1 - (py / view.height) * 2), camera);
+      return ray.ray.clone().applyMatrix4(world.matrixWorld.clone().invert());
     },
     onLevel(px, py, z = 0) {
       ray.setFromCamera(new THREE.Vector2((px / view.width) * 2 - 1, 1 - (py / view.height) * 2), camera);

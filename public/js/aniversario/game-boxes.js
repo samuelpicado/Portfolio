@@ -206,6 +206,7 @@ const COATS = {
   path: ['#ffd9ea', '#f05aac'],
   domino: ['#ffeaf4', '#f59cc8'],
   fleet: ['#cfe6ff', '#6f92f2'],
+  tower: ['#ffd3c4', '#f3857a'],
 };
 
 function paintStill(name, lines, note) {

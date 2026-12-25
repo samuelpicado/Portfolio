@@ -5,6 +5,9 @@ export function createHands(stage, group, { sound, reducedMotion }) {
   let listen = {};
   let press;
   let buttons = [];
+  let apart = 0;
+  let between;
+  const fingers = new Map();
 
   const isLive = () => session === stage.session;
   const spotOf = (event) => {
@@ -50,11 +53,31 @@ export function createHands(stage, group, { sound, reducedMotion }) {
 
   function end() {
     listen = {};
+    group.style.cursor = '';
     press = undefined;
     show([]);
   }
 
+  const spreadOf = () => {
+    const [one, other] = [...fingers.values()];
+    return Math.hypot(one.x - other.x, one.y - other.y);
+  };
+  const betweenOf = () => {
+    const [one, other] = [...fingers.values()];
+    return { x: (one.x + other.x) / 2, y: (one.y + other.y) / 2 };
+  };
   group.addEventListener('pointerdown', (event) => {
+    if (event.pointerType === 'touch') {
+      if (event.isPrimary) fingers.clear();
+      fingers.set(event.pointerId, spotOf(event));
+    }
+    if (fingers.size === 2 && listen.pinch && isLive()) {
+      if (press) listen.up?.(spotOf(event), press, true);
+      press = undefined;
+      apart = spreadOf();
+      between = betweenOf();
+      return;
+    }
     if (event.button || !event.isPrimary || !isLive()) return;
     sound.wake();
     press = { id: event.pointerId, ...spotOf(event), isFar: false };
@@ -64,12 +87,23 @@ export function createHands(stage, group, { sound, reducedMotion }) {
   group.addEventListener('pointermove', (event) => {
     if (!isLive()) return;
     const now = spotOf(event);
+    if (fingers.has(event.pointerId)) fingers.set(event.pointerId, now);
+    if (fingers.size === 2 && listen.pinch && between) {
+      const wide = spreadOf();
+      const middle = betweenOf();
+      listen.pinch(wide / Math.max(1, apart), middle, { x: middle.x - between.x, y: middle.y - between.y });
+      apart = wide;
+      between = middle;
+      return;
+    }
     if (press && event.pointerId === press.id) {
       if (Math.hypot(now.x - press.x, now.y - press.y) > 7) press.isFar = true;
       listen.drag?.(now, press);
     } else if (event.pointerType === 'mouse') listen.over?.(now);
   });
   const lift = (event) => {
+    fingers.delete(event.pointerId);
+    between = undefined;
     if (!press || event.pointerId !== press.id) return;
     const held = press;
     press = undefined;
@@ -77,6 +111,11 @@ export function createHands(stage, group, { sound, reducedMotion }) {
   };
   group.addEventListener('pointerup', lift);
   group.addEventListener('pointercancel', lift);
+  group.addEventListener('wheel', (event) => {
+    if (!listen.pinch || !isLive()) return;
+    event.preventDefault();
+    listen.pinch(Math.exp(-Math.max(-60, Math.min(60, event.deltaY)) * 0.004), spotOf(event));
+  }, { passive: false });
   group.addEventListener('click', (event) => {
     const button = event.target.closest('button');
     if (event.detail || !button || !isLive()) return;
@@ -148,6 +187,18 @@ export function createHands(stage, group, { sound, reducedMotion }) {
         };
         show(options);
       });
+    },
+
+    roam({ over, steer, ...some }) {
+      session = stage.session;
+      listen = { ...some, over: (now) => { group.style.cursor = over(now); } };
+      if (steer) {
+        listen.nudge = (from, way) => {
+          const id = steer(from, way);
+          buttons.find(({ option }) => option.id === id)?.focus({ preventScroll: true });
+        };
+      }
+      show(some.read());
     },
 
     slide({ read, onTake, onMove, onDrop, onKey, onNudge }) {

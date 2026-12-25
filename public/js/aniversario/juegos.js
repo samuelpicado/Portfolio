@@ -163,13 +163,27 @@ const GAMES = {
     defaults: { mode: 'versus', again: 'yes', level: 'normal' },
     help: ['Arrastra tus barcos para esconderlos y tócalos para girarlos.', 'Para disparar, toca una casilla del mar del otro. Si mantienes el dedo puedes afinar la puntería.', 'Un aro blanco es agua y un corazón es un barco tocado. El barco se ve cuando se hunde.', 'Gana quien hunde los cinco barcos.'],
   },
+  tower: {
+    name: 'Jenga',
+    lines: ['Jenga'],
+    note: '54 bloques y buen pulso',
+    start: 'Levantar la torre',
+    is3D: true,
+    fields: [
+      WHO('Se turnan. Pierde quien tumbe la torre.', 'Los dos con la misma torre: a ver cuántos bloques aguanta.', 'Tú contra la web. Pierde quien tumbe la torre.'),
+      { name: 'kind', says: 'Bloques', isFor: ({ mode }) => mode !== 'solo', options: [['plain', 'Clásicos'], ['dares', 'Con retos']] },
+      { ...LEVEL, isFor: ({ mode }) => mode === 'solo' },
+    ],
+    defaults: { mode: 'versus', kind: 'plain', level: 'normal' },
+    help: ['Arrastra un bloque para sacarlo y ponlo arriba de la torre.', 'Tócalo primero: si está flojo, se mueve un poco.', 'Arrastra el fondo para girar la torre. Con dos dedos o con la rueda del ratón te acercas.', 'No se saca del último piso completo ni de lo que haya encima.', 'Pierde quien la tumbe, aunque se caiga un solo bloque además del suyo.', 'Con retos, algunos bloques esconden uno: si no lo cumples, sacas otro bloque.'],
+  },
 };
 const KEPT = 'aniversario-partidas';
 
 const games = document.querySelector('.games');
 const find = (query, from = games) => from.querySelector(query);
-const [padCanvas, shelf, boxesPlace, setup, seat, fields, relay, ending, duel, count, says] = [
-  '.games-pad', '.shelf', '.shelf-boxes', '.setup', '.setup-seat', '.setup-fields', '.relay', '.ending', '.duel', '.games-count', '.games-says',
+const [padCanvas, shelf, boxesPlace, setup, seat, fields, relay, ending, duel, count, says, sign] = [
+  '.games-pad', '.shelf', '.shelf-boxes', '.setup', '.setup-seat', '.setup-fields', '.relay', '.ending', '.duel', '.games-count', '.games-says', '.turn-sign',
 ].map((query) => find(query));
 const tables = { puzzle: find('.table-puzzle'), cards: find('.table-cards'), four: find('.table-four'), board: find('.table-board') };
 const startButton = find('[type="submit"]', setup);
@@ -322,6 +336,8 @@ function placeBoxes() {
 function go(name) {
   stage = name;
   games.dataset.stage = name;
+  games.dataset.game = chosen ?? '';
+  sign.hidden = true;
   shelf.inert = name !== 'shelf';
   setup.hidden = name !== 'setup';
   relay.hidden = name !== 'relay';
@@ -369,14 +385,38 @@ function showTurn({ mode, player, isSecond, pairs, tries, found, total }) {
   if (!isSecond) says.textContent = `Le toca a ${score.names[player]}.`;
 }
 
-function showSideTurn({ mode, who, note = '' }) {
+find('.turn-heart', sign).innerHTML = HEART;
+function showSign(who, text, note) {
+  const isNew = sign.hidden || sign.dataset.who !== String(who);
+  const [head, aside] = [find('b', sign), find('p span', sign)];
+  sign.hidden = false;
+  sign.dataset.who = who;
+  head.textContent = text;
+  aside.textContent = note;
+  if (!isNew) return;
+  if (reducedMotion.matches) {
+    sign.animate({ opacity: [0, 1] }, { duration: 200, easing: 'ease-out' });
+    return;
+  }
+  sign.animate({ opacity: [0, 1], scale: [0.82, 1], translate: ['0 -10px', '0 0'] }, { duration: 340, easing: 'cubic-bezier(.2, 0, 0, 1)' });
+  find('svg', sign).animate({ scale: [1, 1.4, 1, 1.28, 1] }, { duration: 760, delay: 200, easing: 'ease-in-out' });
+}
+
+function showSideTurn({ mode, who, note = '', isBig = false }) {
+  sign.hidden ||= !isBig;
   if (who === undefined) {
     count.textContent = '';
+    sign.hidden = true;
     return;
   }
   if (mode === 'solo') showDuel();
   else showDuel({ active: who });
   const isWeb = who === 2;
+  if (isBig) {
+    count.textContent = '';
+    showSign(who, isWeb ? 'Le toca a la web' : mode === 'solo' ? 'Te toca' : `Le toca a ${score.names[who]}`, note);
+    return;
+  }
   count.textContent = note || (isWeb ? 'Le toca a la web' : mode === 'solo' ? 'Te toca' : '');
 }
 
@@ -822,7 +862,12 @@ async function playTable(settings, kept) {
   const result = await table.play(game, { mode, level, first, settings, kept, data, photos: spread(inCompany(photos)).filter(({ video }) => !video), pictures: pictures.filter(Boolean) });
   if (own !== running || !result) return;
   keepGame(game);
-  const { winner, text, at, title } = result;
+  const { winner, at, title, mark } = result;
+  let { text } = result;
+  if (mark) {
+    const { isNew, before } = score.isBest(`${game}-${mode}`, -mark);
+    text += isNew ? ' Es su mejor marca.' : before ? ` Su mejor marca es ${-before}.` : '';
+  }
   const isWon = winner === 0 || (winner === 1 && mode === 'versus');
   if (mode === 'versus' && isWon) score.win(game, winner);
   finish({

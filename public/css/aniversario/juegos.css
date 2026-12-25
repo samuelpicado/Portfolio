@@ -31,6 +31,17 @@
 
 .is-awake .games-cloth { opacity: 1; }
 
+.games-cloth::after {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(90% 70% at 50% 34%, #fff1f7, #ffd9ea 46%, #f7a9cd);
+  content: "";
+  opacity: 0;
+  transition: opacity .5s ease-out;
+}
+
+[data-game="tower"]:is([data-stage="playing"], [data-stage="ending"]) .games-cloth::after { opacity: 1; }
+
 .games-pad {
   position: absolute;
   inset: 0;
@@ -192,6 +203,81 @@
 [data-who="0"] path { fill: url("#coat-rose"); }
 
 [data-who="1"] path { fill: url("#coat-chrome"); }
+
+.turn-sign {
+  position: absolute;
+  z-index: 7;
+  inset-block-start: .7rem;
+  inset-inline: 0;
+  display: flex;
+  inline-size: fit-content;
+  min-block-size: 3.2rem;
+  align-items: center;
+  gap: .7rem;
+  margin-inline: auto;
+  padding: .35rem 1.5rem .4rem 1rem;
+  border-radius: 999px;
+  pointer-events: none;
+}
+
+.turn-sign[data-who="0"] {
+  background: linear-gradient(#ff3cc4, #de0098 24%, #c80086 68%, #f0189c);
+  box-shadow:
+    inset 0 0 0 1.5px #ff8bd8,
+    inset 0 -.3rem .6rem -.2rem rgb(255 130 220 / .7),
+    0 1px 2px rgb(120 0 74 / .4),
+    0 .7rem 1.1rem -.5rem rgb(190 0 122 / .62);
+  color: #fff;
+}
+
+.turn-sign[data-who="1"] {
+  background: linear-gradient(#fff, #ddd6e4 30%, #f8f5fa 52%, #c2b9cd);
+  box-shadow:
+    inset 0 0 0 1.5px #fff,
+    0 1px 2px rgb(74 54 92 / .45),
+    0 .7rem 1.1rem -.5rem rgb(74 54 92 / .6);
+}
+
+.turn-sign[data-who="2"] {
+  background: linear-gradient(#fff6d8, #ffdf98 30%, #fff0c4 52%, #efb955);
+  box-shadow:
+    inset 0 0 0 1.5px #fffaea,
+    0 1px 2px rgb(120 72 0 / .4),
+    0 .7rem 1.1rem -.5rem rgb(150 92 10 / .55);
+}
+
+.turn-heart {
+  flex: none;
+  inline-size: 2rem;
+  block-size: 1.85rem;
+}
+
+.turn-heart svg {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.turn-sign path { fill: currentcolor; }
+
+.turn-sign p { line-height: 1.15; }
+
+.turn-sign :is(b, p span) {
+  display: block;
+  white-space: nowrap;
+}
+
+.turn-sign b {
+  font-size: 1.18rem;
+  font-weight: 800;
+}
+
+.turn-sign p span {
+  font-size: .92rem;
+  font-weight: 600;
+}
+
+.turn-sign p span:empty { display: none; }
 
 .duelist[data-who="0"] b { color: #fff; }
 
@@ -1261,6 +1347,10 @@
 
 [data-stage="ending"] .board-spots { pointer-events: none; }
 
+[data-game="tower"] .board-canvas { mask-image: linear-gradient(transparent, #000 2.4rem); }
+
+[data-game="tower"][data-stage="ending"]:has([data-folded]) .board-spots { pointer-events: auto; }
+
 .setup-help summary {
   inline-size: fit-content;
   font-weight: 650;
@@ -1309,6 +1399,8 @@
     gap: .55rem;
     padding-inline-end: 0;
   }
+
+  .turn-sign { inset-block-start: calc(var(--top) - .15rem); }
 
   .duelist { gap: .25rem; }
 
@@ -1446,6 +1538,14 @@
     align-items: flex-start;
     align-self: end;
   }
+}
+
+@media (min-width: 48rem) and (max-width: 64rem) and (min-height: 28rem) {
+  .turn-sign { inset-block-start: calc(var(--top) - .15rem); }
+}
+
+@media (min-width: 36rem) and (max-width: 58rem) and (max-height: 27.99rem) {
+  .games:has(.turn-sign:not([hidden])) .duel { display: none; }
 }
 
 @media (max-width: 22rem) {

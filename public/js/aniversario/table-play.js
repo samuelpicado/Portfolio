@@ -16,6 +16,7 @@ const GAMES = {
   path: () => import('./play-path.js'),
   domino: () => import('./play-domino.js'),
   fleet: () => import('./play-fleet.js'),
+  tower: () => import('./play-tower.js'),
 };
 
 export function createTable(section, {
@@ -174,7 +175,7 @@ export function createTable(section, {
     const [width, height] = room();
     const isUpright = height > width;
     const { size, at } = game.frame?.(width, height) ?? { size: game.isLong && isUpright ? [game.size[1], game.size[0], game.size[2]] : game.size };
-    stage.open({ size, at, thick: game.thick, tilt: game.tilt, inset: insets() });
+    stage.open({ size, at, thick: game.thick, tilt: game.tilt, inset: insets(), ...game.scene });
     return isUpright;
   }
 
