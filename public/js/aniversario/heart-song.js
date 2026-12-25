@@ -1,7 +1,9 @@
 const VOLUME = 0.85;
+const DOZE = 30000;
+const DOUBT = 450;
 const nearness = (seen) => seen ** 1.6;
 
-export function createSong() {
+export function createSong(onHush) {
   let context;
   let level;
   let distance;
@@ -11,6 +13,9 @@ export function createSong() {
   let muted = false;
   let running = false;
   let sleep = 0;
+  let doubt = 0;
+  let isFree = false;
+  let isFresh = false;
 
   async function load(url, loop) {
     const response = await fetch(url);
@@ -33,21 +38,51 @@ export function createSong() {
       distance = context.createGain();
       distance.gain.value = nearness(near);
       level.connect(distance).connect(context.destination);
+      context.addEventListener('statechange', () => {
+        if (context.state === 'running') isFree = true;
+        if (!isHushed()) onHush(false);
+      });
     } catch {
       context = undefined;
     }
   }
 
-  function wake() {
-    prepare();
+  const isHushed = () => running && !muted && context.state !== 'running';
+
+  function suspend() {
     clearTimeout(sleep);
-    context?.resume().catch(() => {});
+    context.suspend().catch(() => {});
   }
 
-  function fade(to, seconds) {
+  function doze(time) {
+    clearTimeout(sleep);
+    sleep = setTimeout(suspend, time);
+  }
+
+  function wake(isWaited = false) {
+    prepare();
+    if (!context || (isFree && !isWaited && !isHushed())) return;
+    context.resume().catch(() => {});
+    if (!running) doze(DOZE);
+  }
+
+  function listen(tries = 1) {
+    clearTimeout(doubt);
+    doubt = setTimeout(() => {
+      if (!isHushed()) return;
+      if (!isFree || !tries) {
+        onHush(true);
+        return;
+      }
+      context.suspend().then(() => { if (running) context.resume().catch(() => {}); }, () => {});
+      listen(tries - 1);
+    }, DOUBT);
+  }
+
+  function fade(to, seconds, from = level.gain.value) {
     const now = context.currentTime;
     level.gain.cancelScheduledValues(now);
-    level.gain.setValueAtTime(level.gain.value, now);
+    level.gain.setValueAtTime(from, now);
     level.gain.linearRampToValueAtTime(to, now + seconds);
   }
 
@@ -66,15 +101,23 @@ export function createSong() {
       source.connect(level);
       source.start();
     }
-    fade(muted ? 0 : VOLUME, seconds);
+    fade(muted ? 0 : VOLUME, seconds, isFresh ? 0 : undefined);
+    isFresh = false;
+    listen();
   }
 
   function pause(seconds = 0.25) {
     if (!context || !running) return;
     running = false;
+    clearTimeout(doubt);
+    onHush(false);
+    isFresh = !seconds;
+    if (isFresh) {
+      suspend();
+      return;
+    }
     fade(0, seconds);
-    clearTimeout(sleep);
-    sleep = setTimeout(() => context.suspend().catch(() => {}), seconds * 1000 + 60);
+    doze(seconds * 1000 + 60);
   }
 
   function rewind() {
@@ -82,8 +125,7 @@ export function createSong() {
     pause(0.05);
     source?.stop(context.currentTime + 0.06);
     source = undefined;
-    clearTimeout(sleep);
-    sleep = setTimeout(() => context.suspend().catch(() => {}), 120);
+    doze(120);
   }
 
   function approach(seen) {
@@ -94,7 +136,9 @@ export function createSong() {
 
   function mute(value) {
     muted = value;
-    if (context && running) fade(muted ? 0 : VOLUME, 0.15);
+    if (!context || !running) return;
+    fade(muted ? 0 : VOLUME, 0.15);
+    if (!muted) listen();
   }
 
   return { load, prepare, wake, play, pause, rewind, approach, mute };

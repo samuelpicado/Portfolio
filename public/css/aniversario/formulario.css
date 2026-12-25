@@ -605,6 +605,8 @@ body {
 
 .inside[data-covered] { visibility: hidden; }
 
+[data-inside] :is(.back-link, .motion-ask, .login) { visibility: hidden; }
+
 .inside:is([data-preparing], [data-arriving=""]) { background: none; }
 
 .inside[data-preparing] { opacity: .004; }
@@ -925,6 +927,25 @@ body {
 }
 
 .film-more { margin-inline-start: auto; }
+
+.film-hint {
+  align-self: center;
+  margin: 0 0 0 auto;
+  padding: .55rem .8rem;
+  border-radius: 999px;
+  background: rgba(53, 18, 47, .72);
+  font-size: .9rem;
+  font-weight: 600;
+  line-height: 1.2;
+  text-wrap: balance;
+  animation: hint-in .3s ease-out both;
+}
+
+.film-hint:empty { display: none; }
+
+@keyframes hint-in {
+  from { opacity: 0; }
+}
 
 .inside[data-below] .film-tools {
   opacity: 0;

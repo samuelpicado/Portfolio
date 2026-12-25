@@ -11,6 +11,8 @@ import { session, signIn } from './server.js';
 
 const INSIDE = '#dentro';
 const GUEST = 'aniversario-nombre';
+const [way, door, trial] = location.hash.split('/');
+let isComing = way === INSIDE;
 
 function remember(name) {
   try { sessionStorage.setItem(GUEST, name); } catch {}
@@ -46,7 +48,7 @@ function setupLock() {
 
   return lock.ready.then(() => {
     if (!host.classList.contains('is-fallback')) host.classList.add('has-3d');
-    if (location.hash === INSIDE && remembered()) host.dispatchEvent(new Event('heartlock:rest'));
+    if (isComing && remembered()) host.dispatchEvent(new Event('heartlock:rest'));
   });
 }
 
@@ -206,22 +208,30 @@ function setupForm() {
     successTitle.textContent = `Hola, ${user}`;
     success.style.setProperty('--letters', successTitle.textContent.length);
     success.hidden = false;
-    film.arrive();
-    success.focus({ preventScroll: true });
+    remember(user);
+    document.querySelector('.lock-visual')?.dispatchEvent(new Event('heartlock:rest'));
+    film.arrive(door && rooms.begin(door, trial));
+    if (!door) success.focus({ preventScroll: true });
   }
-  const guest = location.hash === INSIDE && remembered();
-  if (guest) enterAgain(guest);
-  const isOut = ({ name, hasServer }) => hasServer && !name;
-  session().then((who) => {
-    if (!guest || !isOut(who)) return;
-    history.replaceState(history.state, '', location.pathname);
+
+  function stayOut() {
+    history.replaceState(null, '', location.pathname);
     reset();
     document.querySelector('.lock-visual')?.dispatchEvent(new Event('heartlock:wake'));
-  }, () => {});
+  }
+  const guest = isComing && remembered();
+  if (guest) queueMicrotask(() => enterAgain(guest));
+  session().then(({ name, hasServer }) => {
+    if (!isComing || (guest && (name || !hasServer))) return;
+    if (name) enterAgain(name);
+    else stayOut();
+  }, () => { if (isComing && !guest) stayOut(); });
 
   function reset() {
     entry += 1;
     entering = false;
+    isComing = false;
+    delete document.documentElement.dataset.inside;
     setAsking(false);
     crossing?.cancel();
     crossing = undefined;
@@ -251,14 +261,14 @@ function setupForm() {
   return reset;
 }
 
-const resetForm = setupForm();
-setupRooms({
+const rooms = setupRooms({
   links: document.querySelectorAll('[data-room]'),
   screen: document.getElementById('gate-success'),
   film,
   lobby,
   inside: INSIDE,
 });
+const resetForm = setupForm();
 setupMotionAsk();
 const welcomeLinks = document.querySelectorAll('.back-link, .success-link');
 if (!setupInsideWelcome({

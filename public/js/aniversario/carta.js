@@ -37,14 +37,6 @@ if (holder) {
     event.preventDefault();
     window.parent.dispatchEvent(new Event('room:leave'));
   });
-} else {
-  const here = location.pathname;
-  const { href, pathname } = back;
-  window.addEventListener('popstate', () => {
-    if (location.pathname === here) return;
-    if (location.pathname === pathname) history.replaceState(null, '', href);
-    location.reload();
-  });
 }
 
 const clamp = (value, min = 0, max = 1) => Math.min(max, Math.max(min, value));

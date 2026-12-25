@@ -2,6 +2,7 @@ import { findWelcome, plainClick } from './heart-return.js';
 
 const PATIENCE = 6000;
 const TIDYING = 1100;
+const SETTLING = 1400;
 
 export function setupRooms({ links, screen, film, lobby, inside }) {
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -19,7 +20,11 @@ export function setupRooms({ links, screen, film, lobby, inside }) {
   }).finished;
   const wait = (time) => new Promise((resolve) => { setTimeout(resolve, time); });
 
-  async function open(link) {
+  const readiness = () => Promise.race([
+    new Promise((resolve) => { window.addEventListener('room:ready', resolve, { once: true }); }), wait(PATIENCE),
+  ]);
+
+  async function open(link, direct) {
     if (frame) return;
     const mine = document.createElement('iframe');
     frame = mine;
@@ -32,16 +37,19 @@ export function setupRooms({ links, screen, film, lobby, inside }) {
     mine.addEventListener('load', () => {
       if (frame !== mine || !mine.src) return;
       owner.document.title = mine.contentDocument.title;
+      film.heed(mine.contentWindow);
       mine.focus({ preventScroll: true });
     });
-    if (link.closest('.beyond') && await lobby.enter(link.dataset.room)) {
+    if (direct) {
+      film.cover(true);
+      mine.src = direct;
+      document.body.append(mine);
+    } else if (link.closest('.beyond') && await lobby.enter(link.dataset.room)) {
       if (frame !== mine) return;
       film.cover(true);
       mine.dataset.grown = '';
       mine.style.opacity = 0;
-      const ready = Promise.race([
-        new Promise((resolve) => { window.addEventListener('room:ready', resolve, { once: true }); }), wait(PATIENCE),
-      ]);
+      const ready = readiness();
       mine.src = link.href;
       document.body.append(mine);
       await ready;
@@ -99,6 +107,7 @@ export function setupRooms({ links, screen, film, lobby, inside }) {
   }));
 
   window.addEventListener('room:leave', () => {
+    film.touched({});
     if (leaving) return;
     leaving = true;
     if (owner.history.state?.room) owner.history.back();
@@ -110,4 +119,20 @@ export function setupRooms({ links, screen, film, lobby, inside }) {
     else if (screen.hidden) owner.location.reload();
     else open([...links].find((link) => link.href === owner.location.href.replace(/#.*/, '')) ?? links[0]);
   });
+
+  return {
+    begin(name, trial) {
+      const link = [...links].find(({ dataset }) => dataset.room === name);
+      history.replaceState(null, '', inside);
+      if (!link) return undefined;
+      const address = trial ? `${link.href}#${trial}` : link.href;
+      history.pushState({ room: true }, '', address);
+      const ready = Promise.race([
+        readiness().then(() => wait(SETTLING)),
+        new Promise((resolve) => { window.addEventListener('popstate', resolve, { once: true }); }),
+      ]);
+      open(link, address);
+      return ready;
+    },
+  };
 }

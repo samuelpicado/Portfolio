@@ -6,6 +6,8 @@ const GREETING = 1300;
 const FADE = 950;
 const SOON = 700;
 const IDLE = 2800;
+const VERSIONS = ['movil', 'pc'];
+const TOUCHES = ['pointerup', 'touchend', 'click', 'keydown'];
 
 const wait = (time) => new Promise((resolve) => { setTimeout(resolve, time); });
 const once = (target, name) => new Promise((resolve) => { target.addEventListener(name, resolve, { once: true }); });
@@ -18,13 +20,15 @@ export function createHeartFilm(screen, lobby) {
   const playButton = screen.querySelector('.film-play');
   const soundButton = screen.querySelector('.film-sound');
   const moreButton = screen.querySelector('.film-more');
+  const hint = screen.querySelector('.film-hint');
   const portrait = matchMedia('(orientation: portrait)');
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const timelines = CSS.supports('animation-timeline', 'scroll()');
   const themeColor = document.querySelector('meta[name="theme-color"]');
   const farewell = copy.textContent;
   const pageColor = themeColor?.content;
-  const song = createSong();
+  const song = createSong(hush);
+  const shells = {};
   const versions = {};
 
   let files;
@@ -38,6 +42,11 @@ export function createHeartFilm(screen, lobby) {
   let turn = 0;
   let idle = 0;
   let animations = [];
+  let isAllowed = false;
+  let isRefused = false;
+  let isMuted = false;
+  let isHushed = false;
+  let heardAt = -Infinity;
 
   async function read(name) {
     const address = await fileOf(name);
@@ -46,25 +55,32 @@ export function createHeartFilm(screen, lobby) {
     return response;
   }
 
+  function shell(name) {
+    if (shells[name]) return shells[name];
+    const frame = document.createElement('div');
+    const video = document.createElement('video');
+    frame.className = 'film-frame';
+    frame.dataset.version = name;
+    video.muted = true;
+    video.loop = true;
+    video.playsInline = true;
+    video.preload = 'auto';
+    video.disablePictureInPicture = true;
+    video.setAttribute('aria-label', 'Nuestro video de aniversario');
+    shells[name] = { frame, video };
+    return shells[name];
+  }
+
   function version(name) {
     versions[name] ??= (async () => {
       const response = await read(files[name]);
-      const frame = document.createElement('div');
-      const video = document.createElement('video');
-      frame.className = 'film-frame';
-      frame.dataset.version = name;
-      video.muted = true;
-      video.loop = true;
-      video.playsInline = true;
-      video.preload = 'auto';
-      video.disablePictureInPicture = true;
-      video.setAttribute('aria-label', 'Nuestro video de aniversario');
+      const { frame, video } = shell(name);
       const seen = Promise.race([once(video, 'loadeddata'), wait(2500)]);
       const broken = once(video, 'error').then(() => { throw new Error('Video dañado'); });
       video.src = URL.createObjectURL(await response.blob());
       frame.append(video);
       film.prepend(frame);
-      video.play().then(() => { if (current?.video !== video) video.pause(); }).catch(() => {});
+      video.play().then(() => { if (!isRolling(video)) video.pause(); }).catch(() => {});
       await Promise.race([seen, broken]);
       return { frame, video };
     })();
@@ -101,8 +117,32 @@ export function createHeartFilm(screen, lobby) {
     load().then(lobby.prepare).catch(() => {});
   }
 
+  const isRolling = (video) => video === current?.video && stage === 'on' && inSight && !paused && !away && !document.hidden;
+
+  function allow() {
+    if (isAllowed || navigator.userActivation?.isActive === false) return;
+    isAllowed = true;
+    VERSIONS.map(shell).forEach(({ video }) => {
+      if (!video.paused) return;
+      video.play().then(() => { if (!isRolling(video)) video.pause(); }, () => {});
+      if (!video.src) video.pause();
+    });
+  }
+
   function wake() {
+    song.wake(true);
+    allow();
+  }
+
+  function touched({ target }) {
+    if (stage === 'off') return;
     song.wake();
+    allow();
+    if (isRefused && !target?.closest?.('.film-tools')) setPaused(false);
+  }
+
+  function heed(place) {
+    TOUCHES.forEach((name) => place.addEventListener(name, touched, { capture: true, passive: true }));
   }
 
   function expect() {
@@ -113,16 +153,14 @@ export function createHeartFilm(screen, lobby) {
     load().then(({ frame }) => { if (stage === 'due') frame.dataset.shown = ''; }).catch(() => {});
   }
 
-  async function arrive() {
+  async function arrive(calm) {
     turn += 1;
     const mine = turn;
     stage = 'on';
-    away = false;
     paused = reducedMotion.matches;
     label(playButton, paused, ['Pausar', 'Reproducir']);
     if (!painted) paintDepth(screen.querySelector('.depth'));
     painted = true;
-    lobby.prepare();
     screen.dataset.film = 'on';
     view.hidden = false;
     [film, ...words].forEach((element) => {
@@ -132,13 +170,9 @@ export function createHeartFilm(screen, lobby) {
     view.scrollTop = view.scrollHeight;
     follow();
     song.prepare();
-    const listen = new AbortController();
-    const first = () => {
-      listen.abort();
-      song.wake();
-      play(0.8);
-    };
-    ['pointerup', 'keydown'].forEach((name) => screen.addEventListener(name, first, { signal: listen.signal }));
+    await calm;
+    if (mine !== turn) return;
+    lobby.prepare();
     try {
       const ready = await load();
       if (mine !== turn) return;
@@ -163,12 +197,23 @@ export function createHeartFilm(screen, lobby) {
   function showTools() {
     clearTimeout(idle);
     delete screen.dataset.idle;
-    if (stage === 'on' && !paused && !('below' in screen.dataset)) idle = setTimeout(() => { screen.dataset.idle = ''; }, IDLE);
+    if (stage === 'on' && !paused && !isHushed && !('below' in screen.dataset)) idle = setTimeout(() => { screen.dataset.idle = ''; }, IDLE);
   }
 
   function label(button, on, [first, second]) {
     button.setAttribute('aria-label', on ? second : first);
     button.toggleAttribute('data-on', on);
+  }
+
+  const labelSound = () => label(soundButton, isMuted || isHushed, ['Silenciar', 'Activar sonido']);
+
+  function hush(value) {
+    if (value === isHushed) return;
+    isHushed = value;
+    if (!value) heardAt = performance.now();
+    hint.textContent = value ? 'Toca para oír la canción' : '';
+    labelSound();
+    showTools();
   }
 
   async function play(fade) {
@@ -179,7 +224,9 @@ export function createHeartFilm(screen, lobby) {
       song.play(fade);
       await started;
     } catch (error) {
-      if (error.name === 'NotAllowedError') setPaused(true);
+      if (error.name !== 'NotAllowedError' || !isRolling(current?.video)) return;
+      setPaused(true);
+      isRefused = true;
     }
   }
 
@@ -189,6 +236,7 @@ export function createHeartFilm(screen, lobby) {
   }
 
   function setPaused(value) {
+    isRefused = false;
     paused = value;
     label(playButton, paused, ['Pausar', 'Reproducir']);
     if (paused) rest();
@@ -349,14 +397,13 @@ export function createHeartFilm(screen, lobby) {
     giveUp();
   }
 
-  playButton.addEventListener('click', () => {
-    song.wake();
-    setPaused(!paused);
-  });
+  heed(document);
+  playButton.addEventListener('click', () => setPaused(!paused));
   soundButton.addEventListener('click', () => {
-    const muted = !soundButton.hasAttribute('data-on');
-    label(soundButton, muted, ['Silenciar', 'Activar sonido']);
-    song.mute(muted);
+    if (isHushed || performance.now() - heardAt < SOON) return;
+    isMuted = !isMuted;
+    labelSound();
+    song.mute(isMuted);
     showTools();
   });
   moreButton.addEventListener('click', () => {
@@ -379,9 +426,9 @@ export function createHeartFilm(screen, lobby) {
   portrait.addEventListener('change', swap);
   document.addEventListener('visibilitychange', () => {
     if (stage !== 'on') return;
-    if (document.hidden) rest(0.05);
+    if (document.hidden) rest(0);
     else play();
   });
 
-  return { prepare, wake, expect, arrive, roll, cover, leave, resume, reset };
+  return { prepare, wake, touched, heed, expect, arrive, roll, cover, leave, resume, reset };
 }

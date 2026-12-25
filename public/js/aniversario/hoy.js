@@ -564,15 +564,6 @@ back.addEventListener('click', (event) => {
 });
 window.addEventListener('beforeunload', (event) => { if (isSaving) event.preventDefault(); });
 if (holder) today.classList.toggle('is-grown', 'grown' in holder.dataset);
-else {
-  const here = location.pathname;
-  const { href, pathname } = back;
-  window.addEventListener('popstate', () => {
-    if (location.pathname === here) return;
-    if (location.pathname === pathname) history.replaceState(null, '', href);
-    location.reload();
-  });
-}
 
 window.tidyRoom = async () => {
   turn += 1;
