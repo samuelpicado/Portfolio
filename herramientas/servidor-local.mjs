@@ -48,11 +48,22 @@ async function attend(asked, response) {
   }
 }
 
-createServer(attend).listen(PORT, () => console.log(`En este equipo: http://localhost:${PORT}/aniversario/`));
+let isSafe = false;
+const HERE = ['localhost', '127.0.0.1', '[::1]'];
+function receive(asked, response) {
+  const { hostname } = new URL(`http://${asked.headers.host ?? 'localhost'}`);
+  if (!isSafe || HERE.includes(hostname)) return attend(asked, response);
+  return response.writeHead(307, { location: `https://${hostname}:${SAFE_PORT}${asked.url}` }).end();
+}
+
+createServer(receive).listen(PORT, () => console.log(`En este equipo: http://localhost:${PORT}/aniversario/`));
 
 const certificate = await getCertificate();
 if (certificate) {
   createSafeServer(certificate, attend)
     .on('error', ({ message }) => console.error(`Sin dirección para el teléfono: ${message}`))
-    .listen(SAFE_PORT, () => addresses.forEach((address) => console.log(`En el teléfono, con la misma wifi: https://${address}:${SAFE_PORT}/aniversario/`)));
+    .listen(SAFE_PORT, () => {
+      isSafe = true;
+      addresses.forEach((address) => console.log(`En el teléfono, con la misma wifi: https://${address}:${SAFE_PORT}/aniversario/`));
+    });
 } else console.log('Sin openssl no hay dirección segura para el teléfono: la cámara y el giroscopio no funcionarán en él.');

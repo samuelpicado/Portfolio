@@ -5,12 +5,13 @@ import { setupHeartReturn, setupInsideWelcome } from './heart-return.js';
 import { GROWTH, prepareHeartReveal } from './heart-reveal.js';
 import { setupRooms } from './heart-rooms.js';
 import { createHeartSound } from '../corazon/heart-sound.js';
-import { requestTilt, tiltNeedsPermission } from './heart-tilt.js';
+import { askTilt, watchTilt } from './heart-tilt.js';
 import { createLobby } from './lobby.js';
 import { session, signIn } from './server.js';
 
 const INSIDE = '#dentro';
 const GUEST = 'aniversario-nombre';
+const PATIENCE = 20000;
 const [way, door, trial] = location.hash.split('/');
 let isComing = way === INSIDE;
 
@@ -54,16 +55,13 @@ function setupLock() {
 
 function setupMotionAsk() {
   const ask = document.querySelector('.motion-ask');
-  if (!ask || !tiltNeedsPermission || reducedMotion.matches) return;
-
-  const settle = (answer) => {
-    ask.hidden = answer !== 'prompt';
-    if (answer === 'granted') {
-      document.querySelector('.lock-visual')?.dispatchEvent(new Event('heartlock:tilt'));
-    }
-  };
-  ask.addEventListener('click', () => requestTilt().then(settle));
-  requestTilt().then(settle);
+  if (!ask) return;
+  const [words] = ask.children;
+  watchTilt((answer) => {
+    ask.hidden = answer === 'granted';
+    ask.disabled = answer === 'denied';
+    if (ask.disabled) words.textContent = 'Movimiento bloqueado: cierra el navegador del todo y vuelve a abrirlo';
+  });
 }
 
 function setupForm() {
@@ -188,11 +186,13 @@ function setupForm() {
 
     film.wake();
     sound.wake();
+    const settled = Promise.race([askTilt(), new Promise((resolve) => { setTimeout(resolve, PATIENCE); })]);
     entry += 1;
     const current = entry;
     setAsking(true);
     try {
       const name = await signIn(user, pass);
+      await settled;
       if (current !== entry) return;
       setAsking(false);
       showSuccess(name);

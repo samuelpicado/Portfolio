@@ -1109,16 +1109,10 @@ export function mountHeartLock(canvas, host, { onTurn } = {}) {
     resting = false;
     start();
   };
-  const onTiltAllowed = () => {
-    tilt.stop();
-    if (raf) tilt.start();
-  };
   host.addEventListener('heartlock:rest', onRest);
-  host.addEventListener('heartlock:tilt', onTiltAllowed);
   host.addEventListener('heartlock:wake', onWake);
   cleanups.push(() => {
     host.removeEventListener('heartlock:rest', onRest);
-    host.removeEventListener('heartlock:tilt', onTiltAllowed);
     host.removeEventListener('heartlock:wake', onWake);
   });
 

@@ -91,7 +91,40 @@ body {
 
 .back-link { inset-inline-end: 1.6rem; }
 
-.motion-ask { inset-inline-start: 1.6rem; }
+.motion-ask {
+  inset-inline-start: 1.1rem;
+  max-inline-size: 15rem;
+  background: #ffeef6;
+  box-shadow: 0 0 0 1px rgb(200 0 134 / .22), 0 .5rem 1rem -.6rem rgb(122 21 80 / .5);
+  opacity: 1;
+  text-align: start;
+}
+
+.motion-ask[hidden] { display: none; }
+
+.motion-ask svg {
+  flex: none;
+  order: -1;
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.motion-ask:disabled {
+  border-radius: 1rem;
+  background: none;
+  box-shadow: none;
+  color: var(--plum);
+  font-size: .82rem;
+  line-height: 1.25;
+  cursor: default;
+}
+
+.motion-ask:disabled svg { display: none; }
 
 .back-link:hover,
 .motion-ask:hover {

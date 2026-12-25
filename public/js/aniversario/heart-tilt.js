@@ -4,6 +4,7 @@ const LEASH = 32 * 2 * HALF_DEGREE;
 const LIMIT = 1.25;
 const RECENTER_SECONDS = 7;
 
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const isPhone = window.matchMedia('(hover: none) and (pointer: coarse)');
 const Orientation = window.DeviceOrientationEvent;
 
@@ -15,14 +16,36 @@ const source = (() => {
   }
 })();
 
-export const tiltNeedsPermission = typeof Orientation?.requestPermission === 'function';
+const mustAsk = typeof Orientation?.requestPermission === 'function' && !reducedMotion.matches;
+const waiting = new Set();
+const moving = new Set();
+let answer = mustAsk ? 'prompt' : 'granted';
+let isKnown = false;
 
-export async function requestTilt() {
-  try {
-    return await Orientation.requestPermission();
-  } catch {
-    return 'prompt';
-  }
+export function askTilt() {
+  if (answer !== 'prompt') return Promise.resolve(answer);
+  return Orientation.requestPermission().catch(() => 'prompt').then((given) => {
+    isKnown = true;
+    if (answer === 'prompt') answer = given;
+    if (answer === 'granted') moving.forEach((listen) => listen());
+    waiting.forEach((tell) => tell(answer));
+    return answer;
+  });
+}
+
+export function watchTilt(tell) {
+  if (!mustAsk) return;
+  waiting.add(tell);
+  if (isKnown) tell(answer);
+}
+
+function askOnTap({ target }) {
+  if (answer !== 'prompt') window.removeEventListener('click', askOnTap, true);
+  else if (!target.closest?.('form, .back-link')) askTilt();
+}
+if (mustAsk) {
+  window.addEventListener('click', askOnTap, true);
+  askTilt();
 }
 
 function multiply([ax, ay, az, aw], [bx, by, bz, bw]) {
@@ -58,16 +81,23 @@ export function createTilt() {
     if (event.beta !== null && event.gamma !== null) now = toQuaternion(event);
   }
 
+  function listen() {
+    source.removeEventListener('deviceorientation', onOrientation);
+    source.addEventListener('deviceorientation', onOrientation);
+  }
+
   return {
     start() {
       if (listening || !Orientation || !isPhone.matches) return;
       listening = true;
-      source.addEventListener('deviceorientation', onOrientation);
+      moving.add(listen);
+      listen();
     },
     stop() {
       listening = false;
       rest = null;
       now = null;
+      moving.delete(listen);
       source.removeEventListener('deviceorientation', onOrientation);
     },
     read(seconds) {
