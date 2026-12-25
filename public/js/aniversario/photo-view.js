@@ -111,7 +111,6 @@ export function createPhotoView(host, { reducedMotion, sound, tilt, beside, onEd
     lean.x += (lean.toX - lean.x) * follow;
     lean.y += (lean.toY - lean.y) * follow;
     card.style.rotate = `${-lean.y || 0.001} ${lean.x} 0 ${(Math.hypot(lean.x, lean.y) * LEAN).toFixed(2)}deg`;
-    card.style.setProperty('--gleam', lean.x.toFixed(3));
     if (held || Math.abs(lean.toX - lean.x) + Math.abs(lean.toY - lean.y) > 0.002) frame = requestAnimationFrame(sway);
   }
   function wake() {

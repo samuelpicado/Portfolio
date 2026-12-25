@@ -345,6 +345,7 @@ export function createAlbumScene(canvas, first, { calm, onReady }) {
         page: shown[i].index * 2 + (sheets[i].back === found.object ? 1 : 0),
         x: found.uv.x * PAPER.width,
         y: (1 - found.uv.y) * PAPER.height,
+        grain: PAPER.width / (PAGE.width * view.unit),
       };
     },
 

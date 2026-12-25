@@ -7,8 +7,13 @@ import { createPhotoView } from './photo-view.js';
 import { EDGE, movesOf, printRatio, readData, readPhotos } from './photos.js';
 import { requireInside } from './server.js';
 
-const TAP = 8;
+const SLIP = { mouse: 8, touch: 16 };
+const NEAR = { mouse: 12, touch: 26 };
+const CAPTION = { all: 92, title: 60 };
+const RIM = 130;
+const OUTER = 0.65;
 const FLICK = 380;
+const SHORT = 24;
 const LEAD = 0.5;
 const RIFFLE = 6;
 const PEEK = 0.05;
@@ -92,6 +97,7 @@ function mount({ createAlbumScene }, book) {
   let visible = false;
   let settled = true;
   let hasTurned = false;
+  let wanted = null;
   let closing = null;
 
   const isSingle = () => scene.view.single;
@@ -167,6 +173,7 @@ function mount({ createAlbumScene }, book) {
   }
 
   function begin() {
+    wanted = null;
     raised = null;
     rise.jump(0);
     settle();
@@ -628,6 +635,11 @@ function mount({ createAlbumScene }, book) {
     draw();
     const done = !isMoving() && cover.isCalm && side.isCalm && !grip?.leaf;
     if (done && !settled) rest();
+    if (wanted && isLying() && !busy()) {
+      const place = wanted;
+      wanted = null;
+      openPhoto(place);
+    }
     const still = settled && rise.isCalm && look.every(({ isCalm }) => isCalm) && !held && (!alive || alive.level === alive.target);
     if (!still || (!reducedMotion.matches && (!isOpen() || !hasTurned) && !busy())) start(true);
   }
@@ -639,15 +651,40 @@ function mount({ createAlbumScene }, book) {
   }
   const invalidate = () => start();
 
-  const placeAt = (spot) => {
+  const handOf = ({ pointerType }) => (pointerType === 'mouse' ? 'mouse' : 'touch');
+  function placeAt(spot, hand) {
     if (spot?.page === undefined) return null;
-    return places.find(({ page: number, print }) => {
-      if (number !== spot.page) return false;
+    const near = NEAR[hand] * spot.grain;
+    let best = null;
+    let least = Infinity;
+    places.forEach((place) => {
+      const { page: number, print } = place;
+      if (number !== spot.page) return;
       const [dx, dy] = [spot.x - print.x, spot.y - print.y];
       const [cos, sin] = [Math.cos(print.lean), Math.sin(print.lean)];
-      return Math.abs(dx * cos + dy * sin) < print.width / 2 + 4 && Math.abs(dy * cos - dx * sin) < print.height / 2 + 4;
-    }) ?? null;
-  };
+      const [across, down] = [dx * cos + dy * sin, dy * cos - dx * sin];
+      const aside = Math.max(0, Math.abs(across) - print.width / 2);
+      const away = Math.hypot(aside, Math.max(0, Math.abs(down) - print.height / 2));
+      const isCaption = !aside && down > 0 && down < print.height / 2 + (CAPTION[print.says] ?? 0);
+      if (away >= least || (away > near && !isCaption)) return;
+      best = place;
+      least = away;
+    });
+    return best;
+  }
+  function wayAt(spot, x, y, hand) {
+    if (pages[spot.page]?.kind === 'first') return 1;
+    if (hand !== 'mouse') return 0;
+    if (spot.page === undefined) {
+      const [across] = scene.reach(x, y);
+      return Math.abs(across) > OUTER ? Math.sign(across) : 0;
+    }
+    if (spot.x < RIM && (isSingle() || isLeft(spot.page))) return -1;
+    return spot.x > 1000 - RIM && (isSingle() || !isLeft(spot.page)) ? 1 : 0;
+  }
+  const isAdding = (spot) => pages[spot.page]?.kind === 'last' && Math.abs(spot.x - 500) < 390;
+  const isLying = () => settled || (isOpen() && cover.value > 0.97 && Math.abs(side.target - side.value) < 0.06
+    && [...leaves.values()].every(({ held, target, part }) => !held && Math.abs(target - part) < 0.06));
   function raise(place) {
     if (place === raised) return;
     if (place) {
@@ -722,7 +759,7 @@ function mount({ createAlbumScene }, book) {
 
   function release(cancelled) {
     const { kind, leaf, speed, forwards } = grip;
-    const thrown = cancelled ? 0 : speed;
+    const thrown = cancelled || Math.abs(grip.lastX - grip.x) < SHORT ? 0 : speed;
     if (kind === 'cover') {
       const opens = thrown < -FLICK || (thrown < FLICK && cover.value > (isOpen() ? 0.6 : 0.3));
       grip = null;
@@ -754,8 +791,8 @@ function mount({ createAlbumScene }, book) {
     start();
   }
 
-  function tap(event) {
-    const spot = scene.hit(event.clientX, event.clientY);
+  function tap({ x, y, hand }) {
+    const spot = scene.hit(x, y);
     if (!isOpen()) {
       if (spot) open();
       return;
@@ -765,10 +802,17 @@ function mount({ createAlbumScene }, book) {
       goTo(spot.chapter.page);
       return;
     }
-    const place = settled ? placeAt(spot) : null;
-    if (place) openPhoto(place);
-    else if (settled && pages[spot.page]?.kind === 'last' && Math.abs(spot.x - 500) < 390) adding.open();
-    else go(isSingle() ? (event.clientX > scene.view.width * 0.42 ? 1 : -1) : scene.reach(event.clientX, event.clientY)[0] > 0 ? 1 : -1);
+    const place = placeAt(spot, hand);
+    if (place) {
+      if (!inView().includes(place.page)) return;
+      if (isLying()) openPhoto(place);
+      else wanted = place;
+    } else if (isAdding(spot)) {
+      if (isLying()) adding.open();
+    } else {
+      const way = wayAt(spot, x, y, hand);
+      if (way) go(way);
+    }
   }
 
   canvas.addEventListener('pointerdown', (event) => {
@@ -779,10 +823,10 @@ function mount({ createAlbumScene }, book) {
     if (!spot && !isSingle()) return;
     canvas.setPointerCapture(event.pointerId);
     grip = {
-      id: event.pointerId, x: event.clientX, y: event.clientY, time: event.timeStamp, lastX: event.clientX, lastTime: event.timeStamp, speed: 0, moved: 0, kind: '', leaf: null,
+      id: event.pointerId, x: event.clientX, y: event.clientY, time: event.timeStamp, lastX: event.clientX, lastTime: event.timeStamp, speed: 0, moved: 0, kind: '', leaf: null, hand: handOf(event),
     };
-    if (settled) {
-      const place = placeAt(spot);
+    if (isLying()) {
+      const place = placeAt(spot, grip.hand);
       raise(place);
       const own = grip;
       if (place && movesOf(place.print.photo) && event.pointerType !== 'mouse' && !reducedMotion.matches) {
@@ -803,17 +847,21 @@ function mount({ createAlbumScene }, book) {
       return;
     }
     if (event.pointerId !== grip.id) return;
-    const dx = event.clientX - grip.x;
-    grip.moved = Math.max(grip.moved, Math.hypot(dx, event.clientY - grip.y));
+    const [dx, dy] = [event.clientX - grip.x, event.clientY - grip.y];
+    const slip = SLIP[grip.hand];
+    grip.moved = Math.max(grip.moved, Math.hypot(dx, dy));
     const seconds = Math.max(0.001, (event.timeStamp - grip.lastTime) / 1000);
     grip.speed += ((event.clientX - grip.lastX) / seconds - grip.speed) * 0.45;
     grip.lastX = event.clientX;
     grip.lastTime = event.timeStamp;
-    if (!grip.kind && Math.abs(dx) > TAP) {
+    if (!grip.kind && grip.moved > slip) {
       raise(null);
-      canvas.style.cursor = 'grabbing';
-      if (!grab(event, dx)) grip.kind = 'none';
-      else grip.x += Math.sign(dx) * TAP;
+      if (Math.abs(dy) > Math.abs(dx) * 1.8) grip.kind = 'none';
+      else if (Math.abs(dx) > slip) {
+        canvas.style.cursor = 'grabbing';
+        if (!grab(event, dx)) grip.kind = 'none';
+        else grip.x += Math.sign(dx) * slip;
+      }
     }
     if (grip.leaf) drag(event);
   });
@@ -828,9 +876,10 @@ function mount({ createAlbumScene }, book) {
       release(event.type === 'pointercancel');
       return;
     }
-    const { moved, time, stayed } = grip;
+    const held = grip;
+    const { moved, time, stayed, hand } = held;
     grip = null;
-    if (event.type === 'pointerup' && moved <= TAP && event.timeStamp - time < (stayed ? 420 : 700)) tap(event);
+    if (event.type === 'pointerup' && moved <= SLIP[hand] && event.timeStamp - time < (stayed ? 420 : 700)) tap(held);
     else {
       raise(null);
       if (stayed) calmDown();
@@ -847,11 +896,15 @@ function mount({ createAlbumScene }, book) {
     start();
     if ((!settled && !peeking) || busy()) return;
     const spot = scene.hit(event.clientX, event.clientY);
-    canvas.style.cursor = spot ? 'pointer' : '';
-    if (!isOpen()) return;
-    const place = placeAt(spot);
+    if (!isOpen()) {
+      canvas.style.cursor = spot ? 'pointer' : '';
+      return;
+    }
+    const place = placeAt(spot, 'mouse');
+    const acts = place || (spot && (spot.chapter || isAdding(spot) || wayAt(spot, event.clientX, event.clientY, 'mouse')));
+    canvas.style.cursor = acts ? 'pointer' : spot ? 'grab' : '';
     lookAt(place);
-    const edge = !place && spot?.page !== undefined && (isLeft(spot.page) ? spot.x < 130 : spot.x > 870);
+    const edge = !place && spot?.page !== undefined && (isLeft(spot.page) ? spot.x < RIM : spot.x > 1000 - RIM);
     if (edge) peek(isLeft(spot.page) ? -1 : 1, (spot.y > 623 ? 1 : -1) * (isLeft(spot.page) ? -1 : 1));
     else if (hasTurned) peek(0);
   }
@@ -958,6 +1011,7 @@ function mount({ createAlbumScene }, book) {
     freeze();
     settle();
     woken = '';
+    wanted = null;
     gone.clear();
     inHand.clear();
     leaves.clear();
