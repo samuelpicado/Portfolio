@@ -110,7 +110,7 @@ export default {
       },
       async show(state, square, next) {
         if (square < 0) {
-          sound.play('back');
+          sound.play('clack', 0.4);
           await stage.wait(700);
           return;
         }

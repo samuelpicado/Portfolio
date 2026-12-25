@@ -109,7 +109,7 @@ export function cord(points, radius, { segments = 40, sides = 7, closed = false 
   return new THREE.TubeGeometry(path, segments, radius, sides, closed);
 }
 
-function createShowroom(renderer) {
+export function createShowroom(renderer) {
   const room = new THREE.Scene();
   const box = new THREE.BoxGeometry();
   const add = (color, level, size, position, side = THREE.FrontSide) => {

@@ -1,7 +1,6 @@
 import * as THREE from '../../assets/librerias/three.module.min.js';
-import { createStudio } from './letter-envelope.js';
 import { paintShade } from './letter-paint.js';
-import { createKit } from './lobby-kit.js';
+import { createKit, createShowroom } from './lobby-kit.js';
 import { SHADOW, tableDensity } from './sharpness.js';
 
 const FOV = 24;
@@ -9,6 +8,7 @@ const SPAN = 6;
 const SHARES = [1, 0.8, 0.64, 0.5];
 const SLOW = 23;
 const WATCHED = 36;
+const RESTING = 700;
 const never = () => new Promise(() => {});
 export const smooth = (part) => part * part * (3 - 2 * part);
 export const swift = (part) => 1 - (1 - part) ** 3;
@@ -145,7 +145,7 @@ export function createStage(canvas, tagsPlace, { reducedMotion }) {
     return texture;
   };
   const sun = light(scene);
-  const kit = createKit(renderer, createStudio(renderer), toTexture);
+  const kit = createKit(renderer, undefined, toTexture);
   const around = surround(renderer);
   const enamel = (color, edge, options) => deepen(kit.shiny({ color, envMap: around, envMapIntensity: 0.62, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.06, ...options }), edge);
   const coats = {
@@ -185,6 +185,7 @@ export function createStage(canvas, tagsPlace, { reducedMotion }) {
   let last = 0;
   let share = 0;
   let beats = [];
+  let resting = 0;
   const [spot, ray] = [new THREE.Vector3(), new THREE.Raycaster()];
   const level = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
 
@@ -292,6 +293,11 @@ export function createStage(canvas, tagsPlace, { reducedMotion }) {
     object.removeFromParent();
   }
   let own = [];
+  function rest() {
+    renderer.setSize(1, 1, false);
+    sun.shadow.map?.dispose();
+    sun.shadow.map = null;
+  }
   function addMark() {
     const mesh = new THREE.Mesh(markPlane, stage.keep(new THREE.MeshBasicMaterial({ map: markMaps.goal, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })));
     mesh.renderOrder = 3;
@@ -308,6 +314,7 @@ export function createStage(canvas, tagsPlace, { reducedMotion }) {
 
     open({ size, at = [0, 0], thick = 0.4, tilt = [0.42, 0.62], inset = [0, 0, 0, 0] }) {
       stage.close();
+      clearTimeout(resting);
       isOpen = true;
       Object.assign(view, { size, at, thick, tilts: tilt, inset });
       view.scale = SPAN / Math.max(size[0], size[1]);
@@ -331,11 +338,16 @@ export function createStage(canvas, tagsPlace, { reducedMotion }) {
       last = 0;
       [...world.children].forEach(release);
       marks.length = 0;
-      own.forEach((some) => some.dispose());
+      own.forEach((some) => {
+        some.dispose();
+        if (some.isCanvasTexture) some.image.width = 0;
+      });
       own = [];
       tags.forEach(({ element }) => element.remove());
       tags = [];
       renderer.renderLists.dispose();
+      clearTimeout(resting);
+      resting = setTimeout(rest, RESTING);
     },
     keep(...some) {
       own.push(...some);
@@ -465,5 +477,11 @@ export function createStage(canvas, tagsPlace, { reducedMotion }) {
       tags = tags.filter((some) => some !== tag);
     },
   };
+  canvas.addEventListener('webglcontextrestored', () => {
+    [[around, surround], [kit.gold.envMap, createShowroom]].forEach(([lost, create]) => {
+      renderer.properties.get(lost).__webglTexture = renderer.properties.get(create(renderer)).__webglTexture;
+    });
+    stir();
+  });
   return stage;
 }
