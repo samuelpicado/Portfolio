@@ -198,7 +198,7 @@ async function stir(address) {
     } else clip.currentTime = 0;
     await clip.play();
     if (mine !== turn) return;
-    view.setFilm(clip, false);
+    view.setFilm(clip, false, false);
     const over = new Promise((resolve) => {
       ['ended', 'error', 'pause'].forEach((name) => clip.addEventListener(name, resolve, { once: true }));
       setTimeout(resolve, 9000);
@@ -224,13 +224,14 @@ async function openCamera() {
   go('asking', 'Toca «Permitir» para verse en el marco.');
   try {
     if (!await camera.open()) return;
+    await camera.warm();
   } catch (problem) {
     console.warn(problem);
     if (mine === turn) go('ready', whyNot(problem));
     return;
   }
   if (mine !== turn) return;
-  view.setFilm(live);
+  view.setFilm(live, camera.isMirror);
   values.filmed = 1;
   go('camera', 'Júntense: caben los dos.');
   sound.play('part', false);
@@ -242,7 +243,7 @@ async function changeCamera() {
   const mine = turn;
   await to('iris', 0, 0.3);
   if (!await camera.change().catch(() => false) || mine !== turn) return;
-  view.setFilm(live);
+  view.setFilm(live, camera.isMirror);
   go('camera');
   to('iris', 1, 0.7);
 }
@@ -292,14 +293,13 @@ async function shoot() {
   sound.play('shutter');
   navigator.vibrate?.([12, 40, 30]);
   const picture = camera.shoot();
-  shot = { canvas: picture, date: stamp(new Date()) };
-  const own = shot;
-  await filmed.then((blob) => {
-    own.clip = blob;
-    own.address = blob && URL.createObjectURL(blob);
-  }, () => {});
   camera.stop();
-  if (mine !== turn) return;
+  const own = { canvas: picture, date: stamp(new Date()) };
+  shot = own;
+  own.film = filmed.then((clip) => {
+    own.clip = clip;
+    own.address = clip && URL.createObjectURL(clip);
+  }, () => {});
   await reveal(picture);
 }
 
@@ -359,6 +359,7 @@ async function save() {
   try {
     const { developCanvas } = await import('./album-intake.js');
     own.files ??= await developCanvas(own.canvas);
+    await own.film;
     const { width, height, source, medium, small } = own.files;
     if (!isTrial) {
       await keepMemories([{
@@ -594,8 +595,11 @@ function createFlat() {
       picture.toggleAttribute('data-whole', ratio >= 0.92 || ratio <= 0.62);
       picture.src = some.src ?? some.toDataURL('image/jpeg', 0.9);
     },
-    setFilm(film) {
-      [live, clip].forEach((some) => some.toggleAttribute('data-on', some === film));
+    setFilm(film, isMirror) {
+      [live, clip].forEach((some) => {
+        some.toggleAttribute('data-on', some === film);
+        some.toggleAttribute('data-mirror', some === film && Boolean(isMirror));
+      });
     },
     pose({ iris, filmed, develop }) { Object.entries({ iris, filmed, develop }).forEach(([name, value]) => flat.style.setProperty(`--${name}`, value.toFixed(3))); },
     crown: () => flat.offsetTop + 70,
@@ -627,7 +631,7 @@ async function build() {
       view.resize();
       view.show({ days: now.days });
       if (shot || now.photo) openPicture(shot?.canvas?.toDataURL() ?? now.photo.medium).then((picture) => view.setPhoto(picture), () => {});
-      if (camera.isOpen) view.setFilm(live);
+      if (camera.isOpen) view.setFilm(live, camera.isMirror);
     });
     return scene;
   } catch (problem) {

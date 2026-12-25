@@ -1,5 +1,6 @@
 const RATIO = 3 / 4;
 const TALLEST = 1920;
+const FILMED_TALL = 1280;
 const FORMATS = [
   'video/mp4;codecs=avc1.42E01E', 'video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm',
 ];
@@ -12,11 +13,30 @@ export function whyNot({ name }) {
   return 'No se encontró ninguna cámara. Puedes elegir una foto.';
 }
 
+async function isSeen(clip) {
+  if (!clip.size) return false;
+  const player = document.createElement('video');
+  Object.assign(player, { muted: true, playsInline: true, src: URL.createObjectURL(clip) });
+  try {
+    await Promise.race([player.play(), new Promise((resolve, reject) => { setTimeout(reject, 2500, new Error('El clip no se abre')); })]);
+    const context = Object.assign(document.createElement('canvas'), { width: 12, height: 16 }).getContext('2d');
+    context.drawImage(player, 0, 0, 12, 16);
+    return context.getImageData(0, 0, 12, 16).data.some((value, i) => i % 4 < 3 && value > 12);
+  } catch (problem) {
+    console.warn(problem);
+    return false;
+  } finally {
+    player.pause();
+    URL.revokeObjectURL(player.src);
+  }
+}
+
 export function createCamera(video) {
   let stream;
   let turn = 0;
   let own = {};
   let others = [];
+  let isWarm = false;
 
   function stop() {
     turn += 1;
@@ -56,54 +76,93 @@ export function createCamera(video) {
     }
   }
 
-  function shoot() {
+  const isMirror = () => own.facingMode !== 'environment';
+
+  function createPrint(tallest) {
+    const canvas = document.createElement('canvas');
+    const tall = Math.min(tallest, video.videoHeight, video.videoWidth / RATIO);
+    canvas.height = Math.round(tall / 2) * 2;
+    canvas.width = Math.round((canvas.height * RATIO) / 2) * 2;
+    const context = canvas.getContext('2d', { alpha: false });
+    context.imageSmoothingQuality = 'high';
+    if (isMirror()) context.setTransform(-1, 0, 0, 1, canvas.width, 0);
+    return context;
+  }
+
+  function copy(context) {
     const { videoWidth: width, videoHeight: height } = video;
     const wide = Math.min(width, height * RATIO);
     const tall = wide / RATIO;
-    const canvas = document.createElement('canvas');
-    canvas.height = Math.round(Math.min(TALLEST, tall));
-    canvas.width = Math.round(canvas.height * RATIO);
-    const context = canvas.getContext('2d');
-    context.imageSmoothingQuality = 'high';
-    context.drawImage(video, (width - wide) / 2, (height - tall) / 2, wide, tall, 0, 0, canvas.width, canvas.height);
-    return canvas;
+    context.drawImage(video, (width - wide) / 2, (height - tall) / 2, wide, tall, 0, 0, context.canvas.width, context.canvas.height);
+  }
+
+  function shoot() {
+    const context = createPrint(TALLEST);
+    copy(context);
+    return context.canvas;
   }
 
   function record() {
     const format = window.MediaRecorder && FORMATS.find((some) => MediaRecorder.isTypeSupported(some));
-    if (!format || !stream) return { stop: async () => undefined, drop() {} };
     const pieces = [];
     let recorder;
+    let filmed;
+    let frame = 0;
+    let shown = -1;
     try {
-      recorder = new MediaRecorder(stream, { mimeType: format, videoBitsPerSecond: 4.5e6 });
+      const context = createPrint(FILMED_TALL);
+      const film = () => {
+        if (video.currentTime !== shown) copy(context);
+        shown = video.currentTime;
+        frame = requestAnimationFrame(film);
+      };
+      film();
+      filmed = context.canvas.captureStream(30);
+      recorder = new MediaRecorder(filmed, { mimeType: format, videoBitsPerSecond: 4.5e6 });
       recorder.addEventListener('dataavailable', ({ data }) => { if (data.size) pieces.push(data); });
       recorder.start();
-    } catch {
+    } catch (problem) {
+      console.warn(problem);
+      cancelAnimationFrame(frame);
       return { stop: async () => undefined, drop() {} };
     }
-    const end = () => new Promise((resolve) => {
-      if (recorder.state === 'inactive') resolve();
-      recorder.addEventListener('stop', resolve, { once: true });
-      recorder.addEventListener('error', resolve, { once: true });
-      setTimeout(resolve, 2500);
+    const drop = () => {
+      cancelAnimationFrame(frame);
       if (recorder.state !== 'inactive') recorder.stop();
-    });
+      filmed.getTracks().forEach((track) => track.stop());
+    };
     return {
       async stop() {
-        await end();
-        return pieces.length ? new Blob(pieces, { type: format.split(';')[0] }) : undefined;
+        const over = new Promise((resolve) => {
+          ['stop', 'error'].forEach((name) => recorder.addEventListener(name, resolve, { once: true }));
+          setTimeout(resolve, 2500);
+        });
+        drop();
+        await over;
+        const clip = new Blob(pieces, { type: format.split(';')[0] });
+        return await isSeen(clip) ? clip : undefined;
       },
-      drop() { if (recorder.state !== 'inactive') recorder.stop(); },
+      drop,
     };
+  }
+
+  async function warm() {
+    if (isWarm) return;
+    isWarm = true;
+    const trial = record();
+    await new Promise((resolve) => { setTimeout(resolve, 240); });
+    trial.drop();
   }
 
   return {
     open,
+    warm,
     change,
     stop,
     shoot,
     record,
     get isOpen() { return Boolean(stream); },
+    get isMirror() { return isMirror(); },
     get canChange() { return others.length > 0; },
   };
 }

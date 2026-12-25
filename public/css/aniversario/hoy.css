@@ -84,6 +84,8 @@
 
 .today-flat video[data-on] { opacity: calc(var(--iris) * var(--filmed)); }
 
+.today-flat video[data-mirror] { scale: -1 1; }
+
 .today-count {
   position: absolute;
   z-index: 2;
