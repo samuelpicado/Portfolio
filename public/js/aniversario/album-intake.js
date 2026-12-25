@@ -81,13 +81,14 @@ async function openPhoto(file) {
   }
 }
 
-function shrink({ picture, width, height }, scale) {
+function shrink({ picture, width, height }, scale, isMirror = false) {
   const canvas = document.createElement('canvas');
   [canvas.width, canvas.height] = [width, height].map((side) => Math.max(1, Math.round(side * Math.min(1, scale))));
   const context = canvas.getContext('2d');
   context.imageSmoothingQuality = 'high';
   context.fillStyle = '#fff';
   context.fillRect(0, 0, canvas.width, canvas.height);
+  if (isMirror) context.setTransform(-1, 0, 0, 1, canvas.width, 0);
   context.drawImage(picture, 0, 0, canvas.width, canvas.height);
   return { picture: canvas, width: canvas.width, height: canvas.height };
 }
@@ -101,15 +102,15 @@ async function encode({ picture }) {
   return other;
 }
 
-async function pictures(opened) {
-  const source = shrink(opened, SOURCE / Math.max(opened.width, opened.height));
+async function pictures(opened, isMirror) {
+  const source = shrink(opened, SOURCE / Math.max(opened.width, opened.height), isMirror);
   const medium = shrink(source, MEDIUM / Math.max(source.width, source.height));
   const small = shrink(medium, SMALL / medium.height);
   const [one, two, three] = await Promise.all([source, medium, small].map(encode));
   return { width: source.width, height: source.height, source: one, medium: two, small: three };
 }
 
-export const develop = async (file) => pictures(await openPhoto(file));
+export const develop = async (file, isMirror) => pictures(await openPhoto(file), isMirror);
 export const developCanvas = (canvas) => pictures({ picture: canvas, width: canvas.width, height: canvas.height });
 
 async function keepFilm(file) {

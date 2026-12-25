@@ -26,6 +26,7 @@
       <p aria-hidden="true"></p>
       <img alt="" hidden>
       <video class="today-live" muted playsinline aria-hidden="true"></video>
+      <canvas class="today-screen" aria-hidden="true"></canvas>
       <video class="today-clip" muted playsinline aria-hidden="true"></video>
     </div>
     <b class="today-count" aria-hidden="true"></b>
@@ -56,6 +57,9 @@
       <div class="today-row" data-part="review">
         <button class="today-main" type="button" data-act="keep">Quedárnosla</button>
         <button class="today-plain" type="button" data-act="again">Repetir</button>
+        <button class="today-round" type="button" data-act="flip" aria-label="Voltear la foto" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.500v17M8.500 7.500v9.500h-5.500zM15.500 7.500v9.500h5.500z"/></svg>
+        </button>
       </div>
 
       <form class="today-words" data-part="words">

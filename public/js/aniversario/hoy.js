@@ -18,8 +18,8 @@ const NEAR = 1.2;
 const today = document.querySelector('.today');
 const part = (name) => today.querySelector(`.today-${name}`);
 const act = (name) => today.querySelector(`[data-act="${name}"]`);
-const [canvas, flat, live, clip, count, flash, foot, says, form, picker] = [
-  'canvas', 'flat', 'live', 'clip', 'count', 'flash', 'foot', 'says', 'words', 'file',
+const [canvas, flat, live, screen, clip, count, flash, foot, says, form, picker] = [
+  'canvas', 'flat', 'live', 'screen', 'clip', 'count', 'flash', 'foot', 'says', 'words', 'file',
 ].map(part);
 const parts = foot.querySelectorAll('[data-part]');
 const [titled, told] = [part('title'), part('text')];
@@ -29,7 +29,7 @@ const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const isBeside = matchMedia('(max-height: 30rem) and (min-aspect-ratio: 1)');
 const isTrial = location.hash === '#ensayo';
 const sound = createHeartSound();
-const camera = createCamera(live);
+const camera = createCamera(live, screen, () => view.refresh());
 const tilt = createTilt();
 const back = document.querySelector('.back-link');
 const holder = window.frameElement?.matches('.room-frame') ? window.frameElement : null;
@@ -38,6 +38,8 @@ const clamp = (value, min = 0, max = 1) => Math.min(max, Math.max(min, value));
 const smooth = (t) => t * t * (3 - 2 * t);
 const wait = (time) => new Promise((resolve) => { setTimeout(resolve, time); });
 const inWords = (day, options) => day.toLocaleDateString('es', options);
+const FROM_PHONE = /^image\.jpe?g$/i;
+const JUST_NOW = 3e5;
 const LONG = { day: 'numeric', month: 'long', year: 'numeric' };
 const twoOf = (value) => String(value).padStart(2, '0');
 const stamp = (day) => `${day.getFullYear()}-${twoOf(day.getMonth() + 1)}-${twoOf(day.getDate())}T${[day.getHours(), day.getMinutes(), day.getSeconds()].map(twoOf).join(':')}`;
@@ -141,6 +143,7 @@ function go(name, words) {
   if (words !== undefined) says.textContent = words;
   act('leave').hidden = !(isNew && now.photo && (name === 'ready' || name === 'camera'));
   act('camera').hidden = !canFilm;
+  act('flip').hidden = !shot?.file;
   act('pick').classList.toggle('today-main', !canFilm);
   act('pick').classList.toggle('today-plain', canFilm);
   act('shoot').setAttribute('aria-label', name === 'counting' ? 'Cancelar' : 'Tomar la foto');
@@ -198,7 +201,7 @@ async function stir(address) {
     } else clip.currentTime = 0;
     await clip.play();
     if (mine !== turn) return;
-    view.setFilm(clip, false, false);
+    view.setFilm(clip, false);
     const over = new Promise((resolve) => {
       ['ended', 'error', 'pause'].forEach((name) => clip.addEventListener(name, resolve, { once: true }));
       setTimeout(resolve, 9000);
@@ -231,7 +234,7 @@ async function openCamera() {
     return;
   }
   if (mine !== turn) return;
-  view.setFilm(live, camera.isMirror);
+  view.setFilm(screen);
   values.filmed = 1;
   go('camera', 'Júntense: caben los dos.');
   sound.play('part', false);
@@ -243,7 +246,7 @@ async function changeCamera() {
   const mine = turn;
   await to('iris', 0, 0.3);
   if (!await camera.change().catch(() => false) || mine !== turn) return;
-  view.setFilm(live, camera.isMirror);
+  view.setFilm(screen);
   go('camera');
   to('iris', 1, 0.7);
 }
@@ -329,11 +332,13 @@ async function pick(file) {
   go('developing', 'Abriendo la foto…');
   try {
     const [{ develop }, { dayOfPhoto }] = await Promise.all([import('./album-intake.js'), import('./media-day.js')]);
-    const [files, day] = await Promise.all([develop(file), dayOfPhoto(file).catch(() => undefined)]);
+    const day = await dayOfPhoto(file).catch(() => undefined);
+    const taken = readDay(day);
+    const isMirror = FROM_PHONE.test(file.name) && !(taken && new Date() - taken > JUST_NOW);
+    const files = await develop(file, isMirror);
     const picture = await openPicture(URL.createObjectURL(files.medium));
     if (mine !== turn) return;
-    const taken = readDay(day);
-    shot = { files, date: taken && now.last && taken >= now.last && taken <= new Date() ? day : stamp(new Date()) };
+    shot = { file, isMirror, files, date: taken && now.last && taken >= now.last && taken <= new Date() ? day : stamp(new Date()) };
     flash.animate({ opacity: [0, 1] }, { duration: 80, fill: 'forwards' });
     await wait(90);
     sound.play('shutter');
@@ -342,6 +347,21 @@ async function pick(file) {
     console.warn(problem);
     if (mine === turn) go('ready', 'Esa foto no se puede abrir. Prueba con otra.');
   }
+}
+
+async function turnOver(own) {
+  const mine = turn;
+  try {
+    const { develop } = await import('./album-intake.js');
+    const [files] = await Promise.all([develop(own.file, !own.isMirror), to('iris', 0, 0.26)]);
+    const picture = await openPicture(URL.createObjectURL(files.medium));
+    Object.assign(own, { files, isMirror: !own.isMirror });
+    if (mine === turn) view.setPhoto(picture);
+  } catch (problem) {
+    console.warn(problem);
+  }
+  own.turning = undefined;
+  if (mine === turn) to('iris', 1, 0.6);
 }
 
 const tellLobby = () => { if (holder) window.parent.dispatchEvent(new Event('photos:changed')); };
@@ -358,6 +378,7 @@ async function save() {
   isSaving = true;
   try {
     const { developCanvas } = await import('./album-intake.js');
+    await own.turning;
     own.files ??= await developCanvas(own.canvas);
     await own.film;
     const { width, height, source, medium, small } = own.files;
@@ -472,6 +493,7 @@ const ACTS = {
     go(stage);
   },
   keep: () => keep(false),
+  flip() { shot.turning ??= turnOver(shot); },
   again: () => (shot.canvas ? openCamera() : picker.click()),
   skip: () => keepWords(false),
   retry: () => keep(true),
@@ -595,12 +617,10 @@ function createFlat() {
       picture.toggleAttribute('data-whole', ratio >= 0.92 || ratio <= 0.62);
       picture.src = some.src ?? some.toDataURL('image/jpeg', 0.9);
     },
-    setFilm(film, isMirror) {
-      [live, clip].forEach((some) => {
-        some.toggleAttribute('data-on', some === film);
-        some.toggleAttribute('data-mirror', some === film && Boolean(isMirror));
-      });
+    setFilm(film) {
+      [screen, clip].forEach((some) => some.toggleAttribute('data-on', some === film));
     },
+    refresh() {},
     pose({ iris, filmed, develop }) { Object.entries({ iris, filmed, develop }).forEach(([name, value]) => flat.style.setProperty(`--${name}`, value.toFixed(3))); },
     crown: () => flat.offsetTop + 70,
     spot(x, y) {
@@ -631,7 +651,7 @@ async function build() {
       view.resize();
       view.show({ days: now.days });
       if (shot || now.photo) openPicture(shot?.canvas?.toDataURL() ?? now.photo.medium).then((picture) => view.setPhoto(picture), () => {});
-      if (camera.isOpen) view.setFilm(live, camera.isMirror);
+      if (camera.isOpen) view.setFilm(screen);
     });
     return scene;
   } catch (problem) {
