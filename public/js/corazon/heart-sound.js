@@ -415,6 +415,84 @@ export function composeHeartSounds(context, output) {
       return 1.4;
     },
 
+    place(bus, at, level) {
+      const force = Math.min(1.1, level);
+      spacious(bus, 0.2);
+      click(bus, at, 0.26 * force, 1050);
+      strike(bus, { at, from: 250, to: 96, length: 0.085, level: 0.3 * force, type: 'triangle', attack: 0.001 });
+      strike(bus, { at: at + 0.003, from: 690, to: 520, length: 0.03, level: 0.07 * force, attack: 0.001 });
+      return 0.3;
+    },
+
+    shake(bus, at) {
+      spacious(bus, 0.2);
+      for (let i = 0; i < 4; i += 1) {
+        const late = at + i * 0.042 + Math.random() * 0.014;
+        click(bus, late, 0.1 + Math.random() * 0.05, 1900 + Math.random() * 900);
+        strike(bus, { at: late, from: 520 + Math.random() * 160, to: 380, length: 0.03, level: 0.05, type: 'triangle', attack: 0.001 });
+      }
+      return 0.4;
+    },
+
+    die(bus, at, level) {
+      spacious(bus, 0.2);
+      click(bus, at, 0.3 * level, 1700);
+      strike(bus, { at, from: 420, to: 190, length: 0.06, level: 0.26 * level, type: 'triangle', attack: 0.001 });
+      strike(bus, { at: at + 0.002, from: 1240, to: 1010, length: 0.03, level: 0.08 * level, attack: 0.001 });
+      return 0.3;
+    },
+
+    launch(bus, at) {
+      spacious(bus, 0.3);
+      thump(bus, at, 0.4);
+      air(bus, { at, sweep: [[0, 420], [0.28, 1900], [0.6, 620]], swell: [[0.02, 0.2], [0.24, 0.13], [0.62, 0]], q: 1.1 });
+      strike(bus, { at: at + 0.05, from: 1180, to: 520, length: 0.6, level: 0.05, type: 'triangle', attack: 0.09 });
+      return 0.8;
+    },
+
+    splash(bus, at, level) {
+      spacious(bus, 0.34);
+      thump(bus, at, 0.3 * level);
+      air(bus, { at, sweep: [[0, 900], [0.09, 2600], [0.55, 700]], swell: [[0.012, 0.42 * level], [0.16, 0.2 * level], [0.62, 0]], q: 0.5 });
+      for (let i = 0; i < 7; i += 1) {
+        const late = at + 0.16 + Math.random() * 0.42;
+        const tone = 700 + Math.random() * 1300;
+        strike(bus, { at: late, from: tone, to: tone * 1.7, length: 0.05, level: 0.045 * level, pan: Math.random() - 0.5 });
+      }
+      return 1;
+    },
+
+    blast(bus, at, level) {
+      spacious(bus, 0.42);
+      thump(bus, at, 0.95 * level);
+      strike(bus, { at, from: 150, to: 38, length: 0.42, level: 0.5 * level, attack: 0.002 });
+      air(bus, { at, sweep: [[0, 2400], [0.12, 700], [0.7, 160]], swell: [[0.006, 0.6 * level], [0.18, 0.24 * level], [0.8, 0]], q: 0.4 });
+      click(bus, at, 0.4 * level, 2600);
+      for (let i = 0; i < 6; i += 1) click(bus, at + 0.12 + Math.random() * 0.4, 0.1 * level, 900 + Math.random() * 1500);
+      return 1.2;
+    },
+
+    sink(bus, at) {
+      spacious(bus, 0.4);
+      strike(bus, { at, from: 210, to: 62, length: 0.95, level: 0.26, type: 'triangle', attack: 0.05 });
+      air(bus, { at: at + 0.1, sweep: [[0, 500], [0.4, 260], [0.9, 700]], swell: [[0.2, 0.18], [0.6, 0.12], [1, 0]], q: 0.7 });
+      for (let i = 0; i < 9; i += 1) {
+        const late = at + 0.35 + i * 0.075 + Math.random() * 0.03;
+        const tone = 260 + Math.random() * 380;
+        strike(bus, { at: late, from: tone, to: tone * 2, length: 0.06, level: 0.07, pan: Math.random() - 0.5 });
+      }
+      return 1.5;
+    },
+
+    pebble(bus, at, level) {
+      const tone = 1500 + Math.random() * 1100;
+      spacious(bus, 0.2);
+      click(bus, at, 0.2 * level, 3000);
+      strike(bus, { at, from: tone, to: tone * 0.93, length: 0.06, level: 0.12 * level, attack: 0.001 });
+      strike(bus, { at: at + 0.002, from: tone * 2.71, length: 0.03, level: 0.045 * level, attack: 0.001 });
+      return 0.2;
+    },
+
     deal(bus, at, count, apart) {
       spacious(bus, 0.12);
       for (let i = 0; i < count; i += 1) {

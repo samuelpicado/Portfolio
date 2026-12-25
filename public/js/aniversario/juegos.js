@@ -10,10 +10,19 @@ import { createMoving } from './moving.js';
 import { createPhotoView } from './photo-view.js';
 import { EDGE, inCompany, loadPicture, movesOf, printRatio, readData, readDay, readPhotos, spread } from './photos.js';
 import { requireInside } from './server.js';
+import { createTable } from './table-play.js';
 
 const FEW = 23;
 const OPENING = 620;
 const HEART = '<svg viewBox="-46 -44 92 84" aria-hidden="true"><path d="M0 34C-28 13-40-1-40-16C-40-29-31-37-20-37C-11-37-4-32 0-24C4-32 11-37 20-37C31-37 40-29 40-16C40-1 28 13 0 34Z"/></svg>';
+
+const WHO = (versus, team, solo = 'Tú contra la web.') => ({
+  name: 'mode', says: 'Quién juega', options: [['versus', 'Uno contra uno', versus], ...(team ? [['team', 'En equipo', team]] : []), ['solo', 'Solo yo', solo]],
+});
+const LEVEL = {
+  name: 'level', says: 'Cómo juega la web', isFor: ({ mode }) => mode !== 'versus', options: [['easy', 'Distraída'], ['normal', 'Atenta'], ['hard', 'Sin piedad']],
+};
+const TOGETHER = 'Los dos contra la web: se turnan para mover las mismas piezas.';
 
 const GAMES = {
   puzzle: {
@@ -58,24 +67,110 @@ const GAMES = {
     lines: ['Cuatro', 'en línea'],
     note: '42 fichas y una foto escondida',
     start: 'Poner el tablero',
-    fields: [
-      { name: 'mode', says: 'Quién juega', options: [
-        ['versus', 'Uno contra uno', 'Gana quien junta cuatro fichas seguidas.'],
-        ['team', 'En equipo', 'Los dos contra la web: se turnan y sus fichas suman.'],
-        ['solo', 'Solo yo', 'Tú contra la web.'],
-      ] },
-      { name: 'level', says: 'Cómo juega la web', isFor: ({ mode }) => mode !== 'versus', options: [['easy', 'Distraída'], ['normal', 'Atenta'], ['hard', 'Sin piedad']] },
-    ],
+    fields: [WHO('Gana quien junta cuatro fichas seguidas.', 'Los dos contra la web: se turnan y sus fichas suman.'), LEVEL],
     defaults: { mode: 'versus', level: 'normal' },
   },
+  chess: {
+    name: 'Ajedrez',
+    lines: ['Ajedrez'],
+    note: 'Jaque al rey de corazones',
+    start: 'Poner las piezas',
+    is3D: true,
+    fields: [WHO('Empieza uno distinto en cada partida.', TOGETHER), LEVEL],
+    defaults: { mode: 'versus', level: 'easy' },
+    help: ['Toca una pieza para ver adónde puede ir, o arrástrala.', 'Gana quien da jaque mate: el rey está amenazado y no tiene escape.', 'Se puede enrocar, capturar al paso y elegir en qué se convierte un peón.'],
+  },
+  draughts: {
+    name: 'Damas',
+    lines: ['Damas'],
+    note: 'Comer es obligatorio',
+    start: 'Poner las fichas',
+    is3D: true,
+    fields: [WHO('Gana quien deja al otro sin fichas o sin jugadas.', TOGETHER), LEVEL],
+    defaults: { mode: 'versus', level: 'normal' },
+    help: ['Las fichas avanzan en diagonal y comen saltando hacia adelante.', 'Si puedes comer, tienes que hacerlo, y siempre por donde comas más.', 'Al llegar al fondo, la ficha se corona: la dama recorre toda la diagonal.'],
+  },
+  reversi: {
+    name: 'Reversi',
+    lines: ['Reversi'],
+    note: '64 fichas de dos caras',
+    start: 'Poner el tablero',
+    is3D: true,
+    fields: [WHO('Gana quien termina con más fichas de su color.', TOGETHER), LEVEL],
+    defaults: { mode: 'versus', level: 'normal' },
+    help: ['Pon una ficha de modo que encierre fichas del otro entre dos tuyas: todas esas se voltean.', 'Si no puedes encerrar ninguna, pasas.', 'Las esquinas no se pueden voltear: valen oro.'],
+  },
+  mancala: {
+    name: 'Mancala',
+    lines: ['Mancala'],
+    note: '48 piedras y mucha maña',
+    start: 'Repartir las piedras',
+    is3D: true,
+    fields: [WHO('Gana quien guarda más piedras en su casa.', TOGETHER), LEVEL],
+    defaults: { mode: 'versus', level: 'normal' },
+    help: ['Toma las piedras de uno de tus hoyos y siémbralas de una en una hacia tu casa.', 'Si la última cae en tu casa, repites turno.', 'Si cae en un hoyo tuyo vacío, te llevas esa y las de enfrente.'],
+  },
+  path: {
+    name: 'Nuestro camino',
+    lines: ['Nuestro', 'camino'],
+    note: '63 casillas con sus fotos',
+    start: 'Empezar el camino',
+    is3D: true,
+    fields: [WHO('Con retos, fotos y dos besos para librarse de los castigos.', '', 'Tú contra la web, sin retos.')],
+    defaults: { mode: 'versus' },
+    help: ['Gana quien llega primero al corazón, con el número exacto. Si te pasas, rebotas.', 'En un corazón, un puente o los dados saltas al siguiente y tiras otra vez.', 'En las casillas con foto se recuerda ese día. En las de reto, si lo cumples avanzas dos.', 'El hotel, el pozo, la cárcel, el laberinto y el corazón roto te atrasan, menos si das un beso.'],
+  },
+  parchis: {
+    name: 'Parchís',
+    lines: ['Parchís'],
+    note: 'Con un cinco se sale de casa',
+    start: 'Poner las fichas',
+    is3D: true,
+    fields: [
+      WHO('Cada quien lleva un color.', 'Rosa y plata contra dos colores de la web. Ganan cuando los dos terminan.'),
+      { name: 'each', says: 'Fichas', options: [['2', '2, rápido'], ['4', '4, completo']] },
+      LEVEL,
+    ],
+    defaults: { mode: 'versus', each: '4', level: 'normal' },
+    help: ['Con un 5 sacas una ficha de casa. Con un 6 repites, y si ya sacaste todas vale 7.', 'Si caes donde hay una ficha del otro te la comes y cuentas 20. En las casillas con corazón nadie come.', 'Dos fichas iguales juntas son una barrera: nadie pasa.', 'Al meter una ficha en la meta cuentas 10. Con tres seises seguidos, la última que moviste vuelve a casa.'],
+  },
+  domino: {
+    name: 'Dominó',
+    lines: ['Dominó'],
+    note: '28 fichas y un pozo',
+    start: 'Revolver las fichas',
+    is3D: true,
+    fields: [
+      WHO('Cada quien ve solo sus fichas: se pasan el turno.', 'Los dos contra la web: juegan la misma mano, una ficha cada uno.'),
+      { name: 'goal', says: 'Hasta', options: [['0', 'Una mano'], ['50', '50 puntos'], ['100', '100 puntos']] },
+      LEVEL,
+    ],
+    defaults: { mode: 'versus', goal: '0', level: 'normal' },
+    help: ['Pon una ficha que tenga el mismo número que una de las dos puntas.', 'Si ninguna va, robas del pozo hasta que salga una. Sin pozo, pasas.', 'Gana la mano quien se queda sin fichas y suma los puntos que le quedaron al otro.', 'Si nadie puede seguir, el juego se cierra y gana quien tenga menos puntos en la mano.'],
+  },
+  fleet: {
+    name: 'Batalla naval',
+    lines: ['Batalla', 'naval'],
+    note: 'Cinco barcos escondidos',
+    start: 'Esconder los barcos',
+    is3D: true,
+    fields: [
+      WHO('Cada quien esconde su flota mientras el otro mira para otro lado.', 'Los dos contra la web: comparten la flota y disparan por turnos.'),
+      { name: 'again', says: 'Al acertar', options: [['yes', 'Otro tiro'], ['no', 'Cambia el turno']] },
+      LEVEL,
+    ],
+    defaults: { mode: 'versus', again: 'yes', level: 'normal' },
+    help: ['Arrastra tus barcos para esconderlos y tócalos para girarlos.', 'Para disparar, toca una casilla del mar del otro. Si mantienes el dedo puedes afinar la puntería.', 'Un aro blanco es agua y un corazón es un barco tocado. El barco se ve cuando se hunde.', 'Gana quien hunde los cinco barcos.'],
+  },
 };
+const KEPT = 'aniversario-partidas';
 
 const games = document.querySelector('.games');
 const find = (query, from = games) => from.querySelector(query);
 const [padCanvas, shelf, boxesPlace, setup, seat, fields, relay, ending, duel, count, says] = [
   '.games-pad', '.shelf', '.shelf-boxes', '.setup', '.setup-seat', '.setup-fields', '.relay', '.ending', '.duel', '.games-count', '.games-says',
 ].map((query) => find(query));
-const tables = { puzzle: find('.table-puzzle'), cards: find('.table-cards'), four: find('.table-four') };
+const tables = { puzzle: find('.table-puzzle'), cards: find('.table-cards'), four: find('.table-four'), board: find('.table-board') };
 const startButton = find('[type="submit"]', setup);
 const resumeButton = find('[data-act="resume"]');
 const [againButton, lookButton] = ['again', 'look'].map((name) => find(`[data-act="${name}"]`));
@@ -98,8 +193,11 @@ const center = () => ({ x: games.clientWidth / 2, y: games.clientHeight / 2 });
 const pickOne = (list) => list[Math.floor(Math.random() * list.length)];
 
 let photos = [];
+let data = {};
 let score;
 let four;
+let table;
+let has3D = true;
 let stage = '';
 let chosen;
 let offered = [];
@@ -129,19 +227,36 @@ const view = createPhotoView(document.body, {
   onClose() {},
 });
 
+const isTable = () => Boolean(GAMES[chosen]?.is3D);
+let keptGames = {};
+try { keptGames = JSON.parse(localStorage.getItem(KEPT)) ?? {}; } catch {}
+function keepGame(game, state) {
+  if (state) keptGames[game] = { ...state, settings: playedWith };
+  else delete keptGames[game];
+  try { localStorage.setItem(KEPT, JSON.stringify(keptGames)); } catch {}
+}
+let playedWith;
+
+const belowShelf = () => (stage === 'shelf' ? shelf.scrollHeight - shelf.clientHeight - shelf.scrollTop : 0);
+let sunk = 0;
+let wasSunk = false;
 function draw(time) {
   if (!pad) return;
   const { height, unit } = pad.view;
   const isUpright = pad.view.width < height * 0.85;
   const fit = isUpright ? 0.92 : 0.62;
   const home = height / 2 - unit * fit * (isUpright ? 0.36 : 0.27);
+  const most = unit * fit * 1.15;
+  if (stage === 'shelf') sunk = Math.min(most, belowShelf());
+  if (stage === 'shelf' && pose.rest === 1 && sunk === most && wasSunk) return;
+  wasSunk = sunk === most && pose.rest === 1;
   pad.pose({
-    time, lookX: look.x, lookY: look.y, rest: smooth(pose.rest), lift: -(home + smooth(pose.away) * unit * fit * 1.1), fit, level: pose.level, still: reducedMotion.matches,
+    time, lookX: look.x, lookY: look.y, rest: smooth(pose.rest), lift: -(home + Math.max(sunk, smooth(pose.away) * unit * fit * 1.1)), fit, level: pose.level, still: reducedMotion.matches,
   });
   pad.render();
 }
 
-const isLively = () => ['', 'shelf', 'setup', 'leaving'].includes(stage) || pose.away < 1;
+const isLively = () => ['', 'shelf', 'setup', 'leaving'].includes(stage) || pose.away < 1 || (isTable() && stage === 'playing' && matchMedia('(pointer: coarse)').matches);
 function tick(time) {
   frame = 0;
   if (document.hidden || !isLively()) return;
@@ -161,6 +276,7 @@ function tick(time) {
   games.style.setProperty('--look-x', look.x.toFixed(4));
   games.style.setProperty('--look-y', look.y.toFixed(4));
   if (wasSeen || pose.away < 1) draw(time);
+  if (isTable() && stage === 'playing') table.look(look.x, look.y);
   if (reducedMotion.matches && !pose.level) return;
   frame = requestAnimationFrame(tick);
 }
@@ -210,7 +326,7 @@ function go(name) {
   setup.hidden = name !== 'setup';
   relay.hidden = name !== 'relay';
   ending.hidden = name !== 'ending';
-  Object.entries(tables).forEach(([game, table]) => { table.hidden = game !== chosen || !['playing', 'ending'].includes(name); });
+  Object.entries(tables).forEach(([game, place]) => { place.hidden = game !== (isTable() ? 'board' : chosen) || !['playing', 'ending'].includes(name); });
   const isGrown = name === '' || name === 'leaving';
   pose.toRest = isGrown ? 0 : 1;
   pose.toAway = isGrown || name === 'shelf' ? 0 : 1;
@@ -253,7 +369,7 @@ function showTurn({ mode, player, isSecond, pairs, tries, found, total }) {
   if (!isSecond) says.textContent = `Le toca a ${score.names[player]}.`;
 }
 
-function showFourTurn({ mode, who }) {
+function showSideTurn({ mode, who, note = '' }) {
   if (who === undefined) {
     count.textContent = '';
     return;
@@ -261,7 +377,7 @@ function showFourTurn({ mode, who }) {
   if (mode === 'solo') showDuel();
   else showDuel({ active: who });
   const isWeb = who === 2;
-  count.textContent = isWeb ? 'La web está pensando' : mode === 'solo' ? 'Tu turno' : '';
+  count.textContent = note || (isWeb ? 'Le toca a la web' : mode === 'solo' ? 'Te toca' : '');
 }
 
 let placedText = '';
@@ -284,6 +400,7 @@ function stopAll() {
   puzzle.stop();
   cards.stop();
   four?.stop();
+  table?.stop();
   moving.stop();
   runClock(false);
 }
@@ -303,11 +420,13 @@ function showShelf() {
 
 function markKept() {
   const kept = readKept(photos);
-  const badge = find('.box-badge', boxes.puzzle);
-  badge.hidden = !kept;
-  badge.textContent = kept ? `A medias: ${kept.done} de ${kept.count}` : '';
-  boxes.puzzle.setAttribute('aria-label', kept ? `Rompecabezas. ${badge.textContent} piezas` : 'Rompecabezas');
-  return kept;
+  Object.entries(boxes).forEach(([game, box]) => {
+    const text = game === 'puzzle' ? kept && `A medias: ${kept.done} de ${kept.count}` : keptGames[game] && 'A medias';
+    const badge = find('.box-badge', box);
+    badge.hidden = !text;
+    badge.textContent = text || '';
+    box.setAttribute('aria-label', [GAMES[game].name, text].filter(Boolean).join('. '));
+  });
 }
 
 function offerPhotos() {
@@ -373,8 +492,14 @@ function fillSetup() {
     if (field.options.some(([, , hint]) => hint)) group.insertAdjacentHTML('beforeend', '<p class="choice-hint"></p>');
     return group;
   }));
-  const kept = chosen === 'puzzle' ? readKept(photos) : undefined;
-  resumeButton.hidden = !kept;
+  if (game.help) {
+    const help = document.createElement('details');
+    help.className = 'setup-help';
+    help.innerHTML = '<summary>Cómo se juega</summary><ul></ul>';
+    help.lastElementChild.append(...game.help.map((text) => Object.assign(document.createElement('li'), { textContent: text })));
+    fields.append(help);
+  }
+  resumeButton.hidden = !(chosen === 'puzzle' ? readKept(photos) : keptGames[chosen]);
   refreshSetup();
 }
 
@@ -400,6 +525,7 @@ function choose(name) {
   sound.play('paper', 0.26, 0.5);
   count.textContent = '';
   setup.hidden = false;
+  if (isTable()) table.preload(name);
   fillSetup();
   go('setup');
   startButton.focus({ preventScroll: true });
@@ -469,6 +595,7 @@ function finish({ title, text, main, look: lookText, onAgain, figures = [] }) {
   prints.replaceChildren(...figures);
   ending.dataset.game = chosen;
   ending.dataset.prints = figures.length;
+  ending.toggleAttribute('data-panel', chosen === 'cards' || isTable());
   delete ending.dataset.folded;
   go('ending');
   againButton.focus({ preventScroll: true });
@@ -628,6 +755,13 @@ async function playCards(settings) {
   celebrate();
 }
 
+function winnerTitle(mode, winner) {
+  if (winner === undefined) return 'Empate';
+  if (mode === 'versus') return `Gana ${score.names[winner]}`;
+  if (winner !== 0) return 'Ganó la web';
+  return mode === 'team' ? 'Le ganaron a la web' : 'Le ganaste a la web';
+}
+
 async function playFour(settings) {
   running += 1;
   const own = running;
@@ -646,13 +780,9 @@ async function playFour(settings) {
   const day = readDay(photo.date)?.toLocaleDateString('es', { day: 'numeric', month: 'long', year: 'numeric' });
   const hidden = photo.title ? `La foto escondida: ${photo.title}${day ? `, ${day}` : ''}.` : day ? `La foto escondida es del ${day}.` : '';
   if (mode === 'versus' && isWon) score.win('four', winner);
-  const title = winner === undefined ? 'Empate'
-    : mode === 'versus' ? `Gana ${score.names[winner]}`
-      : !isWon ? 'Ganó la web'
-        : mode === 'team' ? 'Le ganaron a la web' : 'Le ganaste a la web';
   const figure = memory(photo, picture);
   finish({
-    title,
+    title: winnerTitle(mode, winner),
     text: [winner === undefined ? 'El tablero se llenó sin cuatro seguidas.' : `Cuatro seguidas con ${discs} fichas.`, hidden].filter(Boolean).join(' '),
     main: 'Revancha',
     look: photo.text && !photo.isSample ? 'Leer la historia' : 'Ver la foto',
@@ -665,6 +795,47 @@ async function playFour(settings) {
   const edge = 1 + EDGE * 2;
   await land(print, { ...box, left: box.left - (box.width * (edge - 1)) / 2, top: box.top - (box.height * (edge - 1)) / 2, width: box.width * edge, height: box.height * edge }, true);
   if (own === running && stage === 'ending' && !view.isOpen) enliven(print);
+}
+
+async function playTable(settings, kept) {
+  running += 1;
+  const own = running;
+  const game = chosen;
+  const { mode, level } = settings;
+  const some = spread(photos).filter(({ video }) => !video);
+  const faces = [...(some.length > 3 ? some : inCompany(photos))].sort(() => Math.random() - 0.5).slice(0, 8);
+  const work = Promise.all([table.prepare(game), Promise.race([Promise.all(faces.map((photo) => loadPicture(photo.medium).catch(() => null))), wait(2500).then(() => [])])]);
+  const [, pictures] = (stage === 'setup' ? await openBox(work) : await work) ?? [];
+  if (own !== running || !pictures) return;
+  const first = starter;
+  if (!kept) starter = 1 - starter;
+  playedWith = settings;
+  keepGame(game);
+  go('playing');
+  const result = await table.play(game, { mode, level, first, settings, kept, data, photos: spread(inCompany(photos)).filter(({ video }) => !video), pictures: pictures.filter(Boolean) });
+  if (own !== running || !result) return;
+  keepGame(game);
+  const { winner, text, at, title } = result;
+  const isWon = winner === 0 || (winner === 1 && mode === 'versus');
+  if (mode === 'versus' && isWon) score.win(game, winner);
+  finish({
+    title: title ?? winnerTitle(mode, winner),
+    text,
+    main: 'Revancha',
+    look: 'Ver el tablero',
+    onAgain: () => playTable(settings),
+  });
+  if (mode === 'solo') showDuel();
+  else showDuel({ values: score.wins });
+  if (!isWon && winner !== undefined) {
+    sound.play('beat');
+    return;
+  }
+  sound.play('arrive');
+  if (winner !== undefined) navigator.vibrate?.([12, 70, 18]);
+  const from = table.spotOf(at);
+  cheer({ ...from, wide: 160, count: 34, force: 1.2, coat: winner === 1 ? 'chrome' : 'pink' });
+  if (winner === undefined) cheer({ ...from, wide: 160, count: 18, force: 1.2, coat: 'chrome' });
 }
 
 function celebrate(winner) {
@@ -682,11 +853,16 @@ setup.addEventListener('submit', (event) => {
   const settings = choices();
   const { photo, ...lasting } = settings;
   score.choose(chosen, lasting);
-  PLAYS[chosen](settings);
+  (PLAYS[chosen] ?? playTable)(settings);
 });
 resumeButton.addEventListener('click', () => {
-  const kept = readKept(photos);
   sound.wake();
+  if (isTable()) {
+    const kept = keptGames[chosen];
+    playTable(kept.settings, kept);
+    return;
+  }
+  const kept = readKept(photos);
   if (kept) playPuzzle({ mode: 'calm', count: String(kept.count) }, kept);
 });
 againButton.addEventListener('click', () => {
@@ -695,11 +871,13 @@ againButton.addEventListener('click', () => {
   again();
 });
 lookButton.addEventListener('click', () => {
-  if (chosen !== 'cards') prints.querySelector('.memory').click();
-  else {
-    ending.dataset.folded = '';
-    cards.cards[0].focus({ preventScroll: true });
+  if (!ending.hasAttribute('data-panel')) {
+    prints.querySelector('.memory').click();
+    return;
   }
+  ending.dataset.folded = '';
+  if (chosen === 'cards') cards.cards[0].focus({ preventScroll: true });
+  else againButton.focus({ preventScroll: true });
 });
 ending.addEventListener('click', (event) => { if ('folded' in ending.dataset && event.target.closest('.ending-side')) delete ending.dataset.folded; }, true);
 find('[data-act="shelf"]').addEventListener('click', showShelf);
@@ -749,8 +927,13 @@ games.addEventListener('pointermove', (event) => {
   if (event.pointerType !== 'mouse') return;
   look.toX = clamp((event.clientX / window.innerWidth) * 2 - 1, -1, 1);
   look.toY = clamp((event.clientY / window.innerHeight) * 2 - 1, -1, 1);
+  if (isTable() && stage === 'playing') table.look(look.toX, look.toY);
   stir();
 });
+shelf.addEventListener('scroll', () => {
+  wasSunk = false;
+  stir();
+}, { passive: true });
 document.documentElement.addEventListener('pointerleave', () => Object.assign(look, { toX: 0, toY: 0 }));
 games.addEventListener('click', (event) => {
   if (stage !== 'shelf' || event.target.closest('button') || !pad?.spot(event.clientX, event.clientY)) return;
@@ -792,7 +975,7 @@ window.tidyRoom = async () => {
 };
 
 function buildBoxes(pictures) {
-  Object.entries(GAMES).forEach(([name, { name: title, lines, note, pictures: own }]) => {
+  Object.entries(GAMES).filter(([, { is3D }]) => has3D || !is3D).forEach(([name, { name: title, lines, note, pictures: own = [] }]) => {
     const box = document.createElement('button');
     box.type = 'button';
     box.className = 'box';
@@ -812,7 +995,10 @@ function buildBoxes(pictures) {
 async function buildPad() {
   const probe = document.createElement('canvas').getContext('webgl2');
   probe?.getExtension('WEBGL_lose_context')?.loseContext();
-  if (!probe) return;
+  if (!probe) {
+    has3D = false;
+    return;
+  }
   try {
     const { createGamePad } = await import('./game-pad.js');
     pad = createGamePad(padCanvas);
@@ -830,7 +1016,7 @@ function wake() {
   showShelf();
   Object.values(boxes).forEach((box, i) => box.animate(
     reducedMotion.matches ? { opacity: [0, 1] } : { opacity: [0, 1], translate: ['0 3rem', '0 0'] },
-    { duration: 460, delay: 120 + i * 100, easing: 'cubic-bezier(.2, .8, .2, 1)', fill: 'backwards' },
+    { duration: 460, delay: 120 + Math.min(i, 8) * 60, easing: 'cubic-bezier(.2, .8, .2, 1)', fill: 'backwards' },
   ));
   setTimeout(() => sound.prepare(), 900);
 }
@@ -840,6 +1026,7 @@ window.addEventListener('resize', () => {
   cancelAnimationFrame(resizing);
   resizing = requestAnimationFrame(() => {
     pad?.resize();
+    table?.resize();
     placeBoxes();
     draw(performance.now());
   });
@@ -854,11 +1041,14 @@ document.addEventListener('visibilitychange', () => {
 
 go('');
 await requireInside();
-const data = await readData();
+data = await readData();
 photos = await readPhotos(data.fotos);
 score = createScore(data.nombres);
 four = createFour(tables.four, {
-  sound, reducedMotion, cheer, names: score.names, showTurn: showFourTurn, say: (text) => { says.textContent = text; },
+  sound, reducedMotion, cheer, names: score.names, showTurn: showSideTurn, say: (text) => { says.textContent = text; },
+});
+table = createTable(tables.board, {
+  sound, reducedMotion, cheer, names: score.names, showTurn: showSideTurn, say: (text) => { says.textContent = text; }, keep: keepGame,
 });
 const lids = spread(photos).filter(({ video }) => !video);
 const faces = lids.length > 2 ? lids : inCompany(photos);

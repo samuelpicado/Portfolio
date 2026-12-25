@@ -17,21 +17,20 @@ function cover(context, picture, x, y, width, height) {
   context.drawImage(picture, (picture.naturalWidth - wide) / 2, (picture.naturalHeight - tall) / 2, wide, tall, x, y, width, height);
 }
 
-function title(context, [first, second], note) {
+function title(context, lines, note) {
   context.textAlign = 'left';
   context.textBaseline = 'alphabetic';
   let size = 118;
   const face = (value) => `400 ${value}px "Archivo Black", Bricolage, sans-serif`;
   context.font = face(size);
-  size = Math.min(size, (size * (WIDE - 88)) / Math.max(...[first, second].map((line) => context.measureText(line).width)));
+  size = Math.min(size, (size * (WIDE - 88)) / Math.max(...lines.map((line) => context.measureText(line).width)));
   context.font = face(size);
   context.letterSpacing = `${-size * 0.035}px`;
   context.fillStyle = '#fff';
   context.shadowColor = 'rgba(60, 6, 44, .55)';
   context.shadowBlur = 16;
   context.shadowOffsetY = 4;
-  context.fillText(first, 42, TALL - 92 - size * 0.86);
-  context.fillText(second, 42, TALL - 92);
+  lines.forEach((line, i) => context.fillText(line, 42, TALL - 92 - size * 0.86 * (lines.length - 1 - i)));
   context.letterSpacing = '0px';
   context.shadowBlur = 8;
   context.font = '600 30px Bricolage, sans-serif';
@@ -197,5 +196,41 @@ function paintFour([picture], lines, note) {
   return canvas;
 }
 
+const COATS = {
+  chess: ['#f1eaf6', '#a493b8'],
+  draughts: ['#ffd3e6', '#ef79b5'],
+  reversi: ['#ffe9b8', '#eda94c'],
+  mancala: ['#ffc0de', '#df4ba2'],
+  parchis: ['#d9c6ff', '#8f5bdc'],
+  path: ['#ffd9ea', '#f05aac'],
+  domino: ['#ffeaf4', '#f59cc8'],
+  fleet: ['#cfe6ff', '#6f92f2'],
+};
+
+function paintStill(name, lines, note) {
+  const canvas = blank();
+  const context = canvas.getContext('2d');
+  const paint = (picture) => {
+    const coat = context.createLinearGradient(0, 0, WIDE * 0.6, TALL);
+    COATS[name].forEach((color, i) => coat.addColorStop(i, color));
+    context.fillStyle = coat;
+    context.fillRect(0, 0, WIDE, TALL);
+    if (picture) cover(context, picture, 0, 0, WIDE, TALL);
+    const shade = context.createLinearGradient(0, TALL * 0.52, 0, TALL);
+    shade.addColorStop(0, 'rgba(74, 10, 60, 0)');
+    shade.addColorStop(0.5, 'rgba(74, 10, 60, .78)');
+    shade.addColorStop(1, 'rgba(74, 10, 60, .96)');
+    context.fillStyle = shade;
+    context.fillRect(0, 0, WIDE, TALL);
+    wear(context);
+    title(context, lines, note);
+  };
+  paint();
+  const picture = new Image();
+  picture.src = new URL(`../../assets/imagenes/juegos/${name}.webp`, import.meta.url);
+  picture.decode().then(() => paint(picture), () => {});
+  return canvas;
+}
+
 const PAINTERS = { puzzle: paintPuzzle, cards: paintCards, four: paintFour };
-export const paintLid = (name, pictures, lines, note) => PAINTERS[name](pictures, lines, note);
+export const paintLid = (name, pictures, lines, note) => (PAINTERS[name] ? PAINTERS[name](pictures, lines, note) : paintStill(name, lines, note));

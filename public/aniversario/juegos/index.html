@@ -61,6 +61,14 @@
       <div class="four-columns" role="group" aria-label="Columnas del tablero"></div>
     </section>
 
+    <section class="table table-board" aria-label="Mesa de juego" hidden>
+      <canvas class="board-canvas" aria-hidden="true"></canvas>
+      <div class="board-tags" aria-hidden="true"></div>
+      <div class="board-spots" role="group" aria-label="Tablero"></div>
+      <div class="board-bar"></div>
+      <div class="board-card" role="group" aria-label="Carta" hidden></div>
+    </section>
+
     <section class="relay" aria-labelledby="relay-title" hidden>
       <span class="relay-heart" aria-hidden="true"></span>
       <h2 id="relay-title"></h2>
@@ -92,11 +100,13 @@
   <dialog class="tally" aria-labelledby="tally-title">
     <h2 id="tally-title">Marcador</h2>
     <p class="tally-says"></p>
-    <table>
-      <thead><tr><td></td><th scope="col"></th><th scope="col"></th></tr></thead>
-      <tbody></tbody>
-      <tfoot><tr><th scope="row">En total</th><td></td><td></td></tr></tfoot>
-    </table>
+    <div class="tally-list" tabindex="0" role="region" aria-label="Partidas ganadas por juego">
+      <table>
+        <thead><tr><td></td><th scope="col"></th><th scope="col"></th></tr></thead>
+        <tbody></tbody>
+        <tfoot><tr><th scope="row">En total</th><td></td><td></td></tr></tfoot>
+      </table>
+    </div>
     <div class="games-row">
       <button class="games-main" type="button" data-act="close">Cerrar</button>
       <button class="games-plain" type="button" data-act="clear">Poner a cero</button>

@@ -1,0 +1,216 @@
+import { createHands } from './table-hands.js';
+import { createStage } from './table-stage.js';
+
+const WEB = 2;
+const THINKING = 560;
+const GAMES = {
+  chess: () => import('./play-chess.js'),
+  draughts: () => import('./play-draughts.js'),
+  reversi: () => import('./play-reversi.js'),
+  mancala: () => import('./play-mancala.js'),
+  parchis: () => import('./play-parchis.js'),
+  path: () => import('./play-path.js'),
+  domino: () => import('./play-domino.js'),
+  fleet: () => import('./play-fleet.js'),
+};
+
+export function createTable(section, {
+  sound, reducedMotion, cheer, names, showTurn, say, keep,
+}) {
+  const [canvas, spots, tagsPlace, bar, card] = ['.board-canvas', '.board-spots', '.board-tags', '.board-bar', '.board-card'].map((query) => section.querySelector(query));
+  let stage;
+  let hands;
+  let mind;
+  let asked = 0;
+  let listeners = [];
+
+  function setBar({ text = '', buttons = [] } = {}) {
+    const line = document.createElement('p');
+    line.textContent = text;
+    bar.replaceChildren(...(text ? [line] : []), ...buttons.map(({ id, label, isMain, isOff }) => {
+      const button = document.createElement('button');
+      Object.assign(button, { type: 'button', className: isMain ? 'games-main' : 'games-plain', textContent: label, disabled: Boolean(isOff) });
+      button.dataset.id = id;
+      return button;
+    }));
+  }
+  [bar, card].forEach((place) => place.addEventListener('click', (event) => {
+    const button = event.target.closest('button');
+    if (!button) return;
+    sound.wake();
+    const { id } = button.dataset;
+    const heard = listeners.filter(({ ids }) => ids.includes(id));
+    listeners = listeners.filter((some) => !heard.includes(some));
+    heard.forEach(({ tell }) => tell(id));
+  }));
+  const press = (...ids) => new Promise((tell) => { listeners.push({ ids, tell }); });
+  function ask(text, options) {
+    setBar({ text, buttons: options.map(([id, label], i) => ({ id, label, isMain: !i })) });
+    bar.querySelector('button').focus({ preventScroll: true });
+    return press(...options.map(([id]) => String(id)));
+  }
+
+  async function showCard({ title, text, note, picture, buttons }) {
+    const paper = document.createElement('div');
+    paper.className = 'board-paper';
+    paper.innerHTML = '<h2></h2><p></p><p class="board-note"></p><div class="games-row"></div>';
+    const [head, body, aside, row] = paper.children;
+    [[head, title], [body, text], [aside, note]].forEach(([place, words]) => {
+      place.textContent = words ?? '';
+      place.hidden = !words;
+    });
+    if (picture) {
+      const frame = document.createElement('div');
+      frame.className = 'board-photo';
+      frame.style.setProperty('--ratio', (picture.naturalWidth / picture.naturalHeight).toFixed(4));
+      frame.append(picture);
+      paper.prepend(frame);
+    }
+    row.append(...buttons.map(([id, label], i) => {
+      const button = document.createElement('button');
+      Object.assign(button, { type: 'button', className: i ? 'games-plain' : 'games-main', textContent: label });
+      button.dataset.id = id;
+      return button;
+    }));
+    card.replaceChildren(paper);
+    card.hidden = false;
+    sound.play('paper', 0.3, 0.5);
+    say([`${title}.`, text, note].filter(Boolean).join(' '));
+    row.firstElementChild.focus({ preventScroll: true });
+    const id = await press(...buttons.map(([some]) => some));
+    card.hidden = true;
+    card.replaceChildren();
+    return id;
+  }
+
+  async function think(game, rules, state, level) {
+    asked += 1;
+    const id = asked;
+    const alone = () => rules.think(state, level === 'hard' ? 'normal' : level);
+    const answer = new Promise((resolve) => {
+      try {
+        mind ??= new Worker(new URL('./mind.js', import.meta.url), { type: 'module' });
+        mind.onmessage = ({ data }) => { if (data.id === id) resolve(data.move); };
+        mind.onerror = () => {
+          mind = undefined;
+          resolve(alone());
+        };
+        mind.postMessage({ id, game, state, level });
+      } catch {
+        resolve(alone());
+      }
+    });
+    const [move] = await stage.bound(Promise.all([answer, new Promise((resolve) => { setTimeout(resolve, reducedMotion.matches ? 150 : THINKING); })]));
+    return move;
+  }
+
+  async function duel(name, game, ctx, kept) {
+    const { rules } = game;
+    const { mode, level, coatsOf, namesOf } = ctx;
+    let state = kept?.state ?? rules.begin({ first: ctx.first });
+    let turns = kept?.turns ?? 0;
+    let played = kept?.played ?? [];
+    let before;
+    const past = [];
+    const skin = game.create(ctx);
+    skin.set(state, played);
+    const whoOf = (side, count) => (mode === 'versus' ? side : side ? WEB : mode === 'team' ? count % 2 : 0);
+    const plain = (move) => (typeof move === 'object' ? { from: move.from, to: move.to, path: move.path } : move);
+    for (;;) {
+      const over = rules.verdict(state);
+      if (over) {
+        keep(name);
+        showTurn({ mode });
+        setBar();
+        hands.end();
+        const { at = [0, 0] } = await skin.end(state, over);
+        await stage.wait(reducedMotion.matches ? 200 : 650);
+        return { winner: over.winner, text: skin.tell(over, state, over.winner), at, coat: coatsOf[over.winner ?? 0], names: namesOf };
+      }
+      const who = whoOf(state.side, turns);
+      const note = skin.note?.(state, before) ?? '';
+      showTurn({ mode, who, note });
+      say([who === WEB ? 'Le toca a la web.' : mode === 'solo' ? 'Te toca.' : `Le toca a ${names[who]}.`, note].filter(Boolean).join(' '));
+      const moves = rules.moves(state);
+      const canUndo = past.some((some) => whoOf(some.state.side, some.turns) !== WEB);
+      setBar({ buttons: who === WEB || !canUndo ? [] : [{ id: 'undo', label: 'Deshacer' }] });
+      let move;
+      if (skin.isForced?.(moves)) {
+        [move] = moves;
+        await stage.wait(reducedMotion.matches ? 200 : 500);
+      } else if (who === WEB) move = await think(name, rules, state, level);
+      else move = await Promise.race([skin.ask(state, moves), press('undo')]);
+      listeners = [];
+      if (move === 'undo') {
+        hands.end();
+        let last = past.pop();
+        while (past.length && whoOf(last.state.side, last.turns) === WEB) last = past.pop();
+        ({ state, turns, played, before } = last);
+        sound.play('paper', 0.24, 0.5);
+        skin.set(state, played);
+        keep(name, { state, turns, played });
+        continue;
+      }
+      setBar();
+      past.push({ state, turns, played, before });
+      const next = rules.play(state, move);
+      await skin.show(state, move, next);
+      if (mode !== 'team' || state.side === 0) turns += next.side === state.side ? 0 : 1;
+      before = state;
+      played = [plain(move)];
+      state = next;
+      keep(name, { state, turns, played });
+    }
+  }
+
+  const insets = () => [8, 8, bar.offsetHeight + 14, 8];
+
+  return {
+    preload: (name) => GAMES[name](),
+    async prepare(name) {
+      const { default: game } = await GAMES[name]();
+      stage ??= createStage(canvas, tagsPlace, { reducedMotion });
+      hands ??= createHands(stage, spots, { sound, reducedMotion });
+      return game;
+    },
+    async play(name, {
+      mode, level, first, pictures, kept, settings, data, photos,
+    }) {
+      this.stop();
+      const { default: game } = await GAMES[name]();
+      const isUpright = canvas.clientHeight > canvas.clientWidth;
+      const { size, at } = game.frame?.(canvas.clientWidth, canvas.clientHeight) ?? { size: game.isLong && isUpright ? [game.size[1], game.size[0], game.size[2]] : game.size };
+      setBar({ buttons: [{ id: '', label: 'Deshacer' }] });
+      stage.open({ size, at, thick: game.thick, tilt: game.tilt, inset: insets() });
+      setBar();
+      const coatsOf = mode === 'versus' ? ['rose', 'chrome'] : ['rose', 'gold'];
+      const namesOf = mode === 'versus' ? names : [mode === 'team' ? 'Ustedes' : 'Tú', 'La web'];
+      const ctx = {
+        stage, hands, sound, cheer, coatsOf, namesOf, names, pictures, isUpright, ask, setBar, press, say, showCard, photos, showTurn, mode, level, first, settings, data, reducedMotion, keep: (state) => keep(name, state),
+      };
+      const running = game.play ? game.play(ctx, kept) : duel(name, game, ctx, kept);
+      await stage.compile();
+      return running;
+    },
+    stop() {
+      listeners = [];
+      card.hidden = true;
+      card.replaceChildren();
+      setBar();
+      hands?.end();
+      stage?.close();
+    },
+    look: (x, y) => stage?.look(x, y),
+    resize() {
+      if (!canvas.clientWidth || !stage) return;
+      stage.setInset(insets());
+      hands.refresh();
+    },
+    spotOf(at) {
+      const { left, top } = canvas.getBoundingClientRect();
+      const { x, y } = stage.project(at[0], at[1], at[2] ?? 0);
+      return { x: left + x, y: top + y };
+    },
+    get stage() { return stage; },
+  };
+}
