@@ -7,11 +7,12 @@ const SEAM = -0.02;
 const OUTER = [
   [0, 0.4103], [0.11, 0.4092], [0.215, 0.4065], [0.322, 0.4022], [0.3935, 0.39], [0.4627, 0.3702], [0.5239, 0.3349],
   [0.5715, 0.2834], [0.601, 0.2206], [0.6165, 0.1511], [0.626, 0.0793], [0.6322, 0.0066], [0.6354, -0.0663],
-  [0.6364, -0.1394], [0.6354, -0.2125], [0.6303, -0.2848], [0.6178, -0.3548], [0.5935, -0.418], [0.553, -0.4715], [0.5205, -0.4935], [0.4865, -0.5025],
+  [0.6364, -0.1394], [0.6366, -0.2125], [0.6335, -0.2848], [0.6245, -0.3525], [0.6075, -0.3995], [0.5795, -0.4405], [0.5465, -0.467],
+  [0.5062, -0.486], [0.494, -0.488], [0.4819, -0.4854],
 ];
 const INNER = [
   [0, -0.232], [0.11, -0.232], [0.215, -0.233], [0.263, -0.236], [0.297, -0.2415], [0.327, -0.2545], [0.35, -0.2775],
-  [0.392, -0.331], [0.43, -0.3935], [0.4625, -0.452], [0.4865, -0.5025],
+  [0.392, -0.331], [0.43, -0.3935], [0.452, -0.441], [0.4644, -0.4686], [0.4716, -0.4786], [0.4819, -0.4854],
 ];
 const SPINE = [[0, 0.09], [0.16, 0.09], [0.32, 0.066], [0.425, -0.02], [0.485, -0.16], [0.502, -0.27], [0.507, -0.365]];
 
@@ -49,7 +50,7 @@ const COLUMNS = 116;
 function curveOf(points, count) {
   const curve = new THREE.SplineCurve(mirrored(points).map((point) => new THREE.Vector2(...point)));
   curve.arcLengthDivisions = 600;
-  return curve.getSpacedPoints(count);
+  return Array.from({ length: count + 1 }, (_, i) => curve.getPointAt(i / count - (0.72 * Math.sin((i * TAU) / count)) / TAU));
 }
 
 function createShell() {
@@ -418,8 +419,8 @@ function crossShape(long, wide, corner) {
 }
 
 const BUMPER = [
-  [0.337, 0.29], [0.337, 0.4275], [0.3395, 0.4385], [0.347, 0.4436], [0.365, 0.4431], [0.406, 0.4378], [0.4525, 0.4261], [0.495, 0.4101],
-  [0.522, 0.3952], [0.526, 0.3883], [0.5266, 0.3786], [0.5266, 0.29],
+  [0.322, 0.28], [0.322, 0.411], [0.3245, 0.4215], [0.332, 0.4265], [0.35, 0.426], [0.385, 0.4215], [0.425, 0.4115], [0.462, 0.398],
+  [0.49, 0.3835], [0.4975, 0.376], [0.499, 0.366], [0.499, 0.28],
 ];
 
 export function createPad(kit) {
@@ -432,12 +433,12 @@ export function createPad(kit) {
   add(back, createGrip(kit));
 
   const satin = kit.metal({ color: '#0f0e12', metalness: 0, roughness: 0.46, envMapIntensity: 0.24 });
-  const bumper = slab(outlined(BUMPER), 0.07, 0.013, { segments: 5, curve: 4 }).translate(0, 0, -0.083);
-  const trigger = slab(rounded(0.17, 0.16, 0.05), 0.07, 0.03, { segments: 6, curve: 8 }).rotateX(0.42).translate(0.434, 0.312, -0.2);
-  const flipped = new THREE.Matrix4().makeRotationY(Math.PI).setPosition(0, 0, -0.166);
+  const bumper = slab(outlined(BUMPER), 0.07, 0.013, { segments: 5, curve: 4 }).translate(0, 0, -0.048);
+  const trigger = slab(rounded(0.17, 0.16, 0.05), 0.07, 0.03, { segments: 6, curve: 8 }).rotateX(0.42).translate(0.415, 0.3, -0.165);
+  const flipped = new THREE.Matrix4().makeRotationY(Math.PI).setPosition(0, 0, -0.096);
   add(joined([[bumper], [bumper, flipped]]), satin);
   const lip = new THREE.TorusGeometry(0.0915, 0.0026, 6, 48);
-  add(joined([[repeated(trigger, [[0, 0], [-0.89, 0]])], [repeated(lip, [LEFT, RIGHT].map((place) => on(place, -DISH.depth)))]]), satin);
+  add(joined([[repeated(trigger, [[0, 0], [-0.83, 0]])], [repeated(lip, [LEFT, RIGHT].map((place) => on(place, -DISH.depth)))]]), satin);
 
   const { colors, heights } = paintAtlas();
   const map = kit.toTexture(colors);
