@@ -115,6 +115,8 @@ body {
 }
 
 .motion-ask:disabled {
+  max-inline-size: min(15rem, 100vw - 8.5rem);
+  padding-block: .3rem;
   border-radius: 1rem;
   background: none;
   box-shadow: none;

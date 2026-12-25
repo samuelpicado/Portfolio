@@ -3,6 +3,8 @@ const RANGE = 24 * 2 * HALF_DEGREE;
 const LEASH = 32 * 2 * HALF_DEGREE;
 const LIMIT = 1.25;
 const RECENTER_SECONDS = 7;
+const SLOW_ANSWER = 600;
+const SILENCE = 2500;
 
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const isPhone = window.matchMedia('(hover: none) and (pointer: coarse)');
@@ -16,7 +18,7 @@ const source = (() => {
   }
 })();
 
-const mustAsk = typeof Orientation?.requestPermission === 'function' && !reducedMotion.matches;
+const mustAsk = isPhone.matches && !reducedMotion.matches && typeof Orientation?.requestPermission === 'function';
 const waiting = new Set();
 const moving = new Set();
 let answer = mustAsk ? 'prompt' : 'granted';
@@ -33,10 +35,42 @@ export function askTilt() {
   });
 }
 
+function awaitMotion(tell) {
+  let patience;
+  const hear = ({ beta }) => {
+    if (beta === null) return;
+    clearTimeout(patience);
+    source.removeEventListener('deviceorientation', hear);
+    tell('granted');
+  };
+  const giveUp = () => {
+    if (document.hidden) patience = setTimeout(giveUp, SILENCE);
+    else tell('silent');
+  };
+  source.addEventListener('deviceorientation', hear);
+  patience = setTimeout(giveUp, SILENCE);
+}
+
 export function watchTilt(tell) {
-  if (!mustAsk) return;
-  waiting.add(tell);
-  if (isKnown) tell(answer);
+  if (!isPhone.matches) return;
+  if (!window.isSecureContext) {
+    tell('insecure');
+    return;
+  }
+  if (reducedMotion.matches) {
+    tell('still');
+    return;
+  }
+  const pass = (given) => {
+    tell(given);
+    if (given === 'granted') awaitMotion(tell);
+  };
+  if (!mustAsk || isKnown) {
+    pass(answer);
+    return;
+  }
+  waiting.add(pass);
+  setTimeout(() => { if (!isKnown) tell('prompt'); }, SLOW_ANSWER);
 }
 
 function askOnTap({ target }) {

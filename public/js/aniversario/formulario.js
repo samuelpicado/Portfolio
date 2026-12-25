@@ -12,6 +12,12 @@ import { session, signIn } from './server.js';
 const INSIDE = '#dentro';
 const GUEST = 'aniversario-nombre';
 const PATIENCE = 20000;
+const NO_MOTION = {
+  insecure: 'Sin giroscopio: abre esta web con https://',
+  still: 'Sin giroscopio: quita «Reducir movimiento»',
+  denied: 'Sin permiso: cierra el navegador del todo y ábrelo',
+  silent: 'El giroscopio no responde: cierra y abre el navegador',
+};
 const [way, door, trial] = location.hash.split('/');
 let isComing = way === INSIDE;
 
@@ -57,10 +63,11 @@ function setupMotionAsk() {
   const ask = document.querySelector('.motion-ask');
   if (!ask) return;
   const [words] = ask.children;
+  const invitation = words.textContent;
   watchTilt((answer) => {
     ask.hidden = answer === 'granted';
-    ask.disabled = answer === 'denied';
-    if (ask.disabled) words.textContent = 'Movimiento bloqueado: cierra el navegador del todo y vuelve a abrirlo';
+    ask.disabled = answer in NO_MOTION;
+    words.textContent = NO_MOTION[answer] ?? invitation;
   });
 }
 
