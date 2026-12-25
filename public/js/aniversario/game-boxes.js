@@ -1,3 +1,4 @@
+import { paintDisc, paintPanel } from './four-paint.js';
 import { carve, castShadow, cutPieces } from './puzzle-cut.js';
 
 const [WIDE, TALL] = [560, 700];
@@ -149,5 +150,52 @@ function paintCards(pictures, lines, note) {
   return canvas;
 }
 
-const PAINTERS = { puzzle: paintPuzzle, cards: paintCards };
+const LAID = [
+  [0, 0, 'chrome'], [1, 0, 'rose'], [2, 0, 'chrome'], [3, 0, 'rose'], [4, 0, 'chrome'], [5, 0, 'rose'],
+  [1, 1, 'chrome'], [2, 1, 'rose'], [3, 1, 'chrome'], [4, 1, 'chrome'], [2, 2, 'chrome'], [3, 2, 'rose'], [4, 2, 'chrome'], [4, 3, 'rose'],
+];
+
+function paintFour([picture], lines, note) {
+  const canvas = blank();
+  const context = canvas.getContext('2d');
+  const coat = context.createLinearGradient(0, 0, WIDE * 0.4, TALL);
+  coat.addColorStop(0, '#ffd3e6');
+  coat.addColorStop(0.5, '#ff9ccc');
+  coat.addColorStop(1, '#f06db2');
+  context.fillStyle = coat;
+  context.fillRect(0, 0, WIDE, TALL);
+  const cell = 96;
+  context.save();
+  context.translate(-34, 60);
+  context.rotate(-0.09);
+  context.save();
+  context.beginPath();
+  context.rect(0, 0, cell * 7, cell * 6);
+  context.clip();
+  cover(context, picture, 0, 0, cell * 7, cell * 6);
+  context.fillStyle = 'rgba(58, 12, 52, .6)';
+  context.fillRect(0, 0, cell * 7, cell * 6);
+  context.restore();
+  LAID.forEach(([column, row, name], i) => {
+    const { canvas: coin, side } = paintDisc(name, cell * 0.455, 1);
+    context.save();
+    context.translate((column + 0.5) * cell, (4.5 - row) * cell);
+    context.rotate(((i * 7) % 5) * 0.09 - 0.18);
+    context.drawImage(coin, -side / 2, -side / 2, side, side);
+    context.restore();
+  });
+  paintPanel(context, cell);
+  context.restore();
+  const shade = context.createLinearGradient(0, TALL * 0.46, 0, TALL);
+  shade.addColorStop(0, 'rgba(62, 10, 54, 0)');
+  shade.addColorStop(0.46, 'rgba(62, 10, 54, .86)');
+  shade.addColorStop(1, 'rgba(62, 10, 54, .98)');
+  context.fillStyle = shade;
+  context.fillRect(0, 0, WIDE, TALL);
+  wear(context);
+  title(context, lines, note);
+  return canvas;
+}
+
+const PAINTERS = { puzzle: paintPuzzle, cards: paintCards, four: paintFour };
 export const paintLid = (name, pictures, lines, note) => PAINTERS[name](pictures, lines, note);

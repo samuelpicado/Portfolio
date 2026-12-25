@@ -1,34 +1,27 @@
 const PLACE = 'aniversario-juegos';
 const DEFAULTS = ['Rosa', 'Plata'];
-const LONGEST = 16;
 
 export function createScore(known = []) {
   let kept = {};
   try { kept = JSON.parse(localStorage.getItem(PLACE)) ?? {}; } catch {}
-  const book = { names: [], wins: [0, 0], best: {}, choices: {}, ...kept };
+  const book = {
+    wins: Array.isArray(kept.wins) ? {} : kept.wins ?? {}, best: kept.best ?? {}, choices: kept.choices ?? {},
+  };
   const save = () => { try { localStorage.setItem(PLACE, JSON.stringify(book)); } catch {} };
-  const usual = (i) => known[i] || DEFAULTS[i];
-  const nameOf = (i) => book.names[i] || usual(i);
+  const winsIn = (game) => book.wins[game] ?? [0, 0];
 
   return {
-    usual,
-    get names() { return [0, 1].map(nameOf); },
-    get isNamed() { return Boolean(book.isNamed || known.length === 2); },
-    get wins() { return [...book.wins]; },
-    rename(names) {
-      book.names = names.map((name, i) => {
-        const clean = name.trim().replace(/\s+/g, ' ').slice(0, LONGEST);
-        return clean === usual(i) ? '' : clean;
-      });
-      book.isNamed = true;
-      save();
-    },
-    win(i) {
-      book.wins[i] += 1;
+    names: DEFAULTS.map((name, i) => known[i] || name),
+    winsIn,
+    get wins() { return Object.values(book.wins).reduce(([one, other], [more, much]) => [one + more, other + much], [0, 0]); },
+    win(game, who) {
+      const wins = [...winsIn(game)];
+      wins[who] += 1;
+      book.wins[game] = wins;
       save();
     },
     clear() {
-      book.wins = [0, 0];
+      book.wins = {};
       save();
     },
     isBest(key, value) {

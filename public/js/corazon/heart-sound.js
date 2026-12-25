@@ -394,6 +394,27 @@ export function composeHeartSounds(context, output) {
       return span + 0.4;
     },
 
+    clack(bus, at, level) {
+      const force = Math.min(1, level);
+      spacious(bus, 0.16);
+      click(bus, at, 0.3 * force, 1500 + force * 700);
+      strike(bus, { at, from: 520, to: 210, length: 0.05, level: 0.17 * force, type: 'triangle', attack: 0.001 });
+      strike(bus, { at: at + 0.004, from: 1240, to: 980, length: 0.035, level: 0.05 * force, attack: 0.001 });
+      return 0.2;
+    },
+
+    pour(bus, at, count) {
+      spacious(bus, 0.24);
+      clank(bus, at, 0.14);
+      for (let i = 0; i < count * 2; i += 1) {
+        const moment = at + 0.16 + Math.random() ** 0.8 * 0.95;
+        const level = 0.06 + Math.random() * 0.14;
+        click(bus, moment, level, 1300 + Math.random() * 1500);
+        strike(bus, { at: moment, from: 420 + Math.random() * 260, to: 190, length: 0.045, level: level * 0.5, type: 'triangle', attack: 0.001 });
+      }
+      return 1.4;
+    },
+
     deal(bus, at, count, apart) {
       spacious(bus, 0.12);
       for (let i = 0; i < count; i += 1) {

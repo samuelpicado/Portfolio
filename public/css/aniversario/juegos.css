@@ -47,17 +47,17 @@
 .is-grown .games-pad { transition: none; }
 
 .games :is(button, input),
-.names :is(button, input) {
+.tally button {
   color: inherit;
   font: inherit;
   -webkit-tap-highlight-color: transparent;
 }
 
 .games button,
-.names button { cursor: pointer; }
+.tally button { cursor: pointer; }
 
 .games :is(h1, h2, p, figure, fieldset),
-.names h2 {
+.tally h2 {
   margin: 0;
 }
 
@@ -80,7 +80,7 @@
   transition: background-color .2s ease, filter .2s ease, scale .15s ease-out;
 }
 
-:is(.games, .names) .games-main {
+:is(.games, .tally) .games-main {
   background: linear-gradient(#ff3cc4, #de0098 24%, #c80086 68%, #f0189c);
   box-shadow:
     inset 0 0 0 1.5px #ff8bd8,
@@ -93,20 +93,20 @@
   text-shadow: 0 1px 1px rgb(120 0 74 / .55);
 }
 
-:is(.games, .names) .games-plain {
+:is(.games, .tally) .games-plain {
   background: #ffeef6;
   box-shadow: 0 1px 2px rgb(120 0 74 / .16);
   font-weight: 650;
 }
 
-:is(.games, .names) .games-plain[aria-pressed="true"] {
+:is(.games, .tally) .games-plain[aria-pressed="true"] {
   background: var(--plum);
   color: #fff;
 }
 
 :is(.games-main, .games-plain):active { scale: .96; }
 
-:is(.games, .names) :is(button, input):focus-visible {
+:is(.games, .tally) :is(button, input):focus-visible {
   outline: 2.5px solid var(--plum);
   outline-offset: 3px;
 }
@@ -207,13 +207,21 @@
 .shelf {
   position: absolute;
   z-index: 2;
-  inset: var(--top) 0 0;
+  inset: 0;
   display: grid;
-  padding-block-end: 10.6rem;
-  align-content: center;
+  padding-block: calc(var(--top) + .6rem) min(10.6rem, 34svh);
+  align-content: safe center;
   justify-items: center;
   gap: clamp(1rem, 3.4svh, 2.1rem);
+  overflow: hidden;
+  overscroll-behavior: contain;
   pointer-events: none;
+  scrollbar-width: none;
+}
+
+[data-stage="shelf"] .shelf {
+  mask: linear-gradient(transparent calc(var(--top) - 1.1rem), #000 calc(var(--top) + .2rem));
+  overflow-y: auto;
 }
 
 .shelf-title {
@@ -395,7 +403,7 @@
   max-inline-size: 58rem;
   max-block-size: 38rem;
   margin: auto;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template: minmax(0, 1fr) / auto minmax(0, 1fr);
   align-items: center;
   gap: clamp(2rem, 6vw, 5rem);
 }
@@ -806,12 +814,12 @@
   font-weight: 700;
 }
 
-.names-heart {
+.coat-heart {
   flex: none;
   inline-size: 1.9rem;
 }
 
-.names-heart svg {
+.coat-heart svg {
   display: block;
   inline-size: 100%;
   filter: drop-shadow(0 1px 1px rgb(120 0 74 / .3));
@@ -878,69 +886,91 @@
   pointer-events: none;
 }
 
-.names {
-  inline-size: min(23rem, calc(100vw - 2.4rem));
-  padding: 1.7rem 1.6rem 1.5rem;
+.tally {
+  inline-size: min(27rem, calc(100vw - 2rem));
+  max-block-size: calc(100svh - 2rem);
+  padding: 1.6rem 1.7rem 1.5rem;
   border: 0;
-  border-radius: 12px;
+  border-radius: 8px;
   background: #fffaf5;
   box-shadow: 0 2px 4px rgb(84 30 60 / .24), 0 1.6rem 3.4rem rgb(84 30 60 / .36);
   color: var(--plum);
   opacity: 0;
   scale: .98;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
   transition:
     opacity .15s ease-out, scale .15s ease-out,
     overlay .15s allow-discrete, display .15s allow-discrete;
 }
 
-.names[open] {
+.tally[open] {
   opacity: 1;
   scale: 1;
   transition-duration: .3s;
 }
 
 @starting-style {
-  .names[open] {
+  .tally[open] {
     opacity: 0;
     scale: .98;
   }
 }
 
-.names::backdrop { background: rgb(255 196 220 / .72); }
+.tally::backdrop { background: rgb(255 196 220 / .72); }
 
-.names form {
-  display: grid;
-  gap: 1rem;
-}
+.tally h2 { font: italic 400 2.3rem / 1.1 "Instrument Serif", Georgia, serif; }
 
-.names h2 { font: italic 400 2.1rem / 1.1 "Instrument Serif", Georgia, serif; }
-
-.names label {
-  display: flex;
-  align-items: center;
-  gap: .7rem;
-}
-
-.names input {
-  min-inline-size: 0;
-  min-block-size: 2.8rem;
-  flex: 1;
-  padding: .3rem .9rem;
-  border: 1.5px solid #b06a92;
-  border-radius: 9px;
-  background: #fff;
+.tally-says {
+  margin: .25rem 0 0;
   font-size: 1.05rem;
-  font-weight: 600;
 }
 
-.names input::placeholder { color: rgb(67 26 61 / .62); }
+.tally table {
+  inline-size: 100%;
+  margin-block: 1rem 1.3rem;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
 
-.names .games-row { margin-block-start: .3rem; }
+.tally :is(th, td) { padding: .5rem .2rem; }
+
+.tally tr > :not(:first-child) {
+  inline-size: 27%;
+  text-align: center;
+}
+
+.tally thead th {
+  padding-block: 0 .5rem;
+  font-size: .95rem;
+  font-weight: 650;
+}
+
+.tally thead span {
+  display: block;
+  margin-inline: auto;
+  overflow-wrap: anywhere;
+}
+
+.tally :is(tbody, tfoot) th {
+  font-weight: 550;
+  text-align: start;
+}
+
+.tally :is(tbody, tfoot) tr { border-block-start: 1.5px solid #f3c3d8; }
+
+.tally td { font: 400 1.35rem / 1.2 "Archivo Black", Bricolage, sans-serif; }
+
+.tally tfoot tr { border-block-start: 3px solid var(--plum); }
+
+.tally tfoot th { font-weight: 750; }
+
+.tally tfoot td { font-size: 1.8rem; }
 
 @media (hover: hover) {
   .games .games-main:hover { filter: brightness(1.07) saturate(1.05); }
 
-  :is(.games, .names) .games-plain:not([aria-pressed="true"]):hover { background: #fff; }
+  :is(.games, .tally) .games-plain:not([aria-pressed="true"]):hover { background: #fff; }
 
   .duel:not(:disabled):hover { background: rgb(255 246 250 / .8); }
 
@@ -951,7 +981,48 @@
   .card:not([data-up]):hover .card-back { filter: brightness(1.08); }
 }
 
-@media (max-width: 47.99rem) {
+.four-canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.four-columns {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.games .four-columns button {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  border-radius: 1rem;
+  background: none;
+  cursor: default;
+}
+
+.table-four[data-open] .four-columns button { cursor: pointer; }
+
+.games .four-columns button:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: -3px;
+  box-shadow: 0 0 0 2.5px var(--plum);
+}
+
+.table-four { transition: opacity .5s ease-out; }
+
+[data-stage="ending"] .table-four {
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (max-width: 47.99rem) and (min-height: 28rem), (max-width: 35.99rem) {
   .games {
     --top: 4.2rem;
     --side: 1rem;
@@ -993,7 +1064,7 @@
   }
 
   .setup-seat {
-    --wide: min(8.6rem, 17svh);
+    --wide: clamp(3.6rem, 34svh - 8rem, 8.6rem);
     margin-inline: auto;
   }
 
@@ -1012,8 +1083,7 @@
     padding-block-end: .3rem;
   }
 
-  .choice span { padding-inline: .85rem; }
-
+  .choice span { padding-inline: clamp(.5rem, 17vw - 3.3rem, .85rem); }
 
   .table-puzzle {
     display: grid;
@@ -1029,6 +1099,8 @@
     position: static;
     padding-block: .5rem max(.9rem, env(safe-area-inset-bottom));
   }
+
+  .table-four { inset-block: calc(var(--top) + 1.7rem) max(.6rem, env(safe-area-inset-bottom)); }
 
   .cards-felt { inset-block: 1.9rem max(1rem, env(safe-area-inset-bottom)); }
 
@@ -1051,17 +1123,47 @@
 
   .ending .games-row { justify-content: center; }
 
-  .memory { --tall: min(48svh, calc((100vw - 2.4rem) / var(--ratio))); }
+  .memory { --tall: min(48svh, 100svh - 23rem, calc((100vw - 2.4rem) / var(--ratio))); }
 
   [data-prints="2"] .memory { --tall: min(34svh, calc((100vw - 3.6rem) / 2 / var(--ratio))); }
 
   .ending[data-game="cards"] .ending-side { padding: 1.5rem 1.2rem 1.4rem; }
 }
 
+@media (max-height: 27.99rem) and (min-width: 36rem) {
+  .setup-side { gap: .7rem; }
+
+  .setup-title { font-size: 1.7rem; }
+
+  .setup-fields { gap: .6rem; }
+
+  .setup .choice-hint { margin-block-start: .25rem; }
+}
+
+@media (max-width: 22rem) {
+  .duel { gap: .35rem; }
+
+  .duel-heart {
+    inline-size: 2rem;
+    block-size: 1.85rem;
+  }
+
+  .duel-name {
+    max-inline-size: calc((100vw - 11.2rem) / 2);
+    font-size: .88rem;
+  }
+
+  .choice span {
+    min-inline-size: 3rem;
+    padding-inline: .5rem;
+    font-size: .88rem;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .games *,
   .games *::before,
-  .names {
+  .tally {
     transition-duration: .01s !important;
     transition-delay: 0s !important;
     translate: none;
