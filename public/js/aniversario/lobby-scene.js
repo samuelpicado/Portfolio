@@ -335,7 +335,7 @@ export async function createLobbyScene(canvas, names, drawings, photos, album, b
           (lookX * 0.26 + Math.sin(seconds * 0.5 + i * 1.3) * 0.12 - Math.sin(angle) * 0.34 + clamp(speed * 0.07, -0.5, 0.5)) * calm,
           (Math.sin(seconds * 0.7 + i) * 0.025 - clamp(speed * 0.02, -0.16, 0.16)) * calm + goal.lean * chosen,
         );
-        thing.live(seconds, level * calm);
+        thing.live(seconds, level * calm, chosen);
         const clear = mix(plan.faint, 1, smooth(clamp((front + 0.55) / 0.8)));
         fade(thing, clear * mix(1 - gone, 1, chosen));
         thing.seat.visible = thing.level > 0.004;

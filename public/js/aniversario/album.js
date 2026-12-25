@@ -1,11 +1,10 @@
 import { createHeartSound } from '../corazon/heart-sound.js';
 import { createAdding } from './album-add.js';
-import { pickLoose } from './album-loose.js';
 import { arrange, isLeft, sheetsBefore } from './album-pages.js';
 import { createTilt } from './heart-tilt.js';
 import { createMoving } from './moving.js';
 import { createPhotoView } from './photo-view.js';
-import { EDGE, inCompany, loadPicture, movesOf, printRatio, readData, readPhotos } from './photos.js';
+import { EDGE, movesOf, printRatio, readData, readPhotos } from './photos.js';
 import { requireInside } from './server.js';
 
 const TAP = 8;
@@ -79,7 +78,7 @@ function spring(value, stiffness, damping) {
   };
 }
 
-function mount({ createAlbumScene }, book, loose) {
+function mount({ createAlbumScene }, book) {
   let { pages, chapters, places, sheets } = book;
   let last = pages.length - 1;
   const cover = spring(0, 27, 9.6);
@@ -153,7 +152,7 @@ function mount({ createAlbumScene }, book, loose) {
     while (!inView().includes(number) && (!settled || grip)) await new Promise((resolve) => { patient.push(resolve); });
     await rested();
   }
-  const scene = createAlbumScene(canvas, book, loose, { calm, onReady: () => invalidate() });
+  const scene = createAlbumScene(canvas, book, { calm, onReady: () => invalidate() });
 
   function take(index, part) {
     let leaf = leaves.get(index);
@@ -961,7 +960,7 @@ function mount({ createAlbumScene }, book, loose) {
   };
 
   const busy = () => photo.isOpen || Boolean(adding?.isOpen);
-  onChange = (next, ids, pictures) => {
+  onChange = (next, ids) => {
     const anchor = places.find(({ page: number }) => inView().includes(number))?.print.photo.id;
     const [wasOpen, before] = [isOpen(), page()];
     freeze();
@@ -973,7 +972,7 @@ function mount({ createAlbumScene }, book, loose) {
     hideSpots();
     ({ pages, chapters, places, sheets } = next);
     last = pages.length - 1;
-    scene.change(next, pictures);
+    scene.change(next);
     const same = places.find(({ print }) => print.photo.id === anchor && anchor)?.page ?? clamp(before, 0, last);
     turned = wasOpen ? sheetsBefore(same) : 0;
     side.jump(wasOpen && isLeft(same) ? -1 : 1);
@@ -1092,7 +1091,6 @@ function list(book) {
 }
 
 let onChange = () => {};
-const loadLoose = (photos) => Promise.all(pickLoose(inCompany(photos)).map(({ small }) => loadPicture(small)));
 await requireInside();
 const data = await readData();
 const photos = await readPhotos(data.fotos);
@@ -1101,7 +1099,7 @@ const adding = createAdding(document.body, {
   sound,
   async onKept(ids) {
     const now = await readPhotos(data.fotos);
-    onChange(arrange(now, data.juntos), ids, await loadLoose(now));
+    onChange(arrange(now, data.juntos), ids);
     if (holder) window.parent.dispatchEvent(new Event('photos:changed'));
   },
 });
@@ -1115,13 +1113,12 @@ probe?.getExtension('WEBGL_lose_context')?.loseContext();
 let has3d = false;
 if (probe) {
   try {
-    const [scene, loose] = await Promise.all([
+    const [scene] = await Promise.all([
       import('./album-scene.js'),
-      loadLoose(photos),
       ...['italic 400 24px "Instrument Serif"', '400 24px "Archivo Black"', '600 24px Bricolage'].map((face) => document.fonts.load(face)),
     ]);
     album.classList.add('has-3d');
-    await mount(scene, book, loose);
+    await mount(scene, book);
     has3d = true;
   } catch (problem) {
     console.error(problem);

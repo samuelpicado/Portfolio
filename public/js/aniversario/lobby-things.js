@@ -1,6 +1,6 @@
 import * as THREE from '../../assets/librerias/three.module.min.js';
-import { COVER, createBinding, createLoose, createRibbon, createTabs, RIBBON } from './album-binding.js';
-import { LOOSE, pickLoose } from './album-loose.js';
+import { COVER, createBinding, createRibbon, createTabs, RIBBON } from './album-binding.js';
+import { createLoose, LOOSE, pickLoose } from './album-loose.js';
 import { createBrush } from './album-paint.js';
 import { dice } from './dice.js';
 import { createEnvelope, createPaper, evenly } from './letter-envelope.js';
@@ -55,13 +55,20 @@ function createAlbum(kit, { album, first, loose }) {
   const sticksOut = (part, x, y, depth) => {
     part.position.set(x - width / 2, y, (0.5 - depth) * pages);
     root.add(part);
+    return part;
   };
-  LOOSE.forEach((place, i) => sticksOut(createLoose(kit, loose[i], place), place[0], (height - 0.07) / 2, place[2]));
+  const edge = (height - 0.07) / 2;
+  const prints = LOOSE.map((place, i) => sticksOut(createLoose(kit, loose[i], place), place[0], edge, place[2]));
   createTabs(kit, album.chapters.map(({ tab }) => tab)).forEach((tab, i) => (
     sticksOut(tab, width - 0.042, tab.position.y, album.chapters[i].depth)
   ));
-  sticksOut(createRibbon(kit), RIBBON[0], -(height - 0.07) / 2, RIBBON[1]);
-  thing.live = (time, level) => {
+  sticksOut(createRibbon(kit), RIBBON[0], -edge, RIBBON[1]);
+  thing.live = (time, level, chosen) => {
+    const tucked = Math.min(1, chosen * 1.5);
+    prints.forEach((print) => {
+      print.position.y = edge - tucked * 0.15;
+      print.visible = tucked < 1;
+    });
     front.rotation.y = -level * (0.62 + 0.05 * Math.sin(time * 1.7));
     emblem.scale.setScalar(1 + level * 0.05 * Math.sin(time * 3.4));
   };

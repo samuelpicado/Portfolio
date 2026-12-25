@@ -1,8 +1,7 @@
 import * as THREE from '../../assets/librerias/three.module.min.js';
-import { LOOSE_SIZE } from './album-loose.js';
 import { createPaper, evenly } from './letter-envelope.js';
 import { gather, joined, rounded, slab } from './lobby-kit.js';
-import { paintCloth, paintClothFoil, paintLining, paintPrint, paintPrintBack, paintSpine, paintTab } from './lobby-paint.js';
+import { paintCloth, paintClothFoil, paintLining, paintSpine, paintTab } from './lobby-paint.js';
 
 export const COVER = { width: 0.8, height: 1, thick: 0.17, board: 0.03 };
 export const RESTING = -0.035;
@@ -58,33 +57,6 @@ export function createBinding(kit, whole = false) {
     add(new THREE.PlaneGeometry(thick + 0.05, height - 0.012), joint, { at: [0.02, 0, thick / 2], turn: [0, Math.PI / 2, 0], parent: spine });
   }
   return { back, spine, outside, front, emblem };
-}
-
-export const createBehind = (kit) => kit.paper({ map: kit.toTexture(paintPrintBack()), side: THREE.BackSide });
-export function createLoose(kit, picture, [, out, , lean], behind) {
-  const [wide, tall] = LOOSE_SIZE;
-  const [cos, sin] = [Math.cos(lean), Math.sin(lean)];
-  const middle = out - tall / 2;
-  const box = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => [
-    (x * wide * cos - y * tall * sin) / 2, (x * wide * sin + y * tall * cos) / 2 + middle,
-  ]);
-  const seen = box.flatMap(([x, y], i) => {
-    const [nextX, nextY] = box[(i + 1) % 4];
-    const points = y >= 0 ? [[x, y]] : [];
-    if (y >= 0 !== nextY >= 0) points.push([x + ((nextX - x) * y) / (y - nextY), 0]);
-    return points;
-  });
-  const shape = new THREE.Shape(seen.map((point) => new THREE.Vector2(...point)));
-  const geometry = new THREE.ShapeGeometry(shape);
-  const { position, uv } = geometry.attributes;
-  for (let i = 0; i < position.count; i += 1) {
-    const [x, y] = [position.getX(i), position.getY(i) - middle];
-    uv.setXY(i, (x * cos + y * sin) / wide + 0.5, (y * cos - x * sin) / tall + 0.5);
-  }
-  const { root, add } = gather('foto suelta');
-  add(geometry, kit.paper({ map: kit.toTexture(paintPrint(picture)), shadowSide: THREE.DoubleSide }));
-  if (behind) add(geometry, behind, { casts: false });
-  return root;
 }
 
 export const RIBBON = [0.5, 0.36];

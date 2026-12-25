@@ -203,29 +203,6 @@ export function paintPrint(photo) {
   return canvas;
 }
 
-export function paintPrintBack() {
-  const [canvas, context] = board(256, 192, '#f8ecdc');
-  darkEdges(context, 'rgba(120, 70, 44, .16)', 14);
-  drawHeart(context, 212, 36, 0.42, { stroke: 'rgba(196, 48, 108, .7)', width: 3.4, lean: 0.2 });
-  context.strokeStyle = 'rgba(67, 26, 61, .5)';
-  context.lineWidth = 2.4;
-  context.lineCap = 'round';
-  context.lineJoin = 'round';
-  const roll = dice(17);
-  [[34, 30, 128], [34, 54, 150], [34, 78, 96]].forEach(([left, y, long]) => {
-    let x = left;
-    while (x < left + long) {
-      const end = x + roll(18, 40);
-      context.beginPath();
-      context.moveTo(x, y);
-      for (; x < end; x += 4.5) context.lineTo(x + 3, y + roll(-6, 4));
-      context.stroke();
-      x += 9;
-    }
-  });
-  return canvas;
-}
-
 export function paintTab(name, color, tall, whole, behind) {
   const width = 128;
   const [canvas, context] = board(width, Math.round(width * tall), color);

@@ -1,6 +1,5 @@
 import * as THREE from '../../assets/librerias/three.module.min.js';
-import { albumUnit, COVER, createBehind, createBinding, createLoose, createRibbon, createTabs, RESTING, RIBBON } from './album-binding.js';
-import { LOOSE } from './album-loose.js';
+import { albumUnit, COVER, createBinding, createRibbon, createTabs, RESTING, RIBBON } from './album-binding.js';
 import { paintLiving, paintMount } from './album-paint.js';
 import { along, createLine, createPile, createPiles, createSheet, PAGE, partAt, trace } from './album-paper.js';
 import { isLeft, PAPER } from './album-pages.js';
@@ -21,7 +20,7 @@ const BELOW = 98;
 
 const mix = (from, to, part) => from + (to - from) * part;
 
-export function createAlbumScene(canvas, first, loose, { calm, onReady }) {
+export function createAlbumScene(canvas, first, { calm, onReady }) {
   let album = first;
   const renderer = new THREE.WebGLRenderer({
     canvas, alpha: true, antialias: true, powerPreference: 'high-performance',
@@ -70,7 +69,6 @@ export function createAlbumScene(canvas, first, loose, { calm, onReady }) {
   });
 
   const ribbon = createRibbon(kit);
-  const behind = createBehind(kit);
   const mark = { root: ribbon, out: RIBBON[0] + HINGE, depth: RIBBON[1] };
   ribbon.position.y = -PAGE.height / 2;
   paper.add(ribbon);
@@ -78,21 +76,10 @@ export function createAlbumScene(canvas, first, loose, { calm, onReady }) {
     paper.remove(root);
     root.traverse(({ geometry, material }) => {
       geometry?.dispose();
-      if (material === behind) return;
       material?.map?.dispose();
       material?.dispose();
     });
   };
-  let outside = [];
-  function placeLoose(pictures) {
-    outside.forEach(takeAway);
-    outside = LOOSE.map((place, i) => ({ root: createLoose(kit, pictures[i], place, behind), out: place[0] + HINGE, depth: place[2] }));
-    outside.forEach(({ root }) => {
-      root.position.y = PAGE.height / 2;
-      paper.add(root);
-    });
-  }
-  placeLoose(loose);
   let tabs = [];
   let markers = [];
   function placeMarkers() {
@@ -103,9 +90,8 @@ export function createAlbumScene(canvas, first, loose, { calm, onReady }) {
       tabs.forEach(({ root }) => paper.add(root));
     }
     tabs.forEach((tab, i) => Object.assign(tab, { chapter: album.chapters[i], sheet: album.chapters[i].sheet }));
-    const others = [...outside, mark];
-    others.forEach((one) => { one.sheet = Math.min(album.sheets - 1, Math.round(one.depth * album.sheets)); });
-    markers = [...tabs, ...others];
+    mark.sheet = Math.min(album.sheets - 1, Math.round(mark.depth * album.sheets));
+    markers = [...tabs, mark];
   }
   placeMarkers();
 
@@ -217,9 +203,8 @@ export function createAlbumScene(canvas, first, loose, { calm, onReady }) {
     view,
     press,
 
-    change(next, pictures) {
+    change(next) {
       album = next;
-      placeLoose(pictures);
       piles = createPiles(album.sheets);
       placeMarkers();
       press.change(album.pages);
