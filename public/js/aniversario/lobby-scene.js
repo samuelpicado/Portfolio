@@ -177,6 +177,11 @@ export async function createLobbyScene(canvas, names, drawings, photos, album, b
     return mesh;
   };
   const air = flat(paintAir());
+  air.material.premultipliedAlpha = true;
+  air.material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <premultiplied_alpha_fragment>', `
+      gl_FragColor.rgb = max(vec3(0.0), min(gl_FragColor.rgb * gl_FragColor.a, vec3(gl_FragColor.a - 0.008)));`);
+  };
   const ring = flat(paintWave());
   ring.renderOrder = 1;
   backdrop.renderOrder = -1;

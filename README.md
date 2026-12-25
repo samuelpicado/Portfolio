@@ -104,6 +104,8 @@ Para ver el sitio completo en el equipo, con el mismo acceso y las mismas fotos 
 node herramientas/servidor-local.mjs
 ```
 
+Al arrancar escribe dos direcciones: `http://localhost:4180/aniversario/` para el equipo y otra `https://`, en el puerto 4181, para un teléfono con la misma wifi. La segunda hace falta porque los navegadores solo dan la cámara y el giroscopio en páginas seguras. El certificado lo crea `certificado.mjs` con el openssl que trae Git y lo guarda en `herramientas/certificado/`, fuera de Git; como no lo firma nadie conocido, el teléfono avisa la primera vez.
+
 ## Publicación
 
 Vercel publica la carpeta `public/` en <https://samuelpicado.dpdns.org/>, sin compilación, y la función de `api/`. Los recursos usan rutas relativas. `vercel.json` redirige las direcciones antiguas (`/portfolio/` y `/portfolio/formulario.html`) y añade la barra final que necesita `/aniversario/`. GitHub Pages sirve la raíz de `main`, donde `index.html` y `404.html` llevan al dominio.

@@ -3,22 +3,13 @@ import { addRoom, clamp, createStudio, smooth } from './letter-envelope.js';
 import { paintShade } from './letter-paint.js';
 import { createFrame, frameUnit, OPENING } from './lobby-frame.js';
 import { createKit } from './lobby-kit.js';
-import { board, spotOf } from './lobby-paint.js';
+import { spotOf } from './lobby-paint.js';
 import { createSparks } from './lobby-sparks.js';
 
 const DISTANCE = 4;
+const GLOW = [2.22, 2.58];
 const CROWN = 0.49;
 const PRINT = [640, 820];
-
-function paintHalo() {
-  const [canvas, context] = board(512, 512);
-  const light = context.createRadialGradient(256, 256, 60, 256, 256, 256);
-  [[0, 'rgba(255, 255, 253, 1)'], [0.4, 'rgba(255, 250, 249, .86)'], [0.7, 'rgba(255, 236, 243, .36)'], [1, 'rgba(255, 217, 233, 0)']]
-    .forEach(([at, color]) => light.addColorStop(at, color));
-  context.fillStyle = light;
-  context.fillRect(0, 0, 512, 512);
-  return canvas;
-}
 
 function createPlate() {
   const blank = new THREE.DataTexture(new Uint8Array([255, 223, 236, 255]), 1, 1);
@@ -108,7 +99,7 @@ function createPlate() {
   return { mesh, uniforms: material.uniforms, cover, blank };
 }
 
-export function createTodayScene(canvas) {
+export function createTodayScene(canvas, glow) {
   const renderer = new THREE.WebGLRenderer({
     canvas, alpha: true, antialias: true, powerPreference: 'high-performance',
   });
@@ -133,16 +124,11 @@ export function createTodayScene(canvas) {
   Object.assign(sun.shadow.camera, { left: -0.8, right: 0.8, top: 0.8, bottom: -0.8, near: 6, far: 14 });
   const kit = createKit(renderer, createStudio(renderer), toTexture);
 
-  const flat = (picture, order) => {
-    const mesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: toTexture(picture), transparent: true, depthWrite: false }),
-    );
-    mesh.renderOrder = order;
-    scene.add(mesh);
-    return mesh;
-  };
-  const halo = flat(paintHalo(), -3);
-  const shade = flat(paintShade(), -2);
+  const shade = new THREE.Mesh(
+    new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: toTexture(paintShade()), transparent: true, depthWrite: false }),
+  );
+  shade.renderOrder = -2;
+  scene.add(shade);
 
   const frame = createFrame(kit);
   scene.add(frame.root);
@@ -177,6 +163,7 @@ export function createTodayScene(canvas) {
       view.width = canvas.clientWidth || 1;
       view.height = canvas.clientHeight || 1;
       view.unit = frameUnit(view.width, view.height);
+      [glow.style.width, glow.style.height] = GLOW.map((side) => `${Math.round(side * view.unit)}px`);
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       renderer.setSize(view.width, view.height, false);
       camera.aspect = view.width / view.height;
@@ -226,10 +213,8 @@ export function createTodayScene(canvas) {
       shade.position.set(root.position.x + 0.05 + lookX * 0.03, root.position.y - 0.12 * fit, -0.3);
       shade.scale.set(0.86 * 2.05 * fit, 1.1 * 2.35 * fit, 1);
       shade.material.opacity = 0.62 - 0.22 * clamp(lit);
-      halo.position.set(root.position.x, root.position.y, -0.5);
-      halo.scale.set(2.5 * fit, 2.9 * fit, 1);
-      halo.material.opacity = smooth(clamp(lit)) * (0.86 + 0.1 * Math.sin(seconds * 1.6));
-      halo.visible = lit > 0.004;
+      glow.style.opacity = (smooth(clamp(lit)) * (0.86 + 0.1 * Math.sin(seconds * 1.6))).toFixed(3);
+      glow.style.transform = `translate(-50%, -50%) translate(${aside.toFixed(1)}px, ${(-root.position.y * view.unit).toFixed(1)}px) scale(${fit.toFixed(4)})`;
     },
 
     crown() {
@@ -247,7 +232,6 @@ export function createTodayScene(canvas) {
     async compile() {
       plate.mesh.visible = true;
       sparks.mesh.visible = true;
-      halo.visible = true;
       await renderer.compileAsync(scene, camera);
       renderer.render(scene, camera);
       sparks.mesh.visible = false;

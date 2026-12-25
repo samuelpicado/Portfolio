@@ -623,7 +623,7 @@ async function build() {
       import('./today-scene.js'),
       ...['italic 400 24px "Instrument Serif"', '400 24px "Archivo Black"'].map((face) => document.fonts.load(face)),
     ]);
-    const scene = createTodayScene(canvas);
+    const scene = createTodayScene(canvas, part('glow'));
     today.classList.add('has-3d');
     canvas.addEventListener('webglcontextlost', () => {
       today.classList.remove('has-3d');
