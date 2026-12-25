@@ -4,6 +4,7 @@ import { createWall } from './lobby-wall.js';
 import { createPhotoView } from './photo-view.js';
 import { inCompany, movesOf, readData, readPhotos, spread } from './photos.js';
 import { inside, isInside } from './server.js';
+import { readToday } from './today.js';
 
 const ART = ['sides', 'front', 'flap', 'creases', 'wax', 'stamped'];
 
@@ -68,6 +69,8 @@ export function createLobby(screen, sound) {
   let scene;
   let counts = [];
   let counting = 0;
+  let known;
+  let shown = '';
   let preparing;
   let seen = 0;
   let held = false;
@@ -123,6 +126,22 @@ export function createLobby(screen, sound) {
     if (now === written) return;
     written = now;
     scene.write(lines);
+    hang();
+  }
+
+  async function hang() {
+    if (!known || !scene) return;
+    const { days, isOpen, photo: print } = readToday(known.photos, known.juntos);
+    const now = [days, isOpen, print?.medium].join();
+    if (now === shown) return;
+    shown = now;
+    let picture;
+    if (print) {
+      picture = new Image();
+      picture.src = print.medium;
+      await picture.decode().catch(() => { picture = undefined; });
+    }
+    if (now === shown) scene.show({ days, isLit: isOpen && !print, picture });
   }
 
   const frontOf = (value) => wrap(-Math.round(value / step), doors.length);
@@ -463,10 +482,12 @@ export function createLobby(screen, sound) {
     const data = await readData();
     const photos = await readPhotos(data.fotos);
     counts = [['novios', data.juntos], ['saliendo', data.saliendo]].map(([says, text]) => ({ says, start: startOf(text) })).filter(({ start }) => start);
+    known = { photos, juntos: data.juntos };
     return { all: inCompany(photos), book: arrange(photos, data) };
   }
   async function change({ all, book }) {
     wall.change(spread(all));
+    hang();
     await scene?.change(all, book);
   }
 

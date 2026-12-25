@@ -4,8 +4,9 @@ import { createLoose, LOOSE, pickLoose } from './album-loose.js';
 import { createBrush } from './album-paint.js';
 import { dice } from './dice.js';
 import { createEnvelope, createPaper, evenly } from './letter-envelope.js';
-import { cord, gather, joined, repeated, rounded, slab, TAU, turned } from './lobby-kit.js';
-import { board, paintCork, paintLabel, paintLines, paintMap, paintNote, paintPrint, paintToday, paintTwine } from './lobby-paint.js';
+import { createFrame } from './lobby-frame.js';
+import { cord, gather, joined, TAU, turned } from './lobby-kit.js';
+import { board, paintCork, paintLabel, paintLines, paintMap, paintNote, paintPrint, paintTwine } from './lobby-paint.js';
 import { createPad } from './lobby-pad.js';
 import { loadPicture } from './photos.js';
 
@@ -15,8 +16,6 @@ export async function loadPhotos(photos, { pages }) {
   const [first, ...loose] = await Promise.all([pages[0].photo, ...pickLoose(photos)].map(({ small }) => loadPicture(small)));
   return { first, loose };
 }
-
-const corners = (x, y) => [[-x, y], [x, y], [-x, -y], [x, -y]];
 
 function createLetter(kit, art) {
   const thing = gather('carta', [1.08, 0.78]);
@@ -251,82 +250,6 @@ function createJar(kit) {
     bow.rotation.z = level * 0.1 * Math.sin(time * 2.7);
   };
   thing.live(0, 0);
-  return thing;
-}
-
-function createFrame(kit) {
-  const thing = gather('hoy', [0.86, 1.1]);
-  const { add, root } = thing;
-  const middle = -0.02;
-  const moulding = (width, height, inset, depth, bevel, radius = 0.03) => {
-    const shape = rounded(width, height, radius);
-    shape.holes.push(rounded(width - inset * 2, height - inset * 2, Math.max(0.004, radius - inset), THREE.Path));
-    return slab(shape, depth, bevel, { segments: 6, curve: 6 });
-  };
-  const gold = [
-    [moulding(0.84, 1.02, 0.1, 0.05, 0.012), [0, middle, -0.012]],
-    [moulding(0.812, 0.992, 0.056, 0.016, 0.027), [0, middle, 0.022]],
-    [moulding(0.672, 0.852, 0.024, 0.02, 0.01, 0.012), [0, middle, 0.012]],
-  ];
-  const [x, y, apart] = [0.3465, 0.4365, 0.0275];
-  const pearls = [];
-  const [along, up] = [Math.round((x * 2) / apart), Math.round((y * 2) / apart)];
-  for (let i = 0; i < along; i += 1) pearls.push([-x + (i * x * 2) / along, y], [x - (i * x * 2) / along, -y]);
-  for (let i = 0; i < up; i += 1) pearls.push([x, y - (i * y * 2) / up], [-x, -y + (i * y * 2) / up]);
-  gold.push([repeated(new THREE.SphereGeometry(0.0118, 8, 5), pearls), [0, middle, 0.024]]);
-  const leaf = new THREE.Shape();
-  leaf.moveTo(0, 0);
-  leaf.quadraticCurveTo(0.03, 0.036, 0.098, 0.012);
-  leaf.quadraticCurveTo(0.05, -0.022, 0, 0);
-  const leaves = [];
-  const bud = kit.heartShape(0.062, 0.8);
-  corners(0.363, 0.453).forEach(([a, b]) => {
-    const [right, over] = [Math.sign(a), Math.sign(b)];
-    const inward = right > 0 ? Math.PI : 0;
-    leaves.push([a - right * 0.02, b + over * 0.002, 0, 1, inward], [a + right * 0.002, b - over * 0.02, 0, 1, -over * (Math.PI / 2)]);
-    gold.push([bud, [a, middle + b, 0.052]]);
-  });
-  gold.push([repeated(slab(leaf, 0.006, 0.007, { segments: 3, curve: 6 }), leaves), [0, middle, 0.052]]);
-  gold.push([kit.heartShape(0.262, 0.5), [0, 0.488, 0.052]]);
-  add(joined(gold), kit.gold);
-
-  add(moulding(0.64, 0.82, 0.05, 0.004, 0.007, 0.006), kit.paper({ color: '#fffaf6' }), { at: [0, middle, -0.004] });
-  add(new THREE.PlaneGeometry(0.64, 0.82), kit.paper({ map: kit.toTexture(paintToday()) }), { at: [0, middle, -0.012] });
-  add(slab(rounded(0.78, 0.96, 0.02), 0.012, 0.004), kit.paper({ color: '#7c4a3a' }), { at: [0, middle, -0.036] });
-
-  const shine = new THREE.ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    uniforms: { opacity: { value: 1 }, place: { value: -1 }, tilt: { value: 0 } },
-    vertexShader: `
-      varying vec2 vUv;
-      void main() {
-        vUv = uv;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-      }`,
-    fragmentShader: `
-      uniform float opacity;
-      uniform float place;
-      uniform float tilt;
-      varying vec2 vUv;
-      void main() {
-        float at = vUv.x + vUv.y * 0.55 + tilt * 1.6;
-        float still = smoothstep(0.22, 0.24, at) * (1.0 - smoothstep(0.42, 0.44, at)) * 0.3;
-        still += smoothstep(0.48, 0.49, at) * (1.0 - smoothstep(0.54, 0.55, at)) * 0.22;
-        float pass = exp(-pow((at - place) * 7.0, 2.0)) * 0.75;
-        gl_FragColor = vec4(1.0, 1.0, 1.0, max(still, pass) * opacity);
-      }`,
-  });
-  const pane = add(new THREE.PlaneGeometry(0.625, 0.805), shine, { at: [0, middle, 0.008], casts: false, order: 2 });
-  pane.receiveShadow = false;
-  const crown = kit.heart(0.22, 0.9);
-  crown.position.set(0, 0.49, 0.078);
-  root.add(crown);
-  thing.live = (time, level) => {
-    shine.uniforms.place.value = level > 0.02 ? ((time * 0.75) % 2.6) * 1.4 - 0.4 : -1;
-    shine.uniforms.tilt.value = root.rotation.y;
-    crown.scale.setScalar(1 + level * 0.09 * Math.max(0, Math.sin(time * 4)));
-  };
   return thing;
 }
 

@@ -29,7 +29,7 @@ function send({ address, fields }, file, onProgress) {
         return;
       }
       console.warn(request.response?.error?.message);
-      reject(new Refusal('Un archivo no se pudo subir. Vuelve a intentarlo.', request.status));
+      reject(new Refusal('Un archivo no se pudo subir. Vuelve a intentarlo.', request.status === 401 ? 502 : request.status));
     };
     request.onerror = () => reject(new Refusal('Se cortó la conexión. Vuelve a intentarlo.', 0));
     request.send(form);

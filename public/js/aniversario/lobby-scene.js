@@ -5,8 +5,10 @@ import { createLacquer, createSparkleGeometry, heartModel } from './heart-lock.j
 import { paintSparkle } from './heart-paint.js';
 import { addRoom, clamp, createStudio, envelopeUnit, smooth, WIDTH as ENVELOPE } from './letter-envelope.js';
 import { paintShade } from './letter-paint.js';
+import { frameUnit } from './lobby-frame.js';
 import { TAU } from './lobby-kit.js';
 import { paintAir, paintWave, paintWords } from './lobby-paint.js';
+import { createSparks } from './lobby-sparks.js';
 import { createKit, createThing, loadPhotos } from './lobby-things.js';
 
 const DISTANCE = 9;
@@ -244,25 +246,17 @@ export async function createLobbyScene(canvas, names, drawings, photos, album, b
     thing.veils.forEach((veil) => { veil.visible = !whole; });
   }
 
-  const sparks = new THREE.InstancedMesh(heartModel().small, createLacquer(kit.heartMap), SPARKS);
+  const sparks = createSparks(kit, SPARKS);
   const flight = new THREE.Group();
-  sparks.frustumCulled = false;
-  sparks.material.transparent = true;
-  sparks.visible = false;
-  flight.add(sparks);
+  flight.add(sparks.mesh);
   scene.add(flight);
   const motes = createMotes();
   motes.renderOrder = 1;
   flight.add(motes);
-  const pieces = Array.from({ length: SPARKS }, () => ({ life: 0 }));
-  const piece = new THREE.Object3D();
-  sparks.material.vertexShader = sparks.material.vertexShader
-    .replace('vNow = normalMatrix * normal;', 'vNow = normalMatrix * mat3(instanceMatrix) * normal;')
-    .replace('modelViewMatrix * vec4(position, 1.0)', 'modelViewMatrix * instanceMatrix * vec4(position, 1.0)');
   await breathe();
 
   let plan = layOut(1200, 700);
-  const goals = { carta: { scale: 1, lean: 0.05 }, album: { scale: 1, lean: RESTING } };
+  const goals = { carta: { scale: 1, lean: 0.05 }, album: { scale: 1, lean: RESTING }, hoy: { scale: 1, lean: 0 } };
   let odd = false;
 
   return {
@@ -288,6 +282,7 @@ export async function createLobbyScene(canvas, names, drawings, photos, album, b
       sun.shadow.map = null;
       goals.carta.scale = (envelopeUnit(width, height) * ENVELOPE) / plan.size / 1.08;
       goals.album.scale = albumUnit(width, height) / plan.size;
+      goals.hoy.scale = frameUnit(width, height) / plan.size;
     },
 
     write(lines) {
@@ -320,7 +315,9 @@ export async function createLobbyScene(canvas, names, drawings, photos, album, b
         let depth = front * REACH;
         let scale = plan.least + (1 - plan.least) * ((front + 1) / 2) ** plan.growth;
         const level = levels[i];
-        scale *= 1 + 0.05 * touched[i];
+        const { trim = 1 } = thing;
+        y += 0.56 * size * scale * (1 - trim);
+        scale *= trim * (1 + 0.05 * touched[i]);
         x = mix(x, width / 2, chosen);
         y = mix(y, height / 2, chosen);
         depth = mix(depth, REACH, chosen);
@@ -389,48 +386,13 @@ export async function createLobbyScene(canvas, names, drawings, photos, album, b
       order.push([0, heart]);
       order.sort(([a], [b]) => a - b).forEach(([, group], i) => { group.renderOrder = i; });
       flight.renderOrder = order.length;
-      flight.visible = sparks.visible || gone < 1;
+      flight.visible = sparks.mesh.visible || gone < 1;
     },
 
     burst() {
-      sparks.visible = true;
-      const wide = plan.heart / plan.size;
-      pieces.forEach((spark) => {
-        const angle = Math.random() * TAU;
-        Object.assign(spark, {
-          life: 1 + Math.random() * 0.35,
-          x: Math.cos(angle) * wide * 0.3,
-          y: heart.position.y + Math.sin(angle) * wide * 0.26,
-          z: 0.55 + Math.random() * 0.4,
-          speedX: Math.cos(angle) * (0.5 + Math.random() * 1.1),
-          speedY: 0.9 + Math.sin(angle) * 0.7 + Math.random() * 0.9,
-          size: (0.02 + Math.random() ** 2 * 0.05) * Math.min(1.4, wide),
-          lean: (Math.random() - 0.5) * 1.2,
-          spin: (Math.random() - 0.5) * 5,
-        });
-      });
+      sparks.burst({ y: heart.position.y, wide: plan.heart / plan.size });
     },
-
-    moveSparks(seconds) {
-      if (!sparks.visible) return false;
-      let left = false;
-      pieces.forEach((spark, i) => {
-        spark.life = Math.max(0, spark.life - seconds * 0.8);
-        spark.speedX *= Math.exp(-seconds * 1.3);
-        spark.speedY += (0.5 - spark.speedY) * (1 - Math.exp(-seconds * 1.6));
-        spark.x += spark.speedX * seconds;
-        spark.y += spark.speedY * seconds;
-        piece.position.set(spark.x, spark.y, spark.z);
-        piece.rotation.set(0, spark.spin * spark.life, spark.lean * spark.life);
-        piece.scale.setScalar(spark.size * smooth(Math.min(1, spark.life * 2.2)));
-        piece.updateMatrix();
-        sparks.setMatrixAt(i, piece.matrix);
-        left ||= spark.life > 0;
-      });
-      sparks.instanceMatrix.needsUpdate = true;
-      sparks.visible = left;
-      return left;
-    },
+    moveSparks: sparks.move,
 
     spot(x, y) {
       let found = null;
@@ -446,6 +408,10 @@ export async function createLobbyScene(canvas, names, drawings, photos, album, b
       });
       if (found !== null) return found;
       return inHeart ? 'heart' : null;
+    },
+
+    show(now) {
+      things.find(({ name }) => name === 'hoy')?.show(now);
     },
 
     async change(all, book) {
@@ -469,7 +435,7 @@ export async function createLobbyScene(canvas, names, drawings, photos, album, b
       }
       const veiled = (value) => things.forEach(({ veils, level }) => veils.forEach((veil) => { veil.visible = value || level <= 0.995; }));
       veiled(true);
-      sparks.visible = true;
+      sparks.mesh.visible = true;
       await Promise.race([
         renderer.compileAsync(scene, camera).catch(() => {}),
         new Promise((resolve) => { setTimeout(resolve, 5000); }),
@@ -485,7 +451,7 @@ export async function createLobbyScene(canvas, names, drawings, photos, album, b
       }
       parts.forEach((part) => { part.visible = true; });
       veiled(false);
-      sparks.visible = false;
+      sparks.mesh.visible = false;
     },
     render(calm = false) {
       sun.shadow.autoUpdate = !calm;

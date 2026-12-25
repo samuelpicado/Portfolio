@@ -110,6 +110,7 @@ async function pictures(opened) {
 }
 
 export const develop = async (file) => pictures(await openPhoto(file));
+export const developCanvas = (canvas) => pictures({ picture: canvas, width: canvas.width, height: canvas.height });
 
 async function keepFilm(file) {
   const film = document.createElement('video');

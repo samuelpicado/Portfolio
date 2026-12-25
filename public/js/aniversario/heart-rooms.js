@@ -78,9 +78,11 @@ export function setupRooms({ links, screen, film, lobby, inside }) {
     if (!old.isConnected) lobby.leave();
     else {
       old.getAnimations().forEach((animation) => animation.commitStyles());
-      fade(old, [Number(getComputedStyle(old).opacity), 0]).then(() => {
-        old.remove();
+      fade(old, [Number(getComputedStyle(old).opacity), 0]).then(async () => {
         lobby.leave();
+        old.style.visibility = 'hidden';
+        await Promise.allSettled([old.contentWindow?.keeping]);
+        old.remove();
       });
     }
   }

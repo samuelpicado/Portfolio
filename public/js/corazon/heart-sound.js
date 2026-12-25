@@ -336,6 +336,34 @@ export function composeHeartSounds(context, output) {
       return 1;
     },
 
+    count(bus, at, step) {
+      spacious(bus, 0.25);
+      thump(bus, at, 0.4);
+      chime(bus, at, tines[2 + step * 2] / 2, 0.07, 0.7);
+      return 0.9;
+    },
+
+    shutter(bus, at) {
+      spacious(bus, 0.2);
+      [[0, 0.8, 2900], [0.012, 0.5, 4400], [0.085, 0.7, 2200], [0.1, 0.4, 3600]].forEach(([late, level, tone]) => click(bus, at + late, level, tone));
+      strike(bus, { at, from: 260, to: 120, length: 0.05, level: 0.2, type: 'triangle', attack: 0.001 });
+      air(bus, {
+        at: at + 0.02, sweep: [[0, 5200], [0.5, 1500]], swell: [[0.03, 0.09], [0.55, 0]], q: 0.7,
+      });
+      return 0.8;
+    },
+
+    develop(bus, at, length) {
+      spacious(bus, 0.5);
+      rustle(bus, at, 0.5, 0.4);
+      for (let i = 0; i < 9; i += 1) {
+        const along = i / 8;
+        chime(bus, at + length * (0.12 + along * 0.8), tines[[0, 2, 4, 3, 5, 7, 6, 8, 9][i]], 0.018 + along * 0.022, 1.1, (i % 2 ? 1 : -1) * (0.7 - along * 0.6));
+      }
+      glow(bus, { at: at + length * 0.3, attack: length * 0.6, hold: 0.1, release: 1.4, level: 0.06, from: 260, to: 1500 });
+      return length + 1.8;
+    },
+
     landing(bus, at) {
       spacious(bus, 0.4);
       chime(bus, at, tines[4] / 2, 0.075, 0.9, 0.5);

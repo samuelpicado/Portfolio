@@ -77,10 +77,9 @@ export function darkEdges(context, color, reach) {
 }
 
 export function fit(context, photo, x, y, width, height) {
-  const crop = Math.min(photo.naturalWidth / width, photo.naturalHeight / height);
-  context.drawImage(
-    photo, (photo.naturalWidth - width * crop) / 2, (photo.naturalHeight - height * crop) / 2, width * crop, height * crop, x, y, width, height,
-  );
+  const [wide, tall] = [photo.naturalWidth ?? photo.width, photo.naturalHeight ?? photo.height];
+  const crop = Math.min(wide / width, tall / height);
+  context.drawImage(photo, (wide - width * crop) / 2, (tall - height * crop) / 2, width * crop, height * crop, x, y, width, height);
 }
 
 function weave(width, height, seed) {
@@ -486,8 +485,17 @@ export function paintLabel() {
   return canvas;
 }
 
-export function paintToday() {
-  const [canvas, context] = board(640, 820);
+const SPOT = { x: 50, y: 50, width: 540, height: 720 };
+export function spotOf({ width, height }) {
+  const ratio = width / height;
+  if (ratio > 0.62 && ratio < 0.92) return { ...SPOT, isWhole: true };
+  const wide = Math.min(SPOT.width - 56, (SPOT.height - 56) * ratio);
+  const tall = wide / ratio;
+  return { x: SPOT.x + (SPOT.width - wide) / 2, y: SPOT.y + (SPOT.height - tall) / 2, width: wide, height: tall, isWhole: false };
+}
+
+export function paintToday(context, { days = 0, picture }) {
+  context.setTransform(1.5, 0, 0, 1.5, 0, 0);
   const light = context.createLinearGradient(0, 0, 640, 820);
   [[0, '#fff5f9'], [0.5, '#ffdfec'], [1, '#ffc0da']].forEach(([at, color]) => light.addColorStop(at, color));
   context.fillStyle = light;
@@ -497,14 +505,35 @@ export function paintToday() {
       drawHeart(context, column * 36 + (row % 2) * 18, row * 36, 0.09, { fill: 'rgba(240, 92, 156, .2)' });
     }
   }
+  if (picture) {
+    const { x, y, width, height, isWhole } = spotOf({
+      width: picture.naturalWidth ?? picture.width, height: picture.naturalHeight ?? picture.height,
+    });
+    if (!isWhole) {
+      context.save();
+      context.shadowColor = 'rgba(110, 24, 70, .3)';
+      context.shadowBlur = 18;
+      context.shadowOffsetY = 5;
+      context.fillStyle = '#fff';
+      context.fillRect(x - 12, y - 12, width + 24, height + 24);
+      context.restore();
+    }
+    const bleed = isWhole ? 6 : 0;
+    fit(context, picture, x - bleed, y - bleed, width + bleed * 2, height + bleed * 2);
+    return;
+  }
   const glow = context.createRadialGradient(320, 330, 20, 320, 330, 300);
   glow.addColorStop(0, 'rgba(255, 255, 255, .95)');
   glow.addColorStop(1, 'rgba(255, 255, 255, 0)');
   context.fillStyle = glow;
   context.fillRect(0, 0, 640, 820);
   drawHeart(context, 320, 332, 4.1, { stroke: '#e0227c', width: 11, dash: [22, 25] });
-  words(context, 'Hoy', 314, 656, 186);
-  return canvas;
+  if (!days) {
+    words(context, 'Hoy', 314, 656, 186);
+    return;
+  }
+  words(context, String(days), 320, 374, days > 99 ? 118 : 158, { face: BLACK, color: '#e0227c' });
+  words(context, days === 1 ? 'día' : 'días', 316, 652, 168);
 }
 
 export function paintWords(context, lines) {
