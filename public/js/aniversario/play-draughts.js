@@ -1,6 +1,6 @@
 import * as rules from './rules-draughts.js';
 import {
-  joined, lathe, paintChecks, scatter, settle, sheet, THREE, tray,
+  checks, heartPieces, joined, lathe, scatter, settle, sheet, THREE, tray, trayPieces,
 } from './table-set.js';
 
 const { isQueen, sideOf } = rules;
@@ -8,26 +8,34 @@ const place = (square) => [(square & 7) - 3.5, (square >> 3) - 3.5];
 const nameOf = (square) => `${'abcdefgh'[square & 7]}${(square >> 3) + 1}`;
 const HIGH = 0.2;
 
+const TRAY = { wide: 8, tall: 8, thick: 0.5, rim: 0.42 };
+
+const manOf = (stage) => stage.model('draughts-man', () => {
+  const disc = lathe([
+    [0, 0], [0.38, 0], [0.4, 0.03], [0.4, 0.15], [0.375, 0.19], [0.335, 0.19], [0.32, 0.165], [0.29, 0.165], [0.275, 0.19], [0.255, 0.19], [0.24, 0.155], [0, 0.155],
+  ], { segments: 80, bevel: 0.01 });
+  const badge = stage.kit.heartShape(0.3, 0.42).translate(0, 0, 0.17);
+  return joined([[disc, undefined], [badge, undefined]]);
+});
+const crownOf = (stage) => stage.model('draughts-crown', () => joined([
+  [lathe([[0.2, 0], [0.215, 0], [0.215, 0.05], [0.245, 0.17], [0.225, 0.17], [0.19, 0.06], [0.2, 0]], { segments: 64, bevel: 0.006 }), undefined],
+  ...Array.from({ length: 6 }, (_, i) => [new THREE.SphereGeometry(0.036, 18, 12), [Math.cos((i / 6) * Math.PI * 2) * 0.235, Math.sin((i / 6) * Math.PI * 2) * 0.235, 0.185]]),
+]));
+
 export default {
   rules,
   tilt: [0.5, 0.7],
   size: [9.2, 9.2, 0.3],
   thick: 0.5,
 
+  pieces: (stage) => [...trayPieces(TRAY), ...heartPieces, () => manOf(stage), () => crownOf(stage)],
+
   create({ stage, hands, sound, coatsOf, pictures, isUpright }) {
-    const { coats, kit } = stage;
-    tray(stage, { wide: 8, tall: 8, thick: 0.5, rim: 0.42 });
-    sheet(stage, paintChecks({}), 8, 8);
+    const { coats } = stage;
+    tray(stage, TRAY);
+    sheet(stage, checks(stage), 8, 8);
     scatter(stage, pictures, [9]);
-    const disc = lathe([
-      [0, 0], [0.38, 0], [0.4, 0.03], [0.4, 0.15], [0.375, 0.19], [0.335, 0.19], [0.32, 0.165], [0.29, 0.165], [0.275, 0.19], [0.255, 0.19], [0.24, 0.155], [0, 0.155],
-    ], { segments: 80, bevel: 0.01 });
-    const badge = kit.heartShape(0.3, 0.42).translate(0, 0, 0.17);
-    const man = joined([[disc, undefined], [badge, undefined]]);
-    const crown = joined([
-      [lathe([[0.2, 0], [0.215, 0], [0.215, 0.05], [0.245, 0.17], [0.225, 0.17], [0.19, 0.06], [0.2, 0]], { segments: 64, bevel: 0.006 }), undefined],
-      ...Array.from({ length: 6 }, (_, i) => [new THREE.SphereGeometry(0.036, 18, 12), [Math.cos((i / 6) * Math.PI * 2) * 0.235, Math.sin((i / 6) * Math.PI * 2) * 0.235, 0.185]]),
-    ]);
+    const [man, crown] = [manOf(stage), crownOf(stage)];
     let pieces = Array(64);
     let taken = [0, 0];
     const crownCoat = (side) => (coatsOf[side] === 'gold' ? coats.rose : coats.gold);

@@ -23,13 +23,13 @@ function blend(brush, from, to, stops) {
   return light;
 }
 
-export function paintDisc(name, radius, density) {
+export function paintDisc(name, radius, density, options) {
   const { light, body, deep, plate, sign, dark, path } = COATS[name];
   const canvas = document.createElement('canvas');
   const side = Math.ceil(radius * 2 + 4);
   canvas.width = Math.ceil(side * density);
   canvas.height = canvas.width;
-  const brush = canvas.getContext('2d');
+  const brush = canvas.getContext('2d', options);
   brush.scale(density, density);
   brush.translate(side / 2, side / 2);
   const round = (size) => {

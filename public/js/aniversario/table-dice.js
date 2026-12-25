@@ -52,7 +52,7 @@ let kept = {};
 function inkOf(stage) {
   if (kept.stage !== stage || kept.session !== stage.session) {
     const { session } = stage;
-    kept = { stage, session, ink: stage.keep(new THREE.MeshLambertMaterial({ map: stage.picture(paintPips()), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })) };
+    kept = { stage, session, ink: stage.keep(new THREE.MeshLambertMaterial({ map: stage.painting('pips', paintPips), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })) };
   }
   return kept.ink;
 }

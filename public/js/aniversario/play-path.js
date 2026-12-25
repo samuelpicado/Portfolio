@@ -1,12 +1,14 @@
 import { loadPicture, readDay } from './photos.js';
 import { DARES } from './path-dares.js';
-import { buildProps } from './path-props.js';
+import { buildProps, propPieces } from './path-props.js';
 import {
   begin, effect, END, kindOf, spiral, walk,
 } from './rules-path.js';
 import { FINE } from './sharpness.js';
 import { createDie, throwDie } from './table-dice.js';
-import { drawHeart, joined, rounded, slab, THREE, tray } from './table-set.js';
+import {
+  drawHeart, heartPieces, joined, rounded, slab, THREE, tray, trayPieces,
+} from './table-set.js';
 import { blank } from './table-stage.js';
 
 const WEB = 2;
@@ -85,20 +87,48 @@ function paintPath({ wide, tall, places, faces }) {
   });
 }
 
+const sidesOf = (isUpright) => (isUpright ? [7, 9] : [9, 7]);
+const trayOf = (wide, tall) => ({ wide: wide + 0.06, tall: tall + 0.06, thick: 0.55, rim: 0.6, radius: 0.6 });
+const centerOf = ([x, y], wide, tall) => [x - (wide - 1) / 2, y - (tall - 1) / 2];
+
+const floorOf = (stage, wide, tall) => stage.model(`path-floor-${wide}`, () => {
+  const tile = slab(rounded(0.93, 0.93, 0.09), HIGH - 0.03, 0.015, { segments: 3, curve: 8 });
+  const floor = joined(spiral(wide, tall).map((place) => [tile, [...centerOf(place, wide, tall), HIGH / 2]]));
+  const { position } = floor.attributes;
+  const uv = new Float32Array(position.count * 2);
+  for (let i = 0; i < position.count; i += 1) uv.set([position.getX(i) / wide + 0.5, position.getY(i) / tall + 0.5], i * 2);
+  floor.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  return floor;
+});
+const fenceOf = (stage, wide, tall) => stage.model(`path-fence-${wide}`, () => {
+  const places = spiral(wide, tall);
+  const order = new Map(places.map(([x, y], i) => [`${x},${y}`, i]));
+  return joined(places.flatMap(([x, y], i) => [[1, 0], [0, 1]].flatMap(([right, up]) => {
+    const next = order.get(`${x + right},${y + up}`);
+    if (next === undefined || Math.abs(next - i) === 1) return [];
+    const [left, low] = centerOf([x, y], wide, tall);
+    return [[new THREE.BoxGeometry(right ? 0.045 : 1.045, right ? 1.045 : 0.045, HIGH + 0.07), [left + right / 2, low + up / 2, (HIGH + 0.07) / 2]]];
+  })));
+});
+
 export default {
+  isLate: true,
   thick: 0.55,
   tilt: [0.34, 0.6],
   frame(width, height) {
-    const isUpright = height > width;
-    const [wide, tall] = isUpright ? [7, 9] : [9, 7];
+    const [wide, tall] = sidesOf(height > width);
     if (width / height > 1.7) return { size: [wide + 4.4, tall + 1.4, 0.8], at: [0, 0] };
     return { size: [wide + 1.4, tall + 3, 0.8], at: [0, -0.8] };
+  },
+  pieces(stage, [width, height]) {
+    const sides = sidesOf(height > width);
+    return [...trayPieces(trayOf(...sides)), ...heartPieces, () => floorOf(stage, ...sides), () => fenceOf(stage, ...sides), ...propPieces(stage)];
   },
 
   async play({
     stage, hands, sound, mode, names, first, photos, data, setBar, press, say, showTurn, showCard, keep, coatsOf, isUpright, reducedMotion,
   }, kept) {
-    const [wide, tall] = isUpright ? [7, 9] : [9, 7];
+    const [wide, tall] = sidesOf(isUpright);
     const isAside = stage.view.width / stage.view.height > 1.7;
     const places = spiral(wide, tall);
     let state = kept?.state ?? { ...begin({ first }), dares: [...DARES.keys()].sort(() => Math.random() - 0.5), shift: Math.floor(Math.random() * 100) };
@@ -112,23 +142,11 @@ export default {
     ]));
     const faces = Object.fromEntries(plain.map((cell, i) => [cell, small[i]]));
 
-    tray(stage, { wide: wide + 0.06, tall: tall + 0.06, thick: 0.55, rim: 0.6, radius: 0.6 });
-    const where = (cell) => (cell ? [places[cell - 1][0] - (wide - 1) / 2, places[cell - 1][1] - (tall - 1) / 2] : [-(wide - 1) / 2 - 0.24, -tall / 2 - 0.33]);
-    const tile = slab(rounded(0.93, 0.93, 0.09), HIGH - 0.03, 0.015, { segments: 3, curve: 8 });
-    const floor = joined(places.map((_, i) => [tile, [...where(i + 1), HIGH / 2]]));
-    const { position } = floor.attributes;
-    const uv = new Float32Array(position.count * 2);
-    for (let i = 0; i < position.count; i += 1) uv.set([position.getX(i) / wide + 0.5, position.getY(i) / tall + 0.5], i * 2);
-    floor.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    tray(stage, trayOf(wide, tall));
+    const where = (cell) => (cell ? centerOf(places[cell - 1], wide, tall) : [-(wide - 1) / 2 - 0.24, -tall / 2 - 0.33]);
+    const floor = floorOf(stage, wide, tall);
     stage.add(floor, stage.keep(stage.kit.shiny({ map: stage.picture(paintPath({ wide, tall, places, faces })), color: '#f6eef3', roughness: 0.55, envMapIntensity: 0.12, clearcoat: 0.2, specularIntensity: 0.5 })));
-    const order = new Map(places.map(([x, y], i) => [`${x},${y}`, i]));
-    const fences = places.flatMap(([x, y], i) => [[1, 0], [0, 1]].flatMap(([right, up]) => {
-      const next = order.get(`${x + right},${y + up}`);
-      if (next === undefined || Math.abs(next - i) === 1) return [];
-      const [left, low] = where(i + 1);
-      return [[new THREE.BoxGeometry(right ? 0.045 : 1.045, right ? 1.045 : 0.045, HIGH + 0.07), [left + right / 2, low + up / 2, (HIGH + 0.07) / 2]]];
-    }));
-    stage.add(joined(fences), stage.coats.gold);
+    stage.add(fenceOf(stage, wide, tall), stage.coats.gold);
 
     const props = buildProps(stage);
     const extras = {};
@@ -167,7 +185,7 @@ export default {
     die.put(1, rest, 0.3);
     const { heart } = extras[END].userData;
     if (!reducedMotion.matches) stage.live((passed, time) => { heart.rotation.set(-0.35, Math.sin(time * 0.9) * 0.55, 0); });
-    stage.render();
+    await stage.compile();
 
     const words = (side, theirs, yours) => {
       if (mode === 'versus') return theirs;

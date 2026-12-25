@@ -1,4 +1,5 @@
 import * as THREE from '../../assets/librerias/three.module.min.js';
+import { heartModel, heartRelief } from './heart-lock.js';
 import { joined, rounded, slab } from './lobby-kit.js';
 import { FINE } from './sharpness.js';
 import { blank } from './table-stage.js';
@@ -66,27 +67,43 @@ export function ringPart(inner, outer, from, to, depth, at = 0) {
   return slab(shape, depth, 0.012, { segments: 3, curve: 9 }).translate(0, 0, at);
 }
 
-export function tray(stage, { wide, tall, thick, rim = 0.5, coat = 'plum', trim = 'chrome', radius = 0.45, parent }) {
-  const { coats } = stage;
+export const heartPieces = [heartRelief, heartModel];
+
+export function trayPieces({ wide, tall, thick, rim = 0.5, radius = 0.45 }) {
   const [fullWide, fullTall] = [wide + rim * 2, tall + rim * 2];
-  const body = stage.add(flat(slab(rounded(fullWide, fullTall, radius), thick - 0.1, 0.05, { segments: 6, curve: 28 })), coats[coat] ?? coat, { at: [0, 0, -thick / 2 - 0.03], parent });
   const line = 0.055;
-  const edge = rounded(wide + line * 2, tall + line * 2, 0.09);
-  edge.holes.push(rounded(wide, tall, 0.04, THREE.Path));
-  stage.add(slab(edge, 0.05, 0.012, { segments: 3, curve: 8 }), coats[trim], { at: [0, 0, 0.004], parent });
-  const belt = rounded(fullWide + 0.03, fullTall + 0.03, radius + 0.015);
-  belt.holes.push(rounded(fullWide - 0.1, fullTall - 0.1, radius - 0.05, THREE.Path));
-  stage.add(slab(belt, 0.045, 0.012, { segments: 3, curve: 28 }), coats[trim], { at: [0, 0, -thick + 0.16], parent });
-  return body;
+  return [
+    () => flat(slab(rounded(fullWide, fullTall, radius), thick - 0.1, 0.05, { segments: 6, curve: 28 })),
+    () => {
+      const edge = rounded(wide + line * 2, tall + line * 2, 0.09);
+      edge.holes.push(rounded(wide, tall, 0.04, THREE.Path));
+      return slab(edge, 0.05, 0.012, { segments: 3, curve: 8 });
+    },
+    () => {
+      const belt = rounded(fullWide + 0.03, fullTall + 0.03, radius + 0.015);
+      belt.holes.push(rounded(fullWide - 0.1, fullTall - 0.1, radius - 0.05, THREE.Path));
+      return slab(belt, 0.045, 0.012, { segments: 3, curve: 28 });
+    },
+  ];
 }
 
-export function sheet(stage, canvas, wide, tall, { z = 0, gloss = true, ...options } = {}) {
-  const map = stage.picture(canvas);
+export function tray(stage, { coat = 'plum', trim = 'chrome', parent, ...sizes }) {
+  const { coats } = stage;
+  const { thick } = sizes;
+  const [body, edge, belt] = trayPieces(sizes).map((make) => make());
+  stage.add(edge, coats[trim], { at: [0, 0, 0.004], parent });
+  stage.add(belt, coats[trim], { at: [0, 0, -thick + 0.16], parent });
+  return stage.add(body, coats[coat] ?? coat, { at: [0, 0, -thick / 2 - 0.03], parent });
+}
+
+export function sheet(stage, map, wide, tall, { z = 0, gloss = true, ...options } = {}) {
   const material = stage.keep(gloss ? stage.kit.shiny({ map, color: '#fbf4f8', roughness: 0.6, envMapIntensity: 0.1, clearcoat: 0.12, specularIntensity: 0.5, ...options }) : new THREE.MeshLambertMaterial({ map, ...options }));
   return stage.add(new THREE.PlaneGeometry(wide, tall), material, { at: [0, 0, z], casts: false });
 }
 
-export function paintChecks({ size = FINE, light = ['#ffeaf3', '#ffd3e5'], dark = ['#7c3473', '#531a4e'], isDarkFirst = true }) {
+export const checks = (stage) => stage.painting('checks', () => paintChecks({}));
+
+function paintChecks({ size = FINE, light = ['#ffeaf3', '#ffd3e5'], dark = ['#7c3473', '#531a4e'], isDarkFirst = true }) {
   return blank(size, size, (brush) => {
     const cell = size / 8;
     for (let row = 0; row < 8; row += 1) {
@@ -123,7 +140,7 @@ export function paintChecks({ size = FINE, light = ['#ffeaf3', '#ffd3e5'], dark 
 export function letterFrame(stage, wide, rim) {
   const side = wide + rim * 2;
   const detail = Math.round(FINE / 1.5);
-  const canvas = blank(detail, detail, (brush, size) => {
+  const map = stage.painting('letters', () => blank(detail, detail, (brush, size) => {
     const unit = size / side;
     brush.font = `600 ${unit * 0.25}px Bricolage, sans-serif`;
     brush.textAlign = 'center';
@@ -136,8 +153,8 @@ export function letterFrame(stage, wide, rim) {
         brush.fillText(String(8 - i), across * unit, along);
       });
     }
-  });
-  const material = stage.keep(new THREE.MeshBasicMaterial({ map: stage.picture(canvas), transparent: true, depthWrite: false, opacity: 0.86 }));
+  }));
+  const material = stage.keep(new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, opacity: 0.86 }));
   stage.add(new THREE.PlaneGeometry(side, side), material, { at: [0, 0, 0.026], casts: false, gets: false, order: 1 });
 }
 

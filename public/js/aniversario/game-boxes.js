@@ -1,5 +1,6 @@
 import { paintDisc, paintPanel } from './four-paint.js';
 import { carve, castShadow, cutPieces } from './puzzle-cut.js';
+import { SOFT } from './sharpness.js';
 
 const [WIDE, TALL] = [560, 700];
 const HEART = 'M0 34C-28 13-40-1-40-16C-40-29-31-37-20-37C-11-37-4-32 0-24C4-32 11-37 20-37C31-37 40-29 40-16C40-1 28 13 0 34Z';
@@ -52,9 +53,9 @@ function wear(context) {
 
 function paintPuzzle([picture], lines, note) {
   const canvas = blank();
-  const context = canvas.getContext('2d');
+  const context = canvas.getContext('2d', SOFT);
   const whole = blank();
-  cover(whole.getContext('2d'), picture, 0, 0, WIDE, TALL);
+  cover(whole.getContext('2d', SOFT), picture, 0, 0, WIDE, TALL);
   context.drawImage(whole, 0, 0);
   const cut = cutPieces({ columns: 4, rows: 5, width: WIDE, height: TALL, seed: 7 });
   const loose = cut.pieces[6];
@@ -107,7 +108,7 @@ function paintPuzzle([picture], lines, note) {
 
 function paintCards(pictures, lines, note) {
   const canvas = blank();
-  const context = canvas.getContext('2d');
+  const context = canvas.getContext('2d', SOFT);
   const coat = context.createLinearGradient(0, 0, WIDE * 0.5, TALL);
   coat.addColorStop(0, '#ff4fc6');
   coat.addColorStop(0.36, '#e2059f');
@@ -156,7 +157,7 @@ const LAID = [
 
 function paintFour([picture], lines, note) {
   const canvas = blank();
-  const context = canvas.getContext('2d');
+  const context = canvas.getContext('2d', SOFT);
   const coat = context.createLinearGradient(0, 0, WIDE * 0.4, TALL);
   coat.addColorStop(0, '#ffd3e6');
   coat.addColorStop(0.5, '#ff9ccc');
@@ -176,7 +177,7 @@ function paintFour([picture], lines, note) {
   context.fillRect(0, 0, cell * 7, cell * 6);
   context.restore();
   LAID.forEach(([column, row, name], i) => {
-    const { canvas: coin, side } = paintDisc(name, cell * 0.455, 1);
+    const { canvas: coin, side } = paintDisc(name, cell * 0.455, 1, SOFT);
     context.save();
     context.translate((column + 0.5) * cell, (4.5 - row) * cell);
     context.rotate(((i * 7) % 5) * 0.09 - 0.18);
@@ -209,7 +210,7 @@ const COATS = {
 
 function paintStill(name, lines, note) {
   const canvas = blank();
-  const context = canvas.getContext('2d');
+  const context = canvas.getContext('2d', SOFT);
   const paint = (picture) => {
     const coat = context.createLinearGradient(0, 0, WIDE * 0.6, TALL);
     COATS[name].forEach((color, i) => coat.addColorStop(i, color));

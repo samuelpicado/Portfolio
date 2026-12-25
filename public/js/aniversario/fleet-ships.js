@@ -85,17 +85,20 @@ const MODELS = [
   }),
 ];
 
+const shipOf = (stage, own) => stage.model(`ship-${own}`, () => Object.entries(MODELS[own](stage.kit)).map(([name, pieces]) => [name, joined(pieces)]));
+export const shipPieces = (stage) => MODELS.map((_, own) => () => shipOf(stage, own));
+
 export function createYard(stage) {
-  const { coats, kit } = stage;
+  const { coats } = stage;
   const glow = stage.keep(new THREE.MeshLambertMaterial({ color: '#bfe6ff', emissive: '#4a7fc0', emissiveIntensity: 0.35 }));
   const foam = stage.keep(new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.42, depthWrite: false }));
   return function build(own, coat) {
-    const parts = MODELS[own](kit);
+    const parts = shipOf(stage, own);
     const root = new THREE.Group();
     const skins = {
       main: coats[coat], light: coats.ivory, dark: coat === 'gold' ? coats.plum : coats.deep, trim: coat === 'gold' ? coats.chrome : coats.gold, glow,
     };
-    Object.entries(parts).forEach(([name, pieces]) => stage.add(joined(pieces), skins[name], { parent: root }));
+    parts.forEach(([name, geometry]) => stage.add(geometry, skins[name], { parent: root }));
     const isSub = own === 3;
     const long = FLEET[own] - (isSub ? 0.36 : 0.2);
     const wash = stage.add(new THREE.ShapeGeometry(isSub ? rounded(long, 0.68, 0.33) : outline(long + 0.06, own ? 0.92 : 0.96), 24), foam, { parent: root, at: [0, 0, 0.012], casts: false, gets: false, order: 1 });

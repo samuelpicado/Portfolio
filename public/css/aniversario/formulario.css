@@ -646,6 +646,13 @@ body {
 
 .inside[data-preparing] { opacity: .004; }
 
+.inside:is([data-rehearsing], [data-laid]) .film-view { display: block !important; }
+
+.inside[data-laid][hidden] {
+  display: grid !important;
+  visibility: hidden;
+}
+
 .inside[data-arriving] > :not(.heart-edge, .film-view, .film-tools) {
   animation: words-in .5s var(--ease) .68s both;
 }

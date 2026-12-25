@@ -1,12 +1,17 @@
 import * as THREE from '../../assets/librerias/three.module.min.js';
-import { addRoom, createStudio } from './letter-envelope.js';
+import { addRoom } from './letter-envelope.js';
 import { paintShade } from './letter-paint.js';
 import { createKit } from './lobby-kit.js';
-import { createPad, padUnit } from './lobby-pad.js';
+import { createPad, padPieces, padUnit } from './lobby-pad.js';
 
 const DISTANCE = 4;
+const breathe = () => new Promise((resolve) => { setTimeout(resolve, 0); });
 
-export function createGamePad(canvas) {
+export async function createGamePad(canvas) {
+  for (const make of padPieces) {
+    make();
+    await breathe();
+  }
   const renderer = new THREE.WebGLRenderer({
     canvas, alpha: true, antialias: true, powerPreference: 'high-performance',
   });
@@ -29,7 +34,9 @@ export function createGamePad(canvas) {
   sun.shadow.normalBias = 0.006;
   sun.shadow.radius = 3;
   Object.assign(sun.shadow.camera, { left: -0.9, right: 0.9, top: 0.9, bottom: -0.9, near: 6, far: 14 });
-  const kit = createKit(renderer, createStudio(renderer), toTexture);
+  await breathe();
+  const kit = createKit(renderer, undefined, toTexture);
+  await breathe();
   const shade = new THREE.Mesh(
     new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: toTexture(paintShade()), transparent: true, depthWrite: false }),
   );

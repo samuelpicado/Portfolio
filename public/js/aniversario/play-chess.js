@@ -1,6 +1,6 @@
 import * as rules from './rules-chess.js';
 import {
-  arcProfile, ball, joined, lathe, letterFrame, paintChecks, ringPart, scatter, settle, sheet, slab, TAU, THREE, tray,
+  arcProfile, ball, checks, heartPieces, joined, lathe, letterFrame, ringPart, scatter, settle, sheet, slab, TAU, THREE, tray, trayPieces,
 } from './table-set.js';
 
 const { PAWN, KNIGHT, BISHOP, ROOK, QUEEN, KING, kindOf, sideOf } = rules;
@@ -34,30 +34,29 @@ function horse() {
 const mane = () => [[0.262, 0.5, 0.05], [0.262, 0.585, 0.052], [0.238, 0.665, 0.052], [0.205, 0.74, 0.05], [0.158, 0.81, 0.047], [0.1, 0.862, 0.042], [0.262, 0.415, 0.047]]
   .map(([x, z, size]) => ball(size, [0, 0, 0], 20).scale(1, 1.15, 1).translate(x, 0, z));
 
-function shapes(kit) {
-  const crown = (count, radius, height, size) => Array.from({ length: count }, (_, i) => ball(size, [Math.cos((i / count) * TAU) * radius, Math.sin((i / count) * TAU) * radius, height], 16));
-  const parts = {
-    [PAWN]: [lathe([...foot(0.29), [0.12, 0.3], [0.095, 0.4], [0.17, 0.43], [0.17, 0.46], [0.1, 0.48], ...arcProfile(0.57, 0.145, -0.9, Math.PI / 2)])],
-    [ROOK]: [
-      lathe([...foot(0.325), [0.19, 0.3], [0.175, 0.56], [0.25, 0.6], [0.25, 0.72], [0.17, 0.72], [0.17, 0.65], [0, 0.65]]),
-      ...Array.from({ length: 6 }, (_, i) => ringPart(0.175, 0.252, (i / 6) * TAU + 0.16, ((i + 1) / 6) * TAU - 0.16, 0.09, 0.765)),
-    ],
-    [KNIGHT]: [lathe([...foot(0.325), [0.2, 0.22], [0.19, 0.25], [0, 0.25]]), horse().translate(0.02, 0, 0.21), ...mane(), ball(0.024, [-0.09, -0.135, 0.74], 14), ball(0.024, [-0.09, 0.135, 0.74], 14)],
-    [BISHOP]: [
-      lathe([...foot(0.315), [0.135, 0.34], [0.105, 0.55], [0.19, 0.58], [0.19, 0.61], [0.12, 0.635], [0.165, 0.7], [0.172, 0.77], [0.13, 0.87], [0.06, 0.955], [0, 0.96]]),
-      ball(0.05, [0, 0, 0.985], 20),
-    ],
-    [QUEEN]: [
-      lathe([...foot(0.345), [0.16, 0.36], [0.115, 0.66], [0.215, 0.69], [0.215, 0.725], [0.135, 0.755], [0.16, 0.86], [0.235, 1.01], [0.2, 1.02], [0.12, 0.97], [0, 1.03]]),
-      ...crown(9, 0.216, 1.03, 0.035), ball(0.062, [0, 0, 1.08], 22),
-    ],
-    [KING]: [
-      lathe([...foot(0.355), [0.17, 0.36], [0.125, 0.7], [0.225, 0.73], [0.225, 0.765], [0.145, 0.795], [0.165, 0.9], [0.225, 1.03], [0.21, 1.06], [0.1, 1.11], [0, 1.12]]),
-      kit.heartShape(0.34, 1.1).rotateX(Math.PI / 2).translate(0, 0, 1.27),
-    ],
-  };
-  return Object.fromEntries(Object.entries(parts).map(([kind, list]) => [kind, joined(list.map((part) => [part, undefined]))]));
-}
+const crown = (count, radius, height, size) => Array.from({ length: count }, (_, i) => ball(size, [Math.cos((i / count) * TAU) * radius, Math.sin((i / count) * TAU) * radius, height], 16));
+const PIECES = {
+  [PAWN]: () => [lathe([...foot(0.29), [0.12, 0.3], [0.095, 0.4], [0.17, 0.43], [0.17, 0.46], [0.1, 0.48], ...arcProfile(0.57, 0.145, -0.9, Math.PI / 2)])],
+  [ROOK]: () => [
+    lathe([...foot(0.325), [0.19, 0.3], [0.175, 0.56], [0.25, 0.6], [0.25, 0.72], [0.17, 0.72], [0.17, 0.65], [0, 0.65]]),
+    ...Array.from({ length: 6 }, (_, i) => ringPart(0.175, 0.252, (i / 6) * TAU + 0.16, ((i + 1) / 6) * TAU - 0.16, 0.09, 0.765)),
+  ],
+  [KNIGHT]: () => [lathe([...foot(0.325), [0.2, 0.22], [0.19, 0.25], [0, 0.25]]), horse().translate(0.02, 0, 0.21), ...mane(), ball(0.024, [-0.09, -0.135, 0.74], 14), ball(0.024, [-0.09, 0.135, 0.74], 14)],
+  [BISHOP]: () => [
+    lathe([...foot(0.315), [0.135, 0.34], [0.105, 0.55], [0.19, 0.58], [0.19, 0.61], [0.12, 0.635], [0.165, 0.7], [0.172, 0.77], [0.13, 0.87], [0.06, 0.955], [0, 0.96]]),
+    ball(0.05, [0, 0, 0.985], 20),
+  ],
+  [QUEEN]: () => [
+    lathe([...foot(0.345), [0.16, 0.36], [0.115, 0.66], [0.215, 0.69], [0.215, 0.725], [0.135, 0.755], [0.16, 0.86], [0.235, 1.01], [0.2, 1.02], [0.12, 0.97], [0, 1.03]]),
+    ...crown(9, 0.216, 1.03, 0.035), ball(0.062, [0, 0, 1.08], 22),
+  ],
+  [KING]: (kit) => [
+    lathe([...foot(0.355), [0.17, 0.36], [0.125, 0.7], [0.225, 0.73], [0.225, 0.765], [0.145, 0.795], [0.165, 0.9], [0.225, 1.03], [0.21, 1.06], [0.1, 1.11], [0, 1.12]]),
+    kit.heartShape(0.34, 1.1).rotateX(Math.PI / 2).translate(0, 0, 1.27),
+  ],
+};
+const modelOf = (stage, kind) => stage.model(`chess-${kind}`, () => joined(PIECES[kind](stage.kit).map((part) => [part, undefined])));
+const TRAY = { wide: 8, tall: 8, thick: 0.5, rim: 0.5 };
 
 export default {
   rules,
@@ -65,20 +64,20 @@ export default {
   size: [9.3, 9.3, 0.9],
   thick: 0.5,
 
+  pieces: (stage) => [...trayPieces(TRAY), ...heartPieces, ...Object.keys(PIECES).map((kind) => () => modelOf(stage, kind))],
+
   create({ stage, hands, sound, coatsOf, pictures, ask }) {
-    const { coats, kit } = stage;
-    const RIM = 0.5;
-    tray(stage, { wide: 8, tall: 8, thick: 0.5, rim: RIM });
-    sheet(stage, paintChecks({}), 8, 8);
-    letterFrame(stage, 8, RIM);
+    const { coats } = stage;
+    tray(stage, TRAY);
+    sheet(stage, checks(stage), 8, 8);
+    letterFrame(stage, 8, TRAY.rim);
     scatter(stage, pictures, [9]);
-    const models = shapes(kit);
     let pieces = Array(64);
     let taken = [];
     const paint = (side) => coats[coatsOf[side]];
     const make = (code) => {
       const piece = new THREE.Group();
-      stage.add(models[kindOf(code)], paint(sideOf(code)), { parent: piece, turn: [0, 0, sideOf(code) && kindOf(code) === KNIGHT ? Math.PI : 0] });
+      stage.add(modelOf(stage, kindOf(code)), paint(sideOf(code)), { parent: piece, turn: [0, 0, sideOf(code) && kindOf(code) === KNIGHT ? Math.PI : 0] });
       piece.userData.code = code;
       stage.world.add(piece);
       return piece;

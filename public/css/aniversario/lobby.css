@@ -51,6 +51,24 @@
   box-shadow: 0 1px 1px rgb(126 40 84 / .5), 0 5px 5px rgb(126 40 84 / .16);
 }
 
+.wall-trial {
+  --edge: 5;
+  --lean: .8deg;
+  position: fixed;
+  z-index: 1;
+  inset: 2.5rem 1rem auto;
+  height: 9.5rem;
+  opacity: .004;
+  pointer-events: none;
+}
+
+.wall-trial .photo { width: 11rem; }
+
+.wall-trial .photo + .photo {
+  left: 12rem;
+  width: 6rem;
+}
+
 .wall-lane {
   position: absolute;
   inset-block: 0;

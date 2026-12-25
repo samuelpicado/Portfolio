@@ -3,6 +3,10 @@ import { createStage } from './table-stage.js';
 
 const WEB = 2;
 const THINKING = 560;
+const SHORT = 6;
+const BREATH = 16;
+const never = () => new Promise(() => {});
+const nothing = () => {};
 const GAMES = {
   chess: () => import('./play-chess.js'),
   draughts: () => import('./play-draughts.js'),
@@ -164,6 +168,24 @@ export function createTable(section, {
   }
 
   const insets = () => [8, 8, bar.offsetHeight + 14, 8];
+  const room = () => [canvas.clientWidth || window.innerWidth, canvas.clientHeight || window.innerHeight];
+
+  function lay(game) {
+    const [width, height] = room();
+    const isUpright = height > width;
+    const { size, at } = game.frame?.(width, height) ?? { size: game.isLong && isUpright ? [game.size[1], game.size[0], game.size[2]] : game.size };
+    stage.open({ size, at, thick: game.thick, tilt: game.tilt, inset: insets() });
+    return isUpright;
+  }
+
+  function halt() {
+    listeners = [];
+    card.hidden = true;
+    card.replaceChildren();
+    setBar();
+    hands?.end();
+    stage?.close();
+  }
 
   return {
     preload: (name) => GAMES[name](),
@@ -176,12 +198,10 @@ export function createTable(section, {
     async play(name, {
       mode, level, first, pictures, kept, settings, data, photos,
     }) {
-      this.stop();
+      halt();
       const { default: game } = await GAMES[name]();
-      const isUpright = canvas.clientHeight > canvas.clientWidth;
-      const { size, at } = game.frame?.(canvas.clientWidth, canvas.clientHeight) ?? { size: game.isLong && isUpright ? [game.size[1], game.size[0], game.size[2]] : game.size };
       setBar({ buttons: [{ id: '', label: 'Deshacer' }] });
-      stage.open({ size, at, thick: game.thick, tilt: game.tilt, inset: insets() });
+      const isUpright = lay(game);
       setBar();
       const coatsOf = mode === 'versus' ? ['rose', 'chrome'] : ['rose', 'gold'];
       const namesOf = mode === 'versus' ? names : [mode === 'team' ? 'Ustedes' : 'Tú', 'La web'];
@@ -189,17 +209,45 @@ export function createTable(section, {
         stage, hands, sound, cheer, coatsOf, namesOf, names, pictures, isUpright, ask, setBar, press, say, showCard, photos, showTurn, mode, level, first, settings, data, reducedMotion, keep: (state) => keep(name, state),
       };
       const running = game.play ? game.play(ctx, kept) : duel(name, game, ctx, kept);
-      await stage.compile();
+      if (!game.isLate) await stage.compile();
       return running;
     },
-    stop() {
-      listeners = [];
-      card.hidden = true;
-      card.replaceChildren();
-      setBar();
-      hands?.end();
-      stage?.close();
+    async rehearse(name, { mode, level, settings, data, photos, pictures }) {
+      const game = await this.prepare(name);
+      let since = 0;
+      for (const make of game.pieces?.(stage, room()) ?? []) {
+        if (performance.now() - since > SHORT) {
+          await stage.wait(BREATH);
+          since = performance.now();
+        }
+        make();
+      }
+      await stage.wait(80);
+      const isUpright = lay(game);
+      const now = stage.session;
+      const ctx = {
+        stage, hands: new Proxy({}, { get: () => never }), sound: { play: nothing, wake: nothing }, cheer: nothing, coatsOf: ['rose', mode === 'versus' ? 'chrome' : 'gold'], namesOf: names, names, pictures, isUpright, ask: never, setBar: nothing, press: never, say: nothing, showCard: never, photos, showTurn: nothing, mode, level, first: 0, settings, data, reducedMotion, keep: nothing,
+      };
+      try {
+        if (game.play) game.play(ctx).catch(console.warn);
+        else game.create(ctx).set(game.rules.begin({ first: 0 }), []);
+        if (game.isLate) await stage.bound(stage.drawn);
+        else {
+          await stage.wait(BREATH);
+          await stage.compile();
+        }
+        if (now !== stage.session) return;
+        stage.render();
+      } catch (problem) {
+        console.warn(problem);
+      }
+      if (now === stage.session) stage.close({ isSaving: true });
     },
+    stop() {
+      halt();
+      stage?.forget();
+    },
+    empty: () => stage?.empty(),
     resize() {
       if (!canvas.clientWidth || !stage) return;
       stage.setInset(insets());

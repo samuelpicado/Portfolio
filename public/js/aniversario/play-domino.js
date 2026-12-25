@@ -3,7 +3,7 @@ import {
 } from './rules-domino.js';
 import { FINE } from './sharpness.js';
 import {
-  ball, drawHeart, joined, rounded, scatter, sheet, slab, THREE, tray,
+  ball, drawHeart, joined, rounded, scatter, sheet, slab, THREE, tray, trayPieces,
 } from './table-set.js';
 import { blank } from './table-stage.js';
 
@@ -127,12 +127,20 @@ const zonesOf = (width, height) => {
   return { isUpright, wide: Math.min(27, Math.max(20, ((tall * width) / height) * 0.84)), tall };
 };
 
+const tileOf = (stage, i) => stage.model(`tile-${i}`, () => buildTile(i));
+const trayOf = (wide, tall) => ({ wide, tall, thick: 0.7, rim: 0.45, radius: 0.8 });
+const railOf = (wide) => slab(rounded(wide - 0.9, 0.34, 0.15), 0.26, 0.05, { segments: 4, curve: 12 });
+
 export default {
   thick: 0.7,
   tilt: [0.3, 0.6],
   frame(width, height) {
     const { wide, tall } = zonesOf(width, height);
     return { size: [wide + 1, tall + 1, 1.2], at: [0, 0] };
+  },
+  pieces(stage, size) {
+    const { wide, tall } = zonesOf(...size);
+    return [...trayPieces(trayOf(wide, tall)), () => railOf(wide), ...SET.map((_, i) => () => tileOf(stage, i))];
   },
 
   async play({
@@ -150,12 +158,12 @@ export default {
       return words[0].toUpperCase() + words.slice(1);
     };
 
-    tray(stage, { wide, tall, thick: 0.7, rim: 0.45, radius: 0.8 });
-    sheet(stage, paintCloth(wide, tall), wide, tall, { gloss: false });
+    tray(stage, trayOf(wide, tall));
+    sheet(stage, stage.painting(`cloth-${wide}-${tall}`, () => paintCloth(wide, tall)), wide, tall, { gloss: false });
     scatter(stage, pictures, [wide * (isUpright ? 1 : 0.86), tall]);
-    const skin = stage.keep(stage.kit.shiny({ map: stage.picture(paintSet()), color: '#f8f1f5', roughness: 0.5, envMapIntensity: 0.12, clearcoat: 0.22, clearcoatRoughness: 0.3, specularIntensity: 0.4 }));
-    const tiles = Object.fromEntries(SET.map((tile, i) => [keyOf(tile), stage.add(buildTile(i), skin)]));
-    const rail = slab(rounded(wide - 0.9, 0.34, 0.15), 0.26, 0.05, { segments: 4, curve: 12 });
+    const skin = stage.keep(stage.kit.shiny({ map: stage.painting('tiles', paintSet), color: '#f8f1f5', roughness: 0.5, envMapIntensity: 0.12, clearcoat: 0.22, clearcoatRoughness: 0.3, specularIntensity: 0.4 }));
+    const tiles = Object.fromEntries(SET.map((tile, i) => [keyOf(tile), stage.add(tileOf(stage, i), skin)]));
+    const rail = railOf(wide);
     const rows = isUpright ? 2 : 1;
     const lines = Array.from({ length: rows }, (_, row) => -tall / 2 + 1.5 + row * 2.5);
     const rails = lines.map((y) => stage.add(rail, stage.coats.gold, { at: [0, y + 0.5, 0.18] }));
@@ -354,7 +362,7 @@ export default {
     if (kept) await arrange({ duration: 0 });
     else {
       SET.forEach((tile, i) => pose(keyOf(tile), { at: [((i % 7) - 3) * 1.1, (Math.floor(i / 7) - 1.5) * 1.1, HALF], turn: [0, Math.PI, 0], scale: 0.5 }, { duration: 0 }));
-      stage.render();
+      await stage.bound(stage.drawn);
       await deal();
     }
     stage.render();

@@ -1,13 +1,26 @@
 import * as rules from './rules-reversi.js';
 import { FINE } from './sharpness.js';
 import {
-  joined, lathe, scatter, settle, sheet, THREE, tray,
+  heartPieces, joined, lathe, scatter, settle, sheet, THREE, tray, trayPieces,
 } from './table-set.js';
 import { blank } from './table-stage.js';
 
 const place = (square) => [(square & 7) - 3.5, (square >> 3) - 3.5];
 const nameOf = (square) => `${'abcdefgh'[square & 7]}${(square >> 3) + 1}`;
 const HIGH = 0.17;
+
+const TRAY = { wide: 8, tall: 8, thick: 0.5, rim: 0.42 };
+
+function paintFuzz(side) {
+  return blank(side, side, (brush) => {
+    for (let i = 0; i < 2900; i += 1) {
+      const [x, y, wide] = [Math.random() * side, Math.random() * side, 2 + Math.random() * 5];
+      brush.fillStyle = i % 2 ? 'rgba(255, 200, 238, .045)' : 'rgba(40, 0, 36, .055)';
+      brush.fillRect(x, y, wide, 1.4);
+      if (x + wide > side) brush.fillRect(x - side, y, wide, 1.4);
+    }
+  });
+}
 
 function paintFelt() {
   return blank(FINE, FINE, (brush, full) => {
@@ -19,10 +32,8 @@ function paintFelt() {
     coat.addColorStop(1, '#6d2063');
     brush.fillStyle = coat;
     brush.fillRect(0, 0, size, size);
-    for (let i = 0; i < 26000; i += 1) {
-      brush.fillStyle = i % 2 ? 'rgba(255, 200, 238, .045)' : 'rgba(40, 0, 36, .055)';
-      brush.fillRect(Math.random() * size, Math.random() * size, 2 + Math.random() * 5, 1.4);
-    }
+    brush.fillStyle = brush.createPattern(paintFuzz(size / 3), 'repeat');
+    brush.fillRect(0, 0, size, size);
     for (let i = 0; i <= 8; i += 1) {
       [['rgba(34, 0, 30, .6)', 0], ['rgba(255, 196, 238, .3)', 5]].forEach(([color, off]) => {
         brush.fillStyle = color;
@@ -39,20 +50,26 @@ function paintFelt() {
   });
 }
 
+const faceOf = (stage) => stage.model('reversi', () => {
+  const half = lathe([[0.3, 0], [0.385, 0], [0.41, 0.02], [0.4, 0.06], [0.355, HIGH / 2], [0.31, HIGH / 2], [0.29, HIGH / 2 - 0.02], [0, HIGH / 2 - 0.02]], { segments: 72, bevel: 0.012 });
+  const heart = stage.kit.heartShape(0.3, 0.3).translate(0, 0, HIGH / 2 - 0.02);
+  return joined([[half, undefined], [heart, undefined]]);
+});
+
 export default {
   rules,
   tilt: [0.42, 0.62],
   size: [9.2, 9.2, 0.3],
   thick: 0.5,
 
+  pieces: (stage) => [...trayPieces(TRAY), ...heartPieces, () => faceOf(stage)],
+
   create({ stage, hands, sound, coatsOf, pictures, namesOf }) {
-    const { coats, kit } = stage;
-    tray(stage, { wide: 8, tall: 8, thick: 0.5, rim: 0.42 });
-    sheet(stage, paintFelt(), 8, 8, { gloss: false });
+    const { coats } = stage;
+    tray(stage, TRAY);
+    sheet(stage, stage.painting('felt', paintFelt), 8, 8, { gloss: false });
     scatter(stage, pictures, [9]);
-    const half = lathe([[0.3, 0], [0.385, 0], [0.41, 0.02], [0.4, 0.06], [0.355, HIGH / 2], [0.31, HIGH / 2], [0.29, HIGH / 2 - 0.02], [0, HIGH / 2 - 0.02]], { segments: 72, bevel: 0.012 });
-    const heart = kit.heartShape(0.3, 0.3).translate(0, 0, HIGH / 2 - 0.02);
-    const face = joined([[half, undefined], [heart, undefined]]);
+    const face = faceOf(stage);
     let discs = Array(64);
     let tally = [];
     let last = -1;

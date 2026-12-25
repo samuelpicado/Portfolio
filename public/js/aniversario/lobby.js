@@ -537,6 +537,7 @@ export function createLobby(screen, sound) {
         console.warn(problem);
         flatten();
       });
+      return preparing;
     },
 
     settle() { calm(); },

@@ -11,6 +11,54 @@ const TALL = 5.6;
 const ALONG = [3, 4, 2, 5, 1, 6, 0, 7];
 const STONES = ['rose', 'chrome', 'gold', 'ivory', 'blush'];
 
+const PITS = Array.from({ length: 14 }, (_, pit) => pit);
+const spot = (pit) => {
+  if (pit === 6) return [6.35, 0];
+  if (pit === 13) return [-6.35, 0];
+  return pit < 6 ? [(pit - 2.5) * 1.82, -1.32] : [(9.5 - pit) * 1.82, 1.32];
+};
+const longOf = (pit) => (pit % 7 === 6 ? 1.62 : 0);
+
+function stretched(geometry, pit) {
+  if (!longOf(pit)) return geometry;
+  const { position } = geometry.attributes;
+  const far = longOf(pit) - PIT * 0.2;
+  for (let i = 0; i < position.count; i += 1) position.setY(i, position.getY(i) + Math.sign(Math.round(position.getY(i) * 1e4)) * far);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+const lipsOf = (pits) => joined(pits.map((pit) => [
+  stretched(lathe([[PIT + 0.095, 0], [PIT + 0.06, 0.035], [PIT + 0.015, 0.035], [PIT - 0.02, 0]], { segments: 96, bevel: 0 }), pit), [...spot(pit), 0],
+]));
+
+const PARTS = {
+  body() {
+    const shape = rounded(WIDE, TALL, 2.5);
+    PITS.forEach((pit) => {
+      const [[x, y], tall] = [spot(pit), longOf(pit)];
+      const hole = new THREE.Path();
+      if (tall) {
+        hole.absarc(x, y + tall - PIT * 0.2, PIT, 0, Math.PI, false);
+        hole.absarc(x, y - tall + PIT * 0.2, PIT, Math.PI, Math.PI * 2, false);
+      } else hole.absarc(x, y, PIT, 0, Math.PI * 2, false);
+      shape.holes.push(hole);
+    });
+    return flat(slab(shape, 0.5, 0.06, { segments: 5, curve: 36 }));
+  },
+  under: () => slab(rounded(WIDE - 0.02, TALL - 0.02, 2.5), 0.2, 0.03, { segments: 3, curve: 36 }),
+  bowls: () => joined(PITS.map((pit) => [
+    stretched(lathe([[0, -DEEP], [PIT * 0.42, -DEEP + 0.035], [PIT * 0.76, -DEEP * 0.66], [PIT * 0.95, -DEEP * 0.26], [PIT + 0.02, 0.02]], { segments: 72, bevel: 0 }), pit), [...spot(pit), 0],
+  ])),
+  lips: () => lipsOf(PITS.slice(0, 7)),
+  farLips: () => lipsOf(PITS.slice(7)),
+  belt() {
+    const belt = rounded(WIDE + 0.03, TALL + 0.03, 2.51);
+    belt.holes.push(rounded(WIDE - 0.12, TALL - 0.12, 2.44, THREE.Path));
+    return slab(belt, 0.05, 0.012, { segments: 3, curve: 36 });
+  },
+};
+const modelOf = (stage, name) => stage.model(`mancala-${name}`, PARTS[name]);
+
 export default {
   rules,
   tilt: [0.34, 0.56],
@@ -18,59 +66,23 @@ export default {
   size: [WIDE, TALL, 0.3],
   isLong: true,
 
+  pieces: (stage) => Object.keys(PARTS).map((name) => () => modelOf(stage, name)),
+
   create({ stage, hands, sound, coatsOf, pictures, namesOf, isUpright }) {
     const { coats } = stage;
     const board = new THREE.Group();
     board.rotation.z = isUpright ? Math.PI / 2 : 0;
     stage.world.add(board);
-    const spot = (pit) => {
-      if (pit === 6) return [6.35, 0];
-      if (pit === 13) return [-6.35, 0];
-      return pit < 6 ? [(pit - 2.5) * 1.82, -1.32] : [(9.5 - pit) * 1.82, 1.32];
-    };
     const onTable = (x, y, z = 0) => (isUpright ? [-y, x, z] : [x, y, z]);
     const at = (pit, z) => onTable(...spot(pit), z);
 
-    const shape = rounded(WIDE, TALL, 2.5);
-    const isStore = (pit) => pit === 6 || pit === 13;
-    const lips = [];
-    const bowls = [];
-    for (let pit = 0; pit < 14; pit += 1) {
-      const [x, y] = spot(pit);
-      const tall = isStore(pit) ? 1.62 : 0;
-      const hole = new THREE.Path();
-      if (tall) {
-        hole.absarc(x, y + tall - PIT * 0.2, PIT, 0, Math.PI, false);
-        hole.absarc(x, y - tall + PIT * 0.2, PIT, Math.PI, Math.PI * 2, false);
-      } else hole.absarc(x, y, PIT, 0, Math.PI * 2, false);
-      shape.holes.push(hole);
-      const bowl = lathe([[0, -DEEP], [PIT * 0.42, -DEEP + 0.035], [PIT * 0.76, -DEEP * 0.66], [PIT * 0.95, -DEEP * 0.26], [PIT + 0.02, 0.02]], { segments: 72, bevel: 0 });
-      const ring = lathe([[PIT + 0.095, 0], [PIT + 0.06, 0.035], [PIT + 0.015, 0.035], [PIT - 0.02, 0]], { segments: 96, bevel: 0 });
-      if (!tall) {
-        bowls.push([bowl, [x, y, 0]]);
-        lips.push([ring, [x, y, 0]]);
-      } else {
-        const stretch = (geometry) => {
-          const { position } = geometry.attributes;
-          const far = tall - PIT * 0.2;
-          for (let i = 0; i < position.count; i += 1) position.setY(i, position.getY(i) + Math.sign(Math.round(position.getY(i) * 1e4)) * far);
-          geometry.computeVertexNormals();
-          return geometry;
-        };
-        bowls.push([stretch(bowl), [x, y, 0]]);
-        lips.push([stretch(ring), [x, y, 0]]);
-      }
-    }
-    stage.add(flat(slab(shape, 0.5, 0.06, { segments: 5, curve: 36 })), coats.plum, { at: [0, 0, -0.31], parent: board });
-    const under = slab(rounded(WIDE - 0.02, TALL - 0.02, 2.5), 0.2, 0.03, { segments: 3, curve: 36 });
-    stage.add(under, coats.deep, { at: [0, 0, -0.69], parent: board });
+    const model = (name) => modelOf(stage, name);
+    stage.add(model('body'), coats.plum, { at: [0, 0, -0.31], parent: board });
+    stage.add(model('under'), coats.deep, { at: [0, 0, -0.69], parent: board });
     const inside = stage.keep(stage.kit.shiny({ color: '#8f3a80', envMapIntensity: 0.3, roughness: 0.5, side: THREE.DoubleSide }));
-    stage.add(joined(bowls), inside, { parent: board, casts: false });
-    const own = (side) => lips.filter((_, pit) => (pit < 7) === (side === 0));
-    [0, 1].forEach((side) => stage.add(joined(own(side)), coats[coatsOf[side]], { parent: board, casts: false }));
-    const belt = rounded(WIDE + 0.03, TALL + 0.03, 2.51);
-    belt.holes.push(rounded(WIDE - 0.12, TALL - 0.12, 2.44, THREE.Path));
-    stage.add(slab(belt, 0.05, 0.012, { segments: 3, curve: 36 }), coats.chrome, { at: [0, 0, -0.57], parent: board });
+    stage.add(model('bowls'), inside, { parent: board, casts: false });
+    ['lips', 'farLips'].forEach((name, side) => stage.add(model(name), coats[coatsOf[side]], { parent: board, casts: false }));
+    stage.add(model('belt'), coats.chrome, { at: [0, 0, -0.57], parent: board });
     scatter(stage, pictures, isUpright ? [8.4, WIDE] : [13.4, 11]);
 
     const stoneShape = new THREE.SphereGeometry(0.215, 32, 22).scale(1, 0.9, 0.74);
@@ -79,7 +91,7 @@ export default {
     const stones = [];
     function rest(pit, i) {
       const [x, y] = spot(pit);
-      const long = isStore(pit) ? 1.5 : 0;
+      const long = longOf(pit) ? 1.5 : 0;
       const layer = long ? Math.floor(i / 16) : i < 5 ? 0 : i < 9 ? 1 : 2;
       const slot = long ? i % 16 : [i, i - 5, i - 9][layer];
       if (long) return onTable(x + (slot % 2 ? 0.3 : -0.3) + (layer % 2) * 0.06, y - long + 0.12 + ALONG[Math.floor(slot / 2)] * 0.38 + (layer % 2) * 0.17, -DEEP + 0.24 + layer * 0.27);
@@ -90,8 +102,8 @@ export default {
     }
     const tags = Array.from({ length: 14 }, (_, pit) => {
       const [x, y] = spot(pit);
-      const away = isStore(pit) ? [x, 0] : [x, y + (pit < 6 ? -1.12 : 1.12)];
-      return stage.tag('', isStore(pit) ? onTable(x, pit === 6 ? -2.16 : 2.16, 0.05) : onTable(...away, 0.05), isStore(pit) ? `is-count is-${coatsOf[Number(pit > 6)]}` : 'is-pit');
+      const away = longOf(pit) ? [x, 0] : [x, y + (pit < 6 ? -1.12 : 1.12)];
+      return stage.tag('', longOf(pit) ? onTable(x, pit === 6 ? -2.16 : 2.16, 0.05) : onTable(...away, 0.05), longOf(pit) ? `is-count is-${coatsOf[Number(pit > 6)]}` : 'is-pit');
     });
     const count = () => tags.forEach((tag, pit) => tag.set(piles[pit].length));
 

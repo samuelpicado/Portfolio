@@ -1,7 +1,7 @@
 import * as THREE from '../../assets/librerias/three.module.min.js';
 import { paintShade } from './letter-paint.js';
 import { createKit, createShowroom } from './lobby-kit.js';
-import { SHADOW, tableDensity } from './sharpness.js';
+import { SHADOW, SOFT, tableDensity } from './sharpness.js';
 
 const FOV = 24;
 const SPAN = 6;
@@ -9,6 +9,7 @@ const SHARES = [1, 0.8, 0.64, 0.5];
 const SLOW = 23;
 const WATCHED = 36;
 const RESTING = 700;
+const LONGEST = 4000;
 const never = () => new Promise(() => {});
 export const smooth = (part) => part * part * (3 - 2 * part);
 export const swift = (part) => 1 - (1 - part) ** 3;
@@ -18,7 +19,7 @@ export function blank(width, height, draw) {
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
-  const brush = canvas.getContext('2d');
+  const brush = canvas.getContext('2d', SOFT);
   brush.imageSmoothingQuality = 'high';
   draw(brush, width, height);
   return canvas;
@@ -168,6 +169,8 @@ export function createStage(canvas, tagsPlace, { reducedMotion }) {
   cloth.renderOrder = -1;
   scene.add(shade, cloth);
   const markPlane = new THREE.PlaneGeometry(1, 1);
+  const shadowy = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+  Object.defineProperty(shadowy, 'map', { get: () => null, set: () => {} });
   const markMaps = Object.fromEntries(['goal', 'take', 'able', 'last'].map((kind) => [kind, toTexture(paintMark(kind))]));
   Object.values(markMaps).forEach((map) => renderer.initTexture(map));
 
@@ -181,6 +184,7 @@ export function createStage(canvas, tagsPlace, { reducedMotion }) {
   let session = 0;
   let isOpen = false;
   let isDirty = false;
+  let isHeld = false;
   let frame = 0;
   let last = 0;
   let share = 0;
@@ -234,6 +238,10 @@ export function createStage(canvas, tagsPlace, { reducedMotion }) {
   }
 
   function sharpen() {
+    if (!canvas.clientWidth) {
+      renderer.setSize(1, 1, false);
+      return;
+    }
     renderer.setPixelRatio(tableDensity(view.width, view.height, SHARES[share]));
     renderer.setSize(view.width, view.height, false);
   }
@@ -282,7 +290,7 @@ export function createStage(canvas, tagsPlace, { reducedMotion }) {
   }
   function stir(isNew = true) {
     if (isNew) isDirty = true;
-    if (!frame && isOpen) frame = requestAnimationFrame(step);
+    if (!frame && isOpen && !isHeld) frame = requestAnimationFrame(step);
   }
 
   function release(object) {
@@ -293,6 +301,15 @@ export function createStage(canvas, tagsPlace, { reducedMotion }) {
     object.removeFromParent();
   }
   let own = [];
+  let spare = [];
+  let drawn = Promise.resolve();
+  let tellDrawn = () => {};
+  const models = new Map();
+  const saved = new Map();
+  function discard(texture) {
+    texture.dispose();
+    if (texture.isCanvasTexture) texture.image.width = 0;
+  }
   function rest() {
     renderer.setSize(1, 1, false);
     sun.shadow.map?.dispose();
@@ -310,12 +327,15 @@ export function createStage(canvas, tagsPlace, { reducedMotion }) {
   const stage = {
     kit, coats, world, view, renderer, camera, scene, toTexture,
     get session() { return session; },
+    get drawn() { return drawn; },
     get isStill() { return reducedMotion.matches; },
 
     open({ size, at = [0, 0], thick = 0.4, tilt = [0.42, 0.62], inset = [0, 0, 0, 0] }) {
       stage.close();
       clearTimeout(resting);
       isOpen = true;
+      isHeld = true;
+      drawn = new Promise((resolve) => { tellDrawn = resolve; });
       Object.assign(view, { size, at, thick, tilts: tilt, inset });
       view.scale = SPAN / Math.max(size[0], size[1]);
       world.scale.setScalar(view.scale);
@@ -328,9 +348,10 @@ export function createStage(canvas, tagsPlace, { reducedMotion }) {
       addMark();
       stage.resize();
     },
-    close() {
+    close({ isSaving = false } = {}) {
       session += 1;
       isOpen = false;
+      isHeld = false;
       running.clear();
       lively.clear();
       cancelAnimationFrame(frame);
@@ -339,8 +360,9 @@ export function createStage(canvas, tagsPlace, { reducedMotion }) {
       [...world.children].forEach(release);
       marks.length = 0;
       own.forEach((some) => {
-        some.dispose();
-        if (some.isCanvasTexture) some.image.width = 0;
+        if (some.isMaterial) spare.push(some);
+        else if (isSaving && some.name) saved.set(some.name, some);
+        else discard(some);
       });
       own = [];
       tags.forEach(({ element }) => element.remove());
@@ -354,10 +376,28 @@ export function createStage(canvas, tagsPlace, { reducedMotion }) {
       return some[0];
     },
     picture: (canvas, color) => stage.keep(toTexture(canvas, color)),
+    painting(name, paint) {
+      const texture = saved.get(name) ?? toTexture(paint());
+      saved.delete(name);
+      texture.name = name;
+      return stage.keep(texture);
+    },
+    forget() {
+      saved.forEach(discard);
+      saved.clear();
+    },
+    empty() {
+      stage.forget();
+      models.clear();
+    },
+    model(name, create) {
+      if (!models.has(name)) models.set(name, create());
+      return models.get(name);
+    },
 
     resize() {
-      view.width = canvas.clientWidth || 1;
-      view.height = canvas.clientHeight || 1;
+      view.width = canvas.clientWidth || window.innerWidth;
+      view.height = canvas.clientHeight || window.innerHeight;
       const isWide = view.width > view.height;
       if (view.tilts) view.tilt = view.tilts[Number(isWide)];
       sharpen();
@@ -370,9 +410,26 @@ export function createStage(canvas, tagsPlace, { reducedMotion }) {
       stage.resize();
     },
     async compile() {
-      await renderer.compileAsync(scene, camera).catch(() => {});
+      const now = session;
+      await Promise.race([
+        renderer.compileAsync(scene, camera).catch(() => {}), new Promise((resolve) => { setTimeout(resolve, LONGEST); }),
+      ]);
+      if (now !== session) return;
+      const maps = own.filter(({ isTexture }) => isTexture);
+      for (const map of maps) {
+        renderer.initTexture(map);
+        await new Promise((resolve) => { setTimeout(resolve, 16); });
+        if (now !== session) return;
+      }
+      spare.forEach((some) => some.dispose());
+      spare = [];
+      stage.forget();
+      isHeld = false;
+      stir();
+      tellDrawn();
     },
     render() {
+      if (isHeld) return;
       renderer.shadowMap.needsUpdate = true;
       renderer.render(scene, camera);
       placeTags();
@@ -423,6 +480,7 @@ export function createStage(canvas, tagsPlace, { reducedMotion }) {
       if (order !== undefined) mesh.renderOrder = order;
       mesh.castShadow = casts;
       mesh.receiveShadow = gets;
+      mesh.customDepthMaterial = shadowy;
       parent.add(mesh);
       return mesh;
     },

@@ -34,11 +34,11 @@ export async function loadArt(names = Object.keys(FILES)) {
   return Object.fromEntries(pictures);
 }
 
-function board(width, height) {
+function board(width, height, options) {
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(width);
   canvas.height = Math.round(height);
-  return [canvas, canvas.getContext('2d')];
+  return [canvas, canvas.getContext('2d', options)];
 }
 
 function traceHeart(context, x, y, width) {
@@ -212,7 +212,7 @@ export function paintPanel(art, words, { width, height, density }, index, count)
 }
 
 export function paintShade(picture) {
-  const [canvas, context] = board(256, picture ? (256 * picture.naturalHeight) / picture.naturalWidth : 192);
+  const [canvas, context] = board(256, picture ? (256 * picture.naturalHeight) / picture.naturalWidth : 192, { willReadFrequently: true });
   const { width, height } = canvas;
   context.shadowColor = picture ? 'rgba(84, 30, 44, .5)' : 'rgba(84, 30, 44, .55)';
   context.shadowBlur = picture ? 14 : 36;

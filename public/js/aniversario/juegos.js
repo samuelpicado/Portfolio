@@ -14,6 +14,7 @@ import { createTable } from './table-play.js';
 
 const FEW = 23;
 const OPENING = 620;
+const REHEARSING = 750;
 const HEART = '<svg viewBox="-46 -44 92 84" aria-hidden="true"><path d="M0 34C-28 13-40-1-40-16C-40-29-31-37-20-37C-11-37-4-32 0-24C4-32 11-37 20-37C31-37 40-29 40-16C40-1 28 13 0 34Z"/></svg>';
 
 const WHO = (versus, team, solo = 'Tú contra la web.') => ({
@@ -524,10 +525,17 @@ function choose(name) {
   sound.play('paper', 0.26, 0.5);
   count.textContent = '';
   setup.hidden = false;
-  if (isTable()) table.preload(name);
+  if (isTable()) rehearse(name);
   fillSetup();
   go('setup');
   startButton.focus({ preventScroll: true });
+}
+
+async function rehearse(name) {
+  await Promise.all([table.preload(name), wait(REHEARSING)]);
+  if (stage !== 'setup' || chosen !== name) return;
+  const settings = choices();
+  await table.rehearse(name, { ...settings, settings, data, photos: spread(inCompany(photos)).filter(({ video }) => !video), pictures: pictures.filter(Boolean) });
 }
 
 async function openBox(work) {
@@ -963,6 +971,7 @@ document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && 
 window.tidyRoom = async () => {
   running += 1;
   stopAll();
+  table?.empty();
   if (dialog.open) dialog.close();
   chosen = undefined;
   games.classList.remove('is-awake');
@@ -972,8 +981,9 @@ window.tidyRoom = async () => {
   await wait(reducedMotion.matches ? 0 : 640);
 };
 
-function buildBoxes(pictures) {
-  Object.entries(GAMES).filter(([, { is3D }]) => has3D || !is3D).forEach(([name, { name: title, lines, note, pictures: own = [] }]) => {
+async function buildBoxes(pictures) {
+  const shown = Object.entries(GAMES).filter(([, { is3D }]) => has3D || !is3D);
+  for (const [name, { name: title, lines, note, pictures: own = [] }] of shown) {
     const box = document.createElement('button');
     box.type = 'button';
     box.className = 'box';
@@ -987,7 +997,8 @@ function buildBoxes(pictures) {
     box.addEventListener('click', () => choose(name));
     boxes[name] = box;
     boxesPlace.append(box);
-  });
+    await wait(0);
+  }
 }
 
 async function buildPad() {
@@ -999,10 +1010,15 @@ async function buildPad() {
   }
   try {
     const { createGamePad } = await import('./game-pad.js');
-    pad = createGamePad(padCanvas);
-    pad.resize();
-    padCanvas.addEventListener('webglcontextlost', () => { pad = undefined; });
-    await Promise.race([pad.compile().catch(() => {}), wait(4000)]);
+    let isLost = false;
+    padCanvas.addEventListener('webglcontextlost', () => {
+      isLost = true;
+      pad = undefined;
+    });
+    const built = await createGamePad(padCanvas);
+    built.resize();
+    await Promise.race([built.compile().catch(() => {}), wait(4000)]);
+    if (!isLost) pad = built;
   } catch (problem) {
     console.error(problem);
     pad = undefined;
@@ -1055,7 +1071,7 @@ const [pictures] = await Promise.all([
   buildPad(),
   ...['400 24px "Archivo Black"', '600 24px Bricolage', 'italic 400 24px "Instrument Serif"'].map((face) => document.fonts.load(face)),
 ]);
-buildBoxes(pictures);
+await buildBoxes(pictures);
 if (!photos.some(hasMoment)) GAMES.cards.fields.splice(1, 1);
 if (holder) games.classList.toggle('is-grown', 'grown' in holder.dataset);
 draw(performance.now());

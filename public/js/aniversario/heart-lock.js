@@ -223,21 +223,40 @@ function thinOut({ attributes }, segments) {
       }
     }
   }
+  const kept = [...new Set(indices)];
+  const places = new Map(kept.map((vertex, i) => [vertex, i]));
   const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', attributes.position);
-  geometry.setAttribute('normal', attributes.normal);
-  geometry.setIndex(indices);
+  ['position', 'normal'].forEach((name) => {
+    const { array } = attributes[name];
+    geometry.setAttribute(name, new THREE.Float32BufferAttribute(kept.flatMap((vertex) => [...array.subarray(vertex * 3, vertex * 3 + 3)]), 3));
+  });
+  geometry.setIndex(indices.map((vertex) => places.get(vertex)));
   return geometry;
 }
 
+let relief;
+export function heartRelief() {
+  if (!relief) {
+    const outline = heartOutline.map(([x, y]) => [x + 0.5, y + 0.5]);
+    relief = { outline, heightSquared: inflate(outline, 78) };
+  }
+  return relief;
+}
+
 let model;
+let painted;
 export function heartModel() {
   if (!model) {
-    const outline = heartOutline.map(([x, y]) => [x + 0.5, y + 0.5]);
-    const heightSquared = inflate(outline, 78);
+    const { outline, heightSquared } = heartRelief();
     const geometry = createHeartGeometry(outline, heightSquared);
     model = {
-      heightSquared, geometry, small: thinOut(geometry.whole, outline.length), picture: paintHeart(),
+      heightSquared,
+      geometry,
+      small: thinOut(geometry.whole, outline.length),
+      get picture() {
+        painted ??= paintHeart();
+        return painted;
+      },
     };
   }
   return model;

@@ -145,6 +145,21 @@ function createRow(place, index, photos, { top, height }, moving) {
   };
 }
 
+export async function warmPrints(settled) {
+  const row = document.createElement('div');
+  row.className = 'wall-row wall-trial';
+  row.setAttribute('aria-hidden', 'true');
+  for (const kind of ['shown', 'video']) {
+    const print = document.createElement('div');
+    print.className = 'photo';
+    print.dataset[kind] = '';
+    row.append(print);
+  }
+  document.body.append(row);
+  await settled();
+  row.remove();
+}
+
 export function createWall(place, reducedMotion) {
   let photos;
   let rows = [];

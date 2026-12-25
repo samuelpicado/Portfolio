@@ -2,11 +2,12 @@ import { createHeartFilm } from './heart-film.js';
 import { mountGloss } from './heart-gloss.js';
 import { mountHeartLock, OPENING } from './heart-lock.js';
 import { setupHeartReturn, setupInsideWelcome } from './heart-return.js';
-import { GROWTH, prepareHeartReveal } from './heart-reveal.js';
+import { GROWTH, painted, prepareHeartReveal, rehearseHeartReveal } from './heart-reveal.js';
 import { setupRooms } from './heart-rooms.js';
 import { createHeartSound } from '../corazon/heart-sound.js';
 import { askTilt, watchTilt } from './heart-tilt.js';
 import { createLobby } from './lobby.js';
+import { warmPrints } from './lobby-wall.js';
 import { session, signIn } from './server.js';
 
 const INSIDE = '#dentro';
@@ -53,7 +54,7 @@ function setupLock() {
     return undefined;
   }
 
-  return lock.ready.then(() => {
+  return Promise.all([lock.ready, isComing || warmPrints(painted)]).then(() => {
     if (!host.classList.contains('is-fallback')) host.classList.add('has-3d');
     if (isComing && remembered()) host.dispatchEvent(new Event('heartlock:rest'));
   });
@@ -85,6 +86,7 @@ function setupForm() {
   const submit = form.querySelector('.login-submit');
   let entry = 0;
   let crossing;
+  let stopRehearsal;
   let entering = false;
   let asking = false;
 
@@ -110,6 +112,7 @@ function setupForm() {
     entry += 1;
     entering = true;
     const current = entry;
+    stopRehearsal?.();
     clearError();
     document.activeElement?.blur();
     access.forEach((element) => { element.inert = true; });
@@ -164,7 +167,9 @@ function setupForm() {
   password.addEventListener('input', clearError);
   form.addEventListener('focusin', () => {
     sound.prepare();
-    film.prepare();
+    film.prepare().then(() => {
+      if (!entering && success.hidden && !reducedMotion.matches) stopRehearsal = rehearseHeartReveal(success);
+    }).catch(() => {});
   }, { once: true });
 
   function setAsking(value) {

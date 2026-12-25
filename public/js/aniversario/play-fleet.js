@@ -1,9 +1,9 @@
-import { createYard } from './fleet-ships.js';
+import { createYard, shipPieces } from './fleet-ships.js';
 import {
   begin, cellsOf, choose, fire, FLEET, isFree, NAMES, nameOf, open, scatterFleet, shipAt, SIDE, sunkOf,
 } from './rules-fleet.js';
 import {
-  joined, lathe, scatter, THREE, tray,
+  heartPieces, joined, lathe, scatter, THREE, tray, trayPieces,
 } from './table-set.js';
 import { FINE } from './sharpness.js';
 import { blank } from './table-stage.js';
@@ -68,7 +68,7 @@ function paintRim() {
 }
 
 function buildWater(stage, clock) {
-  const water = stage.keep(stage.kit.shiny({ map: stage.picture(paintSea()), color: '#f3f0fb', roughness: 0.62, envMapIntensity: 0.16, clearcoat: 0, specularIntensity: 0.3 }));
+  const water = stage.keep(stage.kit.shiny({ map: stage.painting('sea', paintSea), color: '#f3f0fb', roughness: 0.62, envMapIntensity: 0.16, clearcoat: 0, specularIntensity: 0.3 }));
   water.onBeforeCompile = (shader) => {
     shader.uniforms.clock = clock;
     shader.fragmentShader = shader.fragmentShader
@@ -92,6 +92,8 @@ function buildWater(stage, clock) {
   return water;
 }
 
+const TRAY = { wide: SIDE, tall: SIDE, thick: 0.7, rim: RIM, radius: 0.7 };
+
 export default {
   thick: 0.7,
   tilt: [0.3, 0.56],
@@ -99,6 +101,7 @@ export default {
     if (isTall(width, height)) return { size: [FULL + 0.3, FULL * (1 + SMALL) + 1, 0.8], at: [0, 0] };
     return { size: [FULL * 2 + 1.2, FULL + 0.5, 0.8], at: [0, 0] };
   },
+  pieces: (stage) => [...trayPieces(TRAY), ...heartPieces, ...shipPieces(stage)],
 
   async play({
     stage, hands, sound, pictures, mode, level, first, settings, names, coatsOf, setBar, press, say, showTurn, showCard, keep,
@@ -114,7 +117,7 @@ export default {
 
     const clock = { value: 4 };
     const water = buildWater(stage, clock);
-    const letters = stage.keep(new THREE.MeshBasicMaterial({ map: stage.picture(paintRim()), transparent: true, depthWrite: false, opacity: 0.92 }));
+    const letters = stage.keep(new THREE.MeshBasicMaterial({ map: stage.painting('rim', paintRim), transparent: true, depthWrite: false, opacity: 0.92 }));
     const rim = stage.keep(stage.kit.shiny({ color: '#5f2157', roughness: 0.66, envMapIntensity: 0.14, clearcoat: 0, specularIntensity: 0.25 }));
     const build = createYard(stage);
     const miss = joined([[new THREE.TorusGeometry(0.21, 0.045, 14, 56), [0, 0, 0.05]], [lathe([[0, 0], [0.11, 0], [0.12, 0.07], [0.07, 0.15], [0, 0.17]], { segments: 36, bevel: 0.02 }), [0, 0, 0.02]]]);
@@ -132,7 +135,7 @@ export default {
     const seas = [0, 1].map((sea) => {
       const root = new THREE.Group();
       stage.world.add(root);
-      tray(stage, { wide: SIDE, tall: SIDE, thick: 0.7, rim: RIM, radius: 0.7, parent: root, coat: rim });
+      tray(stage, { ...TRAY, parent: root, coat: rim });
       stage.add(new THREE.PlaneGeometry(SIDE, SIDE), water, { parent: root, casts: false });
       stage.add(new THREE.PlaneGeometry(FULL, FULL), letters, { parent: root, at: [0, 0, 0.026], casts: false, gets: false, order: 1 });
       const ships = FLEET.map((_, own) => {

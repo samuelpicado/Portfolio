@@ -21,38 +21,69 @@ export function outlined(points) {
 }
 
 function soften(geometry, crease = 0.75) {
-  const { position } = geometry.attributes;
-  const spots = new Map();
-  const faces = [];
-  const [a, b, c] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  const { array, count } = geometry.attributes.position;
   const cell = (value) => Math.round(value * 5e3) + 16384;
-  const keyOf = (i) => (cell(position.getX(i)) * 32768 + cell(position.getY(i))) * 32768 + cell(position.getZ(i));
-  for (let i = 0; i < position.count; i += 3) {
-    a.fromBufferAttribute(position, i);
-    b.fromBufferAttribute(position, i + 1).sub(a);
-    c.fromBufferAttribute(position, i + 2).sub(a);
-    const face = b.clone().cross(c);
-    face.unit = face.clone().normalize();
-    faces.push(face);
-    for (let k = i; k < i + 3; k += 1) {
-      const key = keyOf(k);
-      if (!spots.has(key)) spots.set(key, []);
-      spots.get(key).push(face);
+  const spots = new Map();
+  const spotOf = new Uint32Array(count);
+  const [faces, units] = [new Float64Array(count), new Float64Array(count)];
+  for (let i = 0; i < count; i += 1) {
+    const at = i * 3;
+    const key = (cell(array[at]) * 32768 + cell(array[at + 1])) * 32768 + cell(array[at + 2]);
+    let spot = spots.get(key);
+    if (spot === undefined) {
+      spot = spots.size;
+      spots.set(key, spot);
     }
+    spotOf[i] = spot;
+  }
+  for (let i = 0; i < count; i += 3) {
+    const at = i * 3;
+    const [ax, ay, az] = [array[at], array[at + 1], array[at + 2]];
+    const [bx, by, bz] = [array[at + 3] - ax, array[at + 4] - ay, array[at + 5] - az];
+    const [cx, cy, cz] = [array[at + 6] - ax, array[at + 7] - ay, array[at + 8] - az];
+    const [x, y, z] = [by * cz - bz * cy, bz * cx - bx * cz, bx * cy - by * cx];
+    const length = Math.sqrt(x * x + y * y + z * z) || 1;
+    faces[i] = x;
+    faces[i + 1] = y;
+    faces[i + 2] = z;
+    units[i] = x / length;
+    units[i + 1] = y / length;
+    units[i + 2] = z / length;
+  }
+  const starts = new Uint32Array(spots.size + 1);
+  for (let i = 0; i < count; i += 1) starts[spotOf[i] + 1] += 1;
+  for (let i = 0; i < spots.size; i += 1) starts[i + 1] += starts[i];
+  const filled = starts.slice();
+  const around = new Uint32Array(count);
+  for (let i = 0; i < count; i += 1) {
+    around[filled[spotOf[i]]] = i - (i % 3);
+    filled[spotOf[i]] += 1;
   }
   const limit = Math.cos(crease);
-  const normals = new Float32Array(position.count * 3);
-  for (let i = 0; i < position.count; i += 1) {
-    const own = faces[Math.floor(i / 3)];
-    a.set(0, 0, 0);
-    spots.get(keyOf(i)).forEach((face) => { if (face.unit.dot(own.unit) > limit) a.add(face); });
-    a.normalize().toArray(normals, i * 3);
+  const normals = new Float32Array(count * 3);
+  for (let i = 0; i < count; i += 1) {
+    const own = i - (i % 3);
+    let [x, y, z] = [0, 0, 0];
+    for (let k = starts[spotOf[i]]; k < starts[spotOf[i] + 1]; k += 1) {
+      const face = around[k];
+      if (units[face] * units[own] + units[face + 1] * units[own + 1] + units[face + 2] * units[own + 2] <= limit) continue;
+      x += faces[face];
+      y += faces[face + 1];
+      z += faces[face + 2];
+    }
+    const length = Math.sqrt(x * x + y * y + z * z) || 1;
+    normals.set([x / length, y / length, z / length], i * 3);
   }
   geometry.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
   return geometry;
 }
 
+const MOST_SLABS = 48;
+const slabs = new Map();
 export function slab(shape, depth, bevel, { size, segments = 4, curve = 10, grow = 0 } = {}) {
+  const { shape: outline, holes } = shape.extractPoints(curve);
+  const name = [depth, bevel, size, segments, curve, grow, ...[outline, ...holes].map((line) => line.map(({ x, y }) => `${x.toFixed(5)} ${y.toFixed(5)}`).join())].join('|');
+  if (slabs.has(name)) return slabs.get(name).clone();
   const geometry = new THREE.ExtrudeGeometry(shape, {
     depth, bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelOffset: grow - bevel, bevelSegments: segments, curveSegments: curve,
   });
@@ -61,7 +92,9 @@ export function slab(shape, depth, bevel, { size, segments = 4, curve = 10, grow
     const { position, uv } = geometry.attributes;
     for (let i = 0; i < position.count; i += 1) uv.setXY(i, position.getX(i) / size[0] + 0.5, position.getY(i) / size[1] + 0.5);
   }
-  return soften(geometry);
+  slabs.set(name, soften(geometry));
+  if (slabs.size > MOST_SLABS) slabs.delete(slabs.keys().next().value);
+  return geometry.clone();
 }
 
 export function turned(points, segments = 32, standing = false) {
@@ -137,8 +170,7 @@ export function createShowroom(renderer) {
 }
 
 export function createKit(renderer, studio, toTexture) {
-  const { small, picture } = heartModel();
-  const heartMap = toTexture(picture);
+  let heartMap;
   const room = createShowroom(renderer);
   const paper = (options) => new THREE.MeshLambertMaterial(options);
   const metal = (options) => new THREE.MeshStandardMaterial({ metalness: 1, roughness: 0.24, envMap: room, ...options });
@@ -147,7 +179,10 @@ export function createKit(renderer, studio, toTexture) {
     renderer,
     studio,
     toTexture,
-    heartMap,
+    get heartMap() {
+      heartMap ??= toTexture(heartModel().picture);
+      return heartMap;
+    },
     paper,
     metal,
     gold,
@@ -159,10 +194,10 @@ export function createKit(renderer, studio, toTexture) {
     }),
     heartShape(width, flat = 1) {
       const scale = width / 3.79;
-      return small.clone().translate(0.02, 0.143, 0).scale(scale, scale, scale * flat);
+      return heartModel().small.clone().translate(0.02, 0.143, 0).scale(scale, scale, scale * flat);
     },
     heart(width, flat = 1) {
-      const mesh = new THREE.Mesh(small, createLacquer(heartMap));
+      const mesh = new THREE.Mesh(heartModel().small, createLacquer(this.heartMap));
       const scale = width / 3.79;
       mesh.scale.set(scale, scale, scale * flat);
       const holder = new THREE.Object3D();

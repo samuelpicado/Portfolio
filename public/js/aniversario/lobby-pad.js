@@ -425,24 +425,45 @@ const BUMPER = [
 
 export const padUnit = (width, height) => Math.min(height * 0.62, width * 0.68, 520);
 
+const once = (make) => {
+  let made;
+  return () => {
+    made ??= make();
+    return made;
+  };
+};
+const shell = once(createShell);
+const atlas = once(paintAtlas);
+const bumperOf = () => slab(outlined(BUMPER), 0.07, 0.013, { segments: 5, curve: 4 });
+const triggerOf = () => slab(rounded(0.17, 0.16, 0.05), 0.07, 0.03, { segments: 6, curve: 8 });
+const pillOf = () => slab(rounded(0.0645, 0.0412, 0.0205), 0.008, 0.005, { segments: 5, curve: 12 });
+function armsOf() {
+  const hole = new THREE.Path();
+  hole.setFromPoints(Array.from({ length: 44 }, (_, i) => new THREE.Vector2(Math.cos((i * TAU) / 44) * 0.031, -Math.sin((i * TAU) / 44) * 0.031)));
+  const arms = crossShape(ARM.long, ARM.wide, 0.0055);
+  arms.holes.push(hole);
+  return slab(arms, 0.0096, 0.0054, { segments: 6, curve: 10 });
+}
+export const padPieces = [shell, atlas, bumperOf, triggerOf, pillOf, armsOf];
+
 export function createPad(kit) {
   const thing = gather('juegos', [1.3, 0.96]);
   const { add, root } = thing;
   const glow = { value: 0.1 };
   const plastic = createPlastic(kit, glow);
-  const { front, back } = createShell();
+  const { front, back } = shell();
   add(front, plastic);
   add(back, createGrip(kit));
 
   const satin = kit.metal({ color: '#0f0e12', metalness: 0, roughness: 0.46, envMapIntensity: 0.24 });
-  const bumper = slab(outlined(BUMPER), 0.07, 0.013, { segments: 5, curve: 4 }).translate(0, 0, -0.048);
-  const trigger = slab(rounded(0.17, 0.16, 0.05), 0.07, 0.03, { segments: 6, curve: 8 }).rotateX(0.42).translate(0.415, 0.3, -0.165);
+  const bumper = bumperOf().translate(0, 0, -0.048);
+  const trigger = triggerOf().rotateX(0.42).translate(0.415, 0.3, -0.165);
   const flipped = new THREE.Matrix4().makeRotationY(Math.PI).setPosition(0, 0, -0.096);
   add(joined([[bumper], [bumper, flipped]]), satin);
   const lip = new THREE.TorusGeometry(0.0915, 0.0026, 6, 48);
   add(joined([[repeated(trigger, [[0, 0], [-0.83, 0]])], [repeated(lip, [LEFT, RIGHT].map((place) => on(place, -DISH.depth)))]]), satin);
 
-  const { colors, heights } = paintAtlas();
+  const { colors, heights } = atlas();
   const map = kit.toTexture(colors);
   const relief = { map, bumpMap: kit.toTexture(heights, false) };
   const matt = kit.metal({ color: '#ffffff', metalness: 0, roughness: 0.36, envMapIntensity: 0.26, bumpScale: 1.7, ...relief });
@@ -454,7 +475,7 @@ export function createPad(kit) {
     return add(tiled(dome(0.047, 0.021, 0.014, 48), name, 0.047), glass, { parent: holder });
   });
 
-  const pill = slab(rounded(0.0645, 0.0412, 0.0205), 0.008, 0.005, { segments: 5, curve: 12 });
+  const pill = pillOf();
   add(joined([
     ...['view', 'star', 'menu'].map((name, i) => [tiled(dome(0.033, 0.009, 0.01), name, 0.033), on(SMALL[i], -0.003)]),
     ...[['share', SHARE], ['profile', PROFILE]].map(([name, place]) => [tiled(pill.clone(), name, 0.033), on(place)]),
@@ -464,14 +485,10 @@ export function createPad(kit) {
   const lamp = new THREE.MeshBasicMaterial({ map });
   add(tiled(dome(0.0565, 0.005, 0.003, 56), 'logo', 0.0565), lamp, { at: on(LOGO), casts: false });
 
-  const hole = new THREE.Path();
-  hole.setFromPoints(Array.from({ length: 44 }, (_, i) => new THREE.Vector2(Math.cos((i * TAU) / 44) * 0.031, -Math.sin((i * TAU) / 44) * 0.031)));
-  const arms = crossShape(ARM.long, ARM.wide, 0.0055);
-  arms.holes.push(hole);
   const arrows = new THREE.Object3D();
   arrows.position.set(...on(CROSS, 0.004));
   root.add(arrows);
-  add(tiled(slab(arms, 0.0096, 0.0054, { segments: 6, curve: 10 }), 'cross', ARM.long), matt, { parent: arrows });
+  add(tiled(armsOf(), 'cross', ARM.long), matt, { parent: arrows });
   const dimple = turned([[0, -0.021], [0.0105, -0.02], [0.02, -0.0164], [0.0275, -0.01], [0.0322, -0.0026], [0.034, 0.0018], [0.0355, 0.0034], [0.0385, 0.0034]], 44);
   add(dimple, kit.metal({ color: '#151418', metalness: 0, roughness: 0.32, envMapIntensity: 0.4 }), { parent: arrows, at: [0, 0, 0.0062], casts: false });
 

@@ -1,7 +1,7 @@
 import { createDie, throwDie } from './table-dice.js';
 import { FINE } from './sharpness.js';
 import {
-  arcProfile, drawHeart, lathe, scatter, settle, sheet, THREE, tray,
+  arcProfile, drawHeart, lathe, scatter, settle, sheet, THREE, tray, trayPieces,
 } from './table-set.js';
 import { blank } from './table-stage.js';
 import {
@@ -130,10 +130,14 @@ function paintBoard(inks, pictures) {
   });
 }
 
+const TRAY = { wide: SIDE, tall: SIDE, thick: 0.7, rim: 0.5, radius: 0.9 };
+
 export default {
   thick: 0.7,
   tilt: [0.3, 0.55],
   size: [SIDE + 1.3, SIDE + 1.3, 0.9],
+
+  pieces: () => trayPieces(TRAY),
 
   async play({
     stage, hands, sound, pictures, mode, level, first, settings, names, setBar, press, say, showTurn, keep,
@@ -148,8 +152,8 @@ export default {
     };
     let state = kept?.state ?? begin({ seats, first: mode === 'team' ? first * 2 : first * 2, each: Number(settings.each ?? 4) });
 
-    tray(stage, { wide: SIDE, tall: SIDE, thick: 0.7, rim: 0.5, radius: 0.9 });
-    sheet(stage, paintBoard(coatOf.map((coat) => coat || 'none'), pictures), SIDE, SIDE);
+    tray(stage, TRAY);
+    sheet(stage, stage.picture(paintBoard(coatOf.map((coat) => coat || 'none'), pictures)), SIDE, SIDE);
     scatter(stage, pictures.slice(4), [SIDE + 1]);
     const pawn = lathe([[0, 0], [0.56, 0], [0.56, 0.12], [0.5, 0.2], [0.32, 0.42], [0.2, 0.82], [0.28, 0.9], [0.28, 0.96], [0.18, 1.02], ...arcProfile(1.29, 0.33, -0.95, Math.PI / 2)], { segments: 56, bevel: 0.02 });
     const pieces = state.steps.map((own, seat) => own.map(() => stage.add(pawn, stage.coats[coatOf[seat]])));

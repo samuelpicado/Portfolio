@@ -113,8 +113,9 @@ export function createHeartFilm(screen, lobby) {
     song.prepare();
     if (!painted) paintDepth(screen.querySelector('.depth'));
     painted = true;
-    isInside().then((isIn) => { if (!isIn) lobby.prepare(); });
-    load().then(lobby.prepare).catch(() => {});
+    const loaded = load();
+    loaded.then(lobby.prepare).catch(() => {});
+    return isInside().then((isIn) => isIn && loaded).then(lobby.prepare);
   }
 
   const isRolling = (video) => video === current?.video && stage === 'on' && inSight && !paused && !away && !document.hidden;

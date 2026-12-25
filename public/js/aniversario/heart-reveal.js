@@ -35,6 +35,13 @@ export function paintHearts(size) {
   });
 }
 
+export const painted = () => new Promise((resolve) => {
+  let frames = 4;
+  const wait = () => { if (frames -= 1) requestAnimationFrame(wait); else resolve(); };
+  requestAnimationFrame(wait);
+  setTimeout(resolve, 400);
+});
+
 export function prepareHeartReveal(screen) {
   const width = window.innerWidth;
   const height = window.innerHeight;
@@ -203,15 +210,8 @@ export function prepareHeartReveal(screen) {
     context.rotate(0.3);
     context.drawImage(sprite, 0, 0);
   });
-  const ready = new Promise((resolve) => {
-    let frames = 4;
-    const wait = () => { if (frames -= 1) requestAnimationFrame(wait); else resolve(); };
-    requestAnimationFrame(wait);
-    setTimeout(resolve, 400);
-  });
-
   return {
-    ready,
+    ready: painted(),
     reveal(from) {
       delete screen.dataset.preparing;
       ({ x, y } = from);
@@ -229,4 +229,22 @@ export function prepareHeartReveal(screen) {
     },
     cancel: finish,
   };
+}
+
+export function rehearseHeartReveal(screen) {
+  screen.inert = true;
+  screen.dataset.rehearsing = '';
+  const trial = prepareHeartReveal(screen);
+  let isOver = false;
+  const stop = () => {
+    if (isOver) return;
+    isOver = true;
+    trial.cancel();
+    screen.dataset.laid = '';
+    delete screen.dataset.rehearsing;
+    screen.hidden = true;
+    screen.inert = false;
+  };
+  trial.ready.then(stop);
+  return stop;
 }
