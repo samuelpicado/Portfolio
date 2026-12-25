@@ -7,6 +7,7 @@ import { read, write } from '../servidor/diary.mjs';
 import './llaves.mjs';
 
 const HOME = fileURLToPath(new URL('../public/assets/privado/', import.meta.url));
+const SHELVES = { video: 'videos', audio: 'cancion', image: 'imagenes' };
 
 if (!isReady()) {
   console.error('Falta CLOUDINARY_URL en el archivo .env, con la forma cloudinary://llave:secreto@nube.');
@@ -34,7 +35,7 @@ for (const entry of entries.filter((some) => some.isFile() && !some.name.startsW
     console.log(`Sin cambios   ${name}`);
     continue;
   }
-  const file = await upload(way, id, new Blob([bytes], { type: TYPES[format] }));
+  const file = await upload(way, id, new Blob([bytes], { type: TYPES[format] }), `${FOLDER}/privado/${SHELVES[TYPES[format].split('/')[0]] ?? 'datos'}`);
   await write({ pieces: { [name]: { at: Date.now(), file } } });
   if (old) await remove(old).catch(() => {});
   console.log(`Subido        ${name} (${(bytes.length / 1e6).toFixed(1)} MB)`);

@@ -3,7 +3,7 @@ import { createTilt } from './heart-tilt.js';
 import { createWall } from './lobby-wall.js';
 import { createPhotoView } from './photo-view.js';
 import { inCompany, movesOf, readData, readPhotos, spread } from './photos.js';
-import { AT_HOME, inside, isInside } from './server.js';
+import { inside, isInside } from './server.js';
 
 const ART = ['sides', 'front', 'flap', 'creases', 'wax', 'stamped'];
 
@@ -60,10 +60,9 @@ export function createLobby(screen, sound) {
   const wall = createWall(place.querySelector('.wall'), reducedMotion);
   const tilt = createTilt();
 
-  const doors = [...list.children].filter((item) => {
-    if (item.hasAttribute('data-soon') && !AT_HOME) item.remove();
-    return item.isConnected;
-  }).map((item) => ({ item, name: item.dataset.thing, button: item.firstElementChild, soon: item.hasAttribute('data-soon') }));
+  const doors = [...list.children].map((item) => ({
+    item, name: item.dataset.thing, button: item.firstElementChild, soon: item.hasAttribute('data-soon'),
+  }));
   const step = (Math.PI * 2) / doors.length;
 
   let scene;
@@ -114,10 +113,10 @@ export function createLobby(screen, sound) {
       const { years, months, days, clock } = countFrom(count.start, new Date());
       const rest = [months && many(months, 'mes', 'meses'), days && many(days, 'día', 'días')].filter(Boolean).join(' y ');
       lines = [
-        { text: count.says, size: 66, serif: true },
-        { text: many(years, 'año', 'años'), size: 162, gap: 12 },
-        { text: rest || '¡hoy!', size: 82, serif: true, gap: 24 },
-        { text: clock, size: 72, gap: 22 },
+        { text: count.says, size: 60, serif: true },
+        { text: many(years, 'año', 'años'), size: 148, gap: 7 },
+        { text: rest || '¡hoy!', size: 78, serif: true, gap: 17 },
+        { text: clock, size: 70, gap: 15 },
       ];
     } else lines = [{ text: '3 años', size: 206, gap: 40 }, { text: 'y contando', size: 118, serif: true, gap: 40 }];
     const now = lines.map(({ text }) => text).join();

@@ -65,9 +65,9 @@ export function toReference({ public_id: id, version, signature, resource_type: 
   return readReference(reference) && reference;
 }
 
-export async function upload(way, name, blob) {
+export async function upload(way, name, blob, folder) {
   const form = new FormData();
-  Object.entries({ ...placeOf(way, name), type: 'authenticated', overwrite: 'false' }).forEach(([key, value]) => form.set(key, value));
+  Object.entries({ ...placeOf(way, name, folder), type: 'authenticated', overwrite: 'false' }).forEach(([key, value]) => form.set(key, value));
   form.set('file', blob, `archivo.${way.format}`);
   return toReference(await ask(`${way.kind}/upload`, { method: 'POST', body: form }));
 }
