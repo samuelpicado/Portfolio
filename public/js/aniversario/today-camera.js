@@ -104,7 +104,6 @@ export function createCamera(video) {
     shoot,
     record,
     get isOpen() { return Boolean(stream); },
-    get isMirror() { return own.facingMode !== 'environment'; },
     get canChange() { return others.length > 0; },
   };
 }

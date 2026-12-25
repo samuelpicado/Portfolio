@@ -91,10 +91,10 @@ function createPlate() {
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), material);
   mesh.renderOrder = 1;
   mesh.visible = false;
-  const cover = (goal, picture, mirror) => {
+  const cover = (goal, picture) => {
     const [width, height] = [picture.videoWidth ?? picture.naturalWidth ?? picture.width, picture.videoHeight ?? picture.naturalHeight ?? picture.height];
     const [own, wanted] = [width / height || 1, mesh.scale.x / mesh.scale.y];
-    goal.set(Math.min(1, wanted / own) * (mirror ? -1 : 1), Math.min(1, own / wanted));
+    goal.set(Math.min(1, wanted / own), Math.min(1, own / wanted));
   };
   return { mesh, uniforms: material.uniforms, cover, blank };
 }
@@ -177,14 +177,14 @@ export function createTodayScene(canvas, glow) {
       seat({ width: picture.naturalWidth ?? picture.width, height: picture.naturalHeight ?? picture.height });
       plate.uniforms.photo.value = toTexture(picture, false);
       renderer.initTexture(plate.uniforms.photo.value);
-      plate.cover(plate.uniforms.photoCover.value, picture, false);
+      plate.cover(plate.uniforms.photoCover.value, picture);
     },
-    setFilm(video, isMirror = false, whole = true) {
+    setFilm(video, whole = true) {
       drop('film');
       if (!video) return;
       if (whole) seat({ width: 3, height: 4 });
       plate.uniforms.film.value = new THREE.VideoTexture(video);
-      plate.cover(plate.uniforms.filmCover.value, video, isMirror);
+      plate.cover(plate.uniforms.filmCover.value, video);
     },
 
     pose({

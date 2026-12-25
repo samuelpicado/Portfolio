@@ -31,7 +31,10 @@
     <p class="today-trial" hidden>Ensayo: aquí no se guarda nada</p>
 
     <section class="today-foot" aria-label="La foto de hoy">
-      <p class="today-phrases" data-part="done"></p>
+      <div class="today-story" data-part="done">
+        <h2 class="today-title"></h2>
+        <p class="today-text"></p>
+      </div>
       <p class="today-says" role="status"></p>
 
       <div class="today-row" data-part="ready">
@@ -55,12 +58,12 @@
       </div>
 
       <form class="today-words" data-part="words">
-        <label for="today-one">Tu frase</label>
-        <input id="today-one" type="text" maxlength="140" autocomplete="off" enterkeyhint="next">
-        <label for="today-two">La de quien tienes al lado</label>
-        <input id="today-two" type="text" maxlength="140" autocomplete="off" enterkeyhint="done">
+        <label for="today-title">Título <span>opcional</span></label>
+        <input id="today-title" type="text" maxlength="70" autocomplete="off" enterkeyhint="next">
+        <label for="today-text">Descripción <span>opcional</span></label>
+        <textarea id="today-text" rows="3" maxlength="900"></textarea>
         <div class="today-row">
-          <button class="today-main" type="submit">Guardar las frases</button>
+          <button class="today-main" type="submit">Guardar</button>
           <button class="today-plain" type="button" data-act="skip">Ahora no</button>
         </div>
       </form>
@@ -71,7 +74,7 @@
       </div>
 
       <div class="today-row" data-part="done">
-        <button class="today-plain" type="button" data-act="write"></button>
+        <button class="today-plain" type="button" data-act="write">Editar el recuerdo</button>
         <button class="today-plain" type="button" data-act="another">Tomar otra</button>
       </div>
       <button class="today-plain" type="button" data-act="leave" hidden>Dejar la que está</button>

@@ -18,11 +18,12 @@ const NEAR = 1.2;
 const today = document.querySelector('.today');
 const part = (name) => today.querySelector(`.today-${name}`);
 const act = (name) => today.querySelector(`[data-act="${name}"]`);
-const [canvas, flat, live, clip, count, flash, foot, says, phrases, form, picker] = [
-  'canvas', 'flat', 'live', 'clip', 'count', 'flash', 'foot', 'says', 'phrases', 'words', 'file',
+const [canvas, flat, live, clip, count, flash, foot, says, form, picker] = [
+  'canvas', 'flat', 'live', 'clip', 'count', 'flash', 'foot', 'says', 'words', 'file',
 ].map(part);
 const parts = foot.querySelectorAll('[data-part]');
-const inputs = form.querySelectorAll('input');
+const [titled, told] = [part('title'), part('text')];
+const [titleInput, textInput] = form.querySelectorAll('input, textarea');
 const submit = form.querySelector('[type="submit"]');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const isBeside = matchMedia('(max-height: 30rem) and (min-aspect-ratio: 1)');
@@ -148,7 +149,7 @@ function go(name, words) {
   act('time').setAttribute('aria-label', `La cuenta dura ${seconds} segundos`);
   measure();
   if (!isGuided || (foot.contains(document.activeElement) && document.activeElement.offsetParent)) return;
-  const [next] = [...foot.querySelectorAll('button, a, input')].filter((some) => some.offsetParent && !some.hasAttribute('data-idle'));
+  const [next] = [...foot.querySelectorAll('button, a, input, textarea')].filter((some) => some.offsetParent && !some.hasAttribute('data-idle'));
   if (!next) return;
   isGuided = false;
   (stage === 'camera' || stage === 'counting' ? act('shoot') : next).focus({ preventScroll: true });
@@ -197,7 +198,7 @@ async function stir(address) {
     } else clip.currentTime = 0;
     await clip.play();
     if (mine !== turn) return;
-    view.setFilm(clip, false, false);
+    view.setFilm(clip, false);
     const over = new Promise((resolve) => {
       ['ended', 'error', 'pause'].forEach((name) => clip.addEventListener(name, resolve, { once: true }));
       setTimeout(resolve, 9000);
@@ -229,7 +230,7 @@ async function openCamera() {
     return;
   }
   if (mine !== turn) return;
-  view.setFilm(live, camera.isMirror);
+  view.setFilm(live);
   values.filmed = 1;
   go('camera', 'Júntense: caben los dos.');
   sound.play('part', false);
@@ -241,7 +242,7 @@ async function changeCamera() {
   const mine = turn;
   await to('iris', 0, 0.3);
   if (!await camera.change().catch(() => false) || mine !== turn) return;
-  view.setFilm(live, camera.isMirror);
+  view.setFilm(live);
   go('camera');
   to('iris', 1, 0.7);
 }
@@ -361,7 +362,7 @@ async function save() {
     const { width, height, source, medium, small } = own.files;
     if (!isTrial) {
       await keepMemories([{
-        id: now.id, origin: 'hoy', date: own.date, title: now.title, text: now.photo?.text, favorite: true, width, height, source, medium, small, live: own.clip ?? null, video: null,
+        id: now.id, origin: 'hoy', date: own.date, title: now.photo ? now.photo.title : now.title, text: now.photo?.text, favorite: true, width, height, source, medium, small, live: own.clip ?? null, video: null,
       }], (some) => { if (stage === 'words' && isSaving) says.textContent = `Guardando la foto… ${Math.min(99, Math.floor(some * 100))} %`; });
       photos = await readPhotos(data.fotos);
       tellLobby();
@@ -373,8 +374,8 @@ async function save() {
 }
 
 function fillWords() {
-  const [one = '', ...rest] = (now.photo?.text ?? '').split('\n');
-  [inputs[0].value, inputs[1].value] = [one, rest.join(' ')];
+  titleInput.value = (now.photo ? now.photo.title : now.title) ?? '';
+  textInput.value = now.photo?.text ?? '';
 }
 
 function keep(isRetry) {
@@ -394,18 +395,20 @@ function keep(isRetry) {
 
 function setBusy(value) {
   submit.setAttribute('aria-disabled', String(value));
-  submit.textContent = value ? 'Guardando…' : 'Guardar las frases';
+  submit.textContent = value ? 'Guardando…' : 'Guardar';
 }
 
 async function keepWords(isWriting) {
   if (submit.getAttribute('aria-disabled') === 'true') return;
   setBusy(true);
-  const text = [...inputs].map(({ value }) => value.trim()).filter(Boolean).join('\n');
+  const written = isWriting
+    ? { title: titleInput.value.trim() || undefined, text: textInput.value.trim() || undefined }
+    : { title: now.photo ? now.photo.title : now.title, text: now.photo?.text };
   try {
     await saving;
     if (isWriting && !isTrial) {
       const known = (await readMemories()).find(({ id }) => id === (now.photo?.id ?? now.id));
-      await keepMemories([{ ...known, text: text || undefined }]);
+      await keepMemories([{ ...known, ...written }]);
       photos = await readPhotos(data.fotos);
       tellLobby();
     }
@@ -416,8 +419,8 @@ async function keepWords(isWriting) {
     setBusy(false);
   }
   now = getNow();
-  if (isTrial) now.photo = { text: isWriting ? text : '', date: shot.date };
-  now.photo ??= { text, date: shot?.date };
+  if (isTrial) now.photo = undefined;
+  now.photo ??= { ...written, date: shot?.date };
   const isFirst = Boolean(shot && !shot.isShown);
   if (shot) shot.isShown = true;
   isNew = false;
@@ -425,10 +428,10 @@ async function keepWords(isWriting) {
 }
 
 function finish(isFirst) {
-  const { text, date } = now.photo;
+  const { title, text, date } = now.photo;
   const day = readDay(date);
-  phrases.textContent = text ?? '';
-  act('write').textContent = text ? 'Cambiar las frases' : 'Escribir una frase';
+  titled.textContent = title ?? '';
+  told.textContent = text ?? '';
   act('another').hidden = !now.isOpen;
   const when = day ? inWords(day, LONG) : '';
   if (isTrial) go('done', `${when}. Era un ensayo: no se ha guardado nada.`);
@@ -445,7 +448,7 @@ function write() {
   fillWords();
   saving = undefined;
   go('words', '');
-  inputs[0].focus({ preventScroll: true });
+  titleInput.focus({ preventScroll: true });
 }
 
 async function leaveAsWas() {
@@ -494,6 +497,11 @@ foot.addEventListener('click', (event) => {
   if (name !== 'shoot' && name !== 'camera') sound.play('tap');
   warned = false;
   ACTS[name]();
+});
+titleInput.addEventListener('keydown', (event) => {
+  if (event.key !== 'Enter' || event.isComposing) return;
+  event.preventDefault();
+  textInput.focus({ preventScroll: true });
 });
 form.addEventListener('submit', (event) => {
   event.preventDefault();
@@ -595,11 +603,8 @@ function createFlat() {
       picture.toggleAttribute('data-whole', ratio >= 0.92 || ratio <= 0.62);
       picture.src = some.src ?? some.toDataURL('image/jpeg', 0.9);
     },
-    setFilm(film, isMirror) {
-      [live, clip].forEach((some) => {
-        some.toggleAttribute('data-on', some === film);
-        some.toggleAttribute('data-mirror', some === film && Boolean(isMirror));
-      });
+    setFilm(film) {
+      [live, clip].forEach((some) => some.toggleAttribute('data-on', some === film));
     },
     pose({ iris, filmed, develop }) { Object.entries({ iris, filmed, develop }).forEach(([name, value]) => flat.style.setProperty(`--${name}`, value.toFixed(3))); },
     crown: () => flat.offsetTop + 70,
@@ -631,7 +636,7 @@ async function build() {
       view.resize();
       view.show({ days: now.days });
       if (shot || now.photo) openPicture(shot?.canvas?.toDataURL() ?? now.photo.medium).then((picture) => view.setPhoto(picture), () => {});
-      if (camera.isOpen) view.setFilm(live, camera.isMirror);
+      if (camera.isOpen) view.setFilm(live);
     });
     return scene;
   } catch (problem) {

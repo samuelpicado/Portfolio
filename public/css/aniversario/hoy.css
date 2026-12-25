@@ -84,8 +84,6 @@
 
 .today-flat video[data-on] { opacity: calc(var(--iris) * var(--filmed)); }
 
-.today-flat video[data-mirror] { scale: -1 1; }
-
 .today-count {
   position: absolute;
   z-index: 2;
@@ -154,14 +152,28 @@
 }
 
 .today-says:empty,
-.today-phrases:empty { display: none; }
+.today-story > :empty { display: none; }
 
-.today-phrases {
-  max-inline-size: 38rem;
-  font: italic 400 clamp(1.5rem, 1.2rem + 1.2vw, 2rem) / 1.25 "Instrument Serif", Georgia, serif;
-  white-space: pre-line;
+.today-story {
+  display: grid;
+  max-inline-size: 34rem;
+  gap: .35rem;
   overflow-wrap: anywhere;
+}
+
+.today-title {
+  margin: 0;
+  font: italic 400 clamp(1.8rem, 1.5rem + 1.2vw, 2.4rem) / 1.1 "Instrument Serif", Georgia, serif;
   text-wrap: balance;
+}
+
+.today-text {
+  max-block-size: 7.2em;
+  line-height: 1.45;
+  white-space: pre-line;
+  text-wrap: pretty;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .today-row {
@@ -172,7 +184,7 @@
   gap: .7rem;
 }
 
-.today :is(button, a, input) {
+.today :is(button, a, input, textarea) {
   color: inherit;
   font: inherit;
 }
@@ -284,7 +296,12 @@
 
 .today-words label { font-weight: 650; }
 
-.today-words input {
+.today-words label span {
+  font-size: .92em;
+  font-weight: 450;
+}
+
+.today-words :is(input, textarea) {
   inline-size: 100%;
   min-block-size: 2.75rem;
   margin-block-end: .5rem;
@@ -294,11 +311,17 @@
   background: rgb(255 255 255 / .72);
 }
 
-.today .today-words input { font: italic 400 1.35rem / 1.2 "Instrument Serif", Georgia, serif; }
+.today-words textarea {
+  display: block;
+  padding-block: .5rem;
+  line-height: 1.45;
+  resize: none;
+  overscroll-behavior: contain;
+}
 
 .today-words .today-row { margin-block-start: .3rem; }
 
-.today-words input:focus-visible {
+.today-words :is(input, textarea):focus-visible {
   outline: 2px solid #bb2664;
   background: #fff;
 }
