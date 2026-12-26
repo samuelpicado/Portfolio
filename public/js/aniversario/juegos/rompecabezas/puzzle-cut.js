@@ -84,11 +84,11 @@ function weave(context) {
   return context.createPattern(linen, 'repeat');
 }
 
-function sheet(wide, tall, margin, density) {
+function sheet(wide, tall, margin, density, options) {
   const canvas = document.createElement('canvas');
   canvas.width = Math.ceil((wide + margin * 2) * density);
   canvas.height = Math.ceil((tall + margin * 2) * density);
-  const context = canvas.getContext('2d');
+  const context = canvas.getContext('2d', options);
   context.setTransform(density, 0, 0, density, margin * density, margin * density);
   return { canvas, context };
 }
@@ -108,9 +108,9 @@ export function castShadow(context, { density, blur, drop, color }, trace) {
 
 const LYING = { blur: 5, drop: 2.6, color: 'rgba(92, 16, 64, .46)' };
 
-export function carve(piece, { wide, tall, unit, picture, width, height, density }) {
+export function carve(piece, { wide, tall, unit, picture, width, height, density, options }) {
   const margin = Math.ceil(unit * MARGIN) + 8;
-  const { canvas: board, context: brush } = sheet(wide, tall, margin, density);
+  const { canvas: board, context: brush } = sheet(wide, tall, margin, density, options);
   castShadow(brush, { ...LYING, density }, (shade) => shade.fill(piece.path));
   brush.translate(0, THICK);
   brush.fillStyle = '#c79b8c';
@@ -119,7 +119,7 @@ export function carve(piece, { wide, tall, unit, picture, width, height, density
   brush.fillStyle = '#e0bcae';
   brush.fill(piece.path);
 
-  const { canvas, context } = sheet(wide, tall, margin, density);
+  const { canvas, context } = sheet(wide, tall, margin, density, options);
   context.save();
   context.clip(piece.path);
   context.drawImage(picture, -piece.x, -piece.y, width, height);

@@ -3,13 +3,23 @@ import { carve, castShadow, cutPieces } from '../rompecabezas/puzzle-cut.js';
 import { SOFT } from '../../comun/sharpness.js';
 
 const [WIDE, TALL] = [560, 700];
+const DENSITY = 0.75 * Math.min(2, Math.max(1, window.devicePixelRatio || 1));
 const HEART = 'M0 34C-28 13-40-1-40-16C-40-29-31-37-20-37C-11-37-4-32 0-24C4-32 11-37 20-37C31-37 40-29 40-16C40-1 28 13 0 34Z';
 
-function blank() {
+function sheet() {
   const canvas = document.createElement('canvas');
-  canvas.width = WIDE;
-  canvas.height = TALL;
-  return canvas;
+  canvas.width = WIDE * DENSITY;
+  canvas.height = TALL * DENSITY;
+  const context = canvas.getContext('2d', SOFT);
+  context.imageSmoothingQuality = 'high';
+  context.scale(DENSITY, DENSITY);
+  return { canvas, context };
+}
+
+function shadow(context, color, blur, drop) {
+  context.shadowColor = color;
+  context.shadowBlur = blur * DENSITY;
+  context.shadowOffsetY = drop * DENSITY;
 }
 
 function cover(context, picture, x, y, width, height) {
@@ -28,12 +38,10 @@ function title(context, lines, note) {
   context.font = face(size);
   context.letterSpacing = `${-size * 0.035}px`;
   context.fillStyle = '#fff';
-  context.shadowColor = 'rgba(60, 6, 44, .55)';
-  context.shadowBlur = 16;
-  context.shadowOffsetY = 4;
+  shadow(context, 'rgba(60, 6, 44, .55)', 16, 4);
   lines.forEach((line, i) => context.fillText(line, 42, TALL - 92 - size * 0.86 * (lines.length - 1 - i)));
   context.letterSpacing = '0px';
-  context.shadowBlur = 8;
+  shadow(context, 'rgba(60, 6, 44, .55)', 8, 4);
   context.font = '600 30px Bricolage, sans-serif';
   context.fillText(note, 44, TALL - 40);
   context.shadowColor = 'transparent';
@@ -52,11 +60,10 @@ function wear(context) {
 }
 
 function paintPuzzle([picture], lines, note) {
-  const canvas = blank();
-  const context = canvas.getContext('2d', SOFT);
-  const whole = blank();
-  cover(whole.getContext('2d', SOFT), picture, 0, 0, WIDE, TALL);
-  context.drawImage(whole, 0, 0);
+  const { canvas, context } = sheet();
+  const { canvas: whole, context: under } = sheet();
+  cover(under, picture, 0, 0, WIDE, TALL);
+  context.drawImage(whole, 0, 0, WIDE, TALL);
   const cut = cutPieces({ columns: 4, rows: 5, width: WIDE, height: TALL, seed: 7 });
   const loose = cut.pieces[6];
   cut.pieces.forEach((piece) => {
@@ -77,9 +84,7 @@ function paintPuzzle([picture], lines, note) {
   context.fillStyle = '#7d1457';
   context.fill(loose.path);
   context.clip(loose.path);
-  context.shadowColor = 'rgba(30, 0, 22, .9)';
-  context.shadowBlur = 22;
-  context.shadowOffsetY = 9;
+  shadow(context, 'rgba(30, 0, 22, .9)', 22, 9);
   context.lineWidth = 12;
   context.strokeStyle = '#5a0d3e';
   context.stroke(loose.path);
@@ -93,22 +98,21 @@ function paintPuzzle([picture], lines, note) {
   context.fillRect(0, 0, WIDE, TALL);
   wear(context);
 
-  const { face, board, margin } = carve(loose, { ...cut, picture: whole, width: WIDE, height: TALL, density: 1 });
+  const { face, board, margin } = carve(loose, { ...cut, picture: whole, width: WIDE, height: TALL, density: DENSITY, options: SOFT });
   context.save();
   context.translate(loose.x + cut.wide / 2 + 62, loose.y + cut.tall / 2 - 70);
   context.rotate(0.3);
   context.scale(1.12, 1.12);
   context.translate(-cut.wide / 2, -cut.tall / 2);
-  castShadow(context, { blur: 22, drop: 20, color: 'rgba(40, 2, 30, .6)', density: 1 }, (some) => some.fill(loose.path));
-  [board, face].forEach((layer) => context.drawImage(layer, -margin, -margin));
+  castShadow(context, { blur: 22, drop: 20, color: 'rgba(40, 2, 30, .6)', density: DENSITY }, (some) => some.fill(loose.path));
+  [board, face].forEach((layer) => context.drawImage(layer, -margin, -margin, layer.width / DENSITY, layer.height / DENSITY));
   context.restore();
   title(context, lines, note);
   return canvas;
 }
 
 function paintCards(pictures, lines, note) {
-  const canvas = blank();
-  const context = canvas.getContext('2d', SOFT);
+  const { canvas, context } = sheet();
   const coat = context.createLinearGradient(0, 0, WIDE * 0.5, TALL);
   coat.addColorStop(0, '#ff4fc6');
   coat.addColorStop(0.36, '#e2059f');
@@ -132,9 +136,7 @@ function paintCards(pictures, lines, note) {
     context.save();
     context.translate(x, y);
     context.rotate(lean);
-    context.shadowColor = 'rgba(50, 2, 36, .55)';
-    context.shadowBlur = 30;
-    context.shadowOffsetY = 16;
+    shadow(context, 'rgba(50, 2, 36, .55)', 30, 16);
     context.fillStyle = '#fffaf5';
     context.beginPath();
     context.roundRect(-wide / 2, -tall / 2, wide, tall, 16);
@@ -156,8 +158,7 @@ const LAID = [
 ];
 
 function paintFour([picture], lines, note) {
-  const canvas = blank();
-  const context = canvas.getContext('2d', SOFT);
+  const { canvas, context } = sheet();
   const coat = context.createLinearGradient(0, 0, WIDE * 0.4, TALL);
   coat.addColorStop(0, '#ffd3e6');
   coat.addColorStop(0.5, '#ff9ccc');
@@ -177,7 +178,7 @@ function paintFour([picture], lines, note) {
   context.fillRect(0, 0, cell * 7, cell * 6);
   context.restore();
   LAID.forEach(([column, row, name], i) => {
-    const { canvas: coin, side } = paintDisc(name, cell * 0.455, 1, SOFT);
+    const { canvas: coin, side } = paintDisc(name, cell * 0.455, DENSITY, SOFT);
     context.save();
     context.translate((column + 0.5) * cell, (4.5 - row) * cell);
     context.rotate(((i * 7) % 5) * 0.09 - 0.18);
@@ -213,8 +214,7 @@ const COATS = {
 };
 
 function paintStill(name, lines, note) {
-  const canvas = blank();
-  const context = canvas.getContext('2d', SOFT);
+  const { canvas, context } = sheet();
   const paint = (picture) => {
     const coat = context.createLinearGradient(0, 0, WIDE * 0.6, TALL);
     COATS[name].forEach((color, i) => coat.addColorStop(i, color));

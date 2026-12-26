@@ -412,11 +412,12 @@
 }
 
 .box-lid canvas {
-  inset: 0;
-  inline-size: 100%;
-  block-size: 100%;
-  border-radius: 3px;
-  transform: translateZ(calc(var(--deep) / 2));
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  inline-size: 200%;
+  block-size: 200%;
+  transform: translateZ(calc(var(--deep) / 2)) scale(.5);
+  transform-origin: 0 0;
 }
 
 .box-lid i { background: linear-gradient(#b3007a, #7d0a57); }
