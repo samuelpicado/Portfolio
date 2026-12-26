@@ -540,10 +540,12 @@ export function createStage(canvas, tagsPlace, { reducedMotion }) {
 
     mark(list) {
       marks.forEach((some) => { some.visible = false; });
-      list.forEach(({ x, y, z = 0, kind, size = 1 }, i) => {
+      list.forEach(({
+        x, y, z = 0, kind, map = markMaps[kind], size = 1,
+      }, i) => {
         const mesh = marks[i] ?? addMark();
         mesh.visible = true;
-        mesh.material.map = markMaps[kind];
+        mesh.material.map = map;
         mesh.material.opacity = kind === 'last' ? 0.62 : 1;
         mesh.position.set(x, y, z + 0.012);
         mesh.scale.setScalar(size);

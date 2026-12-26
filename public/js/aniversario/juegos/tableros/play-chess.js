@@ -1,210 +1,264 @@
 import * as rules from './rules-chess.js';
-import {
-  arcProfile, ball, checks, heartPieces, joined, lathe, letterFrame, ringPart, scatter, settle, sheet, slab, TAU, THREE, tray, trayPieces,
-} from '../base/table-set.js';
+import { checks, letterFrame, scatter, sheet, THREE, tray, trayPieces } from '../base/table-set.js';
+import { addBadge, createOffer, markMaps } from './chess-marks.js';
+import { LEANING, modelOf, modelPieces, pieceCoats, TALL } from './chess-pieces.js';
 
 const { PAWN, KNIGHT, BISHOP, ROOK, QUEEN, KING, kindOf, sideOf } = rules;
 const NAMES = { [PAWN]: 'peón', [KNIGHT]: 'caballo', [BISHOP]: 'alfil', [ROOK]: 'torre', [QUEEN]: 'dama', [KING]: 'rey' };
 const WORTH = { [PAWN]: 1, [KNIGHT]: 3, [BISHOP]: 3, [ROOK]: 5, [QUEEN]: 9, [KING]: 0 };
-const TALL = { [PAWN]: 0.7, [ROOK]: 0.82, [KNIGHT]: 0.98, [BISHOP]: 1.04, [QUEEN]: 1.2, [KING]: 1.42 };
-const place = (square) => [(square & 7) - 3.5, (square >> 3) - 3.5];
-const nameOf = (square) => `${'abcdefgh'[square & 7]}${(square >> 3) + 1}`;
-
-const foot = (radius) => [[0, 0], [radius, 0], [radius, 0.07], [radius * 0.93, 0.1], [radius * 0.93, 0.13], [radius * 0.7, 0.19]];
-function horse() {
-  const shape = new THREE.Shape();
-  shape.moveTo(0.21, 0);
-  shape.bezierCurveTo(0.27, 0.16, 0.27, 0.34, 0.2, 0.46);
-  shape.lineTo(0.225, 0.485);
-  shape.bezierCurveTo(0.19, 0.55, 0.15, 0.6, 0.1, 0.635);
-  shape.lineTo(0.115, 0.665);
-  shape.lineTo(0.045, 0.665);
-  shape.lineTo(0.03, 0.775);
-  shape.lineTo(-0.045, 0.665);
-  shape.bezierCurveTo(-0.11, 0.625, -0.165, 0.555, -0.2, 0.49);
-  shape.bezierCurveTo(-0.245, 0.43, -0.29, 0.395, -0.31, 0.345);
-  shape.bezierCurveTo(-0.32, 0.295, -0.29, 0.26, -0.245, 0.262);
-  shape.bezierCurveTo(-0.2, 0.265, -0.18, 0.3, -0.13, 0.305);
-  shape.bezierCurveTo(-0.075, 0.31, -0.03, 0.33, -0.005, 0.355);
-  shape.bezierCurveTo(0, 0.27, -0.13, 0.19, -0.19, 0);
-  shape.closePath();
-  return slab(shape, 0.17, 0.055, { segments: 6, curve: 14 }).rotateX(Math.PI / 2);
-}
-
-const mane = () => [[0.262, 0.5, 0.05], [0.262, 0.585, 0.052], [0.238, 0.665, 0.052], [0.205, 0.74, 0.05], [0.158, 0.81, 0.047], [0.1, 0.862, 0.042], [0.262, 0.415, 0.047]]
-  .map(([x, z, size]) => ball(size, [0, 0, 0], 20).scale(1, 1.15, 1).translate(x, 0, z));
-
-const crown = (count, radius, height, size) => Array.from({ length: count }, (_, i) => ball(size, [Math.cos((i / count) * TAU) * radius, Math.sin((i / count) * TAU) * radius, height], 16));
-const PIECES = {
-  [PAWN]: () => [lathe([...foot(0.29), [0.12, 0.3], [0.095, 0.4], [0.17, 0.43], [0.17, 0.46], [0.1, 0.48], ...arcProfile(0.57, 0.145, -0.9, Math.PI / 2)])],
-  [ROOK]: () => [
-    lathe([...foot(0.325), [0.19, 0.3], [0.175, 0.56], [0.25, 0.6], [0.25, 0.72], [0.17, 0.72], [0.17, 0.65], [0, 0.65]]),
-    ...Array.from({ length: 6 }, (_, i) => ringPart(0.175, 0.252, (i / 6) * TAU + 0.16, ((i + 1) / 6) * TAU - 0.16, 0.09, 0.765)),
-  ],
-  [KNIGHT]: () => [lathe([...foot(0.325), [0.2, 0.22], [0.19, 0.25], [0, 0.25]]), horse().translate(0.02, 0, 0.21), ...mane(), ball(0.024, [-0.09, -0.135, 0.74], 14), ball(0.024, [-0.09, 0.135, 0.74], 14)],
-  [BISHOP]: () => [
-    lathe([...foot(0.315), [0.135, 0.34], [0.105, 0.55], [0.19, 0.58], [0.19, 0.61], [0.12, 0.635], [0.165, 0.7], [0.172, 0.77], [0.13, 0.87], [0.06, 0.955], [0, 0.96]]),
-    ball(0.05, [0, 0, 0.985], 20),
-  ],
-  [QUEEN]: () => [
-    lathe([...foot(0.345), [0.16, 0.36], [0.115, 0.66], [0.215, 0.69], [0.215, 0.725], [0.135, 0.755], [0.16, 0.86], [0.235, 1.01], [0.2, 1.02], [0.12, 0.97], [0, 1.03]]),
-    ...crown(9, 0.216, 1.03, 0.035), ball(0.062, [0, 0, 1.08], 22),
-  ],
-  [KING]: (kit) => [
-    lathe([...foot(0.355), [0.17, 0.36], [0.125, 0.7], [0.225, 0.73], [0.225, 0.765], [0.145, 0.795], [0.165, 0.9], [0.225, 1.03], [0.21, 1.06], [0.1, 1.11], [0, 1.12]]),
-    kit.heartShape(0.34, 1.1).rotateX(Math.PI / 2).translate(0, 0, 1.27),
-  ],
-};
-const modelOf = (stage, kind) => stage.model(`chess-${kind}`, () => joined(PIECES[kind](stage.kit).map((part) => [part, undefined])));
+const START = { [KNIGHT]: 2, [BISHOP]: 2, [ROOK]: 2, [QUEEN]: 1 };
+const CHOICES = [[QUEEN, 'Dama'], [KNIGHT, 'Caballo'], [ROOK, 'Torre'], [BISHOP, 'Alfil']].map(([kind, label]) => ({ kind, label, tall: TALL[kind] }));
 const TRAY = { wide: 8, tall: 8, thick: 0.5, rim: 0.5 };
+const CHECKS = { light: ['#ffe9f2', '#ffd6e6'], dark: ['#c679a9', '#ad5b91'], seams: ['rgba(255, 255, 255, .8)', 'rgba(96, 22, 78, .34)'] };
+const SMALL = 0.53;
+const nameOf = (square) => `${'abcdefgh'[square & 7]}${(square >> 3) + 1}`;
+const kingOf = (board, side) => board.indexOf(KING + side * 8);
 
 export default {
   rules,
-  tilt: [0.47, 0.68],
-  size: [9.3, 9.3, 0.9],
+  tilt: [0.32, 0.46],
   thick: 0.5,
+  scene: { span: 7.3, from: [-4.9, 2.6, 8] },
+  frame: (width, height) => ({ size: height > width ? [9.2, 11.5, 0.9] : [11.4, 9.2, 0.9], at: [0, 0] }),
 
-  pieces: (stage) => [...trayPieces(TRAY), ...heartPieces, ...Object.keys(PIECES).map((kind) => () => modelOf(stage, kind))],
+  pieces: (stage) => [...trayPieces(TRAY), ...modelPieces.map((make) => () => make(stage))],
 
-  create({ stage, hands, sound, coatsOf, pictures, ask }) {
-    const { coats } = stage;
+  create({
+    stage, hands, sound, pictures, isUpright, mode, say,
+  }, start) {
+    const isTurned = mode !== 'versus' && rules.seatOf(start, 0) === 1;
+    const way = isTurned ? -1 : 1;
+    const coats = pieceCoats(stage);
+    const maps = markMaps(stage);
     tray(stage, TRAY);
-    sheet(stage, checks(stage), 8, 8);
-    letterFrame(stage, 8, TRAY.rim);
-    scatter(stage, pictures, [9]);
-    let pieces = Array(64);
-    let taken = [];
-    const paint = (side) => coats[coatsOf[side]];
+    sheet(stage, checks(stage, 'chess-checks', CHECKS), 8, 8);
+    letterFrame(stage, 8, TRAY.rim, isTurned);
+    scatter(stage, pictures, isUpright ? [9.2, 10.6] : [9.6]);
+    const alarm = stage.add(new THREE.PlaneGeometry(1, 1), stage.keep(new THREE.MeshBasicMaterial({ map: maps.alarm, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })), { casts: false, gets: false, order: 2 });
+    alarm.visible = false;
+    const leads = [0, 1].map(() => stage.tag('', [0, 0, 0], 'is-lead'));
+
+    const place = (square) => [((square & 7) - 3.5) * way, ((square >> 3) - 3.5) * way];
+    const homeOf = (square) => [...place(square), 0];
+    const isSame = (one, other) => one.every((value, i) => Math.abs(value - other[i]) < 1e-3);
+    const all = new Set();
+    let pieces = [];
+    let lastMove;
+    let offer;
+    let badges = [];
+
     const make = (code) => {
       const piece = new THREE.Group();
-      stage.add(modelOf(stage, kindOf(code)), paint(sideOf(code)), { parent: piece, turn: [0, 0, sideOf(code) && kindOf(code) === KNIGHT ? Math.PI : 0] });
+      stage.add(modelOf(stage, kindOf(code)), coats[sideOf(code)], { parent: piece });
       piece.userData.code = code;
       stage.world.add(piece);
+      all.add(piece);
       return piece;
     };
-    const spotOf = (square, label, isTall) => ({ id: square, x: place(square)[0], y: place(square)[1], label, r: 0.46, tall: isTall ? TALL[isTall] : 0 });
-    const lay = (code) => {
-      const side = sideOf(code);
-      const row = taken.filter((some) => sideOf(some) === side);
-      taken.push(code);
-      return { at: [(side ? 1 : -1) * (3.75 - row.length * 0.36), (side ? -1 : 1) * 4.62, -0.1], size: 0.46 };
+    const slotOf = (side, line, i) => {
+      const up = side === (isTurned ? 1 : 0) ? 1 : -1;
+      const [along, across] = [4.2 - i * 0.5, 4.98 + line * 0.47];
+      return isUpright ? [-along, up * across, -TRAY.thick] : [across, up * along, -TRAY.thick];
     };
-    async function capture(square, delay = 0) {
-      const piece = pieces[square];
-      pieces[square] = undefined;
-      const { at, size } = lay(piece.userData.code);
-      await stage.wait(stage.isStill ? 0 : delay);
-      sound.play('clack', 0.7);
-      stage.tween(420, (part) => piece.scale.setScalar(1 + (size - 1) * part));
-      return stage.hop(piece, at, { duration: 420, arc: 1.3 });
+    function takenOf(board, side) {
+      const count = (kind) => board.filter((code) => code === kind + side * 8).length;
+      const kinds = [QUEEN, ROOK, BISHOP, KNIGHT];
+      const grown = kinds.reduce((sum, kind) => sum + Math.max(0, count(kind) - START[kind]), 0);
+      const line = kinds.flatMap((kind) => Array(Math.max(0, START[kind] - count(kind))).fill(kind));
+      return [Array(Math.max(0, 8 - count(PAWN) - grown)).fill(PAWN), line];
     }
-    let lastMove;
-    const marksFor = (option, list) => {
-      const marks = lastMove ? lastMove.map((square) => ({ x: place(square)[0], y: place(square)[1], kind: 'last', size: 1.1 })) : [];
-      if (option) list.forEach(({ x, y, isTake }) => marks.push({ x, y, kind: isTake ? 'take' : 'goal', size: 1 }));
+    function goalsOf(board) {
+      const goals = board.flatMap((code, square) => (code ? [{ code, at: homeOf(square), size: 1 }] : []));
+      const sum = board.reduce((total, code) => total + (code ? WORTH[kindOf(code)] * (sideOf(code) ? -1 : 1) : 0), 0);
+      [0, 1].forEach((side) => {
+        const lines = takenOf(board, side);
+        lines.forEach((line, i) => line.forEach((kind, k) => goals.push({ code: kind + side * 8, at: slotOf(side, i, k), size: SMALL })));
+        const more = side ? sum : -sum;
+        const [one, other] = [0, 1].map((i) => slotOf(side, i, Math.max(...lines.map(({ length }) => length)) + 0.2));
+        const lead = leads[side];
+        lead.set(more > 0 ? `+${more}` : '');
+        lead.element.hidden = more <= 0;
+        lead.at = [(one[0] + other[0]) / 2, (one[1] + other[1]) / 2, -TRAY.thick];
+      });
+      return goals;
+    }
+    function grow(piece, size, time) {
+      const from = piece.scale.x;
+      return stage.tween(time, (part) => piece.scale.setScalar(Math.max(0.01, from + (size - from) * part)));
+    }
+    function arrange(board, time = 0) {
+      const left = new Set(all);
+      const goals = goalsOf(board);
+      goals.forEach((goal) => {
+        goal.piece = [...left].find(({ userData }) => userData.code === goal.code && isSame(userData.home, goal.at));
+        left.delete(goal.piece);
+      });
+      const moving = goals.filter(({ piece }) => !piece).map(async (goal) => {
+        const far = ({ userData }) => Math.hypot(userData.home[0] - goal.at[0], userData.home[1] - goal.at[1]);
+        const [free] = [...left].filter(({ userData }) => userData.code === goal.code && userData.size === goal.size).sort((one, other) => far(one) - far(other));
+        left.delete(free);
+        const piece = free ?? make(goal.code);
+        goal.piece = piece;
+        Object.assign(piece.userData, { home: goal.at, size: goal.size });
+        if (free && time) {
+          await stage.hop(piece, goal.at, { duration: time, arc: goal.size === 1 && kindOf(goal.code) === KNIGHT ? 0.8 : 0 });
+          return;
+        }
+        piece.position.set(...goal.at);
+        piece.scale.setScalar(time ? 0.01 : goal.size);
+        if (time) await grow(piece, goal.size, time * 0.8);
+      });
+      left.forEach((piece) => {
+        all.delete(piece);
+        const hide = () => { piece.visible = false; };
+        if (time) moving.push(grow(piece, 0.01, time * 0.45).then(hide));
+        else hide();
+      });
+      pieces = board.map((code, square) => (code ? goals.find(({ at, size }) => size === 1 && isSame(at, homeOf(square))).piece : undefined));
+      return Promise.all(moving);
+    }
+
+    const markOf = (square, name) => ({ x: place(square)[0], y: place(square)[1], map: maps[name] });
+    const marksFor = (option, list = [], aimed = undefined) => {
+      const lit = new Set([...(lastMove ?? []), ...(option ? [option.id] : [])]);
+      const marks = [...lit].map((square) => markOf(square, 'lit'));
+      if (option) list.forEach(({ id, isTake }) => marks.push(markOf(id, isTake ? 'hoop' : 'dot')));
+      if (option && aimed) marks.push(markOf(aimed.id, 'frame'));
       return marks;
     };
+    function warn(state) {
+      alarm.visible = Boolean(state) && rules.isCheck(state);
+      if (alarm.visible) alarm.position.set(...place(kingOf(state.board, state.side)), 0.01);
+      alarm.material.opacity = 1;
+      stage.stir();
+    }
+    function flash() {
+      if (!alarm.visible) return;
+      sound.play('refuse');
+      stage.tween(640, (part) => { alarm.material.opacity = 0.5 + 0.5 * Math.cos(part * Math.PI * 4); }, { ease: (part) => part, isKept: true });
+    }
+    function shout(text, square) {
+      const [x, y] = place(square);
+      const across = Math.max(-2.8, Math.min(2.8, x));
+      const above = [across, y + 0.5, TALL[KING] + 0.35];
+      const tag = stage.tag(text, stage.project(...above).y > 26 ? above : [across, y - 0.8, 0.4], 'is-check');
+      stage.wait(1500).then(() => stage.untag(tag));
+    }
+    function clear() {
+      offer?.close();
+      offer = undefined;
+      badges.forEach(stage.untag);
+      badges = [];
+    }
+    async function choose(from, to) {
+      const [x, y] = place(to);
+      stage.mark([from, to].map((square) => markOf(square, 'lit')));
+      offer = createOffer(stage, {
+        modelOf: (kind) => modelOf(stage, kind), coat: coats[sideOf(pieces[from].userData.code)], choices: CHOICES, x, y, under: pieces[to],
+      });
+      say('Elige en qué se convierte tu peón.');
+      const kind = await hands.pick(offer.options, { onHover: offer.light, away: 0 });
+      offer.close();
+      offer = undefined;
+      return kind;
+    }
 
     return {
-      set({ board }, moves = []) {
-        pieces.forEach((piece) => { if (piece) stage.release(piece); });
-        [...stage.world.children].filter(({ userData }) => userData.code).forEach((piece) => stage.release(piece));
-        taken = [];
+      set(state, moves = []) {
+        const isFresh = !all.size;
+        clear();
         lastMove = moves.length ? [moves.at(-1).from, moves.at(-1).to] : undefined;
-        pieces = board.map((code, square) => {
-          if (!code) return undefined;
-          const piece = make(code);
-          settle(piece, [...place(square), 0]);
-          return piece;
+        pieces.forEach((piece) => {
+          if (piece && !isSame(piece.position.toArray(), piece.userData.home)) stage.hop(piece, piece.userData.home, { duration: 120, arc: 0 });
         });
-        const start = [0, 8, 2, 2, 2, 1, 1];
-        [0, 1].forEach((side) => [PAWN, KNIGHT, BISHOP, ROOK, QUEEN].forEach((kind) => {
-          const missing = start[kind] - board.filter((code) => code === kind + side * 8).length;
-          for (let i = 0; i < missing; i += 1) {
-            const { at, size } = lay(kind + side * 8);
-            const piece = make(kind + side * 8);
-            piece.position.set(...at);
-            piece.scale.setScalar(size);
-          }
-        }));
+        arrange(state.board, isFresh ? 0 : 230);
+        warn(state);
         stage.mark(marksFor());
       },
 
       note: (state) => (rules.isCheck(state) ? 'Jaque' : ''),
+
       async ask(state, moves) {
-        const sources = [...new Set(moves.map(({ from }) => from))].map((square) => spotOf(square, `${NAMES[kindOf(state.board[square])]} en ${nameOf(square)}`, kindOf(state.board[square])));
+        const spotOf = (square, label, kind) => {
+          const [x, y] = place(square);
+          return { id: square, x, y, label, r: 0.46, tall: kind ? TALL[kind] * 0.86 : 0, lean: kind ? TALL[kind] * LEANING : 0 };
+        };
+        const canMove = new Set(moves.map(({ from }) => from));
+        const sources = state.board.flatMap((code, square) => (code && sideOf(code) === state.side
+          ? [spotOf(square, `${NAMES[kindOf(code)]} en ${nameOf(square)}${canMove.has(square) ? '' : ', sin jugadas'}`, kindOf(code))] : []));
         const { from, to, isDragged } = await hands.move({
-          sources, marksFor, rise: 0.42,
+          sources, marksFor, rise: 0.3,
           pieceOf: (square) => pieces[square],
-          targetsOf: (square) => [...new Map(moves.filter((move) => move.from === square).map((move) => [move.to, move])).values()].map((move) => ({
-            ...spotOf(move.to, `${nameOf(move.to)}${move.taken >= 0 ? `, captura ${NAMES[kindOf(state.board[move.taken])]}` : ''}`, move.taken === move.to ? kindOf(state.board[move.taken]) : 0), isTake: move.taken >= 0,
-          })),
+          targetsOf(square) {
+            if (!canMove.has(square)) flash();
+            return [...new Map(moves.filter((move) => move.from === square).map((move) => [move.to, move])).values()].map((move) => ({
+              ...spotOf(move.to, `${nameOf(move.to)}${move.taken >= 0 ? `, captura ${NAMES[kindOf(state.board[move.taken])]}` : ''}`, kindOf(state.board[move.to])), isTake: move.taken >= 0,
+            }));
+          },
+          onMiss: flash,
         });
         const found = moves.filter((move) => move.from === from && move.to === to);
-        let [move] = found;
-        if (found.length > 1) {
-          const turns = await ask('Tu peón llegó. ¿En qué se convierte?', [[QUEEN, 'Dama'], [ROOK, 'Torre'], [BISHOP, 'Alfil'], [KNIGHT, 'Caballo']]);
-          move = found.find((some) => some.turns === Number(turns));
-        }
-        return { ...move, isDragged };
+        if (found.length < 2) return { ...found[0], isDragged };
+        const turns = await choose(from, to);
+        if (turns) return { ...found.find((move) => move.turns === turns), isDragged };
+        stage.hop(pieces[from], homeOf(from), { duration: 160, arc: 0 });
+        return this.ask(state, moves);
       },
 
       async show(state, move, next) {
         const piece = pieces[move.from];
-        const goal = [...place(move.to), 0];
-        lastMove = [move.from, move.to];
-        stage.mark([]);
-        const isJump = kindOf(piece.userData.code) === KNIGHT;
+        const goal = homeOf(move.to);
+        const isTake = move.taken >= 0;
         const far = Math.hypot(piece.position.x - goal[0], piece.position.y - goal[1]);
-        const time = move.isDragged ? 150 : 250 + far * 52;
-        const fallen = move.taken >= 0 ? capture(move.taken, move.isDragged ? 40 : time * 0.72) : undefined;
-        pieces[move.from] = undefined;
-        const [, corner] = [undefined, move.to > move.from ? [move.from + 3, move.from + 1] : [move.from - 4, move.from - 1]];
-        await stage.hop(piece, goal, { duration: time, arc: move.isDragged ? 0 : isJump ? 1.1 : 0.34 });
-        sound.play('place', move.taken >= 0 ? 1 : 0.7);
-        settle(piece, goal);
-        pieces[move.to] = piece;
+        const time = move.isDragged ? 90 : 190 + far * 20;
+        lastMove = [move.from, move.to];
+        warn();
+        stage.mark(marksFor());
+        piece.userData.home = goal;
+        const glides = [stage.hop(piece, goal, { duration: time, arc: !move.isDragged && kindOf(piece.userData.code) === KNIGHT ? 0.85 : 0 })
+          .then(() => sound.play('place', isTake ? 1 : 0.75))];
         if (move.isCastle) {
-          const rook = pieces[corner[0]];
-          pieces[corner[0]] = undefined;
-          await stage.hop(rook, [...place(corner[1]), 0], { duration: 340, arc: 1.2 });
-          sound.play('place', 0.8);
-          settle(rook, [...place(corner[1]), 0]);
-          pieces[corner[1]] = rook;
+          const [corner, spot] = move.to > move.from ? [move.from + 3, move.from + 1] : [move.from - 4, move.from - 1];
+          const rook = pieces[corner];
+          rook.userData.home = homeOf(spot);
+          glides.push(stage.hop(rook, homeOf(spot), { duration: Math.max(time, 280) + 60, arc: 1.5 }).then(() => sound.play('place', 0.8)));
         }
         if (move.turns) {
-          const grown = make(next.board[move.to]);
-          settle(grown, goal);
+          await glides[0];
           sound.play('fit', 1);
-          await stage.tween(360, (part) => {
-            piece.scale.setScalar(Math.max(0.01, 1 - part));
-            grown.scale.setScalar(Math.max(0.01, part));
-            grown.rotation.z = (1 - part) * 3;
-          });
-          stage.release(piece);
-          pieces[move.to] = grown;
-        }
-        await fallen;
-        stage.mark(marksFor());
+        } else if (isTake && !move.isDragged) await stage.wait(stage.isStill ? 0 : time * 0.5);
+        if (isTake) sound.play('clack', 0.9);
+        await Promise.all([...glides, arrange(next.board, 270)]);
+        if (!rules.isCheck(next)) return;
+        warn(next);
+        sound.play('check');
+        if (rules.moves(next).length) shout('¡Jaque!', kingOf(next.board, next.side));
       },
 
       async end(state, { why, winner }) {
-        const square = state.board.findIndex((code) => code === KING + state.side * 8);
-        const king = pieces[square];
+        const [lost, won] = [state.side, 1 - state.side].map((side) => kingOf(state.board, side));
+        const pin = (square, kind) => badges.push(addBadge(stage, kind, [place(square)[0] + 0.4, place(square)[1] + 0.42, 0.7]));
         if (why === 'mate') {
-          sound.play('clack', 1);
-          await stage.tween(620, (part) => {
-            king.rotation.y = (state.side ? 1 : -1) * part * part * 1.5;
-            king.position.z = Math.sin(part * Math.PI) * 0.12 + part * 0.24;
+          const king = pieces[lost];
+          shout('Jaque mate', lost);
+          await stage.wait(stage.isStill ? 0 : 420);
+          await stage.tween(560, (part) => {
+            king.rotation.y = part * part * 1.5;
+            king.position.z = Math.sin(part * Math.PI) * 0.12 + part * 0.3;
           });
           sound.play('place', 1);
+          pin(lost, 'mate');
+          pin(won, 'crown');
+        } else {
+          pin(lost, 'draw');
+          pin(won, 'draw');
         }
-        return { at: place(winner === undefined ? square : state.board.findIndex((code) => code === KING + winner * 8)) };
+        await stage.wait(stage.isStill ? 200 : 700);
+        return { at: place(winner === undefined ? lost : won) };
       },
       tell: ({ why }) => ({
         mate: 'Jaque mate.', stuck: 'Rey ahogado: no queda ninguna jugada legal.', calm: 'Cincuenta jugadas sin capturas ni peones.', again: 'La misma posición salió tres veces.', bare: 'No quedan piezas para dar mate.',
       }[why]),
-      worth: ({ board }) => board.reduce((sum, code) => sum + (code ? WORTH[kindOf(code)] * (sideOf(code) ? -1 : 1) : 0), 0),
     };
   },
 };

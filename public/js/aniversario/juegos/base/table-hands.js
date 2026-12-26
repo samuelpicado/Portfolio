@@ -20,7 +20,7 @@ export function createHands(stage, group, { sound, reducedMotion }) {
     let least = Infinity;
     list.forEach((option) => {
       const low = stage.project(option.x, option.y, option.z ?? 0);
-      const high = option.tall ? stage.project(option.x, option.y, (option.z ?? 0) + option.tall) : low;
+      const high = option.tall ? stage.project(option.x, option.y + (option.lean ?? 0), (option.z ?? 0) + option.tall) : low;
       const size = stage.perUnit(option.x, option.y, option.z ?? 0);
       const [acrossX, acrossY] = [high.x - low.x, high.y - low.y];
       const length = acrossX ** 2 + acrossY ** 2;
@@ -41,7 +41,7 @@ export function createHands(stage, group, { sound, reducedMotion }) {
       button.type = 'button';
       button.setAttribute('aria-label', option.label);
       button.option = option;
-      const { x, y } = stage.project(option.x, option.y, (option.z ?? 0) + (option.tall ?? 0) / 2);
+      const { x, y } = stage.project(option.x, option.y + (option.lean ?? 0) / 2, (option.z ?? 0) + (option.tall ?? 0) / 2);
       const size = Math.max(28, stage.perUnit(option.x, option.y) * (option.r ?? 0.5) * 2);
       Object.assign(button.style, { left: `${x - size / 2}px`, top: `${y - size / 2}px`, width: `${size}px`, height: `${size}px` });
       return button;
@@ -157,7 +157,7 @@ export function createHands(stage, group, { sound, reducedMotion }) {
     end,
     refresh() { if (buttons.length && isLive()) show(listen.read?.() ?? buttons.map(({ option }) => option), document.activeElement?.option?.id); },
 
-    pick(options, { onHover = () => {}, marks, focus } = {}) {
+    pick(options, { onHover = () => {}, marks, focus, away } = {}) {
       session = stage.session;
       if (marks) stage.mark(marks);
       return new Promise((resolve) => {
@@ -181,6 +181,12 @@ export function createHands(stage, group, { sound, reducedMotion }) {
             const option = isLost ? undefined : nearest(options, now);
             hover(undefined);
             if (option) choose(option);
+            else if (away !== undefined && !isLost) choose({ id: away });
+          },
+          cancel() {
+            if (away === undefined) return false;
+            choose({ id: away });
+            return true;
           },
           key: choose,
           focus: hover,
@@ -235,15 +241,23 @@ export function createHands(stage, group, { sound, reducedMotion }) {
       show(read().items);
     },
 
-    move({ sources, targetsOf, pieceOf, rise = 0.5, marksFor, auto = () => undefined }) {
+    move({
+      sources, targetsOf, pieceOf, rise = 0.5, marksFor, auto = () => undefined, onMiss = () => {},
+    }) {
       session = stage.session;
       return new Promise((resolve) => {
         let from;
         let targets = [];
         let aimed;
+        let seen;
         let wasHeld = false;
         let isFresh = false;
         const rest = () => stage.mark(marksFor(undefined, sources));
+        const look = (target) => {
+          if (!from || target === seen) return;
+          seen = target;
+          stage.mark(marksFor(from, targets, target));
+        };
         const put = (isQuick) => {
           if (!from) return;
           const piece = pieceOf(from.id);
@@ -256,6 +270,7 @@ export function createHands(stage, group, { sound, reducedMotion }) {
           if (from === option) return;
           put(true);
           from = option;
+          seen = undefined;
           targets = targetsOf(option.id);
           const piece = pieceOf(option.id);
           piece.userData.home ??= piece.position.toArray();
@@ -294,9 +309,15 @@ export function createHands(stage, group, { sound, reducedMotion }) {
             piece.userData.hop = undefined;
             piece.position.set(spot.x, spot.y, home[2] + rise);
             group.style.cursor = 'grabbing';
+            look(nearest(targets, now));
             stage.stir();
           },
-          over(now) { group.style.cursor = nearest(allNow(), now) ? 'grab' : ''; },
+          over(now) {
+            const option = nearest(allNow(), now);
+            const isTarget = targets.includes(option);
+            group.style.cursor = isTarget ? 'pointer' : option ? 'grab' : '';
+            look(isTarget ? option : undefined);
+          },
           up(now, held, isLost) {
             group.style.cursor = '';
             if (!from) return;
@@ -307,7 +328,11 @@ export function createHands(stage, group, { sound, reducedMotion }) {
             }
             const only = !isLost && isFresh && !held.isFar && auto(targets);
             if (only) finish(only, false);
-            else if (held.isFar || wasHeld || !aimed) drop();
+            else if (held.isFar || wasHeld || !aimed) {
+              const isMiss = !isLost && !wasHeld && nearest([from], now) !== from;
+              drop();
+              if (isMiss) onMiss();
+            }
           },
           key(option) {
             if (from && targets.includes(option)) finish(option, false);

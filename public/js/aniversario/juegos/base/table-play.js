@@ -144,9 +144,14 @@ export function createTable(section, {
     let played = kept?.played ?? [];
     let before;
     const past = [];
-    const skin = game.create(ctx);
+    const skin = game.create(ctx, state);
     skin.set(state, played);
-    const whoOf = (side, count) => (mode === 'versus' ? side : side ? WEB : mode === 'team' ? count % 2 : 0);
+    const seatOf = (side) => (side === undefined ? undefined : rules.seatOf?.(state, side) ?? side);
+    const white = rules.seatOf && mode === 'versus' ? seatOf(0) : undefined;
+    const whoOf = (side, count) => {
+      const seat = seatOf(side);
+      return mode === 'versus' ? seat : seat ? WEB : mode === 'team' ? count % 2 : 0;
+    };
     const plain = (move) => (typeof move === 'object' ? { from: move.from, to: move.to, path: move.path } : move);
     for (;;) {
       const over = rules.verdict(state);
@@ -157,11 +162,11 @@ export function createTable(section, {
         hands.end();
         const { at = [0, 0] } = await skin.end(state, over);
         await stage.wait(reducedMotion.matches ? 200 : 650);
-        return { winner: over.winner, text: skin.tell(over, state, over.winner), at, coat: coatsOf[over.winner ?? 0], names: namesOf };
+        return { winner: seatOf(over.winner), text: skin.tell(over, state, over.winner), at, coat: coatsOf[over.winner ?? 0], names: namesOf };
       }
       const who = whoOf(state.side, turns);
       const note = skin.note?.(state, before) ?? '';
-      showTurn({ mode, who, note });
+      showTurn({ mode, who, note, white });
       say([who === WEB ? 'Le toca a la web.' : mode === 'solo' ? 'Te toca.' : `Le toca a ${names[who]}.`, note].filter(Boolean).join(' '));
       const moves = rules.moves(state);
       const canUndo = past.some((some) => whoOf(some.state.side, some.turns) !== WEB);
@@ -187,7 +192,7 @@ export function createTable(section, {
       past.push({ state, turns, played, before });
       const next = rules.play(state, move);
       await skin.show(state, move, next);
-      if (mode !== 'team' || state.side === 0) turns += next.side === state.side ? 0 : 1;
+      if (mode !== 'team' || seatOf(state.side) === 0) turns += next.side === state.side ? 0 : 1;
       before = state;
       played = [plain(move)];
       state = next;
@@ -276,7 +281,10 @@ export function createTable(section, {
       };
       try {
         if (game.play) game.play(ctx).catch(console.warn);
-        else game.create(ctx).set(game.rules.begin({ first: 0 }), []);
+        else {
+          const state = game.rules.begin({ first: 0 });
+          game.create(ctx, state).set(state, []);
+        }
         if (game.isLate) await stage.bound(stage.drawn);
         else {
           await stage.wait(BREATH);

@@ -88,12 +88,12 @@ const GAMES = {
   chess: {
     name: 'Ajedrez',
     lines: ['Ajedrez'],
-    note: 'Jaque al rey de corazones',
+    note: 'Blancas contra negras',
     start: 'Poner las piezas',
     is3D: true,
-    fields: [WHO('Empieza uno distinto en cada partida.', TOGETHER), LEVEL],
+    fields: [WHO('Empiezan las blancas, que cambian de dueño en cada partida.', TOGETHER), LEVEL],
     defaults: { mode: 'versus', level: 'easy' },
-    help: ['Toca una pieza para ver adónde puede ir, o arrástrala.', 'Gana quien da jaque mate: el rey está amenazado y no tiene escape.', 'Se puede enrocar, capturar al paso y elegir en qué se convierte un peón.', 'Quedan en tablas si quien mueve no tiene jugadas y no está en jaque, si la misma posición sale tres veces o tras cincuenta jugadas de cada quien sin capturas ni peones.'],
+    help: ['Toca una pieza para ver adónde puede ir, o arrástrala: los puntos son casillas libres y los aros, capturas.', 'Gana quien da jaque mate: el rey está amenazado y no tiene escape.', 'Se puede enrocar, capturar al paso y elegir en qué se convierte un peón.', 'Quedan en tablas si quien mueve no tiene jugadas y no está en jaque, si la misma posición sale tres veces o tras cincuenta jugadas de cada quien sin capturas ni peones.'],
   },
   draughts: {
     name: 'Damas',
@@ -416,7 +416,11 @@ function go(name) {
   if (!isLively()) tilt.stop();
 }
 
-function showDuel({ values, active, isButton = false } = {}) {
+function showDuel({
+  values, active, white, isButton = false,
+} = {}) {
+  if (white === undefined) delete duel.dataset.white;
+  else duel.dataset.white = white;
   duel.hidden = !values && active === undefined;
   if (duel.hidden) return;
   duel.disabled = !isButton;
@@ -476,7 +480,7 @@ function signEnd() {
 }
 
 function showSideTurn({
-  mode, who, title, note = '', isBig = false,
+  mode, who, title, note = '', isBig = false, white,
 }) {
   sign.hidden ||= !isBig;
   if (who === undefined) {
@@ -485,7 +489,7 @@ function showSideTurn({
     return;
   }
   if (mode === 'solo') showDuel();
-  else showDuel({ active: who });
+  else showDuel({ active: who, white });
   const isWeb = who === 2;
   if (isBig) {
     count.textContent = '';

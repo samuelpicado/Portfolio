@@ -204,6 +204,10 @@
 
 [data-who="1"] path { fill: url("#coat-chrome"); }
 
+.duel[data-white] .duelist path { fill: url("#coat-black"); }
+
+:is(.duel[data-white="0"] .duelist:first-child, .duel[data-white="1"] .duelist:last-child) path { fill: url("#coat-white"); }
+
 .turn-sign {
   position: absolute;
   z-index: 7;
@@ -1581,6 +1585,58 @@
 
 .board-tag[hidden] { display: none; }
 
+.board-tag.is-lead {
+  color: #7a3a66;
+  font-size: clamp(.82rem, calc(var(--unit) * .27), 1.2rem);
+  font-weight: 800;
+}
+
+.board-tag.is-check {
+  z-index: 2;
+  padding: .36em .8em .44em;
+  border-radius: 999px;
+  background: linear-gradient(#ff5468, #ee1238 58%, #d3052d);
+  box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / .55), 0 .3rem .9rem rgb(96 0 22 / .42);
+  color: #fff;
+  font-size: clamp(.95rem, calc(var(--unit) * .3), 1.35rem);
+  font-weight: 800;
+  animation: board-shout 1.5s cubic-bezier(.2, 0, 0, 1) both;
+}
+
+@keyframes board-shout {
+  0% { opacity: 0; scale: .7; }
+  14%, 78% { opacity: 1; scale: 1; }
+  100% { opacity: 0; scale: .96; }
+}
+
+.board-tag.is-badge {
+  display: grid;
+  inline-size: 1.75em;
+  block-size: 1.75em;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px #fff, 0 .2rem .55rem rgb(50 6 40 / .5);
+  color: #fff;
+  font-size: clamp(.95rem, calc(var(--unit) * .28), 1.4rem);
+  font-weight: 800;
+  place-items: center;
+  animation: board-badge .28s cubic-bezier(.2, 0, 0, 1) both;
+}
+
+@keyframes board-badge {
+  from { opacity: 0; scale: .5; }
+}
+
+.board-tag.is-badge svg {
+  inline-size: 1.15em;
+  block-size: 1.15em;
+}
+
+.board-tag.is-crown { background: linear-gradient(#ffca4a, #e8980c); }
+
+.board-tag.is-mate { background: linear-gradient(#ff5468, #d3052d); }
+
+.board-tag.is-draw { background: linear-gradient(#a89aa8, #7b6d7d); }
+
 .board-tag.is-rose {
   background: linear-gradient(150deg, #ff4fc6, #c80086);
   color: #fff;
@@ -1954,7 +2010,14 @@
     scale: 1;
   }
 
-  :is(.setup-side, .ending-side, .relay, .board-paper) { animation-name: games-appear; }
+  :is(.setup-side, .ending-side, .relay, .board-paper, .board-tag.is-badge) { animation-name: games-appear; }
+
+  .board-tag.is-check { animation-name: board-shout-still; }
+}
+
+@keyframes board-shout-still {
+  0%, 100% { opacity: 0; }
+  14%, 78% { opacity: 1; }
 }
 
 @keyframes games-appear {

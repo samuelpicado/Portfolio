@@ -508,6 +508,19 @@ export function composeHeartSounds(context, output) {
       return 1.5;
     },
 
+    check(bus, at) {
+      spacious(bus, 0.26);
+      click(bus, at, 0.2, 1700);
+      strike(bus, { at, from: 330, to: 208, length: 0.09, level: 0.2, type: 'triangle', attack: 0.001 });
+      [[0.02, 4], [0.12, 6]].forEach(([time, step]) => chime(bus, at + time, tines[step] / 2, 0.085, 0.7));
+      return 1;
+    },
+
+    refuse(bus, at) {
+      [0, 0.11].forEach((time) => strike(bus, { at: at + time, from: 196, to: 150, length: 0.09, level: 0.16, type: 'triangle', attack: 0.004 }));
+      return 0.3;
+    },
+
     pebble(bus, at, level) {
       const tone = 1500 + Math.random() * 1100;
       spacious(bus, 0.2);

@@ -101,9 +101,11 @@ export function sheet(stage, map, wide, tall, { z = 0, gloss = true, ...options 
   return stage.add(new THREE.PlaneGeometry(wide, tall), material, { at: [0, 0, z], casts: false });
 }
 
-export const checks = (stage) => stage.painting('checks', () => paintChecks({}));
+export const checks = (stage, name = 'checks', options = {}) => stage.painting(name, () => paintChecks(options));
 
-function paintChecks({ size = FINE, light = ['#ffeaf3', '#ffd3e5'], dark = ['#7c3473', '#531a4e'], isDarkFirst = true }) {
+function paintChecks({
+  size = FINE, light = ['#ffeaf3', '#ffd3e5'], dark = ['#7c3473', '#531a4e'], seams = ['rgba(255, 255, 255, .85)', 'rgba(38, 2, 34, .5)'], isDarkFirst = true,
+}) {
   return blank(size, size, (brush) => {
     const cell = size / 8;
     for (let row = 0; row < 8; row += 1) {
@@ -130,17 +132,17 @@ function paintChecks({ size = FINE, light = ['#ffeaf3', '#ffd3e5'], dark = ['#7c
         }
         brush.restore();
         brush.lineWidth = cell * 0.022;
-        brush.strokeStyle = isDark ? 'rgba(38, 2, 34, .5)' : 'rgba(255, 255, 255, .85)';
+        brush.strokeStyle = seams[Number(isDark)];
         brush.strokeRect(x + cell * 0.011, y + cell * 0.011, cell * 0.978, cell * 0.978);
       }
     }
   });
 }
 
-export function letterFrame(stage, wide, rim) {
+export function letterFrame(stage, wide, rim, isTurned = false) {
   const side = wide + rim * 2;
   const detail = Math.round(FINE / 1.5);
-  const map = stage.painting('letters', () => blank(detail, detail, (brush, size) => {
+  const map = stage.painting(isTurned ? 'letters-turned' : 'letters', () => blank(detail, detail, (brush, size) => {
     const unit = size / side;
     brush.font = `600 ${unit * 0.25}px Bricolage, sans-serif`;
     brush.textAlign = 'center';
@@ -149,8 +151,8 @@ export function letterFrame(stage, wide, rim) {
     for (let i = 0; i < 8; i += 1) {
       const along = (rim + i + 0.5) * unit;
       [rim * 0.46, side - rim * 0.46].forEach((across) => {
-        brush.fillText('abcdefgh'[i], along, across * unit);
-        brush.fillText(String(8 - i), across * unit, along);
+        brush.fillText('abcdefgh'[isTurned ? 7 - i : i], along, across * unit);
+        brush.fillText(String(isTurned ? i + 1 : 8 - i), across * unit, along);
       });
     }
   }));

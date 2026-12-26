@@ -130,7 +130,7 @@ export function begin({ first = 0 } = {}) {
     board[48 + column] = PAWN + 8;
     board[56 + column] = kind + 8;
   });
-  const state = { board, side: first, rights: 15, passing: -1, kings: [4, 60], calm: 0 };
+  const state = { board, white: first, side: 0, rights: 15, passing: -1, kings: [4, 60], calm: 0 };
   return { ...state, seen: [keyOf(state)] };
 }
 
@@ -147,9 +147,10 @@ export function play(state, { code }) {
   const isFresh = (board[fromOf(code)] & 7) === PAWN || board[toOf(code)] > 0;
   const next = advance(state, code);
   const key = keyOf(next);
-  return { ...next, calm: isFresh ? 0 : state.calm + 1, seen: isFresh ? [key] : [...state.seen, key] };
+  return { ...next, white: state.white, calm: isFresh ? 0 : state.calm + 1, seen: isFresh ? [key] : [...state.seen, key] };
 }
 
+export const seatOf = ({ white = 0 } = {}, side) => side ^ white;
 export const isCheck = ({ board, kings, side }) => isHit(board, kings[side], 1 - side);
 
 export function verdict(state) {
