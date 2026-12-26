@@ -18,6 +18,7 @@ const SHELVES = {
   tower: 'jenga',
   twentyone: 'veintiuno',
   monopoly: 'monopoly',
+  culprit: 'descubre-al-asesino',
 };
 const HEAVIEST = 3e5;
 const AT_ONCE = 8;

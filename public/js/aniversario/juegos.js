@@ -225,6 +225,22 @@ const GAMES = {
     defaults: { mode: 'versus', guest: 'no', rounds: '30', auction: 'yes', level: 'normal' },
     help: ['Antes de empezar, cada quien toca la figura con la que quiere jugar. La web toma una de las que quedan.', 'Tira los dados y avanza. Si caes en una calle libre, puedes comprarla. Si es de otro, le pagas renta.', 'Toca cualquier calle del tablero para ver su renta y de quién es.', 'Con todas las calles de un color la renta se duplica y puedes construir, siempre parejo: hasta cuatro casas y luego un hotel.', 'En «Trato» puedes cambiar calles y dinero, en tu turno.', 'Si no te alcanza para pagar, vende casas o hipoteca calles. Una calle hipotecada da la mitad de su precio y no cobra renta; levantarla cuesta un 10 % más.', 'Con dobles tiras otra vez, pero con tres dobles seguidos vas a la cárcel.', 'De la cárcel se sale con dobles, pagando $50 o con una carta. Al tercer intento se paga.', 'Pierde quien no puede pagar. Al pasar por la Salida se cobran $200.'],
   },
+  culprit: {
+    name: 'Descubre al asesino',
+    lines: ['Descubre', 'al asesino'],
+    note: 'Doce lugares, casos sin fin',
+    start: 'Abrir el caso',
+    is3D: true,
+    fields: [
+      WHO('Por turnos, cada quien ubica a una persona. Acertar da un punto y descubrir al culpable da tres.', 'Resuelven el caso juntos, sin turnos y sin prisa.', 'Tú y el expediente, sin prisa.'),
+      { name: 'level', says: 'El caso', options: [
+        ['easy', 'Fácil', '6 personas en un plano de 6 por 6.'], ['normal', 'Normal', '7 personas en un plano de 7 por 7.'], ['hard', 'Difícil', '8 personas en un plano de 8 por 8.'], ['expert', 'Experto', '9 personas en un plano de 9 por 9.'],
+      ] },
+      { name: 'help', says: 'Ayuda', options: [['yes', 'Con luz', 'Al elegir a alguien se iluminan los lugares que van con su pista.'], ['no', 'Sin luz', 'Solo ustedes, las pistas y el plano.']] },
+    ],
+    defaults: { mode: 'team', level: 'easy', help: 'yes' },
+    help: ['Cada persona tiene una pista de dónde estaba. Con las pistas se llega a un único lugar para cada una.', 'Hay exactamente una persona en cada fila y en cada columna.', 'Quien quedó a solas con la víctima en la misma zona es culpable.', 'Toca un retrato y luego el plano, o arrástralo hasta su lugar. Para quitar a alguien, tócalo dos veces.', 'Se puede estar sobre sillas, sofás, bancas, camas, alfombras, toallas, charcos, paja y dentro de la bañera. Los demás muebles estorban.', '«Junto a» es pegado por un lado, sin contar las diagonales, y en la misma zona.', 'Norte es hacia arriba del plano. «Al norte de Ana» es en cualquier fila más arriba que la de ella.', 'Con «Anotar» dejas letras de quién podría ir ahí y con «Tachar» marcas donde no va nadie. Puedes deslizar el dedo.'],
+  },
 };
 
 const games = document.querySelector('.games');
@@ -1182,12 +1198,19 @@ async function playTable(settings, kept) {
     const own = mode === 'solo' ? 'tu' : 'su';
     text += isNew ? ` Es ${own} mejor marca.` : before ? ` ${own === 'tu' ? 'Tu' : 'Su'} mejor marca es ${-before}.` : '';
   }
+  if (result.time) {
+    const isAlone = mode === 'solo';
+    const { isNew, before } = result.isClean ? score.isBest([game, 'time', result.timeOf].join('-'), result.time) : {};
+    text += ` ${isAlone ? 'Tardaste' : 'Tardaron'} ${clock(result.time)}, ${result.aid}.`;
+    if (isNew) text += ` Es ${isAlone ? 'tu' : 'su'} mejor tiempo.`;
+    else if (before) text += ` ${isAlone ? 'Tu' : 'Su'} mejor tiempo es ${clock(before)}.`;
+  }
   const isWon = winner === 0 || (winner === 1 && mode === 'versus');
   if (mode === 'versus' && isWon) score.win(game, winner);
   finish({
     title: title ?? winnerTitle(mode, winner),
     text,
-    main: 'Revancha',
+    main: result.again ?? 'Revancha',
     look: 'Ver el tablero',
     onAgain: () => playTable(settings),
   });

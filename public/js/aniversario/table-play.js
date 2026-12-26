@@ -19,12 +19,13 @@ const GAMES = {
   tower: () => import('./play-tower.js'),
   twentyone: () => import('./play-twentyone.js'),
   monopoly: () => import('./play-monopoly.js'),
+  culprit: () => import('./play-culprit.js'),
 };
 
 export function createTable(section, {
   sound, reducedMotion, cheer, names, showTurn, say, keep, signEnd,
 }) {
-  const [canvas, spots, tagsPlace, bar, card] = ['.board-canvas', '.board-spots', '.board-tags', '.board-bar', '.board-card'].map((query) => section.querySelector(query));
+  const [canvas, spots, tagsPlace, bar, card, side] = ['.board-canvas', '.board-spots', '.board-tags', '.board-bar', '.board-card', '.board-side'].map((query) => section.querySelector(query));
   let stage;
   let hands;
   let mind;
@@ -100,24 +101,38 @@ export function createTable(section, {
     return id;
   }
 
-  async function think(game, rules, state, level) {
+  const waiting = new Map();
+  function wakeMind() {
+    const worker = new Worker(new URL('./mind.js', import.meta.url), { type: 'module' });
+    worker.onmessage = ({ data }) => {
+      waiting.get(data.id)?.resolve(data.move);
+      waiting.delete(data.id);
+    };
+    worker.onerror = () => {
+      mind = undefined;
+      const left = [...waiting.values()];
+      waiting.clear();
+      left.forEach(({ alone }) => alone());
+    };
+    return worker;
+  }
+  function ponder(game, rules, state, level) {
     asked += 1;
     const id = asked;
-    const alone = () => rules.think(state, level === 'hard' ? 'normal' : level);
-    const answer = new Promise((resolve) => {
+    return new Promise((resolve) => {
+      const alone = () => resolve(rules.think(state, level === 'hard' ? 'normal' : level));
+      waiting.set(id, { resolve, alone });
       try {
-        mind ??= new Worker(new URL('./mind.js', import.meta.url), { type: 'module' });
-        mind.onmessage = ({ data }) => { if (data.id === id) resolve(data.move); };
-        mind.onerror = () => {
-          mind = undefined;
-          resolve(alone());
-        };
+        mind ??= wakeMind();
         mind.postMessage({ id, game, state, level });
       } catch {
-        resolve(alone());
+        waiting.delete(id);
+        alone();
       }
     });
-    const [move] = await stage.bound(Promise.all([answer, new Promise((resolve) => { setTimeout(resolve, reducedMotion.matches ? 150 : THINKING); })]));
+  }
+  async function think(game, rules, state, level) {
+    const [move] = await stage.bound(Promise.all([ponder(game, rules, state, level), new Promise((resolve) => { setTimeout(resolve, reducedMotion.matches ? 150 : THINKING); })]));
     return move;
   }
 
@@ -180,7 +195,22 @@ export function createTable(section, {
     }
   }
 
-  const insets = () => [8 + head, 8, bar.offsetHeight + 14, 8];
+  function insets() {
+    const [top, low] = [8 + head, bar.offsetHeight + 14];
+    if (side.hidden) return [top, 8, low, 8];
+    const isBelow = side.offsetWidth > canvas.clientWidth * 0.7;
+    return isBelow ? [top, 8, canvas.clientHeight - side.offsetTop + 8, 8] : [top, 8, low, side.offsetLeft + side.offsetWidth + 14];
+  }
+  function setSide(element) {
+    side.replaceChildren(element);
+    side.hidden = false;
+    stage.setInset(insets());
+  }
+  function spotOf(at) {
+    const { left, top } = canvas.getBoundingClientRect();
+    const { x, y } = stage.project(at[0], at[1], at[2] ?? 0);
+    return { x: left + x, y: top + y };
+  }
   const room = () => [canvas.clientWidth || window.innerWidth, canvas.clientHeight || window.innerHeight];
 
   function lay(game, mode, settings) {
@@ -198,6 +228,8 @@ export function createTable(section, {
     listeners = [];
     card.hidden = true;
     card.replaceChildren();
+    side.hidden = true;
+    side.replaceChildren();
     setBar();
     hands?.end();
     stage?.close();
@@ -220,7 +252,7 @@ export function createTable(section, {
       const coatsOf = mode === 'versus' ? ['rose', 'chrome'] : ['rose', 'gold'];
       const namesOf = mode === 'versus' ? names : [mode === 'team' ? 'Ustedes' : 'Tú', 'La web'];
       const ctx = {
-        stage, hands, sound, cheer, coatsOf, namesOf, names, pictures, isUpright, ask, setBar, press, say, showCard, hideCard: () => shut(), photos, showTurn, mode, level, first, settings, data, reducedMotion, keep: (state) => keep(name, state),
+        stage, hands, sound, cheer, coatsOf, namesOf, names, pictures, isUpright, ask, setBar, press, say, showCard, hideCard: () => shut(), photos, showTurn, mode, level, first, settings, data, reducedMotion, setSide, spotOf, ponder: (state) => ponder(name, game.rules, state, level), keep: (state) => keep(name, state),
       };
       const running = game.play ? game.play(ctx, kept) : duel(name, game, ctx, kept);
       if (!game.isLate) await stage.compile();
@@ -240,7 +272,7 @@ export function createTable(section, {
       const isUpright = lay(game, mode, settings);
       const now = stage.session;
       const ctx = {
-        stage, hands: new Proxy({}, { get: () => never }), sound: { play: nothing, wake: nothing }, cheer: nothing, coatsOf: ['rose', mode === 'versus' ? 'chrome' : 'gold'], namesOf: names, names, pictures, isUpright, ask: never, setBar: nothing, press: never, say: nothing, showCard: never, hideCard: nothing, photos, showTurn: nothing, mode, level, first: 0, settings, data, reducedMotion, keep: nothing,
+        stage, hands: new Proxy({}, { get: () => never }), sound: { play: nothing, wake: nothing }, cheer: nothing, coatsOf: ['rose', mode === 'versus' ? 'chrome' : 'gold'], namesOf: names, names, pictures, isUpright, ask: never, setBar: nothing, press: never, say: nothing, showCard: never, hideCard: nothing, photos, showTurn: nothing, mode, level, first: 0, settings, data, reducedMotion, isRehearsal: true, setSide: nothing, spotOf, ponder: (state) => ponder(name, game.rules, state, level), keep: nothing,
       };
       try {
         if (game.play) game.play(ctx).catch(console.warn);
@@ -267,11 +299,7 @@ export function createTable(section, {
       stage.setInset(insets());
       hands.refresh();
     },
-    spotOf(at) {
-      const { left, top } = canvas.getBoundingClientRect();
-      const { x, y } = stage.project(at[0], at[1], at[2] ?? 0);
-      return { x: left + x, y: top + y };
-    },
+    spotOf,
     get stage() { return stage; },
   };
 }

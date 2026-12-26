@@ -323,12 +323,12 @@
   flex-wrap: wrap;
   justify-content: center;
   max-inline-size: calc(100vw - var(--side) * 2);
-  gap: 2rem clamp(1.1rem, 2.2vw, 2.6rem);
+  gap: 2rem clamp(1rem, 1.4vw, 2.6rem);
 }
 
 .box,
 .setup-seat {
-  --wide: clamp(8.75rem, min(24.5svh, 10.9vw), 14rem);
+  --wide: clamp(8.5rem, min(24.5svh, 10.65vw), 14rem);
 }
 
 .box {
@@ -1610,6 +1610,13 @@
 }
 
 .board-bar > * { pointer-events: auto; }
+
+.board-bar button:disabled {
+  cursor: default;
+  opacity: .45;
+}
+
+.board-bar button:disabled:active { scale: 1; }
 
 .board-bar p {
   padding: .5rem 1.1rem;
