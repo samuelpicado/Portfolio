@@ -323,12 +323,12 @@
   flex-wrap: wrap;
   justify-content: center;
   max-inline-size: calc(100vw - var(--side) * 2);
-  gap: 2rem clamp(1.1rem, 2.6vw, 2.9rem);
+  gap: 2rem clamp(1.1rem, 2.2vw, 2.6rem);
 }
 
 .box,
 .setup-seat {
-  --wide: clamp(8.75rem, min(24.5svh, 11.6vw), 14rem);
+  --wide: clamp(8.75rem, min(24.5svh, 10.9vw), 14rem);
 }
 
 .box {

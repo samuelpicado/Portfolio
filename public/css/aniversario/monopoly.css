@@ -1,0 +1,330 @@
+[data-game="monopoly"] .board-tag.is-purse {
+  padding: .36em .8em .42em;
+  border-radius: 999px;
+  box-shadow: 0 1px 2px rgb(84 30 60 / .3), 0 .25rem .6rem rgb(84 30 60 / .22);
+  font-size: clamp(.78rem, calc(var(--unit) * .4), 1.12rem);
+  font-weight: 750;
+  text-shadow: none;
+}
+
+.board-tag.is-purse.is-rose { color: #fff; }
+
+.board-tag.is-purse.is-chrome { color: var(--plum); }
+
+.board-tag.is-purse.is-gold { color: #4d2a08; }
+
+.board-tag.is-spot {
+  color: #9b0068;
+  font-size: calc(var(--unit) * .26);
+  font-weight: 800;
+}
+
+.board-tag.is-price {
+  z-index: 2;
+  font-size: 1rem;
+}
+
+[data-game="monopoly"] .board-tag.is-fate { font-size: clamp(.95rem, calc(var(--unit) * .42), 1.3rem); }
+
+.board-paper[data-quiet] { animation-duration: .01s; }
+
+.board-paper[data-wide] {
+  max-inline-size: min(34rem, 100%);
+  padding: 1.2rem 1.3rem 1.3rem;
+}
+
+.deed {
+  display: grid;
+  inline-size: min(17.5rem, 74vw);
+  justify-items: center;
+  gap: .5rem;
+}
+
+.deed h2,
+.lot-head h2 {
+  inline-size: 100%;
+  padding: .7rem .8rem .8rem;
+  border-radius: 6px;
+  background: var(--tint);
+  color: #fff;
+  font-size: 1.3rem;
+  text-shadow: 0 1px 2px rgb(60 0 40 / .45);
+}
+
+.deed:is([data-group="sky"], [data-group="yellow"], [data-group="service"]) h2 {
+  color: #3a0f38;
+  text-shadow: none;
+}
+
+.deed table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.deed :is(th, td) {
+  padding: .24rem .6rem;
+  font-size: 1.02rem;
+  font-weight: 500;
+  text-align: start;
+}
+
+.deed td {
+  font-weight: 700;
+  text-align: end;
+}
+
+.deed tr[data-now] { background: #ffdcee; }
+
+.deed tr[data-now] th { font-weight: 700; }
+
+.deed tr[data-now] :first-child { border-radius: 6px 0 0 6px; }
+
+.deed tr[data-now] :last-child { border-radius: 0 6px 6px 0; }
+
+.board-paper :is(.deed-note, .deed-owner) {
+  font-size: .98rem;
+  line-height: 1.35;
+}
+
+.board-paper .deed-owner { font-weight: 700; }
+
+.lot-head {
+  display: grid;
+  inline-size: min(22rem, 78vw);
+  gap: .6rem;
+}
+
+.lot-head p { font-weight: 650; }
+
+.estate-sheet {
+  display: grid;
+  inline-size: min(31rem, calc(100vw - 4.4rem));
+  gap: .6rem;
+}
+
+.estate {
+  display: grid;
+  max-block-size: min(46svh, 26rem);
+  gap: .55rem;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  text-align: start;
+}
+
+.estate-group {
+  display: grid;
+  gap: .5rem;
+  padding: .55rem .6rem .55rem .9rem;
+  border-radius: 8px;
+  background: linear-gradient(90deg, var(--tint) .45rem, #fff0f6 .45rem);
+}
+
+.estate-lot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .35rem .8rem;
+}
+
+.board-paper .estate-lot p {
+  display: grid;
+  font-size: 1rem;
+  line-height: 1.25;
+}
+
+.estate-lot p span { font-size: .92rem; }
+
+.estate-lot[data-pawned] p { opacity: .72; }
+
+.estate-acts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: .4rem;
+}
+
+.lot-act {
+  display: inline-flex;
+  min-block-size: 2.4rem;
+  align-items: center;
+  gap: .4rem;
+  padding: .3rem .8rem;
+  border: 0;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(120 0 74 / .28);
+  color: inherit;
+  font-size: .96rem;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background-color .15s ease-out, scale .15s ease-out;
+}
+
+.lot-act b { font-variant-numeric: tabular-nums; }
+
+.lot-act.is-build { background: #c9f3dc; }
+
+.lot-act:active { scale: .96; }
+
+.deal {
+  display: grid;
+  inline-size: min(31rem, calc(100vw - 4.2rem));
+  gap: .7rem;
+}
+
+.deal-partners {
+  display: flex;
+  justify-content: center;
+  gap: .5rem;
+}
+
+.deal-sides {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: .7rem;
+  text-align: start;
+}
+
+.deal-sides.is-read { inline-size: min(29rem, calc(100vw - 4.2rem)); }
+
+.deal-side {
+  display: grid;
+  min-inline-size: 0;
+  align-content: start;
+  gap: .5rem;
+  padding: .7rem;
+  border-radius: 8px;
+  background: #fff0f6;
+}
+
+.deal-side h3 {
+  margin: 0;
+  font-size: 1.08rem;
+  font-weight: 750;
+}
+
+.deal-cash { display: grid; }
+
+.deal-cash output,
+.deal-money {
+  font-size: 1.25rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+}
+
+.deal-cash input {
+  inline-size: 100%;
+  block-size: 2rem;
+  margin: 0;
+  accent-color: #d10090;
+}
+
+.deal-lots {
+  display: grid;
+  max-block-size: min(34svh, 19rem);
+  align-content: start;
+  gap: .35rem;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+}
+
+.is-read .deal-lots { max-block-size: none; }
+
+.lot-chip {
+  display: flex;
+  min-block-size: 2.4rem;
+  align-items: center;
+  gap: .5rem;
+  padding: .3rem .6rem;
+  border: 0;
+  border-radius: 8px;
+  background: #fff;
+  color: inherit;
+  font-size: .95rem;
+  font-weight: 600;
+  line-height: 1.15;
+  text-align: start;
+  transition: background-color .15s ease-out;
+}
+
+.lot-chip i {
+  flex: none;
+  inline-size: .85rem;
+  block-size: 1.15rem;
+  border-radius: 3px;
+  background: var(--tint, #ffd27a);
+}
+
+.lot-chip[aria-pressed="true"] {
+  background: var(--plum);
+  color: #fff;
+}
+
+.lot-chip[aria-pressed="true"] i { box-shadow: 0 0 0 1.5px #fff; }
+
+.lot-chip:disabled { opacity: .45; }
+
+.board-card button:disabled { cursor: not-allowed; }
+
+.board-card .games-main:disabled { opacity: .5; }
+
+.board-card :is(.lot-act, .lot-chip, input):focus-visible {
+  outline: 2.5px solid var(--plum);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) {
+  .lot-act:hover { background: #ffe0ef; }
+
+  .lot-act.is-build:hover { background: #aeeccb; }
+
+  button.lot-chip:not([aria-pressed="true"], :disabled):hover { background: #ffe0ef; }
+}
+
+@media (max-width: 47.99rem) and (min-height: 28rem), (max-width: 35.99rem) {
+  [data-game="monopoly"] .board-bar {
+    flex-wrap: nowrap;
+    gap: clamp(.3rem, 1.8vw, .45rem);
+    inset-inline: .5rem;
+  }
+
+  [data-game="monopoly"] .board-bar button {
+    padding-inline: clamp(.5rem, 3vw, 1.1rem);
+    font-size: clamp(.88rem, 4vw, 1rem);
+  }
+
+  .deal-side { padding: .55rem; }
+
+  .lot-chip { font-size: .88rem; }
+}
+
+@media (max-height: 27.99rem) and (min-width: 36rem) {
+  .board-paper[data-wide] { padding-block: 1rem 0; }
+
+  .board-paper[data-wide] .games-row {
+    position: sticky;
+    z-index: 1;
+    inset-block-end: 0;
+    inline-size: 100%;
+    padding-block: .5rem .8rem;
+    background: #fffaf5;
+  }
+
+  .deal-lots { max-block-size: none; }
+
+  .estate { max-block-size: none; }
+
+  .deed table {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+
+  .deed :is(th, td) { padding-block: .12rem; }
+
+  .deed tr {
+    display: flex;
+    justify-content: space-between;
+  }
+}

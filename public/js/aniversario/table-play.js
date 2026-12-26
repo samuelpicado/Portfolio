@@ -18,6 +18,7 @@ const GAMES = {
   fleet: () => import('./play-fleet.js'),
   tower: () => import('./play-tower.js'),
   twentyone: () => import('./play-twentyone.js'),
+  monopoly: () => import('./play-monopoly.js'),
 };
 
 export function createTable(section, {
@@ -57,9 +58,14 @@ export function createTable(section, {
     return press(...options.map(([id]) => String(id)));
   }
 
-  async function showCard({ title, text, note, picture, buttons }) {
+  let shut = nothing;
+  async function showCard({
+    title, text, note, picture, body: more, says, buttons, lasts, isQuiet,
+  }) {
     const paper = document.createElement('div');
     paper.className = 'board-paper';
+    paper.toggleAttribute('data-quiet', Boolean(isQuiet));
+    paper.toggleAttribute('data-wide', Boolean(more));
     paper.innerHTML = '<h2></h2><p></p><p class="board-note"></p><div class="games-row"></div>';
     const [head, body, aside, row] = paper.children;
     [[head, title], [body, text], [aside, note]].forEach(([place, words]) => {
@@ -73,18 +79,22 @@ export function createTable(section, {
       frame.append(picture);
       paper.prepend(frame);
     }
-    row.append(...buttons.map(([id, label], i) => {
+    if (more) aside.before(more);
+    row.append(...buttons.map(([id, label, { isOff = false } = {}], i) => {
       const button = document.createElement('button');
-      Object.assign(button, { type: 'button', className: i ? 'games-plain' : 'games-main', textContent: label });
+      Object.assign(button, { type: 'button', className: i ? 'games-plain' : 'games-main', textContent: label, disabled: isOff });
       button.dataset.id = id;
       return button;
     }));
     card.replaceChildren(paper);
     card.hidden = false;
     sound.play('paper', 0.3, 0.5);
-    say([`${title}.`, text, note].filter(Boolean).join(' '));
-    row.firstElementChild.focus({ preventScroll: true });
-    const id = await press(...buttons.map(([some]) => some));
+    say([title || says ? `${title ?? says}.` : '', text, note].filter(Boolean).join(' '));
+    row.querySelector('button:enabled')?.focus({ preventScroll: true });
+    const closed = new Promise((resolve) => { shut = resolve; });
+    const waiting = lasts && setTimeout(shut, lasts);
+    const id = await Promise.race([press(...buttons.map(([some]) => some)), closed]);
+    clearTimeout(waiting);
     card.hidden = true;
     card.replaceChildren();
     return id;
@@ -173,12 +183,12 @@ export function createTable(section, {
   const insets = () => [8 + head, 8, bar.offsetHeight + 14, 8];
   const room = () => [canvas.clientWidth || window.innerWidth, canvas.clientHeight || window.innerHeight];
 
-  function lay(game, mode) {
+  function lay(game, mode, settings) {
     const [width, height] = room();
     setBar({ buttons: (game.bar ?? ['Deshacer']).map((label) => ({ id: '', label })) });
     head = game.hasSign ? Math.max(0, signEnd() - canvas.getBoundingClientRect().top) : 0;
     const isUpright = height > width;
-    const { size, at } = game.frame?.(width, height, mode) ?? { size: game.isLong && isUpright ? [game.size[1], game.size[0], game.size[2]] : game.size };
+    const { size, at } = game.frame?.(width, height, mode, settings) ?? { size: game.isLong && isUpright ? [game.size[1], game.size[0], game.size[2]] : game.size };
     stage.open({ size, at, thick: game.thick, tilt: game.tilt, inset: insets(), ...game.scene });
     setBar();
     return isUpright;
@@ -206,11 +216,11 @@ export function createTable(section, {
     }) {
       halt();
       const { default: game } = await GAMES[name]();
-      const isUpright = lay(game, mode);
+      const isUpright = lay(game, mode, settings);
       const coatsOf = mode === 'versus' ? ['rose', 'chrome'] : ['rose', 'gold'];
       const namesOf = mode === 'versus' ? names : [mode === 'team' ? 'Ustedes' : 'Tú', 'La web'];
       const ctx = {
-        stage, hands, sound, cheer, coatsOf, namesOf, names, pictures, isUpright, ask, setBar, press, say, showCard, photos, showTurn, mode, level, first, settings, data, reducedMotion, keep: (state) => keep(name, state),
+        stage, hands, sound, cheer, coatsOf, namesOf, names, pictures, isUpright, ask, setBar, press, say, showCard, hideCard: () => shut(), photos, showTurn, mode, level, first, settings, data, reducedMotion, keep: (state) => keep(name, state),
       };
       const running = game.play ? game.play(ctx, kept) : duel(name, game, ctx, kept);
       if (!game.isLate) await stage.compile();
@@ -227,10 +237,10 @@ export function createTable(section, {
         make();
       }
       await stage.wait(80);
-      const isUpright = lay(game, mode);
+      const isUpright = lay(game, mode, settings);
       const now = stage.session;
       const ctx = {
-        stage, hands: new Proxy({}, { get: () => never }), sound: { play: nothing, wake: nothing }, cheer: nothing, coatsOf: ['rose', mode === 'versus' ? 'chrome' : 'gold'], namesOf: names, names, pictures, isUpright, ask: never, setBar: nothing, press: never, say: nothing, showCard: never, photos, showTurn: nothing, mode, level, first: 0, settings, data, reducedMotion, keep: nothing,
+        stage, hands: new Proxy({}, { get: () => never }), sound: { play: nothing, wake: nothing }, cheer: nothing, coatsOf: ['rose', mode === 'versus' ? 'chrome' : 'gold'], namesOf: names, names, pictures, isUpright, ask: never, setBar: nothing, press: never, say: nothing, showCard: never, hideCard: nothing, photos, showTurn: nothing, mode, level, first: 0, settings, data, reducedMotion, keep: nothing,
       };
       try {
         if (game.play) game.play(ctx).catch(console.warn);

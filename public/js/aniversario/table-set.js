@@ -158,15 +158,15 @@ export function letterFrame(stage, wide, rim) {
   stage.add(new THREE.PlaneGeometry(side, side), material, { at: [0, 0, 0.026], casts: false, gets: false, order: 1 });
 }
 
-export function scatter(stage, pictures, [wide, high = wide]) {
+export function scatter(stage, pictures, [wide, high = wide], own) {
   const { width, height, thick } = stage.view;
   const isUpright = height > width * 1.25;
-  if ((width / height < 1.45 && !isUpright) || !pictures.length) return;
+  if ((width / height < 1.45 && !isUpright && !own) || !pictures.length) return;
   const low = -thick;
-  const size = isUpright ? wide * 0.36 : wide * 0.27;
-  const places = isUpright
+  const size = own?.size ?? (isUpright ? wide * 0.36 : wide * 0.27);
+  const places = own?.places ?? (isUpright
     ? [[-0.27 * wide, high * 0.5 + wide * 0.3, 0.13], [0.27 * wide, high * 0.5 + wide * 0.25, -0.1], [-0.25 * wide, -high * 0.5 - wide * 0.27, -0.14], [0.28 * wide, -high * 0.5 - wide * 0.24, 0.12]]
-    : [[-0.75, 0.27, 0.13], [0.79, 0.2, -0.1], [-0.83, -0.26, -0.16], [0.75, -0.29, 0.15]].map(([x, y, lean]) => [x * wide, y * high, lean]);
+    : [[-0.75, 0.27, 0.13], [0.79, 0.2, -0.1], [-0.83, -0.26, -0.16], [0.75, -0.29, 0.15]].map(([x, y, lean]) => [x * wide, y * high, lean]));
   places.forEach(([x, y, lean], i) => {
     const picture = pictures[i];
     const { y: down } = stage.project(x, y, low);

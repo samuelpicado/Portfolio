@@ -208,6 +208,7 @@ const COATS = {
   fleet: ['#cfe6ff', '#6f92f2'],
   tower: ['#ffd3c4', '#f3857a'],
   twentyone: ['#2f9c7c', '#0b4e40'],
+  monopoly: ['#ffe1ee', '#f46bb4'],
 };
 
 function paintStill(name, lines, note) {

@@ -17,6 +17,7 @@ const SHELVES = {
   fleet: 'batalla-naval',
   tower: 'jenga',
   twentyone: 'veintiuno',
+  monopoly: 'monopoly',
 };
 const HEAVIEST = 3e5;
 const AT_ONCE = 8;

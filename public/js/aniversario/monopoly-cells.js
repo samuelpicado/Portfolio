@@ -1,0 +1,103 @@
+export const GROUPS = {
+  brown: { cells: [1, 3], cost: 50, color: '#9b5a3a', pull: 1 },
+  sky: { cells: [6, 8, 9], cost: 50, color: '#7cc8f0', pull: 1.5 },
+  pink: { cells: [11, 13, 14], cost: 100, color: '#dd3f97', pull: 1.5 },
+  orange: { cells: [16, 18, 19], cost: 100, color: '#f28a2e', pull: 1.9 },
+  red: { cells: [21, 23, 24], cost: 150, color: '#dc2f3c', pull: 1.6 },
+  yellow: { cells: [26, 27, 29], cost: 150, color: '#f4cf35', pull: 1.5 },
+  green: { cells: [31, 32, 34], cost: 200, color: '#2a9f60', pull: 1.2 },
+  blue: { cells: [37, 39], cost: 200, color: '#2f57c4', pull: 1.5 },
+  ride: { cells: [5, 15, 25, 35], color: '#4b2350', pull: 1.2 },
+  service: { cells: [12, 28], color: '#a99bb6', pull: 0.8 },
+};
+
+const street = (group, name, price, ...rents) => ({ kind: 'street', group, name, price, rents });
+const ride = (name, icon) => ({ kind: 'ride', group: 'ride', name, icon, price: 200 });
+const service = (name, icon) => ({ kind: 'service', group: 'service', name, icon, price: 150 });
+const luck = { kind: 'luck', name: 'Suerte' };
+const mail = { kind: 'mail', name: 'Buzón' };
+
+export const CELLS = [
+  { kind: 'go', name: 'Salida' },
+  street('brown', 'Calle del Primer Hola', 60, 2, 10, 30, 90, 160, 250),
+  mail,
+  street('brown', 'Calle de la Primera Cita', 60, 4, 20, 60, 180, 320, 450),
+  { kind: 'tax', name: 'Impuestos', amount: 200, icon: 'tax' },
+  ride('Estación del Tren', 'train'),
+  street('sky', 'Paseo del Helado', 100, 6, 30, 90, 270, 400, 550),
+  luck,
+  street('sky', 'Paseo del Café', 100, 6, 30, 90, 270, 400, 550),
+  street('sky', 'Paseo del Cine', 120, 8, 40, 100, 300, 450, 600),
+  { kind: 'jail', name: 'Cárcel' },
+  street('pink', 'Avenida de las Flores', 140, 10, 50, 150, 450, 625, 750),
+  service('Compañía de Luz', 'light'),
+  street('pink', 'Avenida de las Cartas', 140, 10, 50, 150, 450, 625, 750),
+  street('pink', 'Avenida de los Abrazos', 160, 12, 60, 180, 500, 700, 900),
+  ride('Aeropuerto', 'plane'),
+  street('orange', 'Plaza de la Risa', 180, 14, 70, 200, 550, 750, 950),
+  mail,
+  street('orange', 'Plaza del Baile', 180, 14, 70, 200, 550, 750, 950),
+  street('orange', 'Plaza de la Canción', 200, 16, 80, 220, 600, 800, 1000),
+  { kind: 'rest', name: 'Descanso' },
+  street('red', 'Bulevar de la Lluvia', 220, 18, 90, 250, 700, 875, 1050),
+  luck,
+  street('red', 'Bulevar del Atardecer', 220, 18, 90, 250, 700, 875, 1050),
+  street('red', 'Bulevar de la Luna', 240, 20, 100, 300, 750, 925, 1100),
+  ride('Puerto', 'ship'),
+  street('yellow', 'Playa del Faro', 260, 22, 110, 330, 800, 975, 1150),
+  street('yellow', 'Playa del Pulpo', 260, 22, 110, 330, 800, 975, 1150),
+  service('Internet', 'signal'),
+  street('yellow', 'Playa de las Estrellas', 280, 24, 120, 360, 850, 1025, 1200),
+  { kind: 'arrest', name: 'A la cárcel' },
+  street('green', 'Mirador del Bosque', 300, 26, 130, 390, 900, 1100, 1275),
+  street('green', 'Mirador del Lago', 300, 26, 130, 390, 900, 1100, 1275),
+  mail,
+  street('green', 'Mirador de la Montaña', 320, 28, 150, 450, 1000, 1200, 1400),
+  ride('Teleférico', 'cable'),
+  luck,
+  street('blue', 'Nuestro Jardín', 350, 35, 175, 500, 1100, 1300, 1500),
+  { kind: 'tax', name: 'Regalo caro', amount: 100, icon: 'gift' },
+  street('blue', 'Nuestra Casa', 400, 50, 200, 600, 1400, 1700, 2000),
+];
+
+const BY_GO = 'Si pasas por la Salida, cobras 200.';
+const STRAIGHT = 'Vas directo, sin pasar por la Salida.';
+
+export const CARDS = {
+  luck: [
+    { go: 0, text: 'Olvidaste las llaves. Vuelve a la Salida y cobra 200.' },
+    { go: 39, text: 'Solo quieres llegar y quitarte los zapatos. Ve a {39}.' },
+    { go: 24, text: `Se ve preciosa esta noche. Ve a {24}. ${BY_GO}` },
+    { go: 11, text: `Alguien se merece un ramo. Ve a {11}. ${BY_GO}` },
+    { near: 'ride', text: 'Vas tarde, para variar. Corre al transporte más cercano. Si es de otro jugador, le pagas el doble.' },
+    { near: 'ride', text: 'Escapada de fin de semana. Ve al transporte más cercano. Si es de otro jugador, le pagas el doble.' },
+    { near: 'service', text: 'Se cortó la videollamada. Ve al servicio más cercano. Si es de otro jugador, le pagas diez veces lo que sacaste.' },
+    { get: 50, text: 'Había un billete en el abrigo del año pasado. Cobra 50.' },
+    { pass: true, text: 'Un beso abre cualquier puerta. Guarda esta carta: sirve para salir de la cárcel.' },
+    { back: 3, text: 'Se te cayó un guante. Retrocede tres casillas.' },
+    { arrest: true, text: `Te comiste las papas que no eran tuyas. Ve a la cárcel. ${STRAIGHT}` },
+    { repairs: [25, 100], text: 'Goteras por todas partes. Paga 25 por cada casa y 100 por cada hotel.' },
+    { give: 15, text: 'Multa por cantar a todo volumen en el coche. Paga 15.' },
+    { go: 5, text: `Maletas listas. Ve a {5}. ${BY_GO}` },
+    { each: -50, text: 'Hoy invitas la cena. Paga 50 a cada jugador.' },
+    { get: 150, text: 'Tu receta secreta ganó el concurso. Cobra 150.' },
+  ],
+  mail: [
+    { go: 0, text: 'Carta urgente: te esperan en la Salida. Ve y cobra 200.' },
+    { get: 200, text: 'El banco se equivocó a tu favor. Cobra 200.' },
+    { give: 50, text: 'La cuenta del dentista. Paga 50.' },
+    { get: 50, text: 'Se vendió todo lo que ya no usabas. Cobra 50.' },
+    { pass: true, text: 'Una carta de amor con sello y todo. Guárdala: sirve para salir de la cárcel.' },
+    { arrest: true, text: `Alguien se quejó de tantos besos en plena calle. Ve a la cárcel. ${STRAIGHT}` },
+    { get: 100, text: 'Llegó el aguinaldo. Cobra 100.' },
+    { get: 20, text: 'Te devuelven impuestos. Cobra 20.' },
+    { each: 10, text: 'Es tu cumpleaños. Cada jugador te regala 10.' },
+    { get: 100, text: 'Rompiste la alcancía. Cobra 100.' },
+    { give: 100, text: 'El coche no arranca. Paga 100 al taller.' },
+    { give: 50, text: 'Inscripción a las clases de baile. Paga 50.' },
+    { get: 25, text: 'Cuidaste al gato de al lado. Cobra 25.' },
+    { repairs: [40, 115], text: 'Toca pintar las fachadas. Paga 40 por cada casa y 115 por cada hotel.' },
+    { get: 10, text: 'Segundo lugar en el karaoke. Cobra 10.' },
+    { get: 100, text: 'Una tía lejana se acordó de ti. Cobra 100.' },
+  ],
+};

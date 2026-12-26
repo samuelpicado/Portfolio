@@ -205,6 +205,26 @@ const GAMES = {
     defaults: { mode: 'versus', rounds: '10', tips: 'off' },
     help: ['Le ganas a la web si te acercas más que ella a 21 sin pasarte.', 'Las figuras valen 10 y el as vale 1 u 11, lo que más convenga.', 'Toca tus fichas para apostar. Luego pides cartas hasta que decidas quedarte.', 'Doblar duplica la apuesta y te da una sola carta más.', 'Con dos cartas del mismo valor puedes separarlas y jugar dos manos, una vez por ronda.', 'Un as y una carta de 10 son blackjack: paga 3 a 2 y le gana a cualquier otro 21.', 'Si la web muestra un as, el seguro cuesta media apuesta y paga 2 a 1 si tiene blackjack.', 'La web pide hasta llegar a 17 y ahí se queda. Si empatan, recuperas tu apuesta.'],
   },
+  monopoly: {
+    name: 'Monopoly',
+    lines: ['Mono', 'poly'],
+    note: '28 calles y $1500 cada quien',
+    start: 'Abrir el banco',
+    is3D: true,
+    fields: [
+      WHO('Cada quien con su dinero y sus calles.', 'Los dos contra la web, con el mismo dinero: se turnan para tirar.'),
+      { name: 'guest', says: 'La web', isFor: ({ mode }) => mode === 'versus', options: [['no', 'Solo mira'], ['yes', 'Juega también']] },
+      { name: 'rounds', says: 'Duración', options: [
+        ['15', '15 turnos', 'Gana quien tenga más dinero y calles. Cada quien empieza con tres calles ya compradas.'],
+        ['30', '30 turnos', 'Gana quien tenga más dinero y calles. Cada quien empieza con dos calles ya compradas.'],
+        ['0', 'Completa', 'Se juega hasta que alguien quiebre. Puede tomar varias tardes: la partida se guarda sola.'],
+      ] },
+      { name: 'auction', says: 'Si nadie la compra al llegar', options: [['yes', 'Se subasta'], ['no', 'Queda libre']] },
+      { ...LEVEL, isFor: ({ mode, guest }) => mode !== 'versus' || guest === 'yes' },
+    ],
+    defaults: { mode: 'versus', guest: 'no', rounds: '30', auction: 'yes', level: 'normal' },
+    help: ['Tira los dados y avanza. Si caes en una calle libre, puedes comprarla. Si es de otro, le pagas renta.', 'Toca cualquier calle del tablero para ver su renta y de quién es.', 'Con todas las calles de un color la renta se duplica y puedes construir, siempre parejo: hasta cuatro casas y luego un hotel.', 'En «Trato» puedes cambiar calles y dinero, en tu turno.', 'Si no te alcanza para pagar, vende casas o hipoteca calles. Una calle hipotecada da la mitad de su precio y no cobra renta; levantarla cuesta un 10 % más.', 'Con dobles tiras otra vez, pero con tres dobles seguidos vas a la cárcel.', 'De la cárcel se sale con dobles, pagando $50 o con una carta. Al tercer intento se paga.', 'Pierde quien no puede pagar. Al pasar por la Salida se cobran $200.'],
+  },
 };
 
 const games = document.querySelector('.games');
