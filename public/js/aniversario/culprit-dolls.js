@@ -92,10 +92,12 @@ export async function portray(stage, dolls) {
       }
       wall.material.color.set(BACKS[i % BACKS.length]);
       renderer.render(scene, camera);
-      return blank(wide, tall, (brush) => {
+      const portrait = blank(wide, tall, (brush) => {
         brush.imageSmoothingQuality = 'high';
         brush.drawImage(canvas, 0, 0, wide, tall);
       });
+      renderer.clear();
+      return portrait;
     }));
   }
   stage.resize();
