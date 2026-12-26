@@ -8,7 +8,7 @@ const STEPS = {
 const WAYS = {
   n: 'norte', s: 'sur', e: 'este', w: 'oeste',
 };
-const TRAITS = { glasses: 'usaba *lentes*', beard: 'tenía *barba*', hat: 'llevaba *sombrero*' };
+const TRAITS = { glasses: 'usaba *lentes*', beard: 'tenía *barba*', hat: 'llevaba *sombrero* o *gorra*' };
 const NUMBERS = ['', 'otra persona', 'otras dos personas', 'otras tres personas', 'otras cuatro personas'];
 
 const plans = new Map();
@@ -54,6 +54,7 @@ export function planOf(id) {
     } = cell.sides;
     cell.isCorner = (!n || !s) && (!e || !w);
     cell.isInner = Boolean(n && s && e && w);
+    cell.isClear = cell.isInner && [n.sides.e, n.sides.w, s.sides.e, s.sides.w].every(Boolean);
     cell.near = new Set([n, s, e, w].filter((next) => next?.kind && next.group !== cell.group).map(({ kind }) => kind));
   });
   const fixed = cells.filter(({ kind }) => kind && !KINDS[kind].isOpen);

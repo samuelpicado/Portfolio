@@ -127,7 +127,7 @@ export const SCENES = [
   {
     id: 'ship',
     name: 'El barco',
-    rooms: { a: ['la cubierta', 'planks'], b: ['el puente', 'wood'], c: ['el comedor', 'velvet'], d: ['el camarote', 'carpet'], e: ['las máquinas', 'stone'] },
+    rooms: { a: ['la cubierta', 'planks'], b: ['el puente', 'wood'], c: ['el comedor', 'velvet'], d: ['el camarote', 'carpet'], e: ['la sala de máquinas', 'stone'] },
     plan: ['...aaa...', '..aaaaa..', '.aabbbaa.', 'aaabbbaaa', 'acccdddaa', 'acccdddaa', 'aeeeeddaa', '.eeeeeaa.', '..eeeea..'],
     things: ['...-B-...', '..u-kk-..', '.-X-H-w-.', 'B--h-LX-w', '-hMPbbJ--', 'k-Mh-l-wX', 'k-X-BrrB-', '.B--X-u-.', '..-B--h..'],
     titles: ['Hombre al agua', 'La botella sin mensaje', 'Rumbo equivocado'],

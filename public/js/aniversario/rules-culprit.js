@@ -258,7 +258,7 @@ function truths(file, plan, who, weights) {
   add('in', here.room);
   Object.keys(scene.rooms).forEach((room) => { if (room !== here.room) add('out', room); });
   if (here.isCorner) add('corner');
-  if (here.isInner) add('inner');
+  if (here.isClear) add('inner');
   add('row', here.row + 1);
   add('col', here.col + 1);
   ['row', 'col'].forEach((axis, i) => {
@@ -271,6 +271,7 @@ function truths(file, plan, who, weights) {
     const there = cells[file.spots[other]];
     Object.keys(SHARED).forEach((sort) => {
       if (other === victim && sort === 'with') return;
+      if (sort === 'diag' && here.room !== there.room) return;
       if (SHARED[sort](here, there)) add(sort, other);
     });
   });
@@ -299,7 +300,7 @@ const suits = (one, other) => {
   const [first, second] = [one[0], other[0]];
   if (first === second || [first, second].some((sort) => NEVER_JOINED.includes(sort))) return false;
   const both = [first, second].sort().join();
-  if (['in,out', 'in,with', 'on,out', 'by,on'].includes(both) && both !== 'by,on') return both === 'on,out';
+  if (['in,out', 'in,with', 'col,row'].includes(both)) return false;
   return !(isShared(one) && isShared(other) && one[1] === other[1]);
 };
 

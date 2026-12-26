@@ -1,13 +1,14 @@
 import { planOf, SHARED } from './culprit-clues.js';
 import {
-  buildDoll, dress, portray, skinsOf,
+  dollWork, dress, portray, seat, skinsOf,
 } from './culprit-dolls.js';
 import {
   createMarks, drawGlyphs, paintFloor, paintRim, paintSigns, RIM,
 } from './culprit-paint.js';
 import {
-  centerOf, createHeap, furnish, hoop, orb, raiseWalls, riseOf, signsOf, WALL,
+  centerOf, furnish, raiseWalls, riseOf, scatter, seatsOf, signsOf, WALL,
 } from './culprit-props.js';
+import { createHeap, hoop, orb } from './culprit-parts.js';
 import { PEOPLE } from './culprit-people.js';
 import { KINDS } from './culprit-scenes.js';
 import {
@@ -48,13 +49,15 @@ async function takeCase({ level, ponder, stage, isRehearsal }) {
 }
 
 async function inTurns(stage, jobs) {
+  const waiting = [...jobs];
   let since = 0;
-  for (const job of jobs) {
+  while (waiting.length) {
     if (performance.now() - since > SHORT) {
       await stage.wait(0);
       since = performance.now();
     }
-    job();
+    const more = waiting.shift()();
+    if (Array.isArray(more)) waiting.unshift(...more);
   }
 }
 
@@ -68,9 +71,10 @@ async function build(stage, file) {
   const people = [];
   await inTurns(stage, [
     ...furnish(heap, plan),
-    () => raiseWalls(heap, plan),
-    ...BINS.map((bin) => () => { house[bin] = heap.build(bin); }),
-    ...file.cast.map((id) => () => people.push(buildDoll(id))),
+    ...raiseWalls(heap, plan),
+    () => scatter(heap, plan),
+    ...BINS.map((bin) => () => heap.work(bin, (geometry) => { house[bin] = geometry; })),
+    ...file.cast.flatMap((id) => dollWork(id, (parts) => people.push(parts))),
   ]);
   made = {
     name, plan, house, people,
@@ -99,32 +103,56 @@ function buildCage() {
 async function setScene(stage, plan, house, skins, isUpright) {
   const { size, id } = plan;
   const whole = size + RIM * 2;
+  let clear;
   const lay = (side, material, options) => stage.add(new THREE.PlaneGeometry(side, side), stage.keep(material), { casts: false, ...options });
   await inTurns(stage, [
-    () => tray(stage, {
-      wide: size, tall: size, thick: THICK, rim: RIM, trim: 'gold',
-    }),
-    () => dress(stage, house, skins, stage.world),
+    () => {
+      tray(stage, {
+        wide: size, tall: size, thick: THICK, rim: RIM, trim: 'gold',
+      });
+    },
+    () => { dress(stage, house, skins, stage.world); },
     () => lay(size, new THREE.MeshLambertMaterial({ map: stage.painting(`culprit-floor-${id}`, () => paintFloor(plan)) }), { at: [0, 0, 0.004] }),
     () => lay(whole, new THREE.MeshBasicMaterial({ map: stage.painting(`culprit-rim-${size}`, () => paintRim(size)), transparent: true, depthWrite: false }), { at: [0, 0, 0.012], gets: false, order: 1 }),
-    () => setSigns(stage, plan, isUpright),
+    () => { clear = setSigns(stage, plan, isUpright); },
   ]);
+  return clear;
 }
 function setSigns(stage, plan, isUpright) {
   const tall = isUpright ? 0.5 : 0.42;
-  const signs = signsOf(plan, tall, RIM);
+  const signs = signsOf(plan, tall, RIM, isUpright ? [0.24, -0.34] : [0.17, -0.44]);
   const { canvas, places } = paintSigns(signs, tall);
   const plate = stage.keep(new THREE.MeshBasicMaterial({
-    map: stage.painting(`culprit-signs-${plan.id}-${tall}`, () => canvas), transparent: true, depthTest: false, depthWrite: false,
+    map: stage.painting(`culprit-signs-${plan.id}-${tall}`, () => canvas), transparent: true, depthTest: false, depthWrite: false, vertexColors: true,
   }));
-  signs.forEach((sign, i) => {
-    const plane = new THREE.PlaneGeometry(sign.wide, tall);
-    const [left, top, right, low] = places[i];
-    plane.attributes.uv.set([left, top, right, top, left, low, right, low]);
-    stage.add(plane, plate, {
-      at: [sign.x, sign.y, sign.isPole ? 0.05 : WALL + 0.09], casts: false, gets: false, order: 5,
+  const geometry = new THREE.BufferGeometry();
+  const levels = signs.map(({ isPole }) => (isPole ? 0.05 : WALL + 0.09));
+  const corners = signs.map(({ x, y, wide }, i) => [[-1, 1], [1, 1], [-1, -1], [1, -1]].map(([right, up]) => [x + (right * wide) / 2, y + (up * tall) / 2, levels[i]]));
+  const tones = new THREE.BufferAttribute(new Float32Array(signs.length * 16).fill(1), 4);
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(corners.flat(2), 3));
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(places.flatMap(([left, top, right, low]) => [left, top, right, top, left, low, right, low]), 2));
+  geometry.setAttribute('color', tones);
+  geometry.setIndex(signs.flatMap((_, i) => [0, 2, 1, 2, 3, 1].map((k) => i * 4 + k)));
+  stage.add(geometry, plate, { casts: false, gets: false, order: 5 });
+  const now = signs.map(() => 1);
+  const goals = signs.map(() => 1);
+  function show(i, value) {
+    now[i] = value;
+    for (let k = 0; k < 4; k += 1) tones.setW(i * 4 + k, value);
+    tones.needsUpdate = true;
+  }
+  return (spots) => {
+    const heads = spots.map(([x, y, z]) => [stage.project(x - 0.26, y, z + 0.1), stage.project(x + 0.26, y, z + 0.86)]);
+    signs.forEach(({ isPole }, i) => {
+      if (isPole) return;
+      const [from, , , to] = corners[i].map((corner) => stage.project(...corner));
+      const goal = heads.some(([low, high]) => low.x < to.x && high.x > from.x && high.y < to.y && low.y > from.y) ? 0.36 : 1;
+      if (goal === goals[i]) return;
+      goals[i] = goal;
+      const start = now[i];
+      stage.tween(200, (part) => { if (goals[i] === goal) show(i, start + (goal - start) * part); });
     });
-  });
+  };
 }
 
 async function play(ctx, kept) {
@@ -152,7 +180,7 @@ async function play(ctx, kept) {
   let target = OUT;
   const past = [];
 
-  await setScene(stage, plan, house, skins, isUpright);
+  const clearSigns = await setScene(stage, plan, house, skins, isUpright);
   const glyphs = drawGlyphs(stage);
   const [ground, notebook] = [false, true].map((isAbove) => createMarks(stage, size, glyphs, isAbove));
   const dolls = figures.map((parts, who) => {
@@ -165,7 +193,8 @@ async function play(ctx, kept) {
       body.rotation.set(-Math.PI / 2, 0, 0.6, 'ZXY');
       body.position.set(0.22, -0.34, 0.165);
     }
-    return { root, body, turn: 0 };
+    else seat(parts, body, false);
+    return { root, body, parts, turn: 0 };
   });
   const rings = isDuel ? all.map((who) => {
     const ring = stage.add(hoop(0.285, 0.024, 34), stage.coats.rose, { at: [0, 0, 0.026], parent: dolls[who].root });
@@ -173,6 +202,13 @@ async function play(ctx, kept) {
     return ring;
   }) : [];
 
+  const seats = seatsOf(plan);
+  function pose(who, cell) {
+    if (who === victim) return;
+    const { parts, body } = dolls[who];
+    seat(parts, body, seats[cell] !== undefined);
+    body.rotation.z = seats[cell] ?? 0;
+  }
   const footOf = (at) => [...centerOf(size, at), riseOf(cells[at].kind)];
   const at = (who) => state.spots[who];
   const whoAt = (cell) => state.spots.indexOf(cell);
@@ -198,6 +234,7 @@ async function play(ctx, kept) {
     const isLit = settings.help !== 'no' && chosen !== undefined && !isNaming && !isOver;
     const lit = isLit ? plan.open.filter((cell) => !rows.has(cells[cell].row) && !cols.has(cells[cell].col) && fits(chosen, cell) && [OUT, chosen].includes(whoAt(cell))) : [];
     const alpha = lit.length > plan.open.length * 0.45 ? 0.5 : 1;
+    const isDone = isWhole() && chosen === undefined;
     plan.open.forEach((cell) => {
       const { row, col } = cells[cell];
       const [x, y, z] = footOf(cell);
@@ -205,7 +242,7 @@ async function play(ctx, kept) {
         glyph, x, y, z, size: wide, ...options,
       });
       const who = whoAt(cell);
-      if (who < 0 && !isOver && (rows.has(row) || cols.has(col))) mark(low, 'shade', 1);
+      if (who < 0 && !isOver && !isDone && (rows.has(row) || cols.has(col))) mark(low, 'shade', 1);
       if (lit.includes(cell)) mark(low, 'glow', 1, { alpha });
       if (who >= 0 && who !== carried) {
         if (who === victim) mark(low, 'chalk', 1.06);
@@ -275,6 +312,7 @@ async function play(ctx, kept) {
   function refresh() {
     shown = undefined;
     draw();
+    clearSigns(placed().filter((who) => who !== carried && who !== victim).map((who) => footOf(at(who))));
     const left = all.length - placed().length;
     const free = isDuel ? 'Toca a alguien del expediente para ver dónde pudo estar.' : 'Toca a alguien para leer su pista.';
     sheet.show({
@@ -314,6 +352,7 @@ async function play(ctx, kept) {
     doll.turn += 1;
     const own = doll.turn;
     const foot = footOf(cell);
+    pose(who, cell);
     root.scale.setScalar(1);
     if (!root.visible) {
       root.visible = true;
@@ -530,6 +569,7 @@ async function play(ctx, kept) {
     doll.root.userData.hop = undefined;
     doll.root.visible = true;
     doll.root.scale.setScalar(1);
+    pose(who, OUT);
     sound.play('pick');
     refresh();
   }
@@ -608,7 +648,8 @@ async function play(ctx, kept) {
         if (isBusy) return;
         const who = tool === 'place' ? dollAt(spot) : undefined;
         const cell = who === undefined ? cellAt(spot) : at(who);
-        held = { who, cell };
+        const owner = cell >= 0 ? whoAt(cell) : OUT;
+        held = { who, cell, grip: who ?? (owner >= 0 ? owner : undefined) };
         if (tool !== 'place' && cell >= 0) startStroke(cell);
       },
       drag(spot, { isFar }) {
@@ -618,8 +659,8 @@ async function play(ctx, kept) {
           if (cell >= 0) paint(cell);
           return;
         }
-        if (held.who === undefined || isDuel) return;
-        if (carried === undefined) lift(held.who);
+        if (held.grip === undefined || isDuel) return;
+        if (carried === undefined) lift(held.grip);
         carry(spot);
       },
       up(spot, { isFar }, isLost) {
@@ -903,6 +944,7 @@ async function play(ctx, kept) {
     if (at(who) < 0) return;
     dolls[who].root.visible = true;
     dolls[who].root.position.set(...footOf(at(who)));
+    pose(who, at(who));
     if (isDuel && state.owners[who] !== undefined) claim(who);
   });
   refresh();
