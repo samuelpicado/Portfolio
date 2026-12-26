@@ -16,6 +16,7 @@
   <link rel="stylesheet" href="../../css/aniversario/sala.css">
   <link rel="stylesheet" href="../../css/aniversario/foto.css">
   <link rel="stylesheet" href="../../css/aniversario/juegos.css">
+  <link rel="stylesheet" href="../../css/aniversario/catalogo.css">
   <script type="module" src="../../js/aniversario/juegos.js"></script>
 </head>
 <body>
@@ -37,18 +38,34 @@
       <div class="setup-side">
         <h2 class="setup-title" id="setup-title"></h2>
         <div class="setup-fields"></div>
+        <p class="setup-trouble" role="alert" hidden></p>
         <div class="games-row">
           <button class="games-main" type="submit"></button>
-          <button class="games-plain" type="button" data-act="resume" hidden>Seguir el de antes</button>
+          <div class="setup-kept" hidden>
+            <button class="games-plain" type="button" data-act="resume">Seguir la de antes</button>
+            <button class="kept-drop" type="button" data-act="drop" aria-label="Quitar la partida de antes"></button>
+          </div>
         </div>
       </div>
     </form>
 
     <section class="table table-puzzle" aria-label="Rompecabezas" hidden>
-      <canvas class="puzzle-canvas" tabindex="0" role="application" aria-label="Piezas del rompecabezas. Con el teclado: Espacio toma y suelta una pieza, y las flechas la mueven."></canvas>
+      <canvas class="puzzle-canvas" tabindex="0" role="application" aria-label="Piezas del rompecabezas. Con el teclado: Espacio toma y suelta una pieza, las flechas la mueven, más y menos acercan y alejan, y cero muestra todo."></canvas>
       <div class="puzzle-tools">
         <button class="games-plain" type="button">Ordenar</button>
         <button class="games-plain" type="button" aria-pressed="false">Ver la foto</button>
+      </div>
+      <p class="puzzle-hint" hidden></p>
+      <div class="puzzle-zoom" role="group" aria-label="Acercar y alejar">
+        <button type="button" aria-label="Alejar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"/></svg></button>
+        <button type="button" aria-label="Ver todo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5H5v4M15 5h4v4M9 19H5v-4M15 19h4v-4"/></svg></button>
+        <button type="button" aria-label="Acercar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12M12 6v12"/></svg></button>
+      </div>
+      <div class="puzzle-box" role="group" aria-label="Caja de piezas">
+        <p class="puzzle-left"></p>
+        <button class="games-plain" type="button" aria-pressed="false">Bordes</button>
+        <button class="games-plain" type="button" aria-pressed="false">Por color</button>
+        <button class="puzzle-grow" type="button" aria-pressed="false" aria-label="Ver más piezas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 14 5-5 5 5"/></svg></button>
       </div>
     </section>
 
@@ -81,6 +98,7 @@
       <div class="ending-side">
         <h2 id="ending-title"></h2>
         <p class="ending-text"></p>
+        <p class="ending-credit" hidden></p>
         <div class="games-row">
           <button class="games-main" type="button" data-act="again"></button>
           <button class="games-plain" type="button" data-act="look"></button>

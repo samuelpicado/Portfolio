@@ -3,20 +3,20 @@ import { dice } from './dice.js';
 const TAB = 0.1;
 const JITTER = 0.034;
 const THICK = 2.4;
-export const MARGIN = 0.34;
+const MARGIN = 0.34;
+const MISSING = 6;
 
 export function gridFor(count, ratio) {
   let best;
   for (let columns = 1; columns <= count; columns += 1) {
-    if (count % columns) continue;
-    const rows = count / columns;
-    const off = Math.abs(Math.log((ratio * rows) / columns));
+    const rows = Math.floor(count / columns);
+    const off = Math.abs(Math.log((ratio * rows) / columns)) + (1 - (columns * rows) / count) * MISSING;
     if (!best || off < best.off) best = { columns, rows, off };
   }
   return best;
 }
 
-function drawLots(columns, rows, seed) {
+export function drawLots(columns, rows, seed) {
   const roll = dice(seed);
   const lot = () => ({ side: roll() < 0.5 ? -1 : 1, bends: Array.from({ length: 5 }, () => roll(-JITTER, JITTER)) });
   return {
@@ -25,7 +25,7 @@ function drawLots(columns, rows, seed) {
   };
 }
 
-function edgePoints({ side, bends: [a, b, c, d, e] }, length, unit) {
+export function edgePoints({ side, bends: [a, b, c, d, e] }, length, unit) {
   const across = unit / length;
   return [
     [0, 0], [0.2, a], [0.5 + (b + d) * across, -TAB + c],
@@ -106,7 +106,7 @@ export function castShadow(context, { density, blur, drop, color }, trace) {
   context.restore();
 }
 
-export const LYING = { blur: 5, drop: 2.6, color: 'rgba(92, 16, 64, .46)' };
+const LYING = { blur: 5, drop: 2.6, color: 'rgba(92, 16, 64, .46)' };
 
 export function carve(piece, { wide, tall, unit, picture, width, height, density }) {
   const margin = Math.ceil(unit * MARGIN) + 8;

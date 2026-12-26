@@ -116,6 +116,10 @@ export async function loadPicture(address) {
   throw new Error('Sin fotos');
 }
 
+export const plainKey = (key) => key.replace(/^https?:.*(?=\/assets\/)/, '');
+export const keyOf = (photo) => plainKey(photo.id ?? photo.source);
+export const findPhoto = (key, photos) => [...photos, ...SAMPLES].find((photo) => keyOf(photo) === key);
+
 export const movesOf = ({ live, video }) => live ?? video;
 
 export const inCompany = (photos) => (photos.length < COMPANY ? [...photos, ...SAMPLES.filter((sample) => !photos.includes(sample))] : photos);

@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { accounts, check, closeSession, countWrong, forgive, mustWait, openSession, whoIs } from './accounts.mjs';
 import { allow, FOLDER, formatOf, isReady, kindOf, open, readReference, remove, toReference, TYPES } from './cloudinary.mjs';
 import { read, write } from './diary.mjs';
+import * as games from './games.mjs';
 
 const FILES = ['source', 'medium', 'small', 'live', 'video'];
 const SLOW = 700;
@@ -108,6 +109,17 @@ async function change(request, by) {
   return say({ memories: toPage(whole) });
 }
 
+async function play(request) {
+  const {
+    saves = [], drops = [], made, known,
+  } = await readBody(request);
+  const finished = games.readFinished(made);
+  if (![saves, drops].every(Array.isArray) || saves.length + drops.length > AT_ONCE) throw new Refusal(400, 'Son demasiadas partidas de una vez.');
+  if (!saves.every(games.isGame) || !drops.every(games.isPlace)) throw new Refusal(400, 'No se entiende qué partida es.');
+  const versions = await games.write({ saves, drops, finished });
+  return say({ versions, ...(known && await games.read(Object(known))) });
+}
+
 async function permissions(request) {
   const { files } = await readBody(request);
   if (!Array.isArray(files) || !files.length || files.length > FILES.length) throw new Refusal(400, 'No hay nada que subir.');
@@ -155,6 +167,7 @@ async function route(request) {
   }
   if (!name) throw new Refusal(401, 'Hay que abrir el candado.');
   if (path === 'recuerdos') return method === 'POST' ? change(request, name) : say({ memories: toPage(await read()) });
+  if (path === 'partidas' && method === 'POST') return play(request);
   if (path === 'subidas' && method === 'POST') return permissions(request);
   if (path.startsWith('archivo/') && method === 'GET') return send(path.slice('archivo/'.length), request);
   throw new Refusal(404, 'No está.');

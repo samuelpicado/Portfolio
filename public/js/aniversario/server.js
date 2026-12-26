@@ -2,6 +2,7 @@ export const AT_HOME = /^(localhost|127\.|\[::1\]|192\.168\.|10\.|172\.(1[6-9]|2
 
 const API = '/api/aniversario/';
 const FOLDER = new URL('../../assets/privado/', import.meta.url);
+const LIGHT = 50000;
 
 export class Refusal extends Error {
   constructor(message, status) {
@@ -10,10 +11,13 @@ export class Refusal extends Error {
   }
 }
 
-export async function ask(path, body) {
+export async function ask(path, body, isLasting = false) {
   let response;
+  const text = body && JSON.stringify(body);
   try {
-    response = await fetch(`${API}${path}/`, body && { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    response = await fetch(`${API}${path}/`, body && {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: text, keepalive: isLasting && text.length < LIGHT,
+    });
   } catch {
     throw new Refusal('No hay conexión. Revisa tu internet y vuelve a intentarlo.', 0);
   }

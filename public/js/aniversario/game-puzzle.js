@@ -1,94 +1,142 @@
-import { carve, castShadow, cutPieces, gridFor, MARGIN } from './puzzle-cut.js';
+import { createBox } from './puzzle-box.js';
+import { gridFor } from './puzzle-cut.js';
+import { dropGame, keepGame, keepMade, newKept } from './puzzle-keep.js';
+import { createPaint } from './puzzle-paint.js';
+import { layPieces, shapePieces } from './puzzle-shape.js';
 import { EDGE } from './photos.js';
-import { inkDensity } from './sharpness.js';
+import { tableDensity } from './sharpness.js';
 
+const AREA = 1e6;
+const MANY = 60;
 const NEAR = 0.3;
+const NEAR_DOTS = 13;
 const FINGER = 30;
 const SPILL = 640;
 const SETTLE = 130;
-const RAISED = { blur: 17, drop: 15, color: 'rgba(92, 16, 64, .4)' };
 const SHINE = 1150;
-const KEPT = 'aniversario-rompecabezas';
+const FLIGHT = 460;
+const RAISE = 40;
+const SMALL = 78;
+const RIM = 46;
+const PINCH = 260;
+const STAY = 320;
+const TAP = 300;
+const LATER = 700;
+const READING = 7000;
+const KEYS = 'keys';
 
 const clamp = (value, min = 0, max = 1) => Math.min(max, Math.max(min, value));
 const out = (part) => 1 - (1 - part) ** 3;
+const ease = (part) => (part < 0.5 ? 4 * part ** 3 : 1 - (2 - 2 * part) ** 3 / 2);
 const mix = (from, to, part) => from + (to - from) * part;
 const wait = (time) => new Promise((resolve) => { setTimeout(resolve, time); });
-
-export const keyOf = (photo) => photo.id ?? photo.source;
-
-export function readKept(photos) {
-  try {
-    const kept = JSON.parse(localStorage.getItem(KEPT));
-    const photo = kept && photos.find((some) => keyOf(some) === kept.photo);
-    return photo ? { ...kept, photo } : undefined;
-  } catch {
-    return undefined;
-  }
-}
-export function forget() {
-  try { localStorage.removeItem(KEPT); } catch {}
-}
+const round = (value) => Math.round(value * 1e5) / 1e5;
 
 export function createPuzzle(table, { sound, reducedMotion, say }) {
   const canvas = table.querySelector('.puzzle-canvas');
-  const tools = table.querySelector('.puzzle-tools');
-  const [tidyButton, peekButton] = tools.querySelectorAll('button');
-  const context = canvas.getContext('2d');
-  const still = document.createElement('canvas');
-  const under = still.getContext('2d');
+  const [tidyButton, peekButton] = table.querySelectorAll('.puzzle-tools button');
+  const [edgesButton, huesButton, growButton] = table.querySelectorAll('.puzzle-box button');
+  const [fartherButton, wholeButton, nearerButton] = table.querySelectorAll('.puzzle-zoom button');
+  const left = table.querySelector('.puzzle-left');
+  const hint = table.querySelector('.puzzle-hint');
+  const box = createBox();
 
+  let paint;
   let game;
-  let density = 1;
   let stage = { width: 1, height: 1 };
-  let isStale = true;
+  let view = { zoom: 1, x: 0, y: 0 };
+  let rest = view;
+  let limits = { min: 1, max: 1 };
+  let ground = { left: 0, top: 0, right: 1, bottom: 1 };
+  let isAtRest = true;
+  let flight;
+  let isMoved = true;
   let frame = 0;
   let last = 0;
   const hands = new Map();
+  const fingers = new Map();
+  const swipes = new Map();
 
-  const centerOf = (piece, group) => [
-    game.board.x + piece.x + game.cut.wide / 2 + group.x,
-    game.board.y + piece.y + game.cut.tall / 2 + group.y,
-  ];
-  const isMoving = (group) => group.held || group.lift > 0.001 || Boolean(group.move);
+  const toScreen = (x, y) => [x * view.zoom + view.x, y * view.zoom + view.y];
+  const toWorld = (x, y) => [(x - view.x) / view.zoom, (y - view.y) / view.zoom];
+  const middleOf = (piece, group) => [piece.x + group.x, piece.y + group.y];
 
-  function layBoard(ratio) {
+  const areaOf = () => (box.isLow ? { width: stage.width, height: stage.height - box.base } : { width: stage.width - box.base, height: stage.height });
+
+  function restView() {
+    const { board, rim } = game;
+    const area = areaOf();
+    const ratio = board.width / board.height;
+    if (box.isOn) {
+      const side = area.width < 560 ? 10 : 34;
+      const zoom = Math.min((area.width - side * 2) / (board.width + rim * 2), (area.height - side) / (board.height + rim * 2));
+      return { zoom, x: (area.width - board.width * zoom) / 2, y: (area.height - board.height * zoom) / 2 };
+    }
     const { width, height } = stage;
     const isUpright = width < height * 0.9;
-    const area = width * height * 0.31;
-    let wide = Math.sqrt(area * ratio);
-    wide = Math.min(wide, width * (isUpright ? 0.9 : 0.6), height * (isUpright ? 0.6 : 0.9) * ratio);
-    const tall = wide / ratio;
-    return {
-      width: wide, height: tall, isUpright,
-      x: (width - wide) / 2,
-      y: isUpright ? Math.max(12, Math.min(26, height * 0.03)) : (height - tall) / 2,
-    };
+    const wide = Math.min(Math.sqrt(width * height * 0.31 * ratio), width * (isUpright ? 0.9 : 0.6), height * (isUpright ? 0.6 : 0.9) * ratio);
+    return { zoom: wide / board.width, x: (width - wide) / 2, y: isUpright ? clamp(height * 0.03, 12, 26) : (height - wide / ratio) / 2 };
   }
 
-  async function carveAll() {
-    const { pieces } = game.cut;
-    const { width, height } = game.board;
-    const own = game;
-    const scaled = document.createElement('canvas');
-    scaled.width = Math.round(width * density);
-    scaled.height = Math.round(height * density);
-    const brush = scaled.getContext('2d');
-    brush.imageSmoothingQuality = 'high';
-    const { naturalWidth, naturalHeight } = game.picture;
-    const zoom = Math.max(scaled.width / naturalWidth, scaled.height / naturalHeight);
-    const [wide, tall] = [scaled.width / zoom, scaled.height / zoom];
-    brush.drawImage(game.picture, (naturalWidth - wide) / 2, (naturalHeight - tall) / 2, wide, tall, 0, 0, scaled.width, scaled.height);
-    own.scaled = scaled;
-    for (let i = 0; i < pieces.length; i += 1) {
-      Object.assign(pieces[i], carve(pieces[i], { ...own.cut, picture: scaled, width, height, density }));
-      if (i % 6 === 5) await new Promise((resolve) => { requestAnimationFrame(resolve); });
-      if (game !== own) return;
+  function measure() {
+    const { board, cut } = game;
+    const area = areaOf();
+    rest = restView();
+    limits = { min: rest.zoom * (box.isOn ? 0.5 : 0.8), max: Math.max(rest.zoom * 1.7, (stage.width < 560 ? 118 : 150) / cut.unit) };
+    const [x, y] = [(area.width / 2 - rest.x) / rest.zoom, (area.height / 2 - rest.y) / rest.zoom];
+    const [wide, tall] = [Math.max(area.width / limits.min / 2, board.width * 0.75), Math.max(area.height / limits.min / 2, board.height * 0.75)];
+    ground = { left: x - wide, top: y - tall, right: x + wide, bottom: y + tall };
+  }
+
+  function look(next) {
+    const area = areaOf();
+    const zoom = clamp(next.zoom, limits.min, limits.max);
+    const hold = (value, size, from, to) => {
+      const middle = (size / 2 - value) / zoom;
+      const half = Math.min(size / 2 / zoom, (to - from) / 2);
+      return size / 2 - clamp(middle, from + half, to - half) * zoom;
+    };
+    view = { zoom, x: hold(next.x, area.width, ground.left, ground.right), y: hold(next.y, area.height, ground.top, ground.bottom) };
+    hands.forEach(carry);
+    if (table.hasAttribute('data-whole') !== isAtRest) table.toggleAttribute('data-whole', isAtRest);
+    stir();
+  }
+  function zoomAt(factor, x, y) {
+    const zoom = clamp(view.zoom * factor, limits.min, limits.max);
+    const part = zoom / view.zoom;
+    flight = undefined;
+    isAtRest = false;
+    look({ zoom, x: x - (x - view.x) * part, y: y - (y - view.y) * part });
+  }
+  function fly(goal, time = FLIGHT) {
+    if (reducedMotion.matches) {
+      flight = undefined;
+      look(goal);
+      return Promise.resolve();
     }
+    return new Promise((resolve) => {
+      flight = { from: view, goal, time, at: 0, resolve };
+      stir();
+    });
+  }
+  function flyTo(zoom, x, y) {
+    const goal = clamp(zoom, limits.min, limits.max);
+    const part = goal / view.zoom;
+    isAtRest = false;
+    return fly({ zoom: goal, x: x - (x - view.x) * part, y: y - (y - view.y) * part });
+  }
+  function flyHome() {
+    isAtRest = true;
+    return fly(rest);
+  }
+  function toggleZoom(x, y) {
+    const near = clamp((stage.width < 560 ? 62 : 88) / game.cut.unit, limits.min, limits.max);
+    if (view.zoom < near * 0.8) flyTo(near, x, y);
+    else flyHome();
   }
 
   function gridIn({ x, y, width, height }, count) {
-    const { wide, tall, unit } = game.cut;
+    const [wide, tall, unit] = [game.cut.wide, game.cut.tall, game.cut.unit].map((some) => some * rest.zoom);
     const room = [width - wide - unit * 0.5 - 6, height - tall - unit * 0.6 - 6];
     let best;
     for (let columns = 1; columns <= count; columns += 1) {
@@ -109,14 +157,13 @@ export function createPuzzle(table, { sound, reducedMotion, say }) {
   }
 
   function slots(count) {
-    const { board, rim } = game;
     const { width, height } = stage;
-    const low = board.y + board.height + rim;
-    const areas = board.isUpright
+    const rim = game.rim * rest.zoom;
+    const low = rest.y + game.board.height * rest.zoom + rim;
+    const side = rest.x - rim;
+    const areas = width < height * 0.9
       ? [gridIn({ x: 0, y: low, width, height: height - low }, count)]
-      : [Math.ceil(count / 2), Math.floor(count / 2)].filter(Boolean).map((half, i) => gridIn({
-        x: i ? board.x + board.width + rim : 0, y: 0, width: board.x - rim, height,
-      }, half));
+      : [Math.ceil(count / 2), Math.floor(count / 2)].filter(Boolean).map((half, i) => gridIn({ x: i ? width - side : 0, y: 0, width: side, height }, half));
     return { places: areas.flatMap(({ places }) => places), spare: Math.max(0, Math.min(...areas.map(({ apart }) => apart)) - 1) };
   }
 
@@ -131,15 +178,14 @@ export function createPuzzle(table, { sound, reducedMotion, say }) {
   function scatter(groups, { isTidy } = {}) {
     const { places, spare } = slots(groups.length);
     const { wide, tall } = game.cut;
-    const chosen = isTidy ? places.slice(0, groups.length) : shuffle([...places]).slice(0, groups.length);
+    const chosen = isTidy ? places : shuffle([...places]);
     return groups.map((group, i) => {
       const [x, y] = chosen[i % chosen.length];
       const [first] = group.pieces;
       const loose = isTidy ? 0 : spare * 0.5 + 0.08;
-      const at = [x + (Math.random() - 0.5) * wide * loose, y + (Math.random() - 0.5) * tall * loose];
       return {
-        x: at[0] - game.board.x - first.x - wide / 2,
-        y: at[1] - game.board.y - first.y - tall / 2,
+        x: (x - rest.x) / rest.zoom + (Math.random() - 0.5) * wide * loose - first.x,
+        y: (y - rest.y) / rest.zoom + (Math.random() - 0.5) * tall * loose - first.y,
         turn: isTidy ? 0 : (Math.random() - 0.5) * 0.3,
       };
     });
@@ -149,6 +195,7 @@ export function createPuzzle(table, { sound, reducedMotion, say }) {
     if (reducedMotion.matches || !time) {
       Object.assign(group, goal);
       group.move = undefined;
+      isMoved = true;
       stir();
       return Promise.resolve();
     }
@@ -158,148 +205,114 @@ export function createPuzzle(table, { sound, reducedMotion, say }) {
     });
   }
 
-  function paintTray(brush) {
-    const { x, y, width, height } = game.board;
-    const rim = game.rim;
-    brush.save();
-    brush.fillStyle = '#fffaf5';
-    brush.shadowColor = 'rgba(92, 16, 64, .3)';
-    brush.shadowBlur = 20 * density;
-    brush.shadowOffsetY = 7 * density;
-    brush.beginPath();
-    brush.roundRect(x - rim, y - rim, width + rim * 2, height + rim * 2, 5);
-    brush.fill();
-    brush.restore();
-    brush.save();
-    brush.beginPath();
-    brush.rect(x, y, width, height);
-    brush.clip();
-    brush.fillStyle = '#f4bcd2';
-    brush.fillRect(x, y, width, height);
-    if (game.peek > 0) {
-      brush.globalAlpha = 0.55 * game.peek;
-      brush.drawImage(game.scaled, x, y, width, height);
-      brush.globalAlpha = 1;
-    }
-    brush.shadowColor = 'rgba(92, 16, 64, .6)';
-    brush.shadowBlur = 9 * density;
-    brush.shadowOffsetY = 2 * density;
-    brush.lineWidth = 6;
-    brush.strokeStyle = '#d98fb0';
-    brush.strokeRect(x - 3, y - 3, width + 6, height + 6);
-    brush.restore();
-  }
-
-  function paintGroup(brush, group) {
-    const { board, cut } = game;
-    const rise = group.lift * 7;
-    brush.save();
-    brush.translate(board.x + group.x, board.y + group.y - rise);
-    if (group.pieces.length === 1 && (group.turn || group.lift)) {
-      const [{ x, y }] = group.pieces;
-      const [middleX, middleY] = [x + cut.wide / 2, y + cut.tall / 2];
-      brush.translate(middleX, middleY);
-      brush.rotate(group.turn);
-      brush.scale(1 + group.lift * 0.05, 1 + group.lift * 0.05);
-      brush.translate(-middleX, -middleY);
-    }
-    if (group.lift > 0.01 && group.shade) {
-      const { canvas: shade, x, y, scale } = group.shade;
-      brush.globalAlpha = group.lift;
-      brush.drawImage(shade, x, y + rise, shade.width / scale, shade.height / scale);
-      brush.globalAlpha = 1;
-    }
-    ['board', 'face'].forEach((layer) => group.pieces.forEach(({ [layer]: own, margin, x, y }) => {
-      if (own) brush.drawImage(own, x - margin, y - margin, own.width / density, own.height / density);
-    }));
-    brush.restore();
-  }
-
-  function paintShine(brush) {
-    const { board, shine } = game;
-    const { x, y, width, height } = board;
-    brush.save();
-    brush.beginPath();
-    brush.rect(x, y, width, height);
-    brush.clip();
-    brush.globalAlpha = clamp((shine - 0.3) / 0.7);
-    brush.drawImage(game.scaled, x, y, width, height);
-    brush.globalAlpha = 1;
-    const reach = width + height;
-    const at = mix(-0.35, 1.35, shine) * reach;
-    const light = brush.createLinearGradient(x + (at - reach * 0.24) * 0.7, y + (at - reach * 0.24) * 0.7, x + at * 0.7, y + at * 0.7);
-    light.addColorStop(0, 'rgba(255, 255, 255, 0)');
-    light.addColorStop(0.6, 'rgba(255, 246, 250, .85)');
-    light.addColorStop(1, 'rgba(255, 255, 255, 0)');
-    brush.fillStyle = light;
-    brush.fillRect(x, y, width, height);
-    brush.restore();
+  function write() {
+    const { data } = paint;
+    if (!data) return;
+    const put = ({ index, flash }, x, y, turn, scale, rank, lift, space) => {
+      const at = index * 8;
+      data[at] = x;
+      data[at + 1] = y;
+      data[at + 2] = turn;
+      data[at + 3] = scale;
+      data[at + 4] = rank;
+      data[at + 5] = lift;
+      data[at + 6] = space;
+      data[at + 7] = flash;
+    };
+    const { groups } = game;
+    let above = groups.length + 2;
+    groups.forEach((group, rank) => {
+      const { pieces, x, y, turn, lift, held } = group;
+      const scale = group.scale * (pieces.length === 1 ? 1 + lift * 0.05 : 1);
+      if (held) above += 1;
+      pieces.forEach((piece) => put(piece, piece.x + x, piece.y + y, turn, scale, held ? above : rank, lift, 0));
+    });
+    box.shown.forEach(({ pieces: [piece], at, scale }) => put(piece, at.x / box.zoom, at.y / box.zoom, 0, scale, groups.length + 1, 0, 1));
+    box.hidden.forEach(({ pieces: [piece] }) => put(piece, 0, 0, 0, 0, 0, 0, 1));
   }
 
   function draw() {
-    if (!game?.cut) return;
-    const scale = (brush) => brush.setTransform(density, 0, 0, density, 0, 0);
-    if (isStale) {
-      isStale = false;
-      scale(under);
-      under.clearRect(0, 0, stage.width, stage.height);
-      paintTray(under);
-      game.groups.forEach((group) => { if (!isMoving(group)) paintGroup(under, group); });
-    }
-    context.setTransform(1, 0, 0, 1, 0, 0);
-    context.clearRect(0, 0, canvas.width, canvas.height);
-    context.drawImage(still, 0, 0);
-    scale(context);
-    game.groups.forEach((group) => { if (isMoving(group)) paintGroup(context, group); });
-    if (game.shine > 0) paintShine(context);
-    game.flashes.forEach(({ piece, at }) => {
-      context.save();
-      context.translate(game.board.x + piece.x + piece.group.x, game.board.y + piece.y + piece.group.y);
-      context.globalAlpha = (1 - at) ** 2 * 0.75;
-      context.strokeStyle = '#fff';
-      context.lineWidth = 3.4;
-      context.stroke(piece.path);
-      context.restore();
+    if (!game?.isMade) return;
+    if (isMoved) write();
+    paint.draw({
+      ...stage, isMoved, table: [view.zoom, view.x, view.y], tray: box.view(), peek: game.peek, shine: game.shine,
+      levels: game.groups.length + hands.size + 4,
+      panel: box.size > 0 && { ...box.panel(), rank: game.groups.length },
     });
+    isMoved = false;
   }
 
   function step(time) {
     frame = 0;
-    if (!game) return;
+    if (!game?.isMade) return;
     const passed = last ? Math.min(50, time - last) : 16;
+    const isQuick = reducedMotion.matches;
     last = time;
     let isBusy = false;
     game.groups.forEach((group) => {
       const goal = group.held ? 1 : 0;
       if (group.lift !== goal) {
-        group.lift = reducedMotion.matches ? goal : clamp(group.lift + (goal ? passed / 110 : -passed / 170));
+        group.lift = isQuick ? goal : clamp(group.lift + (goal ? passed / 110 : -passed / 170));
         isBusy = true;
-        if (!isMoving(group)) isStale = true;
+        isMoved = true;
+      }
+      if (group.scale !== 1) {
+        group.scale = isQuick || Math.abs(group.scale - 1) < 0.01 ? 1 : mix(group.scale, 1, 1 - Math.exp(-passed / 70));
+        isBusy = true;
+        isMoved = true;
       }
       if (group.held && group.turn) {
         group.turn *= Math.exp(-passed / 55);
         if (Math.abs(group.turn) < 0.002) group.turn = 0;
         isBusy = true;
+        isMoved = true;
       }
       const { move } = group;
       if (!move) return;
       isBusy = true;
+      isMoved = true;
       move.at += passed;
       const part = out(clamp(move.at / move.time));
       ['x', 'y', 'turn'].forEach((name) => { group[name] = mix(move.from[name], move.goal[name] ?? move.from[name], part); });
       if (move.at < move.time) return;
       group.move = undefined;
-      isStale = true;
       move.resolve();
     });
-    game.flashes = game.flashes.filter((flash) => {
-      flash.at += passed / 420;
-      return flash.at < 1;
+    if (flight) {
+      const { from, goal } = flight;
+      flight.at += passed;
+      const part = ease(clamp(flight.at / flight.time));
+      const own = flight;
+      look({ zoom: mix(from.zoom, goal.zoom, part), x: mix(from.x, goal.x, part), y: mix(from.y, goal.y, part) });
+      isBusy = true;
+      if (own.at >= own.time) {
+        flight = undefined;
+        own.resolve();
+      }
+    }
+    hands.forEach((hand) => {
+      const goal = hand.isTouch ? clamp(SMALL - game.cut.unit * view.zoom, 0, RAISE) : 0;
+      if (hand.raise !== goal) {
+        hand.raise = isQuick || Math.abs(goal - hand.raise) < 0.5 ? goal : mix(hand.raise, goal, 1 - Math.exp(-passed / 70));
+        isBusy = true;
+      }
+      if (nudge(hand, passed)) isBusy = true;
+      carry(hand);
+    });
+    const tray = box.step(passed, isQuick);
+    if (tray.isBusy) {
+      isBusy = true;
+      isMoved ||= tray.isMoved;
+      showBox();
+    }
+    game.flashes = game.flashes.filter((piece) => {
+      piece.flash = Math.max(0, piece.flash - passed / 460);
+      isMoved = true;
+      return piece.flash > 0;
     });
     if (game.peek !== game.peekGoal) {
       const way = Math.sign(game.peekGoal - game.peek);
-      game.peek = reducedMotion.matches ? game.peekGoal : clamp(game.peek + (way * passed) / 180);
-      isStale = true;
+      game.peek = isQuick ? game.peekGoal : clamp(game.peek + (way * passed) / 180);
       isBusy = true;
     }
     if (game.shining) {
@@ -308,194 +321,460 @@ export function createPuzzle(table, { sound, reducedMotion, say }) {
       if (!isBusy) game.shining();
     }
     draw();
-    if (isBusy || game.flashes.length || hands.size) stir();
+    if (isBusy || game.flashes.length) stir();
     else last = 0;
   }
   function stir() {
     if (!frame) frame = requestAnimationFrame(step);
   }
 
-  function shadeOf(group) {
-    if (group.shade?.count === group.pieces.length) return;
-    const { unit, wide, tall } = game.cut;
-    const pad = Math.ceil(unit * MARGIN) + RAISED.blur + 6;
-    const xs = group.pieces.map(({ x }) => x);
-    const ys = group.pieces.map(({ y }) => y);
-    const [left, top] = [Math.min(...xs) - pad, Math.min(...ys) - pad];
-    const scale = density / 2;
-    const shade = document.createElement('canvas');
-    shade.width = Math.ceil((Math.max(...xs) + wide + pad - left) * scale);
-    shade.height = Math.ceil((Math.max(...ys) + tall + pad + RAISED.drop - top) * scale);
-    const whole = document.createElement('canvas');
-    [whole.width, whole.height] = [shade.width, shade.height];
-    const shape = whole.getContext('2d');
-    group.pieces.forEach(({ path, x, y }) => {
-      shape.setTransform(scale, 0, 0, scale, (x - left) * scale, (y - top) * scale);
-      shape.fill(path);
-    });
-    const brush = shade.getContext('2d');
-    brush.setTransform(scale, 0, 0, scale, 0, 0);
-    castShadow(brush, { ...RAISED, density: scale }, (some) => some.drawImage(whole, 0, 0, whole.width / scale, whole.height / scale));
-    group.shade = { canvas: shade, x: left, y: top, scale, count: group.pieces.length };
+  function isInside({ outline }, x, y) {
+    let isIn = false;
+    for (let i = 0, k = outline.length - 2; i < outline.length; k = i, i += 2) {
+      const [fromY, toY] = [outline[i + 1], outline[k + 1]];
+      if (fromY > y !== toY > y && x < ((outline[k] - outline[i]) * (y - fromY)) / (toY - fromY) + outline[i]) isIn = !isIn;
+    }
+    return isIn;
   }
 
-  function find(x, y, reach) {
-    let closest;
-    for (let i = game.groups.length - 1; i >= 0; i -= 1) {
-      const group = game.groups[i];
-      if (group.isHome || group.held) continue;
+  function find(x, y, dots) {
+    const { groups, cut } = game;
+    const [atX, atY] = toWorld(x, y);
+    const reach = Math.min(dots / view.zoom, cut.unit * 0.8 + 8 / view.zoom);
+    let near;
+    for (let i = groups.length - 1; i > 0; i -= 1) {
+      const group = groups[i];
+      if (group.held) continue;
       for (const piece of group.pieces) {
-        const [middleX, middleY] = centerOf(piece, group);
-        const far = Math.hypot(x - middleX, y - middleY);
-        if (far > Math.max(game.cut.wide, game.cut.tall) + reach) continue;
+        const [middleX, middleY] = middleOf(piece, group);
+        const [awayX, awayY] = [atX - middleX, atY - middleY];
+        const far = Math.hypot(awayX, awayY);
+        if (far > Math.max(cut.wide, cut.tall) + reach) continue;
         const [cos, sin] = [Math.cos(-group.turn), Math.sin(-group.turn)];
-        const [dx, dy] = [x - middleX, y - middleY];
-        const local = [(dx * cos - dy * sin) + game.cut.wide / 2, (dx * sin + dy * cos) + game.cut.tall / 2];
-        context.setTransform(1, 0, 0, 1, 0, 0);
-        if (context.isPointInPath(piece.path, ...local)) return group;
-        if (reach && far < game.cut.unit * 0.5 + reach && (!closest || far < closest.far)) closest = { group, far };
+        if (isInside(piece, awayX * cos - awayY * sin, awayX * sin + awayY * cos)) return { group, piece };
+        if (far < cut.unit * 0.5 + reach && (!near || far < near.far)) near = { group, piece, far };
       }
     }
-    return closest?.group;
+    return near;
   }
 
-  const beside = (one, other) => Math.abs(one.column - other.column) + Math.abs(one.row - other.row) === 1;
+  function neighborsOf({ column, row, index }) {
+    const { pieces, columns, rows } = game.cut;
+    return [column && pieces[index - 1], column < columns - 1 && pieces[index + 1], row && pieces[index - columns], row < rows - 1 && pieces[index + columns]].filter(Boolean);
+  }
   function matchFor(group) {
-    const reach = game.cut.unit * NEAR;
+    const reach = clamp(NEAR_DOTS / view.zoom, game.cut.unit * NEAR, game.cut.unit * 0.55);
     const isAlmost = (x, y) => Math.hypot(group.x - x, group.y - y) < reach;
     if (group.pieces.length === game.cut.pieces.length || isAlmost(0, 0)) return { x: 0, y: 0, isHome: true };
     let best;
-    game.groups.forEach((other) => {
-      if (other === group || other.isHome || other.held || other.move || (other.pieces.length === 1 && Math.abs(other.turn) > 0.4)) return;
+    group.pieces.forEach((piece) => neighborsOf(piece).forEach(({ group: other }) => {
+      if (other === group || other.isHome || other.held || other.move || other.isIn || (other.pieces.length === 1 && Math.abs(other.turn) > 0.4)) return;
       if (!isAlmost(other.x, other.y)) return;
-      if (!group.pieces.some((piece) => other.pieces.some((some) => beside(piece, some)))) return;
       const far = Math.hypot(group.x - other.x, group.y - other.y);
       if (!best || far < best.far) best = { x: other.x, y: other.y, other, far };
-    });
+    }));
     return best;
   }
 
   function join(group, other) {
-    other.pieces.push(...group.pieces);
-    group.pieces.forEach((piece) => { piece.group = other; });
+    group.pieces.forEach((piece) => {
+      piece.group = other;
+      other.pieces.push(piece);
+    });
     game.groups.splice(game.groups.indexOf(group), 1);
-    other.shade = undefined;
   }
 
-  const placed = () => game.home.pieces.length;
-  const joined = () => game.cut.pieces.length - game.groups.length + 1;
-  const tell = () => say(`${joined()} de ${game.cut.pieces.length} piezas`, joined());
+  const total = () => game.cut.pieces.length;
+  const joined = () => total() - game.groups.length - box.count() + 1;
+  function tell() {
+    say(`${joined()} de ${total()} piezas`, joined());
+    const inside = box.count();
+    left.textContent = !inside ? 'Caja vacía' : box.isEdges ? `${box.shown.length} de borde` : `${inside} en la caja`;
+    if (!box.isOn || hands.size || box.isEmpty === !inside) return;
+    const area = areaOf();
+    box.lay(stage, game.cut);
+    rehome(area);
+  }
+
+  function sink(group) {
+    const { groups } = game;
+    groups.splice(groups.indexOf(group), 1);
+    const at = groups.findIndex((some, i) => i > 0 && some.pieces.length < group.pieces.length && !some.held);
+    groups.splice(at < 0 ? groups.length : at, 0, group);
+    isMoved = true;
+  }
 
   async function settle(group) {
     const own = game;
     const match = matchFor(group);
     if (!match) {
-      keep();
+      keepSoon();
       return;
     }
-    const isOver = match.isHome;
-    if (match.other && match.other.turn) send(match.other, { turn: 0 }, SETTLE);
+    if (match.other?.turn) send(match.other, { turn: 0 }, SETTLE);
     await send(group, { x: match.x, y: match.y, turn: 0 }, SETTLE);
     if (game !== own || group.held) return;
     const news = [...group.pieces];
-    if (isOver) join(group, game.home);
+    if (match.isHome) join(group, own.home);
     else {
       match.other.turn = 0;
       join(group, match.other);
       match.other.lift = Math.max(match.other.lift, group.lift);
+      sink(match.other);
     }
-    news.forEach((piece) => game.flashes.push({ piece, at: 0 }));
-    const total = game.cut.pieces.length;
-    sound.play('fit', joined() / total);
+    news.forEach((piece) => { piece.flash = 1; });
+    own.flashes = [...new Set([...own.flashes, ...news])];
+    sound.play('fit', joined() / total());
     navigator.vibrate?.(9);
-    isStale = true;
+    isMoved = true;
     stir();
     tell();
-    if (placed() === total) finish();
-    else if (!isOver) await settle(match.other);
-    else keep();
+    if (own.home.pieces.length === total()) finish();
+    else if (!match.isHome) await settle(match.other);
+    else keepSoon();
   }
 
-  function grab(id, x, y, reach) {
-    const group = find(x, y, reach);
-    if (!group) return undefined;
+  function carry(hand) {
+    const { group, piece, away } = hand;
+    const [x, y] = toWorld(hand.x, hand.y - hand.raise);
+    const [nextX, nextY] = [x - away[0] * group.scale - piece.x, y - away[1] * group.scale - piece.y];
+    if (nextX === group.x && nextY === group.y) return;
+    group.x = nextX;
+    group.y = nextY;
+    isMoved = true;
+  }
+  function nudge(hand, passed) {
+    if (hand.isKeys || view.zoom < rest.zoom * 1.04) return false;
+    const area = areaOf();
+    const push = (at, size) => (at < RIM ? RIM - at : at > size - RIM ? size - RIM - at : 0) / RIM;
+    if (!hand.isOut) {
+      hand.isOut = !push(hand.x, area.width) && !push(hand.y, area.height);
+      return false;
+    }
+    if (hand.x > area.width + 20 || hand.y > area.height + 20) return false;
+    const [x, y] = [clamp(push(hand.x, area.width), -1, 1), clamp(push(hand.y, area.height), -1, 1)];
+    if (!x && !y) return false;
+    isAtRest = false;
+    look({ zoom: view.zoom, x: view.x + x * passed * 0.62, y: view.y + y * passed * 0.62 });
+    return true;
+  }
+
+  function hold(id, { group, piece }, away, x, y, more) {
+    const { groups } = game;
     group.move?.resolve();
     group.move = undefined;
     group.held = true;
-    shadeOf(group);
-    game.groups.splice(game.groups.indexOf(group), 1);
-    game.groups.push(group);
-    hands.set(id, { group, x, y });
-    isStale = true;
+    if (groups.includes(group)) groups.splice(groups.indexOf(group), 1);
+    groups.push(group);
+    const hand = { group, piece, away, x, y, startX: x, startY: y, raise: 0, since: performance.now(), before: { x: group.x, y: group.y, turn: group.turn }, ...more };
+    hands.set(id, hand);
+    carry(hand);
+    game.isTouched = true;
+    isMoved = true;
     sound.play('pick');
     stir();
-    return group;
+    return hand;
   }
+  function grab(id, x, y, isTouch) {
+    const found = find(x, y, isTouch ? FINGER : 4);
+    if (!found) return undefined;
+    const [atX, atY] = toWorld(x, y);
+    const [middleX, middleY] = middleOf(found.piece, found.group);
+    return hold(id, found, [atX - middleX, atY - middleY], x, y, { isTouch });
+  }
+  function takeOut(id, group, x, y, more) {
+    const spot = box.toScreen(group.at);
+    box.take(group);
+    group.isIn = false;
+    group.wait = 0;
+    group.turn = 0;
+    group.scale *= box.zoom / view.zoom;
+    const hand = hold(id, { group, piece: group.pieces[0] }, [(x - spot[0]) / box.zoom, (y - spot[1]) / box.zoom], x, y, { ...more, wasIn: true });
+    if (box.isBig) grow(false);
+    tell();
+    return hand;
+  }
+  function putBack(group) {
+    const [x, y] = toScreen(...middleOf(group.pieces[0], group));
+    game.groups.splice(game.groups.indexOf(group), 1);
+    Object.assign(group, { isIn: true, turn: 0, lift: 0, scale: (group.scale * view.zoom) / box.zoom, x: 0, y: 0 });
+    box.put(group, x, y);
+    isMoved = true;
+    tell();
+  }
+
   function drag(id, x, y) {
     const hand = hands.get(id);
-    if (!hand) return;
-    const [toX, toY] = [clamp(x, 6, stage.width - 6), clamp(y, 6, stage.height - 6)];
-    hand.group.x += toX - hand.x;
-    hand.group.y += toY - hand.y;
-    [hand.x, hand.y] = [toX, toY];
+    hand.x = clamp(x, 6, stage.width - 6);
+    hand.y = clamp(y, 6, stage.height - 6);
+    carry(hand);
     stir();
   }
-  function drop(id) {
+  function drop(id, isUndone) {
     const hand = hands.get(id);
     if (!hand) return;
+    const { group, piece } = hand;
     hands.delete(id);
-    hand.group.held = false;
-    isStale = true;
-    settle(hand.group);
+    group.held = false;
     stir();
+    if (isUndone) {
+      Object.assign(group, hand.before);
+      sink(group);
+      return;
+    }
+    const [x, y] = toScreen(...middleOf(piece, group));
+    if (box.contains(x, y)) {
+      if (group.pieces.length === 1) {
+        putBack(group);
+        keepSoon();
+        return;
+      }
+      const area = areaOf();
+      const inside = toWorld(Math.min(x, area.width - 30), Math.min(y, area.height - 30));
+      sink(group);
+      send(group, { x: inside[0] - hand.away[0] - piece.x, y: inside[1] - hand.away[1] - piece.y }, 220).then(keepSoon);
+      return;
+    }
+    sink(group);
+    tell();
+    settle(group);
+  }
+
+  function rehome(area, isQuick) {
+    const [x, y] = toWorld(area.width / 2, area.height / 2);
+    measure();
+    if (isAtRest) {
+      if (isQuick) look(rest);
+      else flyHome();
+      return;
+    }
+    const now = areaOf();
+    look({ zoom: view.zoom, x: now.width / 2 - x * view.zoom, y: now.height / 2 - y * view.zoom });
+  }
+  function grow(isBig) {
+    box.isBig = isBig;
+    growButton.setAttribute('aria-pressed', String(isBig));
+    growButton.setAttribute('aria-label', isBig ? 'Hacer la caja más chica' : 'Ver más piezas');
+    box.lay(stage, game.cut);
+    stir();
+  }
+  let shownSize = -1;
+  function showBox() {
+    if (shownSize === box.size) return;
+    shownSize = box.size;
+    table.style.setProperty('--tray', `${box.size.toFixed(1)}px`);
   }
 
   const at = (event) => {
-    const box = canvas.getBoundingClientRect();
-    return [event.clientX - box.left, event.clientY - box.top];
+    const { left: x, top: y } = canvas.getBoundingClientRect();
+    return [event.clientX - x, event.clientY - y];
   };
+  let reading = 0;
+  function hideHint() {
+    clearTimeout(reading);
+    hint.hidden = true;
+  }
+  function tip(text) {
+    clearTimeout(reading);
+    hint.textContent = text;
+    hint.hidden = false;
+    reading = setTimeout(hideHint, READING);
+  }
+
+  function startSwipe(event, x, y) {
+    const isTouch = event.pointerType !== 'mouse';
+    const group = box.hit(x, y);
+    box.speed = 0;
+    if (group && !isTouch) {
+      takeOut(event.pointerId, group, x, y, {});
+      return;
+    }
+    const swipe = { x, y, group, last: event.timeStamp, speed: 0 };
+    if (group) {
+      swipe.staying = setTimeout(() => {
+        swipes.delete(event.pointerId);
+        navigator.vibrate?.(9);
+        takeOut(event.pointerId, group, swipe.x, swipe.y, { isTouch });
+      }, STAY);
+    }
+    swipes.set(event.pointerId, { ...swipe, startX: x, startY: y });
+  }
+  function moveSwipe(event, x, y) {
+    const swipe = swipes.get(event.pointerId);
+    const [awayX, awayY] = [x - swipe.startX, y - swipe.startY];
+    const [along, across] = box.isLow ? [awayX, -awayY] : [awayY, -awayX];
+    if (!swipe.isSliding) {
+      if (Math.hypot(along, across) < 8) return;
+      clearTimeout(swipe.staying);
+      if (swipe.group && across > Math.abs(along) * 0.75) {
+        swipes.delete(event.pointerId);
+        takeOut(event.pointerId, swipe.group, swipe.startX, swipe.startY, { isTouch: true });
+        drag(event.pointerId, x, y);
+        return;
+      }
+      swipe.isSliding = true;
+    }
+    const by = box.isLow ? swipe.x - x : swipe.y - y;
+    const time = Math.max(1, event.timeStamp - swipe.last);
+    box.slide(by);
+    Object.assign(swipe, { x, y, last: event.timeStamp, speed: mix(swipe.speed, by / time, 0.5) });
+    stir();
+  }
+
+  function pinch() {
+    const [one, other] = [...fingers.values()];
+    return { x: (one.x + other.x) / 2, y: (one.y + other.y) / 2, far: Math.max(12, Math.hypot(one.x - other.x, one.y - other.y)) };
+  }
+
+  let tapped = { at: 0 };
   canvas.addEventListener('pointerdown', (event) => {
-    if (event.button || !game?.isOn) return;
+    if (!game?.isOn) return;
     sound.wake();
     dropKeys();
-    if (!grab(event.pointerId, ...at(event), event.pointerType === 'mouse' ? 4 : FINGER)) return;
+    const [x, y] = at(event);
+    const isTouch = event.pointerType !== 'mouse';
     event.preventDefault();
+    canvas.focus({ preventScroll: true });
     canvas.setPointerCapture(event.pointerId);
-    canvas.style.cursor = 'grabbing';
+    if (box.contains(x, y)) {
+      startSwipe(event, x, y);
+      return;
+    }
+    flight = undefined;
+    const finger = { x, y, startX: x, startY: y, since: performance.now() };
+    if (isTouch) {
+      const early = [...hands].find(([, hand]) => hand.isTouch && !hand.wasIn && performance.now() - hand.since < PINCH && Math.hypot(hand.x - hand.startX, hand.y - hand.startY) < 12);
+      if (early && !fingers.size) {
+        const [id, hand] = early;
+        drop(id, true);
+        fingers.set(id, { ...finger, x: hand.x, y: hand.y });
+        fingers.set(event.pointerId, finger);
+        return;
+      }
+      if (fingers.size === 1 && performance.now() - [...fingers.values()][0].since < PINCH) {
+        fingers.set(event.pointerId, finger);
+        return;
+      }
+    }
+    if (!event.button && grab(event.pointerId, x, y, isTouch)) {
+      canvas.style.cursor = 'grabbing';
+      return;
+    }
+    if (fingers.size < 2) fingers.set(event.pointerId, finger);
   });
   canvas.addEventListener('pointermove', (event) => {
-    if (hands.has(event.pointerId)) drag(event.pointerId, ...at(event));
-    else if (event.pointerType === 'mouse' && game?.isOn) canvas.style.cursor = find(...at(event), 4) ? 'grab' : '';
+    if (!game?.isOn) return;
+    const [x, y] = at(event);
+    const { pointerId: id } = event;
+    if (hands.has(id)) drag(id, x, y);
+    else if (swipes.has(id)) moveSwipe(event, x, y);
+    else if (fingers.has(id)) {
+      const finger = fingers.get(id);
+      if (fingers.size === 2) {
+        const before = pinch();
+        Object.assign(finger, { x, y, isPinch: true });
+        const now = pinch();
+        zoomAt(now.far / before.far, now.x, now.y);
+        look({ zoom: view.zoom, x: view.x + now.x - before.x, y: view.y + now.y - before.y });
+        hideHint();
+        return;
+      }
+      if (!finger.isPanning && Math.hypot(x - finger.startX, y - finger.startY) < 5) return;
+      finger.isPanning = true;
+      isAtRest = false;
+      look({ zoom: view.zoom, x: view.x + x - finger.x, y: view.y + y - finger.y });
+      Object.assign(finger, { x, y });
+      if (event.pointerType === 'mouse') canvas.style.cursor = 'move';
+    } else if (event.pointerType === 'mouse') canvas.style.cursor = (box.contains(x, y) ? box.hit(x, y) : find(x, y, 4)) ? 'grab' : '';
   });
   ['pointerup', 'pointercancel'].forEach((name) => canvas.addEventListener(name, (event) => {
-    drop(event.pointerId);
+    const { pointerId: id } = event;
     canvas.style.cursor = '';
+    if (!game) return;
+    if (hands.has(id)) drop(id);
+    if (swipes.has(id)) {
+      const swipe = swipes.get(id);
+      clearTimeout(swipe.staying);
+      swipes.delete(id);
+      if (swipe.isSliding && event.timeStamp - swipe.last < 60) box.speed = clamp(swipe.speed, -4, 4);
+      stir();
+    }
+    const finger = fingers.get(id);
+    if (!finger) return;
+    fingers.delete(id);
+    fingers.forEach((some) => { some.isPinch = true; });
+    const now = performance.now();
+    if (name === 'pointercancel' || finger.isPinch || finger.isPanning || now - finger.since > TAP) return;
+    if (now - tapped.at < TAP && Math.hypot(finger.x - tapped.x, finger.y - tapped.y) < 34) {
+      tapped = { at: 0 };
+      hideHint();
+      toggleZoom(finger.x, finger.y);
+    } else tapped = { at: now, x: finger.x, y: finger.y };
   }));
+  canvas.addEventListener('contextmenu', (event) => event.preventDefault());
+  canvas.addEventListener('wheel', (event) => {
+    if (!game?.isOn) return;
+    event.preventDefault();
+    const [x, y] = at(event);
+    const lines = event.deltaMode ? 32 : 1;
+    if (box.contains(x, y)) {
+      box.speed = 0;
+      box.slide((event.deltaY + event.deltaX) * lines);
+      stir();
+      return;
+    }
+    hideHint();
+    zoomAt(Math.exp(clamp(-event.deltaY * lines, -240, 240) * (event.ctrlKey ? 0.009 : 0.0017)), x, y);
+  }, { passive: false });
 
-  const KEYS = 'keys';
   let turn = 0;
   function dropKeys() {
     if (hands.has(KEYS)) drop(KEYS);
   }
+  function takeWithKeys() {
+    const area = areaOf();
+    if (box.shown.length) {
+      const group = box.shown[turn % box.shown.length];
+      const [x, y] = [area.width / 2, area.height / 2];
+      group.at = box.toBox(x, y);
+      takeOut(KEYS, group, x, y, { isKeys: true });
+      return;
+    }
+    const loose = game.groups.filter((group) => !group.isHome).sort((a, b) => a.pieces[0].index - b.pieces[0].index);
+    if (!loose.length) return;
+    const group = loose[turn % loose.length];
+    const [x, y] = toScreen(...middleOf(group.pieces[0], group));
+    if (x < 20 || y < 20 || x > area.width - 20 || y > area.height - 20) look({ zoom: view.zoom, x: view.x + area.width / 2 - x, y: view.y + area.height / 2 - y });
+    hold(KEYS, { group, piece: group.pieces[0] }, [0, 0], ...toScreen(...middleOf(group.pieces[0], group)), { isKeys: true });
+  }
   canvas.addEventListener('keydown', (event) => {
     if (!game?.isOn || event.ctrlKey || event.metaKey || event.altKey) return;
     const way = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
+    const zoom = { '+': 1.3, '=': 1.3, '-': 1 / 1.3 }[event.key];
     const hand = hands.get(KEYS);
+    const area = areaOf();
     if (event.key === ' ' || event.key === 'Enter') {
-      event.preventDefault();
-      if (hand) {
-        drop(KEYS);
-        return;
+      if (hand) drop(KEYS);
+      else {
+        takeWithKeys();
+        turn += 1;
       }
-      const loose = game.groups.filter((group) => !group.isHome).sort((a, b) => a.pieces[0].index - b.pieces[0].index);
-      const group = loose[turn % loose.length];
-      turn += 1;
-      if (group) grab(KEYS, ...centerOf(group.pieces[0], group), 0);
     } else if (way && hand) {
-      event.preventDefault();
       const far = event.shiftKey ? 48 : 12;
-      drag(KEYS, hand.x + way[0] * far, hand.y + way[1] * far);
-    }
+      const [x, y] = [hand.x + way[0] * far, hand.y + way[1] * far];
+      const [overX, overY] = [x - clamp(x, 40, area.width - 40), y - clamp(y, 40, area.height - 40)];
+      if (view.zoom > rest.zoom && (overX || overY)) {
+        isAtRest = false;
+        look({ zoom: view.zoom, x: view.x - overX, y: view.y - overY });
+      }
+      drag(KEYS, x - overX, y - overY);
+    } else if (way) {
+      isAtRest = false;
+      look({ zoom: view.zoom, x: view.x - way[0] * 60, y: view.y - way[1] * 60 });
+    } else if (zoom) zoomAt(zoom, hand?.x ?? area.width / 2, hand?.y ?? area.height / 2);
+    else if (event.key === '0') flyHome();
+    else return;
+    event.preventDefault();
   });
   canvas.addEventListener('blur', dropKeys);
 
@@ -509,30 +788,97 @@ export function createPuzzle(table, { sound, reducedMotion, say }) {
 
   function tidy() {
     if (!game?.isOn || hands.size) return;
-    const loose = game.groups.filter((group) => !group.isHome && group.pieces.length === 1);
-    loose.sort((a, b) => Number(b.pieces[0].isEdge) - Number(a.pieces[0].isEdge) || Math.random() - 0.5);
-    scatter(loose, { isTidy: true }).forEach((goal, i) => send(loose[i], goal, 420, i * 9));
+    const loose = game.groups.filter((group) => !group.isHome && group.pieces.length === 1 && !group.move);
     sound.play('paper', 0.4, 0.4);
-    isStale = true;
-    setTimeout(keep, 900);
+    if (box.isOn) {
+      loose.forEach((group) => {
+        const [x, y] = toScreen(...middleOf(group.pieces[0], group));
+        game.groups.splice(game.groups.indexOf(group), 1);
+        Object.assign(group, { isIn: true, turn: 0, lift: 0, scale: view.zoom / box.zoom, x: 0, y: 0, at: box.toBox(x, y) });
+      });
+      box.add(loose);
+      tell();
+      isMoved = true;
+      stir();
+    } else {
+      loose.sort((a, b) => Number(b.pieces[0].isEdge) - Number(a.pieces[0].isEdge) || Math.random() - 0.5);
+      scatter(loose, { isTidy: true }).forEach((goal, i) => send(loose[i], goal, 420, i * 9));
+      flyHome();
+    }
+    keepSoon();
   }
   tidyButton.addEventListener('click', tidy);
 
+  function hueOf() {
+    const { pieces, columns, rows } = game.cut;
+    const small = document.createElement('canvas');
+    [small.width, small.height] = [columns, rows];
+    const brush = small.getContext('2d', { willReadFrequently: true });
+    brush.imageSmoothingQuality = 'high';
+    brush.drawImage(game.picture, 0, 0, columns, rows);
+    const { data } = brush.getImageData(0, 0, columns, rows);
+    pieces.forEach((piece) => {
+      const [red, green, blue] = data.subarray(piece.index * 4, piece.index * 4 + 3);
+      const [most, least] = [Math.max(red, green, blue), Math.min(red, green, blue)];
+      const [light, rich] = [(most + least) / 510, most - least];
+      const raw = !rich ? 0 : most === red ? ((green - blue) / rich + 6) % 6 : most === green ? (blue - red) / rich + 2 : (red - green) / rich + 4;
+      const isPlain = rich < 26 || light < 0.1 || light > 0.94;
+      piece.hue = (isPlain ? 0 : 1 + Math.floor(raw * 2)) * 2 + light;
+    });
+  }
+  function sortBox(isHues) {
+    if (!game?.isOn) return;
+    box.isHues = isHues;
+    huesButton.setAttribute('aria-pressed', String(isHues));
+    if (isHues && game.cut.pieces[0].hue === undefined) hueOf();
+    box.sort(isHues ? ({ pieces: [one] }, { pieces: [other] }) => one.hue - other.hue : ({ mixed: one }, { mixed: other }) => one - other);
+    sound.play('paper', 0.4, 0.4);
+    stir();
+    keepSoon();
+  }
+  huesButton.addEventListener('click', () => sortBox(!box.isHues));
+  edgesButton.addEventListener('click', () => {
+    if (!game?.isOn) return;
+    box.sift(!box.isEdges);
+    edgesButton.setAttribute('aria-pressed', String(box.isEdges));
+    if (!box.isEdges) sortBox(box.isHues);
+    else sound.play('paper', 0.4, 0.4);
+    isMoved = true;
+    tell();
+    stir();
+  });
+  growButton.addEventListener('click', () => {
+    if (!game?.isOn) return;
+    grow(!box.isBig);
+    sound.play('paper', 0.3, 0.45);
+  });
+
+  fartherButton.addEventListener('click', () => { if (game?.isOn) flyTo(view.zoom / 1.7, areaOf().width / 2, areaOf().height / 2); });
+  nearerButton.addEventListener('click', () => { if (game?.isOn) flyTo(view.zoom * 1.7, areaOf().width / 2, areaOf().height / 2); });
+  wholeButton.addEventListener('click', () => { if (game?.isOn) flyHome(); });
+
+  let later = 0;
+  let hasFailed = false;
+  function keepSoon() {
+    clearTimeout(later);
+    later = setTimeout(keep, LATER);
+  }
   function keep() {
-    if (!game?.isKept || !game.isOn || !joined()) return;
-    const { width } = game.board;
-    try {
-      localStorage.setItem(KEPT, JSON.stringify({
-        photo: keyOf(game.photo),
-        count: game.cut.pieces.length,
-        seed: game.seed,
-        spent: Math.round(spent()),
-        done: joined(),
-        groups: game.groups.map((group) => ({
-          pieces: group.pieces.map(({ index }) => index), x: group.x / width, y: group.y / width, turn: group.turn, isHome: group.isHome,
-        })),
-      }));
-    } catch {}
+    clearTimeout(later);
+    if (!game?.isKept || !game.isOn || !game.isTouched) return;
+    const { board, cut, home } = game;
+    const isDone = keepGame({
+      id: game.id, size: game.size, columns: cut.columns, rows: cut.rows, seed: game.seed, spent: Math.round(spent()), done: joined(), total: total(),
+      home: home.pieces.map(({ index }) => index),
+      groups: game.groups.filter((group) => !group.isHome).map(({ pieces, x, y, turn: lean, move }) => [
+        round((move?.goal.x ?? x) / board.width), round((move?.goal.y ?? y) / board.width), round(move?.goal.turn ?? lean), ...pieces.map(({ index }) => index),
+      ]),
+      box: box.all().map(({ pieces: [{ index }] }) => index),
+    }, game.photo);
+    if (!isDone && !hasFailed) {
+      hasFailed = true;
+      tip('Este navegador no deja guardar la partida');
+    }
   }
 
   const spent = () => game.spent + (game.since ? performance.now() - game.since : 0);
@@ -542,9 +888,11 @@ export function createPuzzle(table, { sound, reducedMotion, say }) {
     game.since = value ? performance.now() : 0;
   };
   document.addEventListener('visibilitychange', () => {
+    if (document.hidden) dropKeys();
     runClock(!document.hidden);
     if (document.hidden) keep();
   });
+  window.addEventListener('pagehide', keep);
 
   async function finish() {
     const own = game;
@@ -553,9 +901,17 @@ export function createPuzzle(table, { sound, reducedMotion, say }) {
     own.isOn = false;
     own.peekGoal = 0;
     canvas.style.cursor = '';
+    clearTimeout(later);
     table.toggleAttribute('data-done', true);
-    if (own.isKept) forget();
-    await wait(160);
+    hideHint();
+    if (own.isKept) {
+      dropGame(own.id);
+      keepMade(own.photo, own.size, own.spent);
+    }
+    box.isOn = false;
+    box.lay(stage, own.cut);
+    measure();
+    await Promise.all([wait(160), flyHome()]);
     if (game !== own) return;
     sound.play('complete');
     if (!reducedMotion.matches) {
@@ -565,145 +921,202 @@ export function createPuzzle(table, { sound, reducedMotion, say }) {
       });
     }
     if (game !== own) return;
-    const box = canvas.getBoundingClientRect();
-    const { x, y, width, height } = own.board;
+    const { left: x, top: y } = canvas.getBoundingClientRect();
+    const [fromX, fromY] = toScreen(-own.rim, -own.rim);
     own.resolve({
-      photo: own.photo, time: own.spent, count: own.cut.pieces.length,
-      box: { left: box.left + x - own.rim, top: box.top + y - own.rim, width: width + own.rim * 2, height: height + own.rim * 2 },
+      photo: own.photo, time: own.spent, size: own.size, count: total(),
+      box: { left: x + fromX, top: y + fromY, width: (own.board.width + own.rim * 2) * view.zoom, height: (own.board.height + own.rim * 2) * view.zoom },
     });
   }
 
   function fit() {
     stage = { width: canvas.clientWidth || 1, height: canvas.clientHeight || 1 };
-    density = inkDensity();
-    [canvas, still].forEach((some) => {
-      some.width = Math.round(stage.width * density);
-      some.height = Math.round(stage.height * density);
-    });
-    isStale = true;
+    const density = tableDensity(stage.width, stage.height, 0.75);
+    canvas.width = Math.round(stage.width * density);
+    canvas.height = Math.round(stage.height * density);
   }
 
-  function lay() {
-    const { naturalWidth, naturalHeight } = game.picture;
-    game.board = layBoard(naturalWidth / naturalHeight);
-    game.rim = (game.board.height * EDGE) / (1 - EDGE * 2);
-    game.cut = cutPieces({ ...gridFor(game.count, naturalWidth / naturalHeight), width: game.board.width, height: game.board.height, seed: game.seed });
+  function bound(group) {
+    const [x, y] = middleOf(group.pieces[0], group);
+    const { unit } = game.cut;
+    group.x += clamp(x, ground.left + unit, ground.right - unit) - x;
+    group.y += clamp(y, ground.top + unit, ground.bottom - unit) - y;
   }
 
-  let resizing = 0;
-  async function resize() {
-    if (!game?.cut || !canvas.clientWidth) return;
-    const own = game;
-    const [before, old] = [own.board, stage];
+  function resize() {
+    if (!game?.isMade || !canvas.clientWidth) return;
+    const old = stage;
+    const area = areaOf();
+    const wasLow = old.width < old.height * 0.9;
     fit();
-    if (old.width === stage.width && old.height === stage.height) {
-      draw();
-      return;
-    }
-    hands.clear();
-    const former = own.cut;
-    lay();
-    const isOther = before.isUpright !== own.board.isUpright || Math.abs(stage.width / old.width - 1) > 0.08 || Math.abs(stage.height / old.height - 1) > 0.25;
-    own.groups.forEach((group) => {
-      group.held = false;
-      group.move?.resolve();
-      group.move = undefined;
-      group.shade = undefined;
-      const middle = group.pieces.map(({ x, y }) => [before.x + x + former.wide / 2 + group.x, before.y + y + former.tall / 2 + group.y])[0];
-      group.pieces = group.pieces.map(({ index }) => own.cut.pieces[index]);
-      group.pieces.forEach((piece) => { piece.group = group; });
-      if (group.isHome) return;
-      const [first] = group.pieces;
-      const goal = [clamp((middle[0] / old.width) * stage.width, 20, stage.width - 20), clamp((middle[1] / old.height) * stage.height, 20, stage.height - 20)];
-      group.x = goal[0] - own.board.x - first.x - own.cut.wide / 2;
-      group.y = goal[1] - own.board.y - first.y - own.cut.tall / 2;
+    const isOther = wasLow !== stage.width < stage.height * 0.9 || Math.abs(stage.width / old.width - 1) > 0.08 || Math.abs(stage.height / old.height - 1) > 0.25;
+    box.lay(stage, game.cut, true);
+    rehome(area, true);
+    table.toggleAttribute('data-side', !box.isLow);
+    game.groups.forEach((group) => {
+      if (group.isHome || group.held) return;
+      if (group.move) {
+        Object.assign(group, group.move.goal);
+        group.move.resolve();
+        group.move = undefined;
+      }
+      bound(group);
     });
-    if (isOther) {
-      const loose = own.groups.filter((group) => !group.isHome);
+    if (isOther && !box.isOn) {
+      const loose = game.groups.filter((group) => !group.isHome && !group.held);
       scatter(loose).forEach((goal, i) => Object.assign(loose[i], goal, loose[i].pieces.length > 1 ? { turn: 0 } : {}));
     }
-    await carveAll();
-    isStale = true;
-    stir();
+    isMoved = true;
+    showBox();
+    draw();
   }
-  new ResizeObserver(() => {
-    cancelAnimationFrame(resizing);
-    resizing = requestAnimationFrame(resize);
-  }).observe(canvas);
+  new ResizeObserver(resize).observe(canvas);
+
+  canvas.addEventListener('webglcontextlost', (event) => event.preventDefault());
+  canvas.addEventListener('webglcontextrestored', () => {
+    paint.blank();
+    if (!game?.isMade) return;
+    paint.build(game);
+    paint.hang(game.bitmap);
+    isMoved = true;
+    stir();
+  });
+
+  async function sheetOf(picture) {
+    const { naturalWidth: width, naturalHeight: height } = picture;
+    const part = Math.min(1, paint.largest / Math.max(width, height));
+    try {
+      return await createImageBitmap(picture, ...(part < 1 ? [{ resizeWidth: Math.round(width * part), resizeHeight: Math.round(height * part), resizeQuality: 'high' }] : []));
+    } catch {
+      return picture;
+    }
+  }
 
   return {
-    async play({ photo, picture, count, from, kept, isKept = false }) {
+    prepare() {
+      paint ??= createPaint(canvas);
+      paint?.ready();
+    },
+    async play({
+      photo, picture, count, from, kept, isKept = false, larger,
+    }) {
       this.stop();
+      this.prepare();
       table.removeAttribute('data-done');
-      fit();
+      const ratio = picture.naturalWidth / picture.naturalHeight;
+      const board = { width: Math.sqrt(AREA * ratio), height: Math.sqrt(AREA / ratio) };
+      const seed = kept?.seed ?? 1 + Math.floor(Math.random() * 2e9);
+      const { columns, rows } = kept ?? gridFor(count, ratio);
+      const cut = layPieces({ columns, rows, ...board, seed });
       const own = {
-        photo, picture, count, isKept, seed: kept?.seed ?? 1 + Math.floor(Math.random() * 2e9),
+        photo, picture, size: count, isKept, seed, id: kept?.id ?? newKept(), cut, board, rim: (board.height * EDGE) / (1 - EDGE * 2),
         groups: [], flashes: [], peek: 0, peekGoal: 0, shine: 0, spent: kept?.spent ?? 0, since: 0, isOn: false,
       };
       game = own;
       const done = new Promise((resolve) => { own.resolve = resolve; });
-      peekButton.setAttribute('aria-pressed', 'false');
+      [peekButton, edgesButton, huesButton, growButton].forEach((button) => button.setAttribute('aria-pressed', 'false'));
       turn = 0;
-      lay();
-      own.home = { pieces: [], x: 0, y: 0, turn: 0, lift: 0, isHome: true };
-      own.groups = [own.home];
-      await carveAll();
-      if (game !== own) return done;
-      const { pieces } = own.cut;
+      cut.pieces.forEach((piece) => { piece.flash = 0; });
+      const isWanted = () => game === own;
+      [own.shape, own.bitmap] = await Promise.all([shapePieces(cut, isWanted), sheetOf(picture)]);
+      if (!isWanted()) return done;
+      paint.build(own);
+      paint.hang(own.bitmap);
+      own.isMade = true;
+
+      box.clear();
+      box.isOn = cut.pieces.length > MANY;
+      table.toggleAttribute('data-box', box.isOn);
+      tidyButton.textContent = box.isOn ? 'Recoger' : 'Ordenar';
+      fit();
+      box.lay(stage, cut, true);
+      table.toggleAttribute('data-side', !box.isLow);
+      measure();
+      isAtRest = true;
+      flight = undefined;
+      look(rest);
+      if (box.isOn && !kept) tip(window.matchMedia('(pointer: fine)').matches ? 'Acerca con la rueda y arrastra la mesa para moverte' : 'Pellizca para acercar y arrastra la mesa para moverte');
+      else hideHint();
+
+      const { pieces } = cut;
       const made = (list, more) => {
-        const group = { pieces: list, x: 0, y: 0, turn: 0, lift: 0, ...more };
+        const group = { pieces: list, x: 0, y: 0, turn: 0, lift: 0, scale: 1, ...more };
         list.forEach((piece) => { piece.group = group; });
         return group;
       };
+      own.home = made((kept?.home ?? []).map((index) => pieces[index]), { isHome: true });
+      own.groups = [own.home];
+      const canvasBox = canvas.getBoundingClientRect();
+      const [startX, startY] = [from.x - canvasBox.left, from.y - canvasBox.top];
+      const isQuick = reducedMotion.matches;
       if (kept) {
-        const { width } = own.board;
-        const goals = kept.groups.map((some) => ({ ...some, list: some.pieces.map((index) => pieces[index]) }));
-        own.home.pieces = goals.filter(({ isHome }) => isHome).flatMap(({ list }) => list);
-        own.home.pieces.forEach((piece) => { piece.group = own.home; });
-        goals.filter(({ isHome }) => !isHome).forEach(({ list, x, y, turn: lean }) => {
-          const group = made(list, { x: x * width, y: y * width, turn: lean });
-          const [middleX, middleY] = centerOf(list[0], group);
-          group.x += clamp(middleX, 24, stage.width - 24) - middleX;
-          group.y += clamp(middleY, 24, stage.height - 24) - middleY;
+        kept.groups.forEach(([x, y, lean, ...list]) => {
+          const group = made(list.map((index) => pieces[index]), { x: x * board.width, y: y * board.width, turn: lean });
+          bound(group);
           own.groups.push(group);
         });
+        own.groups.sort((one, other) => Number(other.isHome ?? 0) - Number(one.isHome ?? 0) || other.pieces.length - one.pieces.length);
+      }
+      const loose = kept ? kept.box.map((index) => made([pieces[index]])) : shuffle([...pieces]).map((piece) => made([piece]));
+      if (box.isOn) {
+        const spot = box.toBox(startX, startY);
+        loose.forEach((group, i) => Object.assign(group, { isIn: true, mixed: i, at: { x: spot.x + (Math.random() - 0.5) * 70, y: spot.y + (Math.random() - 0.5) * 70 } }));
+        box.add(loose);
+        loose.forEach((group, i) => {
+          if (isQuick || kept) group.at = { ...group.to };
+          else Object.assign(group, { scale: 1.3, wait: Math.min(i, 60) * 11 });
+        });
+        if (!isQuick && !kept) sound.play('spill', 1100);
       } else {
-        const loose = shuffle([...pieces]).map((piece) => made([piece]));
         own.groups.push(...loose);
         const goals = scatter(loose);
-        const box = canvas.getBoundingClientRect();
-        const [startX, startY] = [from.x - box.left, from.y - box.top];
-        const time = reducedMotion.matches ? 0 : SPILL;
-        if (time) sound.play('spill', time + pieces.length * 9);
+        const time = isQuick ? 0 : SPILL;
+        if (time && loose.length) sound.play('spill', time + loose.length * 9);
+        const [x, y] = toWorld(startX, startY);
         loose.forEach((group, i) => {
           const [piece] = group.pieces;
           Object.assign(group, {
-            x: startX - own.board.x - piece.x - own.cut.wide / 2 + (Math.random() - 0.5) * 60,
-            y: startY - own.board.y - piece.y - own.cut.tall / 2 + (Math.random() - 0.5) * 60,
+            x: x - piece.x + ((Math.random() - 0.5) * 60) / view.zoom,
+            y: y - piece.y + ((Math.random() - 0.5) * 60) / view.zoom,
             turn: (Math.random() - 0.5) * 2.4,
           });
           send(group, goals[i], time, i * 9);
         });
       }
-      isStale = true;
+      own.isTouched = Boolean(kept);
       own.isOn = true;
       own.since = performance.now();
+      isMoved = true;
+      showBox();
       tell();
       stir();
+      larger?.then(async (great) => {
+        const bitmap = great && isWanted() && await sheetOf(great);
+        if (!bitmap || !isWanted()) return;
+        own.bitmap = bitmap;
+        paint.hang(bitmap);
+        stir();
+      }, () => {});
       return done;
     },
     get spent() { return game ? spent() : 0; },
+    get id() { return game?.id; },
+    forget() {
+      if (game) game.isKept = false;
+      this.stop();
+    },
     stop() {
       if (!game) return;
+      hands.forEach((_, id) => drop(id));
       keep();
-      hands.clear();
+      clearTimeout(later);
+      [hands, fingers, swipes].forEach((some) => some.clear());
       const old = game;
       game = undefined;
       cancelAnimationFrame(frame);
       frame = 0;
       last = 0;
-      context.setTransform(1, 0, 0, 1, 0, 0);
-      context.clearRect(0, 0, canvas.width, canvas.height);
+      paint?.free();
       old.resolve?.(null);
     },
   };

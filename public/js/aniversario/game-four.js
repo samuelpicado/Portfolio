@@ -393,14 +393,19 @@ export function createFour(table, { sound, reducedMotion, cheer, names, showTurn
 
   return {
     buttons,
-    async play({ picture, mode, level, first }) {
+    async play({ picture, mode, level, first, kept, keep }) {
       this.stop();
       const own = {
-        picture, mode, level, cells: Array(COLUMNS * ROWS).fill(-1), heights: Array(COLUMNS).fill(0), column: 3,
+        picture, mode, level, cells: kept ? [...kept.cells] : Array(COLUMNS * ROWS).fill(-1), heights: Array(COLUMNS).fill(0), column: 3,
         hand: { who: 0, x: 3, toX: 3, size: 0, toSize: 0 }, glow: 0, bar: 0, light: 0, beat: 0,
       };
       game = own;
-      discs = [];
+      discs = own.cells.flatMap((who, i) => {
+        if (who < 0) return [];
+        const [column, row] = [i % COLUMNS, Math.floor(i / COLUMNS)];
+        own.heights[column] += 1;
+        return [{ who, column, row, x: column, y: ROWS - 1 - row, goal: ROWS - 1 - row, speed: 0, lean: 0, spin: 0, isLoose: false }];
+      });
       measure();
       paintAll();
       label();
@@ -409,7 +414,7 @@ export function createFour(table, { sound, reducedMotion, cheer, names, showTurn
       const order = { versus: people, team: first ? [WEB, 1, WEB, 0] : [0, WEB, 1, WEB], solo: first ? [WEB, 0] : [0, WEB] }[mode];
       let who;
       let isFull = false;
-      for (let turn = 0; !own.line && !isFull; turn += 1) {
+      for (let turn = kept?.turn ?? 0; !own.line && !isFull; turn += 1) {
         who = order[turn % order.length];
         showTurn({ mode, who });
         say(mode === 'solo' && who !== WEB ? 'Te toca.' : `Le toca a ${nameOf(who)}.`);
@@ -419,6 +424,7 @@ export function createFour(table, { sound, reducedMotion, cheer, names, showTurn
         if (game !== own) return null;
         own.line = findLine(own.cells, column, heightOf(column) - 1, sideOf);
         isFull = own.cells.every((some) => some >= 0);
+        keep(own.line || isFull ? undefined : { cells: own.cells, turn: turn + 1, first });
       }
       showTurn({ mode });
       if (own.line) {
