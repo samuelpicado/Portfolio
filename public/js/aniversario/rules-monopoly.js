@@ -20,7 +20,7 @@ const shuffled = (list) => {
 };
 const sum = (list) => list.reduce((total, value) => total + value, 0);
 
-export const isLot = (cell) => Boolean(CELLS[cell].price);
+export const isLot = (cell) => Boolean(CELLS[cell]?.price);
 export const LOTS = CELLS.map((_, cell) => cell).filter(isLot);
 export const matesOf = (cell) => GROUPS[CELLS[cell].group].cells;
 export const pawnOf = (cell) => CELLS[cell].price / 2;

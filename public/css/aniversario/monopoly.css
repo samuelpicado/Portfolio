@@ -19,6 +19,12 @@
   font-weight: 800;
 }
 
+.board-tag.is-figure:not(.is-purse) {
+  color: #ffe1ef;
+  font-size: clamp(.76rem, calc(var(--unit) * .42), 1.12rem);
+  font-weight: 700;
+}
+
 .board-tag.is-price {
   z-index: 2;
   font-size: 1rem;

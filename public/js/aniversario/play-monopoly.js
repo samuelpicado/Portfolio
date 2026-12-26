@@ -1,12 +1,14 @@
+import { casePieces, openCase } from './monopoly-case.js';
 import { CARDS, CELLS, GROUPS } from './monopoly-cells.js';
 import { answer, decide, offerName, propose } from './monopoly-mind.js';
 import { NOTES } from './monopoly-paint.js';
 import {
-  angleOf, buildBoard, fewest, handy, pieces, placeOf, spotOf, THICK, WIDE,
+  angleOf, BIG, buildBoard, fewest, handy, pieces, placeOf, shrunkAt, spotOf, THICK, WIDE,
 } from './monopoly-props.js';
 import {
   actionsOf, bidsOf, dealEditor, dealWords, deedOf, estateOf, lotHead, money,
 } from './monopoly-sheets.js';
+import { FIGURES, sizeOf, USUAL } from './monopoly-tokens.js';
 import {
   able, apply, BAIL, BANK, begin, deciderOf, HOTEL, isFair, isLot, LOTS, lotsOf, reachOf, tradersOf, verdict,
 } from './rules-monopoly.js';
@@ -68,7 +70,7 @@ function layoutOf(width, height, count) {
 
 async function play(ctx, kept) {
   const {
-    stage, hands, sound, mode, names: people, pictures, data, first, level, settings, setBar, press, say, showTurn, showCard, hideCard, keep,
+    stage, hands, sound, mode, names: people, pictures, data, first, level, settings, setBar, press, ask, say, showTurn, showCard, hideCard, keep,
   } = ctx;
   const count = countOf(mode, settings);
   const layout = layoutOf(stage.view.width, stage.view.height, count);
@@ -82,7 +84,11 @@ async function play(ctx, kept) {
   });
   let refused = kept?.refused ?? [];
   let patience = kept?.patience ?? 0;
-  const save = () => keep({ state, refused, patience });
+  const known = kept?.figures ?? [];
+  const figures = state.out.map((_, side) => (FIGURES[known[side]] ? known[side] : USUAL[coatsOf[side]]));
+  const save = () => keep({
+    state, refused, patience, figures,
+  });
   const pace = stage.isStill ? 0.4 : 1;
   const pause = (time) => stage.wait(time * pace);
 
@@ -113,7 +119,7 @@ async function play(ctx, kept) {
     pile.root.rotation.z = 0;
     pile.set(9 + ((kind * 5) % 4));
   });
-  stage.tag('Banco', [BANK_AT[0], BANK_AT[1] - 1, 0.02], 'is-spot');
+  const bankTag = stage.tag('Banco', [BANK_AT[0], BANK_AT[1] - 1, 0.02], 'is-spot');
 
   const purses = layout.areas.map((area, side) => ({
     area, cash: state.cash[side], piles: NOTES.map((_, kind) => board.pile(kind, area.notes(kind), -THICK, area.big)), tag: stage.tag('', [...area.tag, -THICK], `is-purse is-${coatsOf[side]}`),
@@ -240,24 +246,36 @@ async function play(ctx, kept) {
     await Promise.all(falling);
   }
 
-  const tokens = state.out.map((_, side) => board.token(coatsOf[side]));
+  const tokens = kept ? figures.map((name, side) => board.token(name, coatsOf[side])) : [];
   const placed = { at: [...state.at], held: state.held.map(Boolean), out: [...state.out] };
   function poseOf(side) {
     const cell = placed.at[side];
     const mates = placed.at.map((_, other) => other).filter((other) => !placed.out[other] && placed.at[other] === cell && placed.held[other] === placed.held[side]);
-    return { at: spotOf(side, { cell, isHeld: placed.held[side], order: mates.indexOf(side), count: mates.length }), lean: coatsOf[side] === 'chrome' ? angleOf(cell) : 0 };
+    const count = mates.length;
+    return {
+      at: spotOf(side, {
+        cell, isHeld: placed.held[side], order: mates.indexOf(side), count,
+      }),
+      lean: FIGURES[figures[side]].isAhead ? angleOf(cell) : 0,
+      size: BIG * sizeOf(figures[side]) * shrunkAt(cell, count),
+    };
   }
   function stand(isQuick) {
     return Promise.all(tokens.map((token, side) => {
       token.visible = !placed.out[side];
       if (placed.out[side]) return undefined;
-      const { at, lean } = poseOf(side);
+      const { at, lean, size } = poseOf(side);
       if (isQuick) {
         token.position.set(...at);
         token.rotation.z = lean;
+        token.scale.setScalar(size);
         return undefined;
       }
-      return token.position.distanceTo(new THREE.Vector3(...at)) < 0.01 ? undefined : stage.hop(token, at, { duration: 200, arc: 0.14, lean });
+      const from = token.scale.x;
+      return Promise.all([
+        token.position.distanceTo(new THREE.Vector3(...at)) > 0.01 && stage.hop(token, at, { duration: 200, arc: 0.14, lean }),
+        Math.abs(from - size) > 0.001 && stage.tween(200, (part) => token.scale.setScalar(from + (size - from) * part)),
+      ]);
     }));
   }
 
@@ -680,9 +698,70 @@ async function play(ctx, kept) {
     return { winner: mode === 'versus' ? winner : Number(winner !== 0), at, text, ...(mode === 'versus' && isWeb(winner) && { title: 'Ganó la web' }), ...(mode !== 'versus' && !winner && state.limit && { mark: wealth[0], markOf: state.limit }) };
   }
 
+  async function chooseFigures() {
+    const sides = state.out.map((_, side) => side);
+    const humans = sides.filter((side) => !isWeb(side)).sort((one, other) => Number(other === state.side) - Number(one === state.side));
+    const order = [...humans, ...sides.filter(isWeb)];
+    const showcase = openCase(stage, coatsOf[order[0]]);
+    bankTag.element.hidden = true;
+    stage.render();
+    await stage.drawn;
+    showcase.show();
+    let turn = 0;
+    const undo = async () => {
+      sound.play('paper', 0.24, 0.5);
+      do {
+        turn -= 1;
+        await showcase.back(figures[order[turn]]);
+      } while (isWeb(order[turn]));
+    };
+    for (;;) {
+      const side = order[turn];
+      if (side === undefined) {
+        const starts = isWeb(state.side) ? 'Empieza la web' : says(state.side, `Empieza ${titleOf(state.side)}`, 'Empiezas tú', 'Empiezan ustedes');
+        showTurn({ mode, isBig: true, who: whoOf(state.side), title: 'Todo listo', note: starts });
+        say(`Todo listo. ${starts}.`);
+        if (await ask('', [['start', 'Empezar'], ['back', 'Deshacer']]) === 'start') break;
+        setBar();
+        await undo();
+        continue;
+      }
+      showcase.dress(coatsOf[side]);
+      let name;
+      if (isWeb(side)) {
+        setBar();
+        const left = showcase.free();
+        name = left[Math.floor(Math.random() * left.length)];
+        tell(side, `Se queda con ${FIGURES[name].called}`);
+        await pause(700);
+      } else {
+        tell(side, says(side, 'Toca tu figura favorita', 'Toca la que más te guste', 'Una para los dos'), says(side, `Elige ${titleOf(side)}`, 'Elige tu figura', 'Elijan su figura'));
+        setBar({ buttons: turn ? [{ id: 'back', label: 'Deshacer' }] : [] });
+        name = await Promise.race([hands.pick(showcase.options(), { onHover: (option) => showcase.rise(option?.id) }), press('back')]);
+        hands.end();
+        showcase.rise();
+        if (name === 'back') {
+          await undo();
+          continue;
+        }
+      }
+      setBar();
+      sound.play('pick');
+      figures[side] = name;
+      const { at, lean } = poseOf(side);
+      tokens[side] = await showcase.take(name, { at, turn: lean }, titleOf(side));
+      sound.play('place', 0.8);
+      turn += 1;
+    }
+    setBar();
+    sound.play('paper', 0.3, 0.6);
+    await showcase.close();
+    bankTag.element.hidden = false;
+  }
+
   restore();
   stage.render();
-  if (!kept) await stage.drawn;
+  if (!kept) await chooseFigures();
   for (;;) {
     if (state.phase === 'over') {
       keep();
@@ -713,6 +792,6 @@ export default {
     const { size, at } = layoutOf(width, height, countOf(mode, settings));
     return { size, at };
   },
-  pieces,
+  pieces: (stage) => [...pieces(stage), ...casePieces],
   play,
 };
