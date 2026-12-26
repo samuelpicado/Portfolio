@@ -529,6 +529,33 @@ export function composeHeartSounds(context, output) {
       return (count * apart) / 1000 + 0.5;
     },
 
+    chip(bus, at, level) {
+      spacious(bus, 0.16);
+      [0, 0.034 + Math.random() * 0.02, 0.085 + Math.random() * 0.03].forEach((after, i) => {
+        const force = level * [1, 0.6, 0.3][i];
+        const tone = 2700 + Math.random() * 900;
+        strike(bus, { at: at + after, from: tone, length: 0.045, level: 0.05 * force, attack: 0.001 });
+        strike(bus, { at: at + after, from: tone * 1.62, length: 0.026, level: 0.026 * force, attack: 0.001 });
+        click(bus, at + after, 0.17 * force, 4300);
+      });
+      return 0.24;
+    },
+
+    riffle(bus, at) {
+      spacious(bus, 0.18);
+      [0, 0.72].forEach((from) => {
+        for (let i = 0; i < 30; i += 1) {
+          const part = i / 29;
+          click(bus, at + from + part ** 0.8 * 0.46 + Math.random() * 0.006, 0.07 + 0.09 * Math.sin(part * Math.PI), 2300 + part * 1500);
+        }
+        air(bus, {
+          at: at + from + 0.47, sweep: [[0, 1500], [0.14, 3600]], swell: [[0.05, 0.1], [0.15, 0]], q: 0.8,
+        });
+      });
+      click(bus, at + 1.4, 0.26, 1700);
+      return 1.6;
+    },
+
     flip(bus, at, isUp) {
       spacious(bus, 0.12);
       air(bus, {

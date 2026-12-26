@@ -15,7 +15,6 @@ const ROUND = Array.from({ length: 16 }, (_, i) => [Math.cos((i * Math.PI) / 8),
 const LONGEST = 4000;
 const never = () => new Promise(() => {});
 export const smooth = (part) => part * part * (3 - 2 * part);
-export const swift = (part) => 1 - (1 - part) ** 3;
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
 export function blank(width, height, draw) {
@@ -176,8 +175,10 @@ export function createStage(canvas, tagsPlace, { reducedMotion }) {
   cloth.renderOrder = -1;
   scene.add(shade, cloth);
   const markPlane = new THREE.PlaneGeometry(1, 1);
-  const shadowy = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
-  Object.defineProperty(shadowy, 'map', { get: () => null, set: () => {} });
+  const [shadowy, manyShadowy] = [0, 1].map(() => {
+    const material = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+    return Object.defineProperty(material, 'map', { get: () => null, set: () => {} });
+  });
   const markMaps = Object.fromEntries(['goal', 'take', 'able', 'last'].map((kind) => [kind, toTexture(paintMark(kind))]));
   Object.values(markMaps).forEach((map) => renderer.initTexture(map));
 
@@ -239,6 +240,8 @@ export function createStage(canvas, tagsPlace, { reducedMotion }) {
     view.shift = [(left + right) / 2 - (inset[3] + roomWide / 2), (up + down) / 2 - (inset[0] + roomTall / 2)];
     camera.setViewOffset(width, height, ...view.shift, width, height);
     aim();
+    const [from, to] = [project(0, 0, 0), project(1, 0, 0)];
+    tagsPlace.style.setProperty('--unit', `${Math.hypot(to.x - from.x, to.y - from.y).toFixed(1)}px`);
   }
 
   function placeTags() {
@@ -336,7 +339,7 @@ export function createStage(canvas, tagsPlace, { reducedMotion }) {
   }
 
   const stage = {
-    kit, coats, world, view, renderer, camera, scene, toTexture,
+    kit, coats, world, view, renderer, camera, scene, toTexture, manyShadowy,
     get session() { return session; },
     get drawn() { return drawn; },
     get isStill() { return reducedMotion.matches; },

@@ -157,7 +157,7 @@ export function createHands(stage, group, { sound, reducedMotion }) {
     end,
     refresh() { if (buttons.length && isLive()) show(listen.read?.() ?? buttons.map(({ option }) => option), document.activeElement?.option?.id); },
 
-    pick(options, { onHover = () => {}, marks } = {}) {
+    pick(options, { onHover = () => {}, marks, focus } = {}) {
       session = stage.session;
       if (marks) stage.mark(marks);
       return new Promise((resolve) => {
@@ -185,7 +185,7 @@ export function createHands(stage, group, { sound, reducedMotion }) {
           key: choose,
           focus: hover,
         };
-        show(options);
+        show(options, focus);
       });
     },
 

@@ -125,6 +125,7 @@ export default {
     const wound = stage.kit.heartShape(0.46, 0.9);
     const many = (geometry, material, parent, count) => {
       const mesh = new THREE.InstancedMesh(geometry, material, count);
+      mesh.customDepthMaterial = stage.manyShadowy;
       mesh.count = 0;
       mesh.frustumCulled = false;
       mesh.castShadow = true;

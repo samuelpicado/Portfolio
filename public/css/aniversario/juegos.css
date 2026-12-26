@@ -1231,6 +1231,49 @@
   font-size: 1.15rem;
 }
 
+.board-tag.is-total {
+  display: grid;
+  min-inline-size: 1.95em;
+  min-block-size: 1.62em;
+  padding: .1em .52em .13em;
+  border-radius: 999px;
+  background: var(--plum);
+  box-shadow: 0 0 0 1.5px rgb(255 236 200 / .85), 0 .2rem .5rem rgb(20 0 20 / .4);
+  color: #fff;
+  font-size: clamp(.8rem, calc(var(--unit) * .32), 1.15rem);
+  font-weight: 800;
+  place-items: center;
+}
+
+.board-tag.is-total[data-bust] {
+  background: #fff1f4;
+  color: #b0003f;
+}
+
+.board-tag.is-purse {
+  color: #fff4dc;
+  font-size: clamp(.8rem, calc(var(--unit) * .32), 1.2rem);
+  text-shadow: 0 1px 2px rgb(0 30 24 / .7);
+}
+
+.board-tag.is-fate {
+  z-index: 1;
+  padding: .42em .8em .48em;
+  border-radius: 999px;
+  background: linear-gradient(#fff, #ddd6e4 30%, #f8f5fa 52%, #c2b9cd);
+  box-shadow: 0 .3rem .9rem rgb(20 0 20 / .45);
+  color: var(--plum);
+  font-size: clamp(.82rem, calc(var(--unit) * .33), 1.3rem);
+  font-weight: 800;
+}
+
+.board-tag:is(.is-win, .is-natural) { background: linear-gradient(#fff6d8, #ffdf98 30%, #fff0c4 52%, #efb955); }
+
+.board-tag:is(.is-lose, .is-bust) {
+  background: var(--plum);
+  color: #ffd9ea;
+}
+
 .board-tag[hidden] { display: none; }
 
 .board-tag.is-rose {
@@ -1401,6 +1444,16 @@
   }
 
   .turn-sign { inset-block-start: calc(var(--top) - .15rem); }
+
+  [data-game="twentyone"] .board-bar {
+    gap: clamp(.3rem, 1.8vw, .45rem);
+    inset-inline: .6rem;
+  }
+
+  [data-game="twentyone"] .board-bar button {
+    padding-inline: clamp(.4rem, 2.6vw, 1.1rem);
+    font-size: clamp(.85rem, 4vw, 1rem);
+  }
 
   .duelist { gap: .25rem; }
 

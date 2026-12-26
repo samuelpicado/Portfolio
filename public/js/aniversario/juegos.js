@@ -177,6 +177,20 @@ const GAMES = {
     defaults: { mode: 'versus', kind: 'plain', level: 'normal' },
     help: ['Arrastra un bloque para sacarlo y ponlo arriba de la torre.', 'Tócalo primero: si está flojo, se mueve un poco.', 'Arrastra el fondo para girar la torre. Con dos dedos o con la rueda del ratón te acercas.', 'No se saca del último piso completo ni de lo que haya encima.', 'Pierde quien la tumbe, aunque se caiga un solo bloque además del suyo.', 'Con retos, algunos bloques esconden uno: si no lo cumples, sacas otro bloque.'],
   },
+  twentyone: {
+    name: '21',
+    lines: ['21'],
+    note: 'Cuatro barajas y 100 fichas',
+    start: 'Sentarse a la mesa',
+    is3D: true,
+    fields: [
+      WHO('Los dos juegan contra la banca. Gana quien termine con más fichas.', 'Apuestan de las mismas fichas: a ver cuántas le quitan a la web.', 'Tú contra la banca, que es la web.'),
+      { name: 'rounds', says: 'Rondas', options: [['5', '5'], ['10', '10'], ['15', '15']] },
+      { name: 'tips', says: 'Consejos', options: [['off', 'Sin consejos'], ['on', 'Con consejos', 'En cada turno, la mesa dice qué jugada conviene más.']] },
+    ],
+    defaults: { mode: 'versus', rounds: '10', tips: 'off' },
+    help: ['Le ganas a la web si te acercas más que ella a 21 sin pasarte.', 'Las figuras valen 10 y el as vale 1 u 11, lo que más convenga.', 'Toca tus fichas para apostar. Luego pides cartas hasta que decidas quedarte.', 'Doblar duplica la apuesta y te da una sola carta más.', 'Con dos cartas del mismo valor puedes separarlas y jugar dos manos, una vez por ronda.', 'Un as y una carta de 10 son blackjack: paga 3 a 2 y le gana a cualquier otro 21.', 'Si la web muestra un as, el seguro cuesta media apuesta y paga 2 a 1 si tiene blackjack.', 'La web pide hasta llegar a 17 y ahí se queda. Si empatan, recuperas tu apuesta.'],
+  },
 };
 const KEPT = 'aniversario-partidas';
 
@@ -402,7 +416,17 @@ function showSign(who, text, note) {
   find('svg', sign).animate({ scale: [1, 1.4, 1, 1.28, 1] }, { duration: 760, delay: 200, easing: 'ease-in-out' });
 }
 
-function showSideTurn({ mode, who, note = '', isBig = false }) {
+function signEnd() {
+  const wasHidden = sign.hidden;
+  sign.hidden = false;
+  const { bottom } = sign.getBoundingClientRect();
+  sign.hidden = wasHidden;
+  return bottom;
+}
+
+function showSideTurn({
+  mode, who, title, note = '', isBig = false,
+}) {
   sign.hidden ||= !isBig;
   if (who === undefined) {
     count.textContent = '';
@@ -414,7 +438,7 @@ function showSideTurn({ mode, who, note = '', isBig = false }) {
   const isWeb = who === 2;
   if (isBig) {
     count.textContent = '';
-    showSign(who, isWeb ? 'Le toca a la web' : mode === 'solo' ? 'Te toca' : `Le toca a ${score.names[who]}`, note);
+    showSign(who, title ?? (isWeb ? 'Le toca a la web' : mode === 'solo' ? 'Te toca' : `Le toca a ${score.names[who]}`), note);
     return;
   }
   count.textContent = note || (isWeb ? 'Le toca a la web' : mode === 'solo' ? 'Te toca' : '');
@@ -862,11 +886,14 @@ async function playTable(settings, kept) {
   const result = await table.play(game, { mode, level, first, settings, kept, data, photos: spread(inCompany(photos)).filter(({ video }) => !video), pictures: pictures.filter(Boolean) });
   if (own !== running || !result) return;
   keepGame(game);
-  const { winner, at, title, mark } = result;
+  const {
+    winner, at, title, mark, markOf,
+  } = result;
   let { text } = result;
   if (mark) {
-    const { isNew, before } = score.isBest(`${game}-${mode}`, -mark);
-    text += isNew ? ' Es su mejor marca.' : before ? ` Su mejor marca es ${-before}.` : '';
+    const { isNew, before } = score.isBest([game, mode, markOf].filter(Boolean).join('-'), -mark);
+    const own = mode === 'solo' ? 'tu' : 'su';
+    text += isNew ? ` Es ${own} mejor marca.` : before ? ` ${own === 'tu' ? 'Tu' : 'Su'} mejor marca es ${-before}.` : '';
   }
   const isWon = winner === 0 || (winner === 1 && mode === 'versus');
   if (mode === 'versus' && isWon) score.win(game, winner);
@@ -1107,7 +1134,7 @@ four = createFour(tables.four, {
   sound, reducedMotion, cheer, names: score.names, showTurn: showSideTurn, say: (text) => { says.textContent = text; },
 });
 table = createTable(tables.board, {
-  sound, reducedMotion, cheer, names: score.names, showTurn: showSideTurn, say: (text) => { says.textContent = text; }, keep: keepGame,
+  sound, reducedMotion, cheer, names: score.names, showTurn: showSideTurn, say: (text) => { says.textContent = text; }, keep: keepGame, signEnd,
 });
 const lids = spread(photos).filter(({ video }) => !video);
 const faces = lids.length > 2 ? lids : inCompany(photos);

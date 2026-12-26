@@ -207,6 +207,7 @@ const COATS = {
   domino: ['#ffeaf4', '#f59cc8'],
   fleet: ['#cfe6ff', '#6f92f2'],
   tower: ['#ffd3c4', '#f3857a'],
+  twentyone: ['#2f9c7c', '#0b4e40'],
 };
 
 function paintStill(name, lines, note) {
