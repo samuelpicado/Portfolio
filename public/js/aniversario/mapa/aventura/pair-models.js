@@ -1,5 +1,5 @@
 import * as THREE from '../../../../assets/librerias/three.module.min.js';
-import { slab } from '../../lobby/lobby-kit.js';
+import { cord, rounded, slab } from '../../lobby/lobby-kit.js';
 import { assemble, pleated } from '../map-land.js';
 
 const EYE = '#2b1230';
@@ -25,7 +25,7 @@ function halfHeart(side, size) {
   return new THREE.ExtrudeGeometry(shape, { depth: size * 0.16, bevelEnabled: true, bevelThickness: size * 0.05, bevelSize: size * 0.035, bevelSegments: 2 });
 }
 
-function face(spots, { size, cheek, out }) {
+function face(spots, { size, cheek, out, brow }) {
   const [x, y, z] = spots;
   return {
     eyes: assemble([-1, 1].flatMap((side) => [
@@ -34,6 +34,7 @@ function face(spots, { size, cheek, out }) {
       [ball(size * 0.15, 6, 5), '#ffffff', [side * x - size * 0.24, -size * 0.34, z + size * 0.44]],
     ])),
     skin: [
+      ...[-1, 1].map((side) => [new THREE.CapsuleGeometry(size * 0.16, size * 0.78, 3, 7), brow, [side * x * 1.06, y + size * 1.86, z - out * 0.3], [0, side * 0.3, Math.PI / 2 - side * 0.16]]),
       ...[-1, 1].map((side) => [ball(size * 0.92, 12, 8), cheek, [side * (x + size * 1.5), y - size * 1.5, z - out], [0, side * 0.42, 0], [1, 0.62, 0.3]]),
       [new THREE.TorusGeometry(size * 0.62, size * 0.13, 6, 12, Math.PI * 0.86), '#a8324f', [0, y - size * 1.15, z + size * 0.12], [0, 0, Math.PI * 1.07]],
     ],
@@ -100,7 +101,7 @@ function thimble() {
 }
 
 export function createDedal(kit, ink, lacquer) {
-  const look = face([0.078, 0, 0.176], { size: 0.036, cheek: FELT.cheek, out: 0.034 });
+  const look = face([0.078, 0, 0.176], { size: 0.036, cheek: FELT.cheek, out: 0.034, brow: '#8a4a34' });
   const own = figure({
     trunk: [
       [lathe([[0, 0.2], [0.12, 0.205], [0.172, 0.265], [0.186, 0.34], [0.172, 0.43], [0.135, 0.53], [0.1, 0.59], [0, 0.6]]), FELT.body],
@@ -108,6 +109,15 @@ export function createDedal(kit, ink, lacquer) {
       ...Array.from({ length: 5 }, (_, i) => [box(0.034, 0.008, 0.012), '#ffffff', [0, 0.262 + i * 0.042, 0.197 - Math.abs(i - 2) ** 2 * 0.0055], [0, 0, i % 2 ? 0.34 : -0.34]]),
       [new THREE.TorusGeometry(0.128, 0.042, 9, 26), RED, [0, 0.575, 0.004], [Math.PI / 2, 0, 0], [1, 1, 0.92]],
       [ball(0.05, 12, 10), '#a60c50', [0.105, 0.555, 0.085], [], [1, 0.9, 0.8]],
+      [new THREE.TorusGeometry(0.181, 0.019, 7, 32), '#6b3a63', [0, 0.292, 0], [Math.PI / 2, 0, 0], [1, 1, 1.5]],
+      [box(0.07, 0.056, 0.02), '#ffd36b', [0.03, 0.292, 0.193]],
+      [box(0.04, 0.028, 0.024), '#6b3a63', [0.03, 0.292, 0.195]],
+      [slab(rounded(0.11, 0.1, 0.03), 0.05, 0.014, { segments: 2, curve: 4 }), '#c98b4f', [0.186, 0.27, 0.05], [0, 1.25, 0]],
+      [slab(rounded(0.115, 0.045, 0.02), 0.055, 0.012, { segments: 2, curve: 4 }), '#a86c38', [0.19, 0.302, 0.051], [0, 1.25, 0]],
+      [ball(0.011, 8, 6), '#ffd36b', [0.227, 0.287, 0.064]],
+      ...[-0.036, 0.036].map((up) => [rod(0.044, 0.014, 16), '#d9a673', [0.05, 0.29 + up, -0.212]]),
+      [rod(0.034, 0.06, 14), RED, [0.05, 0.29, -0.212]],
+      ...Array.from({ length: 7 }, (_, i) => [box(0.026, 0.007, 0.01), '#ffffff', [0, 0.3 + i * 0.034, -0.19 + Math.max(0, i - 2) ** 1.5 * 0.0075], [0, 0, i % 2 ? 0.3 : -0.3]]),
     ],
     neck: [0, 0.6, 0],
     head: [
@@ -124,8 +134,9 @@ export function createDedal(kit, ink, lacquer) {
       [ball(0.056, 14, 10), FELT.skin, [0, -0.2, 0.006], [], [0.95, 1.05, 1]],
     ],
     hip: [0.095, 0.24, 0],
-    leg: () => [
+    leg: (side) => [
       [new THREE.CapsuleGeometry(0.05, 0.07, 4, 10), '#2f8f86', [0, -0.075, 0]],
+      ...(side < 0 ? [[box(0.05, 0.05, 0.012), '#ffb84d', [0, -0.08, 0.05], [0, 0, 0.14]], ...[-1, 1].flatMap((a) => [[box(0.012, 0.004, 0.016), '#ffffff', [a * 0.024, -0.07, 0.052]], [box(0.004, 0.012, 0.016), '#ffffff', [a * 0.01, -0.08 + a * 0.024, 0.052]]])] : []),
       [ball(0.075, 16, 12), FELT.boot, [0, -0.19, 0.028], [], [0.92, 0.72, 1.3]],
       [box(0.13, 0.028, 0.19), '#43204a', [0, -0.232, 0.03]],
       [new THREE.TorusGeometry(0.054, 0.016, 6, 16), '#8d5488', [0, -0.135, 0.002], [Math.PI / 2, 0, 0]],
@@ -150,7 +161,7 @@ function accordion(color, other, { wide, long, folds, deep }) {
 }
 
 export function createPliego(kit, ink, lacquer) {
-  const look = face([0.086, 0, 0.128], { size: 0.036, cheek: PAPER.cheek, out: 0.006 });
+  const look = face([0.086, 0, 0.128], { size: 0.036, cheek: PAPER.cheek, out: 0.006, brow: '#5b47bd' });
   const [wide, tall, cut] = [0.46, 0.4, 0.135];
   const sheet = new THREE.Shape();
   const soft = 0.05;
@@ -179,6 +190,10 @@ export function createPliego(kit, ink, lacquer) {
       [pleated([[0.28, 0.165], [0.262, 0.2]], 7, 0.76), PAPER.light],
       ...[-1, 1].map((side) => [kite(0.1), PAPER.light, [side * 0.062, 0.51, 0.082], [-0.42, side * 0.3, side * 0.95]]),
       [rod(0.07, 0.05, 6), PAPER.pale, [0, 0.555, 0]],
+      [slab(rounded(0.17, 0.12, 0.016), 0.03, 0.006, { segments: 2, curve: 4 }), '#fff3dc', [-0.236, 0.3, 0.06], [0.1, -1.05, 0.06]],
+      [kite(0.066), '#ffd9b0', [-0.252, 0.334, 0.066], [0.1, -1.05, 0.06], [1.2, 0.55, 1]],
+      [ball(0.02, 10, 8), RED, [-0.268, 0.302, 0.072]],
+      [cord([[-0.225, 0.35, 0.11], [-0.12, 0.44, 0.13], [0.03, 0.53, 0.1], [0.09, 0.56, 0.02], [0.03, 0.53, -0.1], [-0.12, 0.44, -0.13], [-0.225, 0.35, 0.0]], 0.011, { segments: 40, sides: 6 }), '#5b47bd'],
     ],
     neck: [0, 0.57, 0],
     head: [
@@ -186,6 +201,7 @@ export function createPliego(kit, ink, lacquer) {
       [new THREE.ExtrudeGeometry(ear, flat), PAPER.body, [0, 0.21, 0.104]],
       ...[0, 1, 2].map((i) => [box(wide * 0.8, 0.008, 0.006), PAPER.line, [0, 0.12 + i * 0.09, -0.109]]),
       [box(0.007, tall * 0.86, 0.006), '#ff9fc0', [wide * 0.3, 0.21, -0.109]],
+      [cord([[-0.19, 0.34, 0.1], [-0.19, 0.45, 0.106], [-0.165, 0.475, 0.106], [-0.14, 0.45, 0.106], [-0.14, 0.31, 0.106], [-0.158, 0.29, 0.106], [-0.176, 0.31, 0.106], [-0.176, 0.42, 0.106]], 0.0085, { segments: 60, sides: 6 }), '#ff6f9f'],
       ...look.skin.map(([shape, color, [x, y, z], ...rest]) => [shape, color, [x, y + 0.18, z - 0.018], ...rest]),
     ],
     eyes: look.eyes,

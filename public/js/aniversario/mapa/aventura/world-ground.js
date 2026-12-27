@@ -1,4 +1,5 @@
 import * as THREE from '../../../../assets/librerias/three.module.min.js';
+import { crafted } from './craft.js';
 import { dice } from '../../comun/dice.js';
 import { board } from '../../lobby/lobby-paint.js';
 import { paintGround } from '../map-paint.js';
@@ -258,5 +259,5 @@ export function createGround(kit, plan, tile) {
   };
   material.customProgramCacheKey = () => 'mapa-suelo';
   material.userData.extra = [...sheets.slice(1).filter(Boolean), mask];
-  return material;
+  return crafted(material, { size: 1.15, depth: 0.42, rim: 0, isPaper: true });
 }

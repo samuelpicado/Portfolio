@@ -1,4 +1,6 @@
 import * as THREE from '../../../assets/librerias/three.module.min.js';
+import { crafted } from './aventura/craft.js';
+import { createGiants } from './aventura/giants.js';
 import { slab } from '../lobby/lobby-kit.js';
 import { board } from '../lobby/lobby-paint.js';
 import { createGround } from './aventura/world-ground.js';
@@ -8,7 +10,7 @@ import { paintHouse, paintWater } from './map-paint.js';
 
 const TAU = Math.PI * 2;
 const TILE = 8;
-const REACH = 13.5;
+const REACH = 16.5;
 const clamp = (value, min = 0, max = 1) => Math.min(max, Math.max(min, value));
 
 const seat = new THREE.Object3D();
@@ -258,7 +260,7 @@ export function createLand(kit, plan) {
   const { edges, wide, panels, landAt } = plan;
   const deep = edges.near - edges.far;
   const middle = [(edges.left + edges.right) / 2, (edges.near + edges.far) / 2];
-  const ink = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const ink = crafted(new THREE.MeshLambertMaterial({ vertexColors: true }));
 
   function flat(geometry, material, order) {
     Object.assign(material, { depthTest: false, depthWrite: false });
@@ -299,7 +301,7 @@ export function createLand(kit, plan) {
   const border = new THREE.BufferGeometry();
   border.setAttribute('position', new THREE.Float32BufferAttribute(rim, 3));
   border.computeVertexNormals();
-  root.add(new THREE.Mesh(border, new THREE.MeshLambertMaterial({ color: '#f0bccd', side: THREE.DoubleSide })));
+  root.add(new THREE.Mesh(border, crafted(new THREE.MeshLambertMaterial({ color: '#f0bccd', side: THREE.DoubleSide }), { size: 1.1, rim: 0 })));
 
   const creases = Array.from({ length: panels - 1 }, (_, i) => edges.left + (wide * (i + 1)) / panels);
   const strip = (points, halfAt, uvAt) => {
@@ -323,7 +325,7 @@ export function createLand(kit, plan) {
     geometry.setIndex(indices);
     return geometry;
   };
-  const colored = (color, options) => new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide, ...options });
+  const colored = (color, options) => crafted(new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide, ...options }), { size: 1.1, rim: 0, isPaper: true });
 
   creases.forEach((x, i) => flat(strip([[x, edges.near], [x, edges.far]], () => 0.022, () => [0, 0]), colored(i % 2 ? '#ffffff' : '#edb9c9'), -18));
 
@@ -346,7 +348,7 @@ export function createLand(kit, plan) {
   const greens = [];
   const whole = (list, tone, order) => {
     if (!list.length) return;
-    greens.push(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+    greens.push(crafted(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), { size: 1.2, depth: 0.5, rim: 0 }));
     flat(assemble(list.map(([park, grow]) => [blob(park, grow), WORLDS[park.zone].park[tone]])), greens.at(-1), order);
   };
   whole(plan.parks.map((park) => [park, 0.09]), 0, -17);
@@ -380,6 +382,8 @@ export function createLand(kit, plan) {
   };
 
   const world = createWorldInk();
+  const giants = createGiants(plan, world.material);
+  root.add(giants.root);
   const lamps = [];
   const kinds = {};
   plan.items.forEach((item) => { (kinds[item.kind] ??= []).push(item); });
@@ -387,7 +391,7 @@ export function createLand(kit, plan) {
   const facadeOf = (kind) => {
     facades[kind] ??= (() => {
       const [map, light] = paintHouse(kind).map((canvas) => kit.toTexture(canvas));
-      const material = new THREE.MeshLambertMaterial({ map, emissive: '#ffffff', emissiveMap: light, emissiveIntensity: 0, side: THREE.DoubleSide });
+      const material = crafted(new THREE.MeshLambertMaterial({ map, emissive: '#ffffff', emissiveMap: light, emissiveIntensity: 0, side: THREE.DoubleSide }), { rim: 0.2, isPaper: true });
       lamps.push(material);
       return material;
     })();
@@ -426,7 +430,7 @@ export function createLand(kit, plan) {
   puff.absarc(-0.24, 0.34, 0.46, Math.PI * 0.2, Math.PI * 0.94);
   puff.absarc(-0.94, 0.08, 0.28, Math.PI * 0.46, Math.PI * 1.5);
   const cloud = slab(puff, 0.05, 0.014, { segments: 2, curve: 12 });
-  const clouds = new THREE.InstancedMesh(assemble([[cloud, '#ffffff'], [cloud, '#ffe6ef', [0.34, -0.1, 0.14], [], 0.62], [rod(0.006, 7, 4), '#ffffff', [-0.2, 4, 0]]]), new THREE.MeshLambertMaterial({ vertexColors: true, emissive: '#ffffff', emissiveIntensity: 0.16 }), Math.max(1, plan.clouds.length));
+  const clouds = new THREE.InstancedMesh(assemble([[cloud, '#ffffff'], [cloud, '#ffe6ef', [0.34, -0.1, 0.14], [], 0.62], [rod(0.006, 7, 4), '#ffffff', [-0.2, 4, 0]]]), crafted(new THREE.MeshLambertMaterial({ vertexColors: true, emissive: '#ffffff', emissiveIntensity: 0.12 }), { size: 0.8 }), Math.max(1, plan.clouds.length));
   clouds.count = plan.clouds.length;
   clouds.frustumCulled = false;
   root.add(clouds);
@@ -468,7 +472,7 @@ export function createLand(kit, plan) {
       shape.lineTo(x, tall * ends(i) * (0.62 + 0.26 * Math.sin(x * 0.8 + phase) + 0.14 * Math.sin(x * 2.1 + phase * 3)));
     }
     shape.lineTo(wide / 2, 0);
-    const mesh = solid(new THREE.ExtrudeGeometry(shape, { depth: 0.05, bevelEnabled: false }), new THREE.MeshLambertMaterial({ color }));
+    const mesh = solid(new THREE.ExtrudeGeometry(shape, { depth: 0.05, bevelEnabled: false }), crafted(new THREE.MeshLambertMaterial({ color }), { size: 1.6, depth: 0.4, rim: 0 }));
     mesh.position.set(middle[0], 0, edges.far + 1.75 - back);
     return mesh;
   });
@@ -539,6 +543,7 @@ export function createLand(kit, plan) {
         const t = (beat - Math.hypot(thing.x - wave.x, thing.z - wave.z) / 8) / 0.62;
         return t > 0 && t < 1 ? 4 * t * (1 - t) : 0;
       };
+      giants.move({ x, z, far: 34 + reach * 2 });
       hills.forEach((mesh) => { mesh.scale.x = 2.6 - 1.6 * lifted; });
       greens.forEach((material) => material.color.setRGB(1 - dusk * 0.2, 1 + dusk * 0.12, 1 - dusk * 0.06));
       const steps = Math.min(4, Math.max(1, Math.ceil(seconds / 0.017)));

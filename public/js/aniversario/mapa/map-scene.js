@@ -2,6 +2,7 @@ import * as THREE from '../../../assets/librerias/three.module.min.js';
 import { createStudio } from '../carta/letter-envelope.js';
 import { createKit } from '../lobby/lobby-kit.js';
 import { createSparks } from '../lobby/lobby-sparks.js';
+import { createDust, createLens } from './aventura/lens.js';
 import { createPair } from './aventura/pair.js';
 import { createProps } from './aventura/pair-props.js';
 import { createShows } from './aventura/pair-shows.js';
@@ -44,11 +45,11 @@ function createSky() {
 }
 
 const MOODS = [
-  { low: '#ffdbe8', top: '#ffb7d2', sun: '#fff0e2', air: '#ffeef4', dusk: 0 },
-  { low: '#ffe6ee', top: '#a9d7f2', sun: '#fffaf0', air: '#f6f3ff', dusk: 0 },
-  { low: '#ffdcc2', top: '#ff9f84', sun: '#ffe0ae', air: '#ffeadf', dusk: 0.2 },
-  { low: '#e9b9dd', top: '#8567bd', sun: '#ffc7cf', air: '#e6d3f3', dusk: 0.72 },
-  { low: '#b98fd2', top: '#3f2c78', sun: '#ffd6ee', air: '#d3c0ef', dusk: 1 },
+  { low: '#ffd3cc', top: '#ff9dba', sun: '#ffdfae', air: '#efd6f4', dusk: 0 },
+  { low: '#ffe3cc', top: '#7cc3ea', sun: '#ffebc4', air: '#d3e2ff', dusk: 0 },
+  { low: '#ffc694', top: '#f07a60', sun: '#ffca82', air: '#efd0ea', dusk: 0.22 },
+  { low: '#dc9dcf', top: '#6a4bae', sun: '#ffb09c', air: '#cbb7f0', dusk: 0.74 },
+  { low: '#a27acb', top: '#2d1f66', sun: '#ffbede', air: '#b7a4ea', dusk: 1 },
 ].map((mood) => ({ ...mood, ...Object.fromEntries(['low', 'top', 'sun', 'air'].map((name) => [name, new THREE.Color(mood[name])])) }));
 
 export function createMapScene(canvas, sky, { stops, loose, still }) {
@@ -69,6 +70,7 @@ export function createMapScene(canvas, sky, { stops, loose, still }) {
     return texture;
   };
   const kit = createKit(renderer, createStudio(renderer), toTexture);
+  const lens = createLens(renderer);
   const camera = new THREE.PerspectiveCamera(VIEW, 1, 0.3, 160);
   const caster = new THREE.Raycaster();
   const view = { width: 1, height: 1, isWide: true };
@@ -103,13 +105,13 @@ export function createMapScene(canvas, sky, { stops, loose, still }) {
     scene.fog = new THREE.Fog('#ffdbe8', 12, 30);
     plan = planMap(story.stops, story.loose, view.width / view.height);
     yield;
-    const sun = new THREE.DirectionalLight('#ffffff', Math.PI * 0.62);
+    const sun = new THREE.DirectionalLight('#ffffff', Math.PI * 0.84);
     sun.castShadow = true;
     sun.shadow.mapSize.setScalar(isSmall ? 1536 : 2048);
     sun.shadow.bias = -0.0008;
     sun.shadow.normalBias = 0.03;
     sun.shadow.radius = 3.2;
-    const air = new THREE.HemisphereLight('#ffffff', '#ffd7e2', Math.PI * 0.66);
+    const air = new THREE.HemisphereLight('#ffffff', '#e9b2c2', Math.PI * 0.5);
     scene.add(sun, sun.target, air);
     const land = createLand(kit, plan);
     yield;
@@ -121,9 +123,10 @@ export function createMapScene(canvas, sky, { stops, loose, still }) {
     const shows = createShows(kit, plan, story.stops, { isWide: view.isWide, street: land.street });
     const sparks = createSparks(kit, 34);
     const heaven = createSky();
+    const dust = createDust();
     yield;
-    scene.add(heaven, land.root, thread.root, prints.root, pair.root, props.root, shows.root, sparks.mesh);
-    parts = { heaven, sun, air, land, thread, prints, pair, props, shows, sparks };
+    scene.add(heaven, land.root, thread.root, prints.root, pair.root, props.root, shows.root, sparks.mesh, dust.points);
+    parts = { heaven, dust, sun, air, land, thread, prints, pair, props, shows, sparks };
     let mood = 0;
     const chapters = story.stops.filter(({ kind }) => kind === 'chapter');
     story.stops.forEach((stop) => {
@@ -228,10 +231,10 @@ export function createMapScene(canvas, sky, { stops, loose, still }) {
     now.target[0] = at.x + mix(one.target[0] - from.x, other.target[0] - to.x, eased);
     now.target[2] = at.z + mix(one.target[2] - from.z, other.target[2] - to.z, eased);
     const rise = Math.sin(part * Math.PI) ** 1.5;
-    now.pitch += rise * 0.34;
-    now.distance = mix(now.distance, view.isWide ? 9.4 : 11.4, rise * 0.8);
+    now.pitch += rise * 0.13;
+    now.distance = mix(now.distance, view.isWide ? 7.4 : 9, rise * 0.86);
     now.center[0] = mix(now.center[0], 0.5, rise);
-    now.center[1] = mix(now.center[1], view.isWide ? 0.58 : 0.5, rise);
+    now.center[1] = mix(now.center[1], view.isWide ? 0.64 : 0.58, rise);
     now.target[1] = mix(now.target[1], plan.landAt(at.x) + 0.75, rise);
     return now;
   }
@@ -341,11 +344,11 @@ export function createMapScene(canvas, sky, { stops, loose, still }) {
       const lifted = smooth(clamp(shown));
       const pose = lifted < 1 ? blend(poseAt(progress), whole, lifted) : whole;
       place(pose);
-      const dusk = paintSky(progress, lifted, skyline(pose, pose.distance + 22, lifted));
+      const dusk = paintSky(progress, lifted, skyline(pose, pose.distance + 27, lifted));
       const [x, , z] = pose.target;
       const fog = Math.exp(mix(0, 4, lifted));
-      scene.fog.near = (pose.distance + 5.5) * fog;
-      scene.fog.far = (pose.distance + 22) * fog;
+      scene.fog.near = (pose.distance + 8) * fog;
+      scene.fog.far = (pose.distance + 27) * fog;
       const half = mix(9.5, Math.max(land.wide, land.deep) * 0.56, lifted);
       if (Math.abs(sun.shadow.camera.right - half) > 0.01) {
         Object.assign(sun.shadow.camera, { left: -half, right: half, top: half, bottom: -half, near: 1, far: 90 });
@@ -354,7 +357,7 @@ export function createMapScene(canvas, sky, { stops, loose, still }) {
       const step = (half * 2) / sun.shadow.mapSize.x;
       const snap = (value) => Math.round(value / step) * step;
       sun.target.position.set(snap(mix(x, land.middle[0], lifted)), 0, snap(mix(z - 2.4, land.middle[1], lifted)));
-      sun.position.copy(sun.target.position).add(corner.set(-14, 30, 20));
+      sun.position.copy(sun.target.position).add(corner.set(-21, 25, 15));
       const travel = Math.min(1, Math.abs(progress - Math.round(progress)) * 2);
       const moved = land.move({
         seconds, time, x, z: z - 3.2, reach: lifted * 70, dusk, lifted, camera: camera.position, still,
@@ -367,7 +370,9 @@ export function createMapScene(canvas, sky, { stops, loose, still }) {
       sparks.move(seconds);
       frames += 1;
       if (moved || laid || isShowing || news.moved || travel || (lifted > 0 && lifted < 1) || frames % 3 === 0) renderer.shadowMap.needsUpdate = true;
+      parts.dust.move({ target: pose.target, time: still ? 0 : time, dusk, height: view.height * density.now, level: 1 - lifted });
       renderer.render(scene, camera);
+      lens.draw({ middle: 1 - pose.center[1], half: mix(mix(0.3, 0.17, travel), 0.34, lifted), most: 1 - lifted * 0.5, dusk });
       if (isReady) resolve(seconds);
       return news.sayings;
     },

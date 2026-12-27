@@ -1,4 +1,5 @@
 import * as THREE from '../../../../assets/librerias/three.module.min.js';
+import { crafted } from './craft.js';
 import { cord } from '../../lobby/lobby-kit.js';
 import { clamp, mix, smooth, span } from './pair-acts.js';
 import { pencil } from './pair-props.js';
@@ -59,7 +60,7 @@ const skyLantern = () => dressed([
 
 export function createShows(kit, plan, stops, { isWide, street }) {
   const root = new THREE.Group();
-  const ink = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const ink = crafted(new THREE.MeshLambertMaterial({ vertexColors: true }));
   const world = createWorldInk();
   world.uniforms.glow.value = 0.85;
   const place = new THREE.Object3D();

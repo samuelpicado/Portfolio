@@ -1,4 +1,5 @@
 import * as THREE from '../../../../assets/librerias/three.module.min.js';
+import { crafted } from './craft.js';
 import { clamp, CUES, mix, mixTurn, playAct, smooth, span } from './pair-acts.js';
 import { PAD } from './pair-shows.js';
 import { createDedal, createPliego, createScarf } from './pair-models.js';
@@ -14,7 +15,7 @@ const bell = (t) => Math.sin(clamp(t) * Math.PI);
 
 export function createPair(kit, plan, stops, { sizeOf, isWide }) {
   const root = new THREE.Group();
-  const ink = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const ink = crafted(new THREE.MeshLambertMaterial({ vertexColors: true }), { size: 0.42, depth: 0.42, rim: 0.7 });
   const lacquer = new THREE.MeshStandardMaterial({ color: '#ff2f92', roughness: 0.24, metalness: 0.18, envMap: kit.gold.envMap, envMapIntensity: 0.9 });
   const SIZE = isWide ? 0.98 : 0.86;
   const felt = createDedal(kit, ink, lacquer);

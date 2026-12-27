@@ -1,4 +1,5 @@
 import * as THREE from '../../../../assets/librerias/three.module.min.js';
+import { crafted } from './craft.js';
 import { board } from '../../lobby/lobby-paint.js';
 import { assemble } from '../map-land.js';
 import { clamp, LEVER, mix, smooth, span, SPOOL, ZIP, zipAt } from './pair-acts.js';
@@ -37,7 +38,7 @@ function paintRuler() {
 
 export function createProps(kit, plan) {
   const root = new THREE.Group();
-  const ink = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const ink = crafted(new THREE.MeshLambertMaterial({ vertexColors: true }));
   const solid = (geometry, material = ink, parent = root) => {
     const mesh = new THREE.Mesh(geometry, material);
     mesh.castShadow = true;

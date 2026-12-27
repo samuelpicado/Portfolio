@@ -1,4 +1,5 @@
 import * as THREE from '../../../../assets/librerias/three.module.min.js';
+import { crafted } from './craft.js';
 import { cord } from '../../lobby/lobby-kit.js';
 import { assemble } from '../map-land.js';
 import { pencil } from './pair-props.js';
@@ -77,7 +78,7 @@ export function createWorldInk() {
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vColor.rgb * vGlow * glow;');
   };
   material.customProgramCacheKey = () => 'mapa-mundo';
-  return { material, uniforms };
+  return { material: crafted(material), uniforms };
 }
 
 function slats(wide, tall, many, place) {
