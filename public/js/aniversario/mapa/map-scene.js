@@ -1,0 +1,378 @@
+import * as THREE from '../../../assets/librerias/three.module.min.js';
+import { createStudio } from '../carta/letter-envelope.js';
+import { createKit } from '../lobby/lobby-kit.js';
+import { createSparks } from '../lobby/lobby-sparks.js';
+import { createLand } from './map-land.js';
+import { planMap } from './map-plan.js';
+import { createPrints, sizeOf } from './map-prints.js';
+import { createThread } from './map-thread.js';
+
+const VIEW = 32;
+const HALF = Math.tan(THREE.MathUtils.degToRad(VIEW / 2));
+const SLOW = 27;
+const clamp = (value, min = 0, max = 1) => Math.min(max, Math.max(min, value));
+const smooth = (t) => t * t * (3 - 2 * t);
+const mix = (from, to, t) => from + (to - from) * t;
+
+function createSky() {
+  const material = new THREE.ShaderMaterial({
+    uniforms: { low: { value: new THREE.Color() }, top: { value: new THREE.Color() }, line: { value: 0.34 } },
+    vertexShader: `
+      varying float vDown;
+      void main() {
+        vDown = 0.5 - position.y;
+        gl_Position = vec4(position.xy * 2.0, 1.0, 1.0);
+      }`,
+    fragmentShader: `
+      uniform vec3 low;
+      uniform vec3 top;
+      uniform float line;
+      varying float vDown;
+      void main() {
+        float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5;
+        gl_FragColor = vec4(mix(top, low, clamp(vDown / line, 0.0, 1.0)) + grain / 255.0, 1.0);
+      }`,
+    depthWrite: false,
+  });
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), material);
+  mesh.frustumCulled = false;
+  mesh.renderOrder = 1;
+  return mesh;
+}
+
+const MOODS = [
+  { low: '#ffdbe8', top: '#ffb7d2', sun: '#fff0e2', air: '#ffeef4', dusk: 0 },
+  { low: '#ffe6ee', top: '#a9d7f2', sun: '#fffaf0', air: '#f6f3ff', dusk: 0 },
+  { low: '#ffdcc2', top: '#ff9f84', sun: '#ffe0ae', air: '#ffeadf', dusk: 0.2 },
+  { low: '#e9b9dd', top: '#8567bd', sun: '#ffc7cf', air: '#e6d3f3', dusk: 0.72 },
+  { low: '#b98fd2', top: '#3f2c78', sun: '#ffd6ee', air: '#d3c0ef', dusk: 1 },
+].map((mood) => ({ ...mood, ...Object.fromEntries(['low', 'top', 'sun', 'air'].map((name) => [name, new THREE.Color(mood[name])])) }));
+
+export function createMapScene(canvas, sky, { stops, loose, still }) {
+  const renderer = new THREE.WebGLRenderer({
+    canvas, alpha: false, antialias: true, powerPreference: 'high-performance',
+  });
+  renderer.setClearColor('#ffdbe8');
+  renderer.toneMapping = THREE.NoToneMapping;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.autoUpdate = false;
+  const isSmall = Math.min(screen.width, screen.height) < 600;
+  const anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  const toTexture = (picture, color = true) => {
+    const texture = new THREE.CanvasTexture(picture);
+    if (color) texture.colorSpace = THREE.SRGBColorSpace;
+    texture.anisotropy = anisotropy;
+    return texture;
+  };
+  const kit = createKit(renderer, createStudio(renderer), toTexture);
+  const camera = new THREE.PerspectiveCamera(VIEW, 1, 0.3, 160);
+  const caster = new THREE.Raycaster();
+  const view = { width: 1, height: 1, isWide: true };
+  const density = { most: Math.min(window.devicePixelRatio || 1, 2), now: 0, slow: 0, count: 0 };
+
+  let scene;
+  let plan;
+  let parts;
+  let poses = [];
+  let whole;
+  let story = { stops, loose };
+  let frames = 0;
+
+  function dispose(root) {
+    const seen = new Set();
+    root.traverse((child) => {
+      child.geometry?.dispose();
+      child.dispose?.();
+      [child.material].flat().filter(Boolean).forEach((material) => {
+        if (material === kit.gold || seen.has(material)) return;
+        seen.add(material);
+        ['map', 'emissiveMap'].forEach((name) => material[name]?.dispose());
+        material.dispose();
+      });
+    });
+  }
+
+  function build() {
+    if (scene) dispose(scene);
+    scene = new THREE.Scene();
+    scene.fog = new THREE.Fog('#ffdbe8', 12, 30);
+    plan = planMap(story.stops, story.loose, view.width / view.height);
+    const sun = new THREE.DirectionalLight('#ffffff', Math.PI * 0.62);
+    sun.castShadow = true;
+    sun.shadow.mapSize.setScalar(isSmall ? 1536 : 2048);
+    sun.shadow.bias = -0.0008;
+    sun.shadow.normalBias = 0.03;
+    sun.shadow.radius = 3.2;
+    const air = new THREE.HemisphereLight('#ffffff', '#ffd7e2', Math.PI * 0.66);
+    scene.add(sun, sun.target, air);
+    const land = createLand(kit, plan);
+    const thread = createThread(kit, plan);
+    const prints = createPrints(kit, plan, story.stops, { sharp: view.height * Math.min(window.devicePixelRatio || 1, 2) > 1250 });
+    const sparks = createSparks(kit, 34);
+    const heaven = createSky();
+    scene.add(heaven, land.root, thread.root, prints.root, sparks.mesh);
+    parts = { heaven, sun, air, land, thread, prints, sparks };
+    let mood = 0;
+    const chapters = story.stops.filter(({ kind }) => kind === 'chapter');
+    story.stops.forEach((stop) => {
+      if (stop.kind === 'chapter') mood = chapters.length > 1 ? (chapters.indexOf(stop) / (chapters.length - 1)) * 3 : 0;
+      stop.mood = stop.kind === 'end' ? 4 : mood;
+    });
+    aim();
+  }
+
+  function fit([wide, tall], [across, down]) {
+    return Math.max(tall / (2 * HALF * down), (wide * view.height) / (2 * HALF * across * view.width));
+  }
+
+  function aim() {
+    const { isWide } = view;
+    let side = 0;
+    poses = story.stops.map((stop, i) => {
+      const { x, z } = plan.places[i];
+      const land = plan.landAt(x);
+      if (stop.kind === 'start') {
+        return {
+          target: [x - 0.25, land + 0.5, z - 0.4], pitch: isWide ? 0.4 : 0.42, distance: isWide ? 7.4 : 9.2, center: isWide ? [0.7, 0.62] : [0.5, 0.72],
+        };
+      }
+      if (stop.kind === 'chapter') {
+        return {
+          target: [x, land + 1.6, z - 0.5], pitch: isWide ? 0.17 : 0.2, distance: fit([4.7, 2.3], isWide ? [0.56, 0.42] : [0.9, 0.42]), center: isWide ? [0.5, 0.35] : [0.5, 0.33],
+        };
+      }
+      if (stop.kind === 'end') {
+        return {
+          target: [plan.heart.x, land + 0.85, plan.heart.z + 0.2], pitch: 0.62, distance: fit([plan.heart.wide + 0.9, 3.4], isWide ? [0.4, 0.72] : [0.84, 0.46]), center: isWide ? [0.68, 0.5] : [0.5, 0.3],
+        };
+      }
+      side += 1;
+      const [first, ...more] = stop.photos;
+      const size = first ? sizeOf(first) : [1.64, 2.05];
+      const wide = size[0] + (more.length ? 1.5 + (more.length > 1 ? 0.7 : 0) : 0.15);
+      return {
+        target: [x + (more.length === 1 ? 0.45 : 0), land + size[1] / 2 + 0.05, z - 0.44],
+        pitch: isWide ? 0.17 : 0.15,
+        distance: Math.max(5.2, fit([wide, size[1] + 0.35], isWide ? [0.44, 0.64] : [0.9, 0.42])),
+        center: isWide ? [side % 2 ? 0.7 : 0.3, 0.47] : [0.5, 0.31],
+      };
+    });
+
+    const { land } = parts;
+    const [cx, cz] = land.middle;
+    const room = isWide ? { top: 0.07, side: 0.04, bottom: 0.04 } : { top: 0.09, side: 0.02, bottom: 0.04 };
+    const pose = (distance) => ({ target: [cx, 0, cz], pitch: isWide ? 0.9 : 1.06, distance, center: [0.5, 0.5] });
+    const spot = new THREE.Vector3();
+    const reach = (distance) => {
+      place(pose(distance));
+      return [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => {
+        spot.set(cx + (a * land.wide) / 2, 0, cz + (b * land.deep) / 2).project(camera);
+        return [spot.x, spot.y];
+      });
+    };
+    let [low, high] = [8, 260];
+    for (let i = 0; i < 30; i += 1) {
+      const middle = (low + high) / 2;
+      const spots = reach(middle);
+      const [left, right] = [Math.min(...spots.map(([a]) => a)), Math.max(...spots.map(([a]) => a))];
+      const [bottom, top] = [Math.min(...spots.map(([, b]) => b)), Math.max(...spots.map(([, b]) => b))];
+      const fits = right - left < 2 - room.side * 4 && top - bottom < 2 - (room.top + room.bottom) * 2;
+      if (fits) high = middle;
+      else low = middle;
+    }
+    const spots = reach(high);
+    const middle = (Math.min(...spots.map(([, b]) => b)) + Math.max(...spots.map(([, b]) => b))) / 2;
+    whole = { ...pose(high), center: [0.5, 0.5 + middle / 2 + (room.top - room.bottom) / 2] };
+  }
+
+  function place({ target: [x, y, z], pitch, distance, center: [a, b] }) {
+    camera.position.set(x, y + Math.sin(pitch) * distance, z + Math.cos(pitch) * distance);
+    camera.rotation.set(-pitch, 0, 0);
+    camera.aspect = view.width / view.height;
+    camera.setViewOffset(view.width, view.height, (0.5 - a) * view.width, (0.5 - b) * view.height, view.width, view.height);
+    camera.updateMatrixWorld();
+  }
+
+  const blend = (one, other, t) => ({
+    target: one.target.map((value, i) => mix(value, other.target[i], t)),
+    pitch: mix(one.pitch, other.pitch, t),
+    distance: Math.exp(mix(Math.log(one.distance), Math.log(other.distance), t)),
+    center: one.center.map((value, i) => mix(value, other.center[i], t)),
+  });
+
+  function poseAt(progress) {
+    const most = poses.length - 1;
+    const i = Math.min(most, Math.floor(progress));
+    if (i >= most) return poses[most];
+    const part = progress - i;
+    if (!part) return poses[i];
+    const [one, other] = [poses[i], poses[i + 1]];
+    const eased = smooth(part);
+    const now = blend(one, other, eased);
+    const at = plan.pathAt(i + eased);
+    const [from, to] = [plan.places[i], plan.places[i + 1]];
+    now.target[0] = at.x + mix(one.target[0] - from.x, other.target[0] - to.x, eased);
+    now.target[2] = at.z + mix(one.target[2] - from.z, other.target[2] - to.z, eased);
+    const rise = Math.sin(part * Math.PI) ** 1.5;
+    now.pitch += rise * 0.4;
+    now.distance *= 1 + rise * 0.5;
+    return now;
+  }
+
+  const colors = { low: new THREE.Color(), top: new THREE.Color() };
+  let painted = '';
+  function skyline({ target: [, y], pitch, distance, center: [, b] }, far, shown) {
+    const down = Math.asin(clamp((y + Math.sin(pitch) * distance) / far, 0, 0.9));
+    const at = b - Math.tan(pitch - down) / (2 * HALF);
+    return mix(clamp(at + 0.03, 0.05, 0.34), 0.34, shown);
+  }
+
+  function paintSky(progress, shown, line) {
+    const list = story.stops;
+    const i = Math.min(list.length - 1, Math.floor(progress));
+    const mood = mix(list[i].mood, list[Math.min(list.length - 1, i + 1)].mood, smooth(clamp(progress - i)));
+    const at = Math.min(MOODS.length - 2, Math.floor(mood));
+    const [one, other] = [MOODS[at], MOODS[at + 1]];
+    const part = mood - at;
+    colors.low.lerpColors(one.low, other.low, part);
+    colors.top.lerpColors(one.top, other.top, part);
+    const { heaven, sun, air } = parts;
+    sun.color.lerpColors(one.sun, other.sun, part);
+    air.color.lerpColors(one.air, other.air, part);
+    scene.fog.color.copy(colors.low);
+    const { uniforms } = heaven.material;
+    uniforms.low.value.copy(colors.low).convertLinearToSRGB();
+    uniforms.top.value.copy(colors.top).convertLinearToSRGB();
+    uniforms.line.value = line;
+    const words = `${colors.low.getStyle()} ${colors.top.getStyle()}`;
+    if (still && words !== painted) {
+      painted = words;
+      sky.style.setProperty('--low', colors.low.getStyle());
+      sky.style.setProperty('--top', colors.top.getStyle());
+    }
+    return mix(one.dusk, other.dusk, part) * (1 - shown * 0.35);
+  }
+
+  const corner = new THREE.Vector3();
+  function rectOf(own) {
+    const { face } = own;
+    face.updateWorldMatrix(true, false);
+    const spots = [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]].map(([a, b]) => {
+      const { card, size } = own;
+      corner.set(a * size[0], b * size[1], 0).applyMatrix4(card.matrixWorld).project(camera);
+      return [((corner.x + 1) / 2) * view.width, ((1 - corner.y) / 2) * view.height];
+    });
+    const [xs, ys] = [spots.map(([x]) => x), spots.map(([, y]) => y)];
+    const [left, top] = [Math.min(...xs), Math.min(...ys)];
+    return { left, top, width: Math.max(...xs) - left, height: Math.max(...ys) - top };
+  }
+
+  function resolve(seconds) {
+    if (!density.now) density.now = density.most;
+    density.count += 1;
+    density.slow = mix(density.slow || seconds * 1000, seconds * 1000, 0.06);
+    if (density.count < 70 || density.slow < SLOW || density.now <= 1) return;
+    density.now = Math.max(1, density.now * 0.8);
+    density.count = 0;
+    density.slow = 0;
+    renderer.setPixelRatio(density.now);
+    renderer.setSize(view.width, view.height, false);
+  }
+
+  let wasWide;
+  return {
+    view,
+
+    resize() {
+      const [width, height] = [canvas.clientWidth || 1, canvas.clientHeight || 1];
+      view.width = width;
+      view.height = height;
+      view.isWide = width / height > 1;
+      density.now ||= density.most;
+      renderer.setPixelRatio(density.now);
+      renderer.setSize(width, height, false);
+      if (!scene || wasWide !== view.isWide) build();
+      else aim();
+      wasWide = view.isWide;
+      renderer.shadowMap.needsUpdate = true;
+    },
+
+    tell(news) {
+      story = news;
+      build();
+      renderer.shadowMap.needsUpdate = true;
+    },
+
+    draw({ progress, shown, seconds, time, raised, speed, isReady }) {
+      const { sun, land, thread, prints, sparks } = parts;
+      const lifted = smooth(clamp(shown));
+      const pose = lifted < 1 ? blend(poseAt(progress), whole, lifted) : whole;
+      place(pose);
+      const dusk = paintSky(progress, lifted, skyline(pose, pose.distance + 22, lifted));
+      const [x, , z] = pose.target;
+      const fog = Math.exp(mix(0, 4, lifted));
+      scene.fog.near = (pose.distance + 5.5) * fog;
+      scene.fog.far = (pose.distance + 22) * fog;
+      const half = mix(9.5, Math.max(land.wide, land.deep) * 0.56, lifted);
+      if (Math.abs(sun.shadow.camera.right - half) > 0.01) {
+        Object.assign(sun.shadow.camera, { left: -half, right: half, top: half, bottom: -half, near: 1, far: 90 });
+        sun.shadow.camera.updateProjectionMatrix();
+      }
+      const step = (half * 2) / sun.shadow.mapSize.x;
+      const snap = (value) => Math.round(value / step) * step;
+      sun.target.position.set(snap(mix(x, land.middle[0], lifted)), 0, snap(mix(z - 2.4, land.middle[1], lifted)));
+      sun.position.copy(sun.target.position).add(corner.set(-14, 30, 20));
+      const travel = Math.min(1, Math.abs(progress - Math.round(progress)) * 2);
+      const moved = land.move({
+        seconds, time, x, z: z - 3.2, reach: lifted * 70, dusk, lifted, camera: camera.position, still,
+      });
+      thread.move({ progress, travel, still, time });
+      prints.move({ progress, whole: lifted, time, still, speed, raised, camera: camera.position, fog: scene.fog });
+      sparks.move(seconds);
+      frames += 1;
+      if (moved || travel || (lifted > 0 && lifted < 1) || frames % 3 === 0) renderer.shadowMap.needsUpdate = true;
+      renderer.render(scene, camera);
+      if (isReady) resolve(seconds);
+    },
+
+    dress(progress, isWhole) { parts.prints.dress(progress, isWhole); },
+
+    burst() {
+      const { sparks } = parts;
+      sparks.burst({ y: 0, wide: 2.4, size: 1.4, speed: 1.1 });
+      sparks.mesh.position.set(plan.heart.x, plan.landAt(plan.heart.x) + 1.4, plan.heart.z + 0.4);
+    },
+
+    rect(i, k = 0) {
+      const own = parts.prints.sets[i]?.[k];
+      return own && rectOf(own);
+    },
+    unseal(i) { parts.prints.unseal(i); },
+    show(i, k, isShown) {
+      const own = parts.prints.sets[i]?.[k];
+      if (own) own.holder.visible = isShown;
+    },
+    labels: () => plan.places.map(({ x, z }, i) => {
+      const isEnd = story.stops[i].kind === 'end';
+      corner.set(isEnd ? plan.heart.x : x, plan.landAt(x), z + 0.35).project(camera);
+      return [((corner.x + 1) / 2) * view.width, ((1 - corner.y) / 2) * view.height];
+    }),
+
+    pick(x, y) {
+      caster.setFromCamera({ x: (x / view.width) * 2 - 1, y: 1 - (y / view.height) * 2 }, camera);
+      const own = parts.prints.faces();
+      const [hit] = caster.intersectObjects(own.map(({ face }) => face), false);
+      if (!hit) return undefined;
+      const found = own.find(({ face }) => face === hit.object);
+      return {
+        photo: found.photo,
+        stop: parts.prints.sets.findIndex((set) => set?.includes(found)),
+        rect: () => rectOf(found),
+        show: (isShown) => { found.holder.visible = isShown; },
+      };
+    },
+
+    async compile() { await renderer.compileAsync(scene, camera); },
+  };
+}

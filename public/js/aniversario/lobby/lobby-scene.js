@@ -262,7 +262,7 @@ export async function createLobbyScene(canvas, names, drawings, photos, album, b
   await breathe();
 
   let plan = layOut(1200, 700);
-  const goals = { carta: { scale: 1, lean: 0.05 }, album: { scale: 1, lean: RESTING }, hoy: { scale: 1, lean: 0 }, juegos: { scale: 1, lean: 0 } };
+  const goals = { carta: { scale: 1, lean: 0.05 }, album: { scale: 1, lean: RESTING }, hoy: { scale: 1, lean: 0 }, juegos: { scale: 1, lean: 0 }, mapa: { scale: 1, lean: 0, tip: -0.62 } };
   let odd = false;
 
   return {
@@ -290,6 +290,7 @@ export async function createLobbyScene(canvas, names, drawings, photos, album, b
       goals.album.scale = albumUnit(width, height) / plan.size;
       goals.hoy.scale = frameUnit(width, height) / plan.size;
       goals.juegos.scale = padUnit(width, height) / plan.size;
+      goals.mapa.scale = Math.min(width * (plan.upright ? 0.74 : 0.62), height * 1.3) / plan.size;
     },
 
     write(lines) {
@@ -335,7 +336,7 @@ export async function createLobbyScene(canvas, names, drawings, photos, album, b
         thing.seat.scale.setScalar(scale * near);
         const calm = 1 - chosen;
         thing.root.rotation.set(
-          (lookY * 0.16 + Math.sin(seconds * 0.63 + i * 2.1) * 0.05 + 0.05) * calm,
+          (lookY * 0.16 + Math.sin(seconds * 0.63 + i * 2.1) * 0.05 + 0.05) * calm + (goal.tip ?? 0) * chosen,
           (lookX * 0.26 + Math.sin(seconds * 0.5 + i * 1.3) * 0.12 - Math.sin(angle) * 0.34 + clamp(speed * 0.07, -0.5, 0.5)) * calm,
           (Math.sin(seconds * 0.7 + i) * 0.025 - clamp(speed * 0.02, -0.16, 0.16)) * calm + goal.lean * chosen,
         );

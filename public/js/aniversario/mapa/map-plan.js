@@ -1,0 +1,242 @@
+import * as THREE from '../../../assets/librerias/three.module.min.js';
+import { dice } from '../comun/dice.js';
+
+export const STEP = 6.3;
+const ROW = 6.8;
+const CLIMB = 0.4;
+const PIECE = 48;
+const STITCH = 0.42;
+const FOLD = 4.7;
+const DEEP = 0.24;
+const HEART = 0.098;
+const TAU = Math.PI * 2;
+const clamp = (value, min = 0, max = 1) => Math.min(max, Math.max(min, value));
+
+export const columnsFor = (count, aspect) => clamp(Math.round(Math.sqrt(count * aspect * 0.95)), 2, 6);
+
+function heartAround({ x, z }) {
+  return Array.from({ length: 73 }, (_, i) => {
+    const turn = Math.PI + (i / 72) * TAU;
+    const up = 13 * Math.cos(turn) - 5 * Math.cos(2 * turn) - 2 * Math.cos(3 * turn) - Math.cos(4 * turn);
+    return new THREE.Vector3(x + 16 * Math.sin(turn) ** 3 * HEART, 0, z - (up + 17) * HEART);
+  });
+}
+
+function measure(points) {
+  const lengths = [0];
+  for (let i = 1; i < points.length; i += 1) lengths.push(lengths[i - 1] + points[i].distanceTo(points[i - 1]));
+  return lengths;
+}
+
+export function planMap(stops, loose, aspect) {
+  const roll = dice(7919);
+  const count = stops.length;
+  const columns = columnsFor(count, aspect);
+  const places = stops.map((_, i) => {
+    const row = Math.floor(i / columns);
+    const along = i % columns;
+    const across = row % 2 ? columns - 1 - along : along;
+    return {
+      x: (across - (columns - 1) / 2) * STEP + roll(-0.35, 0.35),
+      z: -(row * ROW + (along / columns) * ROW * CLIMB) + Math.sin(i * 2.3) * 0.45,
+    };
+  });
+  const rows = Math.ceil(count / columns);
+  const end = places.at(-1);
+
+  const curve = new THREE.CatmullRomCurve3(places.map(({ x, z }) => new THREE.Vector3(x, 0, z)), false, 'centripetal');
+  const legs = places.slice(1).map((_, i) => {
+    const points = Array.from({ length: PIECE + 1 }, (__, k) => curve.getPoint((i + k / PIECE) / (count - 1)));
+    return { points, lengths: measure(points) };
+  });
+  const outline = heartAround(end);
+  legs.push({ points: outline, lengths: measure(outline) });
+
+  const edges = {
+    left: Math.min(...places.map(({ x }) => x)) - 5.4,
+    right: Math.max(...places.map(({ x }) => x)) + 5.4,
+    far: Math.min(...places.map(({ z }) => z)) - 8,
+    near: Math.max(...places.map(({ z }) => z)) + (aspect < 1 ? 12.5 : 6.4),
+  };
+  const wide = edges.right - edges.left;
+  const panels = Math.max(4, Math.round(wide / FOLD / 2) * 2);
+  const landAt = (x) => {
+    const at = clamp((x - edges.left) / wide) * panels;
+    return Math.abs((at % 2) - 1) * DEEP;
+  };
+
+  const rivers = Array.from({ length: rows - 1 }, (_, row) => row).filter((row) => row % 2 === 0)
+    .map((row) => ({ middle: -(row * ROW + 4.55), phase: row * 1.7, half: 0.72 }));
+  const riverAt = ({ middle, phase }, x) => middle + 0.42 * Math.sin(x * 0.5 + phase) + 0.16 * Math.sin(x * 1.3 + phase * 2);
+
+  const bridges = [];
+  legs.slice(0, -1).forEach(({ points }, leg) => rivers.forEach((river) => {
+    points.forEach((point, k) => {
+      if (!k) return;
+      const [before, after] = [points[k - 1], point].map(({ x, z }) => z - riverAt(river, x));
+      if (before * after > 0 || before === after) return;
+      const way = point.clone().sub(points[k - 1]);
+      bridges.push({ x: point.x, z: point.z, turn: Math.atan2(way.x, way.z), leg, half: 1.35 });
+    });
+  }));
+  const bridgeAt = (x, z) => bridges.reduce((most, bridge) => {
+    const [sin, cos] = [Math.sin(bridge.turn), Math.cos(bridge.turn)];
+    const [dx, dz] = [x - bridge.x, z - bridge.z];
+    const along = dx * sin + dz * cos;
+    const aside = Math.abs(dx * cos - dz * sin);
+    if (Math.abs(along) > bridge.half || aside > 0.6) return most;
+    return Math.max(most, 0.46 * Math.cos((along / bridge.half) * Math.PI * 0.5) ** 1.4);
+  }, 0);
+
+  const rails = bridges.flatMap(({ x, z, turn, half }) => Array.from({ length: 7 }, (_, i) => {
+    const along = (i / 3 - 1) * half;
+    return [x + Math.sin(turn) * along, z + Math.cos(turn) * along];
+  }));
+  const labels = places.map(({ x, z }) => {
+    const covered = (shift) => rails.filter(([a, b]) => Math.abs(a - x - shift) < 2.15 && b > z + 0.1 && b < z + 2.6).length;
+    const shift = [0, -0.5, 0.5, -1, 1, -1.5, 1.5].reduce((best, next) => (covered(next) < covered(best) ? next : best));
+    return { x: x + shift, z: z + 0.86 };
+  });
+
+  function pathAt(progress) {
+    const at = clamp(progress, 0, legs.length);
+    const leg = Math.min(legs.length - 1, Math.floor(at));
+    const { points, lengths } = legs[leg];
+    const goal = (at - leg) * lengths.at(-1);
+    let low = 0;
+    let high = lengths.length - 1;
+    while (high - low > 1) {
+      const middle = (low + high) >> 1;
+      if (lengths[middle] <= goal) low = middle;
+      else high = middle;
+    }
+    const part = (goal - lengths[low]) / (lengths[high] - lengths[low] || 1);
+    const [from, to] = [points[low], points[high]];
+    const x = from.x + (to.x - from.x) * part;
+    const z = from.z + (to.z - from.z) * part;
+    return { x, z, y: landAt(x) + bridgeAt(x, z), turn: Math.atan2(to.x - from.x, to.z - from.z) };
+  }
+
+  const stitches = legs.flatMap(({ lengths }, leg) => {
+    const many = Math.max(6, Math.round(lengths.at(-1) / STITCH));
+    return Array.from({ length: many }, (_, i) => {
+      const [from, to] = [pathAt(leg + (i + 0.13) / many), pathAt(leg + (i + 0.87) / many)];
+      return { from, to, at: leg + (i + 0.9) / many, leg };
+    });
+  });
+
+  const trail = legs.slice(0, -1).flatMap(({ points }) => points.filter((_, k) => k % 3 === 0));
+  const toTrail = (x, z) => trail.reduce((near, point) => Math.min(near, Math.hypot(point.x - x, point.z - z)), Infinity);
+  const toRiver = (x, z) => rivers.reduce((near, river) => Math.min(near, Math.abs(z - riverAt(river, x)) - river.half), Infinity);
+  const standing = places.map(({ x, z }, i) => ({ x, z, kind: stops[i].kind }));
+  const inFootprint = (x, z, more = 0) => standing.some((stop) => {
+    if (stop.kind === 'end') return Math.abs(x - stop.x) < 2.1 + more && z > stop.z - 3.6 - more && z < stop.z + 1 + more;
+    const half = stop.kind === 'chapter' ? 2.5 : stop.kind === 'start' ? 1.6 : 2;
+    const back = stop.kind === 'moment' ? 3.2 : 1.7;
+    return Math.abs(x - stop.x) < half + more && z > stop.z - back - more && z < stop.z + 1.1 + more;
+  });
+  const inSight = (x, z, half = 2.6, reach = 6.4) => standing.some((stop) => {
+    const front = z - stop.z;
+    const more = stop.kind === 'start' ? 1.6 : 0;
+    return front > -more && front < reach && Math.abs(x - stop.x) < half + more + clamp((front - 1.2) * 1.3, 0, 2.4);
+  });
+  const isClose = (x, z, size) => standing.some((stop) => {
+    const [front, aside] = [z - stop.z, Math.abs(x - stop.x)];
+    if (front < -0.8) return false;
+    if (aspect < 1) return front < 15 && aside < 1.7 + size;
+    if (front < 3.4) return aside < 1.8 + size + (stop.kind === 'chapter' ? 0.9 : 0);
+    return front < 8.4 && aside < 0.62 * (8.4 - front) + size;
+  });
+  const onLabel = (x, z) => labels.some((label, i) => stops[i].place && Math.abs(x - label.x) < 1.9 && z > label.z - 0.76 && z < label.z + 0.9);
+  const toEdge = (x, z) => Math.min(x - edges.left, edges.right - x, z - edges.far, edges.near - z);
+
+  const parks = [];
+  for (let turn = 0; turn < 90 && parks.length < Math.ceil((wide * (edges.near - edges.far)) / 74); turn += 1) {
+    const [x, z, radius] = [roll(edges.left + 2, edges.right - 2), roll(edges.far + 2, edges.near - 2), roll(1.7, 2.7)];
+    if (toRiver(x, z) > radius * 0.6 && toEdge(x, z) > radius * 0.9 && parks.every((park) => Math.hypot(park.x - x, park.z - z) > park.radius + radius + 0.6)) parks.push({ x, z, radius, phase: roll(0, 9) });
+  }
+  const inPark = (x, z) => parks.some((park) => Math.hypot(park.x - x, (park.z - z) * 1.25) < park.radius * 0.94);
+
+  const roads = [];
+  for (let row = 0; row < rows - 1; row += 1) {
+    if (row % 2) roads.push(Array.from({ length: 49 }, (_, i) => [edges.left + (wide * i) / 48, -(row * ROW + 4.55) + 0.5 * Math.sin(i * 0.21 + row)]));
+  }
+  for (let i = 1; i < columns; i += 1) {
+    const middle = (i - columns / 2) * STEP;
+    roads.push(Array.from({ length: 49 }, (_, k) => {
+      const z = edges.near + ((edges.far - edges.near) * k) / 48;
+      return [middle + 0.7 * Math.sin(z * 0.24 + i * 2), z];
+    }));
+  }
+  const toRoad = (x, z) => roads.reduce((near, road) => road.reduce((least, [a, b]) => Math.min(least, Math.hypot(a - x, b - z)), near), Infinity);
+
+  const landmarks = [];
+  const spots = [];
+  for (let x = edges.left + 1.8; x < edges.right - 1.6; x += 0.55) {
+    for (let z = edges.far + 2.6; z < edges.near - 2; z += 0.55) {
+      if (inFootprint(x, z, 1) || isClose(x, z, 1)) continue;
+      const room = Math.min(toTrail(x, z) - 0.2, toRiver(x, z) + 0.2, toEdge(x, z) + 0.4);
+      if (room > 1.25) spots.push({ x, z, room: room + roll(0, 0.5) });
+    }
+  }
+  spots.sort((a, b) => b.room - a.room);
+  spots.forEach(({ x, z }) => {
+    if (landmarks.length < 7 && landmarks.every((other) => Math.hypot(other.x - x, other.z - z) > 6.4)) landmarks.push({ x, z });
+  });
+  landmarks.sort((a, b) => a.z - b.z);
+
+  const items = [];
+  const cell = 1.06;
+  for (let gx = edges.left + 0.7; gx < edges.right - 0.5; gx += cell) {
+    for (let gz = edges.near - 0.6; gz > edges.far + 1.2; gz -= cell) {
+      const [x, z] = [gx + roll(-0.3, 0.3), gz + roll(-0.3, 0.3)];
+      const [chance, kind, size, turn, tint] = [roll(), roll(), roll(), roll(-1, 1), roll()];
+      if (inFootprint(x, z) || onLabel(x, z) || landmarks.some((mark) => Math.hypot(mark.x - x, mark.z - z) < 1.75)) continue;
+      const near = toTrail(x, z);
+      if (near < 0.62 || toRiver(x, z) < 0.24) continue;
+      const isLow = inSight(x, z);
+      if (inPark(x, z)) {
+        if (chance > 0.84) continue;
+        items.push({ kind: isLow ? 'bush' : kind < 0.62 ? 'ball' : 'pine', x, z, size: isLow ? 0.3 + size * 0.14 : 0.72 + size * 0.5, turn, tint });
+        continue;
+      }
+      if (toRoad(x, z) < 0.5) continue;
+      if (isLow) {
+        if (chance < 0.34) items.push({ kind: 'bush', x, z, size: 0.24 + size * 0.14, turn, tint });
+      } else if (chance < 0.5 && near > 0.95) {
+        items.push({ kind: ['tall', 'wide', 'shop'][Math.floor(kind * 3)], x, z, size: 0.82 + size * 0.36, turn: turn * 0.3, tint });
+      } else if (chance < 0.74) items.push({ kind: kind < 0.7 ? 'ball' : 'pine', x, z, size: 0.6 + size * 0.42, turn, tint });
+    }
+  }
+
+  const clouds = [];
+  for (let turn = 0; turn < 160 && clouds.length < Math.ceil((wide * (edges.near - edges.far)) / 52); turn += 1) {
+    const [x, z] = [roll(edges.left + 1, edges.right - 1), roll(edges.far + 0.5, edges.near - 5)];
+    if (!inSight(x, z, 2.4, 9) && clouds.every((other) => Math.hypot(other.x - x, other.z - z) > 3.6)) clouds.push({ x, z, y: roll(2.7, 3.7), size: roll(0.7, 1.15), phase: roll(0, 6) });
+  }
+
+  const boats = rivers.flatMap((river, i) => [0.24, 0.72].map((part) => {
+    const x = edges.left + wide * (part + roll(-0.07, 0.07));
+    return { x, river, phase: i * 2 + part * 5 };
+  })).filter(({ x }) => bridges.every((bridge) => Math.abs(bridge.x - x) > 1.6));
+
+  const prints = [];
+  loose.forEach((photos, leg) => photos.forEach((photo, i) => {
+    for (let turn = 0; turn < 14; turn += 1) {
+      const { x, z, turn: way } = pathAt(leg + (i + 1) / (photos.length + 1) + roll(-0.06, 0.06));
+      const side = ((i + leg + turn) % 2 ? 1 : -1) * roll(0.95, 1.6);
+      const [a, b] = [x + Math.cos(way) * side, z - Math.sin(way) * side];
+      if (inFootprint(a, b, 0.2) || toRiver(a, b) < 0.5 || toTrail(a, b) < 0.82 || prints.some((other) => Math.hypot(other.x - a, other.z - b) < 1.35)) continue;
+      prints.push({ photo, x: a, z: b, lean: roll(-0.4, 0.4), leg });
+      return;
+    }
+  }));
+  const isUnder = ({ x, z }) => prints.some((print) => Math.hypot(print.x - x, print.z - z) < 0.92);
+
+  return {
+    count, columns, places, labels, edges, wide, panels, landAt, pathAt, stitches, rivers, riverAt, bridges, bridgeAt, parks, roads, landmarks, clouds, boats, prints,
+    items: items.filter((item) => !isUnder(item)),
+    heart: { x: end.x, z: end.z - 15 * HEART, wide: 32 * HEART },
+    legs: legs.length,
+  };
+}

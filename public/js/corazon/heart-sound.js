@@ -309,6 +309,40 @@ export function composeHeartSounds(context, output) {
       return length + 0.2;
     },
 
+    match(bus, at, level) {
+      air(bus, {
+        at, sweep: [[0, 2600], [0.09, 5200], [0.4, 900]], swell: [[0.012, 0.2 * level], [0.08, 0.34 * level], [0.16, 0.12 * level], [0.55, 0]], q: 0.7,
+      });
+      air(bus, {
+        at: at + 0.09, sweep: [[0, 240], [0.3, 520], [0.6, 200]], swell: [[0.06, 0.3 * level], [0.55, 0]], q: 0.5, type: 'lowpass',
+      });
+      return 0.7;
+    },
+
+    blow(bus, at, level) {
+      air(bus, {
+        at, sweep: [[0, 420], [0.22, 1250], [0.6, 380]], swell: [[0.14, 0.26 * level], [0.34, 0.2 * level], [0.62, 0]], q: 0.55,
+      });
+      return 0.7;
+    },
+
+    scratch(bus, at, level) {
+      air(bus, {
+        at, sweep: [[0, 3400 + Math.random() * 1400], [0.09, 2400]], swell: [[0.012, 0.13 * level], [0.05, 0.08 * level], [0.1, 0]], q: 1.6,
+      });
+      return 0.12;
+    },
+
+    rip(bus, at, level) {
+      for (let i = 0; i < 7; i += 1) {
+        air(bus, {
+          at: at + i * 0.021 + Math.random() * 0.008, sweep: [[0, 1700 + Math.random() * 2600]], swell: [[0.002, (0.1 + Math.random() * 0.16) * level], [0.022, 0]], q: 1.1,
+        });
+      }
+      rustle(bus, at, 0.2, 0.34 * level);
+      return 0.3;
+    },
+
     pass(bus, at, step, level = 1) {
       spacious(bus, 0.3);
       strike(bus, { at, from: 330, to: 210, length: 0.045, level: 0.075 * level, type: 'triangle', attack: 0.001 });

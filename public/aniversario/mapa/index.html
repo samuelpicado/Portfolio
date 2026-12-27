@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#ffdbe8">
+  <meta name="robots" content="noindex">
+  <meta name="description" content="Un mapa de papel que un hilo rojo recorre, momento a momento.">
+  <title>Tres años · Tercer Aniversario</title>
+  <script src="../../js/aniversario/acceso/doorstep.js"></script>
+  <link rel="icon" href="../../favicon.ico" type="image/x-icon" sizes="16x16 32x32 48x48">
+  <link rel="preload" href="../../assets/fuentes/bricolage.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="../../assets/fuentes/archivo-black.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="../../assets/fuentes/instrument-serif-italic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../css/aniversario/sala.css">
+  <link rel="stylesheet" href="../../css/aniversario/foto.css">
+  <link rel="stylesheet" href="../../css/aniversario/mapa.css">
+  <link rel="stylesheet" href="../../css/aniversario/detalles.css">
+  <link rel="stylesheet" href="../../css/aniversario/escribir.css">
+  <script type="module" src="../../js/aniversario/mapa/mapa.js"></script>
+</head>
+<body>
+  <main class="map">
+    <div class="map-sky" aria-hidden="true"></div>
+    <canvas class="map-canvas" aria-hidden="true"></canvas>
+    <div class="map-way"></div>
+    <nav class="map-names" aria-label="Momentos del mapa" hidden></nav>
+    <div class="map-tools">
+      <button class="map-tool" type="button" data-act="whole" aria-pressed="false" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3.5 6.5 5.5-2.5 6 2.5 5.5-2.5v13.5L15 20l-6-2.5L3.5 20zM9 4v13.5M15 6.5V20"/></svg>
+        <span>Ver el mapa</span>
+      </button>
+      <button class="map-tool" type="button" data-act="write" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 19 1-4.2L15.8 5l3.2 3.2L9.2 18 5 19Zm8.6-11.8 3.2 3.2"/></svg>
+        <span>Escribir</span>
+      </button>
+    </div>
+    <p class="map-news unseen" role="status"></p>
+  </main>
+
+  <a class="back-link" href="../#dentro">
+    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M9.5 3 4.5 8l5 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    Volver
+  </a>
+</body>
+</html>

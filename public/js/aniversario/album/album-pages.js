@@ -1,5 +1,6 @@
 import { dice } from '../comun/dice.js';
 import { printRatio, readDay } from '../comun/photos.js';
+import { dateOf, nameOf, yearOf } from '../comun/years.js';
 
 export const PAPER = { width: 1000, height: 1247 };
 const EDGE = { spine: 104, outside: 74, top: 98, bottom: 58 };
@@ -10,29 +11,8 @@ export const BIG = 5;
 const GREAT = 9;
 const mostOf = (count) => (count < GREAT ? 4 : count <= 20 ? 6 : count <= 54 ? 9 : 12);
 
-const YEARS = ['Primer', 'Segundo', 'Tercer', 'Cuarto', 'Quinto', 'Sexto', 'Séptimo', 'Octavo', 'Noveno', 'Décimo'];
-const TABS = ['uno', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve', 'diez'];
-
 export const isLeft = (page) => page % 2 === 1;
 export const sheetsBefore = (page) => Math.floor((page + 1) / 2);
-
-const dateOf = (day) => day && day.getFullYear() * 1e4 + day.getMonth() * 100 + day.getDate();
-
-function yearOf(day, start, dates) {
-  if (!day) return Infinity;
-  if (!start) return day.getFullYear();
-  const early = day.getMonth() - start.getMonth() || day.getDate() - start.getDate();
-  const year = day.getFullYear() - start.getFullYear() - (early < 0 ? 1 : 0);
-  if (year >= 0) return year;
-  return dates && dateOf(day) >= dateOf(dates) ? -1 : -2;
-}
-
-function nameOf(year, start) {
-  if (year === Infinity) return { name: 'Sin fecha', tab: 'más' };
-  if (!start) return { name: String(year), tab: String(year) };
-  if (year < 0) return year === -1 ? { name: 'Primeras citas', tab: 'citas' } : { name: 'Antes de todo', tab: 'antes' };
-  return YEARS[year] ? { name: `${YEARS[year]} año`, tab: TABS[year] } : { name: `Año ${year + 1}`, tab: String(year + 1) };
-}
 
 const monthOf = (day) => day && day.getFullYear() * 12 + day.getMonth();
 
