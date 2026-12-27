@@ -12,6 +12,7 @@ const LOWERING = 1.5;
 const SHOWN = 3;
 const NEAR = 0.24;
 const LONG = 420;
+const LEG = 1.15;
 
 const map = document.querySelector('.map');
 const part = (name) => map.querySelector(`.map-${name}`);
@@ -51,6 +52,8 @@ let arrived = 0;
 let frame = 0;
 let last = 0;
 let speed = 0;
+let clock = 0;
+const look = [0, 0];
 let loosePrint;
 let details;
 let editor;
@@ -188,7 +191,7 @@ function measure() {
   });
   let top = 0;
   stops.forEach((own, i) => {
-    const gap = !i ? own.rest : Math.round(scene ? height * 0.62 : 0);
+    const gap = !i ? own.rest : Math.round(scene ? height * (reducedMotion.matches ? 0.62 : LEG) : 0);
     own.section.style.setProperty('--gap', `${gap}px`);
     top = own.section.offsetTop;
     own.from = i ? top + gap - own.rest : 0;
@@ -310,10 +313,42 @@ function placeButtons() {
   });
 }
 
+const friends = [['Dedal', 'felt'], ['Pliego', 'paper']].map(([name, kind], who) => {
+  const button = make('button', 'map-friend');
+  Object.assign(button, { type: 'button', hidden: true });
+  button.setAttribute('aria-label', `Saludar a ${name}`);
+  button.dataset.kind = kind;
+  button.addEventListener('click', () => greet(who));
+  map.append(button);
+  return button;
+});
+function greet(who) {
+  if (!scene || isWhole || friends[who].hidden) return;
+  sound.wake();
+  const said = scene.call(who, clock);
+  if (said === 'five') {
+    setTimeout(() => sound.play('complete'), 1050);
+    news.textContent = 'Dedal y Pliego chocan las manos.';
+  } else if (said) sound.play(...(who ? ['paper', 0.5, 0.8] : ['pick']));
+  start();
+}
+function placePair() {
+  const isNear = !isWhole && shown < 0.1;
+  friends.forEach((button, who) => {
+    const box = isNear && scene.boxOf(who);
+    const isHere = Boolean(box) && box.rest > 0.9;
+    if (button.hidden === isHere) button.hidden = !isHere;
+    if (!isHere) return;
+    button.style.transform = `translate(${box.left.toFixed(1)}px, ${box.top.toFixed(1)}px)`;
+    button.style.width = `${box.width.toFixed(1)}px`;
+    button.style.height = `${box.height.toFixed(1)}px`;
+  });
+}
+
 function fadeCards() {
   stops.forEach(({ card, i }) => {
     const away = progress - i;
-    const level = clamp(away > 0 && i < stops.length - 1 ? 1 - (away - 0.3) / 0.28 : 1 - (-away - 0.62) / 0.24).toFixed(2);
+    const level = clamp(away > 0 && i < stops.length - 1 ? 1 - (away - 0.08) / 0.12 : 1 - (-away - 0.1) / 0.12).toFixed(2);
     if (card.level === level) return;
     card.level = level;
     card.style.opacity = level;
@@ -361,7 +396,9 @@ function tick(time) {
     if (!still) scene.burst();
   }
   scene.dress(progress, isWhole || shown > 0.4);
-  scene.draw({ progress, shown, seconds, time: time / 1000, raised, speed, isReady: isAwake });
+  clock = time / 1000;
+  scene.draw({ progress, shown, seconds, time: clock, raised, speed, look, isReady: isAwake }).forEach((what) => sound.play(...what));
+  placePair();
   placeButtons();
   fadeCards();
   placeNames();
@@ -447,6 +484,12 @@ function wake() {
   setTimeout(() => sound.prepare(), 900);
 }
 
+window.addEventListener('pointermove', (event) => {
+  if (event.pointerType !== 'mouse') return;
+  look[0] = (event.clientX / window.innerWidth) * 2 - 1;
+  look[1] = (event.clientY / window.innerHeight) * 2 - 1;
+}, { passive: true });
+
 canvas.addEventListener('click', (event) => {
   if (!scene || photoView.isOpen) return;
   const found = scene.pick(event.clientX, event.clientY);
@@ -476,6 +519,8 @@ wholeButton.addEventListener('click', () => {
 });
 writeButton.addEventListener('click', () => openEditor());
 document.addEventListener('keydown', (event) => {
+  const who = ['a', 'l'].indexOf(event.key.toLowerCase());
+  if (who >= 0 && !event.repeat && !event.altKey && !event.ctrlKey && !event.metaKey && !document.querySelector('dialog[open]')) greet(who);
   if (event.key === 'Escape' && isWhole && !document.querySelector('dialog[open]')) lookWhole(false);
   const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
   if (!step || isWhole || event.altKey || event.ctrlKey || event.metaKey || document.querySelector('dialog[open]')) return;
@@ -529,7 +574,7 @@ writeButton.hidden = !story.isAuthor;
 document.fonts.ready.then(measure);
 if (scene) {
   await Promise.race([scene.compile().catch(() => {}), wait(4000)]);
-  scene.draw({ progress: 0, shown: 1, seconds: 1 / 60, time: 0, raised: 0, speed: 0 });
+  scene.draw({ progress: 0, shown: 1, seconds: 1 / 60, time: 0, raised: 0, speed: 0, look });
   await wait(0);
   scene.dress(0, arranged.stops.length < 40);
 }

@@ -7,10 +7,8 @@ const THICK = 0.032;
 const RISE = 0.075;
 const TAIL = 22;
 const SIDES = 6;
-const clamp = (value, min = 0, max = 1) => Math.min(max, Math.max(min, value));
-const smooth = (t) => t * t * (3 - 2 * t);
-
 const LONG = 1.12;
+const mix = (from, to, t) => from + (to - from) * t;
 
 function createNeedle(kit) {
   const eye = new THREE.TorusGeometry(0.046, 0.017, 10, 24).scale(0.8, 2.1, 1);
@@ -138,12 +136,11 @@ export function createThread(kit, plan) {
   }
 
   let shown = -1;
-  let dive = 0;
 
   return {
     root,
 
-    move({ progress, travel, still, time }) {
+    move({ progress, hold }) {
       const { stitches } = plan;
       let many = 0;
       while (many < stitches.length && stitches[many].at <= progress + 1e-4) many += 1;
@@ -160,32 +157,19 @@ export function createThread(kit, plan) {
         sewn.instanceMatrix.needsUpdate = true;
         shown = many;
       }
-      const at = plan.pathAt(progress);
-      const next = stitches[many];
       const last = stitches[many - 1];
-      const since = last?.at ?? 0;
-      const part = next ? clamp((progress - since) / (next.at - since)) : 1;
-      dive = part;
-      const rest = 1 - smooth(clamp(travel * 6));
-      const sewing = Math.sin(dive * Math.PI * 2);
-      const height = 0.2 + sewing * 0.2;
-      const pitch = 1.22 + Math.cos(dive * Math.PI * 2) * 0.42;
-      const float = still ? 0 : Math.sin(time * 1.5) * 0.012;
-      const isDone = progress > plan.legs - 0.004;
-      needle.visible = !isDone;
-      loose.visible = !isDone;
-      needle.position.set(at.x + Math.sin(at.turn) * 0.2 + rest * 0.3, at.y + height * (1 - rest) + rest * (0.3 + float), at.z + Math.cos(at.turn) * 0.2 + rest * 0.16);
-      const lean = pitch * (1 - rest) + rest * 0.62;
-      needle.rotation.set(lean - Math.PI, at.turn * (1 - rest) + rest * 0.7, 0);
+      loose.visible = progress < plan.legs - 0.004;
+      needle.position.set(hold.x, hold.y, hold.z);
+      needle.rotation.set(hold.lean - Math.PI, hold.turn, 0);
       needle.updateMatrixWorld(true);
       to.set(0, LONG, 0).applyMatrix4(needle.matrixWorld);
       if (last) from.set(last.to.x, last.to.y, last.to.z);
       else from.set(spool.position.x + 0.27, spool.position.y + 0.42, spool.position.z + 0.12);
       const gap = from.distanceTo(to);
       one.copy(from).lerp(to, 0.25);
-      one.y += last ? 0.22 + gap * 0.16 : -0.16;
+      one.y += (last ? 0.22 + gap * 0.16 : -0.16) * (1 - hold.level * 0.86);
       two.copy(from).lerp(to, 0.7);
-      two.y += 0.16 + gap * 0.24;
+      two.y = mix(two.y + 0.16 + gap * 0.24, from.y * 0.7 + to.y * 0.3, hold.level);
       drape();
       return many;
     },

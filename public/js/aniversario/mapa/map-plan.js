@@ -1,5 +1,6 @@
 import * as THREE from '../../../assets/librerias/three.module.min.js';
 import { dice } from '../comun/dice.js';
+import { chooseActs, POND } from './aventura/pair-acts.js';
 
 export const STEP = 6.3;
 const ROW = 6.8;
@@ -52,6 +53,20 @@ export function planMap(stops, loose, aspect) {
   const outline = heartAround(end);
   legs.push({ points: outline, lengths: measure(outline) });
 
+  const chapters = stops.filter(({ kind }) => kind === 'chapter').length;
+  let chapter = 0;
+  const zones = stops.map(({ kind }) => {
+    if (kind === 'chapter') chapter += 1;
+    if (kind === 'end') return 3;
+    return chapters > 1 ? Math.round((Math.max(0, chapter - 1) / (chapters - 1)) * 3) : 0;
+  });
+  const sums = legs.reduce((all, { lengths }) => [...all, all.at(-1) + lengths.at(-1)], [0]);
+  const travelled = (progress) => {
+    const at = clamp(progress, 0, legs.length);
+    const leg = Math.min(legs.length - 1, Math.floor(at));
+    return sums[leg] + (at - leg) * legs[leg].lengths.at(-1);
+  };
+
   const edges = {
     left: Math.min(...places.map(({ x }) => x)) - 5.4,
     right: Math.max(...places.map(({ x }) => x)) + 5.4,
@@ -79,6 +94,16 @@ export function planMap(stops, loose, aspect) {
       bridges.push({ x: point.x, z: point.z, turn: Math.atan2(way.x, way.z), leg, half: 1.35 });
     });
   }));
+  const acts = chooseActs(legs.length, zones, new Set(bridges.map(({ leg }) => leg)), (leg) => {
+    const [from, to] = [places[leg], places[leg + 1]];
+    return Math.abs(to.x - from.x) < 3.4;
+  });
+  bridges.forEach((bridge) => {
+    const { points, lengths } = legs[bridge.leg];
+    const near = points.reduce((best, point, k) => (Math.hypot(point.x - bridge.x, point.z - bridge.z) < Math.hypot(points[best].x - bridge.x, points[best].z - bridge.z) ? k : best), 0);
+    bridge.at = bridge.leg + lengths[near] / lengths.at(-1);
+    bridge.span = lengths.at(-1);
+  });
   const bridgeAt = (x, z) => bridges.reduce((most, bridge) => {
     const [sin, cos] = [Math.sin(bridge.turn), Math.cos(bridge.turn)];
     const [dx, dz] = [x - bridge.x, z - bridge.z];
@@ -125,9 +150,21 @@ export function planMap(stops, loose, aspect) {
     });
   });
 
-  const trail = legs.slice(0, -1).flatMap(({ points }) => points.filter((_, k) => k % 3 === 0));
+  const ponds = acts.flatMap((act, leg) => {
+    if (act !== 'boat') return [];
+    return [Array.from({ length: 33 }, (_, i) => {
+      const part = i / 32;
+      const { x, z } = pathAt(leg + POND.from + (POND.to - POND.from) * part);
+      return { x, z, half: 1.12 * Math.sin(part * Math.PI) ** 0.42 * (1 + 0.1 * Math.sin(part * 15 + leg)) + 0.02 };
+    })];
+  });
+  const trail = legs.slice(0, -1).flatMap(({ points }, leg) => points.filter((_, k) => k % 3 === 0).map(({ x, z }) => ({ x, z, zone: zones[leg] })));
+  const zoneAt = (x, z) => trail.reduce((best, point) => {
+    const far = Math.hypot(point.x - x, point.z - z);
+    return far < best.far ? { far, zone: point.zone } : best;
+  }, { far: Infinity, zone: 0 }).zone;
   const toTrail = (x, z) => trail.reduce((near, point) => Math.min(near, Math.hypot(point.x - x, point.z - z)), Infinity);
-  const toRiver = (x, z) => rivers.reduce((near, river) => Math.min(near, Math.abs(z - riverAt(river, x)) - river.half), Infinity);
+  const toRiver = (x, z) => rivers.reduce((near, river) => Math.min(near, Math.abs(z - riverAt(river, x)) - river.half), ponds.flat().reduce((near, spot) => Math.min(near, Math.hypot(spot.x - x, spot.z - z) - spot.half), Infinity));
   const standing = places.map(({ x, z }, i) => ({ x, z, kind: stops[i].kind }));
   const inFootprint = (x, z, more = 0) => standing.some((stop) => {
     if (stop.kind === 'end') return Math.abs(x - stop.x) < 2.1 + more && z > stop.z - 3.6 - more && z < stop.z + 1 + more;
@@ -148,6 +185,10 @@ export function planMap(stops, loose, aspect) {
     return front < 8.4 && aside < 0.62 * (8.4 - front) + size;
   });
   const onLabel = (x, z) => labels.some((label, i) => stops[i].place && Math.abs(x - label.x) < 1.9 && z > label.z - 0.76 && z < label.z + 0.9);
+  const hides = (x, z, half, reach) => trail.some((point) => {
+    const front = z - point.z;
+    return front > 0.2 && front < reach && Math.abs(x - point.x) < half;
+  });
   const toEdge = (x, z) => Math.min(x - edges.left, edges.right - x, z - edges.far, edges.near - z);
 
   const parks = [];
@@ -174,7 +215,7 @@ export function planMap(stops, loose, aspect) {
   const spots = [];
   for (let x = edges.left + 1.8; x < edges.right - 1.6; x += 0.55) {
     for (let z = edges.far + 2.6; z < edges.near - 2; z += 0.55) {
-      if (inFootprint(x, z, 1) || isClose(x, z, 1)) continue;
+      if (inFootprint(x, z, 1) || isClose(x, z, 1) || hides(x, z, 1.7, 5)) continue;
       const room = Math.min(toTrail(x, z) - 0.2, toRiver(x, z) + 0.2, toEdge(x, z) + 0.4);
       if (room > 1.25) spots.push({ x, z, room: room + roll(0, 0.5) });
     }
@@ -194,7 +235,7 @@ export function planMap(stops, loose, aspect) {
       if (inFootprint(x, z) || onLabel(x, z) || landmarks.some((mark) => Math.hypot(mark.x - x, mark.z - z) < 1.75)) continue;
       const near = toTrail(x, z);
       if (near < 0.62 || toRiver(x, z) < 0.24) continue;
-      const isLow = inSight(x, z);
+      const isLow = inSight(x, z) || hides(x, z, 0.8, 2.3);
       if (inPark(x, z)) {
         if (chance > 0.84) continue;
         items.push({ kind: isLow ? 'bush' : kind < 0.62 ? 'ball' : 'pine', x, z, size: isLow ? 0.3 + size * 0.14 : 0.72 + size * 0.5, turn, tint });
@@ -237,6 +278,13 @@ export function planMap(stops, loose, aspect) {
     count, columns, places, labels, edges, wide, panels, landAt, pathAt, stitches, rivers, riverAt, bridges, bridgeAt, parks, roads, landmarks, clouds, boats, prints,
     items: items.filter((item) => !isUnder(item)),
     heart: { x: end.x, z: end.z - 15 * HEART, wide: 32 * HEART },
-    legs: legs.length,
+    legs: legs.length, acts, zones, zoneAt, ponds, travelled,
+    long: (leg) => legs[leg].lengths.at(-1),
+    sewing(progress) {
+      const next = stitches.findIndex(({ at }) => at > progress);
+      if (next < 0) return 0;
+      const since = stitches[next - 1]?.at ?? 0;
+      return (progress - since) / (stitches[next].at - since);
+    },
   };
 }

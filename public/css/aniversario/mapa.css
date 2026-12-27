@@ -383,6 +383,19 @@
   background: linear-gradient(#ffb7d2, #ffdbe8 30rem, #ffe6ee);
 }
 
+.map-friend {
+  position: fixed;
+  z-index: 2;
+  inset: 0 auto auto 0;
+  padding: 0;
+  border: 0;
+  border-radius: 1rem;
+  background: none;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
 .map:not(.has-3d) :is(.map-sky, .map-canvas) { display: none; }
 
 .map:not(.has-3d) .map-stop {

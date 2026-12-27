@@ -45,7 +45,7 @@ export function assemble(pieces) {
   return geometry;
 }
 
-function pleated(outline, folds, dent) {
+export function pleated(outline, folds, dent) {
   const geometry = new THREE.LatheGeometry(outline.map(([x, y]) => new THREE.Vector2(Math.max(0.0001, x), y)), folds * 2).toNonIndexed();
   const { position } = geometry.attributes;
   for (let i = 0; i < position.count; i += 1) {
@@ -361,26 +361,15 @@ export function createLand(kit, plan, isLow) {
     flat(strip(line, () => river.half + 0.13, () => [0, 0]), colored('#f8dcc0'), -14);
     flat(strip(line, () => river.half, (i, side) => [across[i] / 5.6, (side + 1) / 2]), new THREE.MeshLambertMaterial({ map: water, side: THREE.DoubleSide }), -13);
   });
+  plan.ponds.forEach((pond) => {
+    const line = pond.map(({ x, z }) => [x, z]);
+    const sums = pond.reduce((all, { x, z }, i) => [...all, i ? all[i - 1] + Math.hypot(x - pond[i - 1].x, z - pond[i - 1].z) : 0], []);
+    flat(strip(line, (i) => pond[i].half + 0.15, () => [0, 0]), colored('#fff3df'), -14);
+    flat(strip(line, (i) => pond[i].half, (i, side) => [sums[i] / 5.6, (side + 1) / 2]), new THREE.MeshLambertMaterial({ map: water, side: THREE.DoubleSide }), -10.5);
+  });
   plan.roads.forEach((road) => flat(strip(road, () => 0.25, () => [0, 0]), colored('#f0b4c8'), -12));
   plan.roads.forEach((road) => flat(strip(road, () => 0.2, () => [0, 0]), colored('#fffaf7'), -11));
 
-  const deck = plan.bridges.flatMap((bridge) => {
-    const planks = 13;
-    return Array.from({ length: planks }, (_, i) => {
-      const along = ((i + 0.5) / planks - 0.5) * 2 * bridge.half * 0.96;
-      const [x, z] = [bridge.x + Math.sin(bridge.turn) * along, bridge.z + Math.cos(bridge.turn) * along];
-      const lift = plan.bridgeAt(x, z);
-      const tilt = Math.atan2(plan.bridgeAt(x + Math.sin(bridge.turn) * 0.05, z + Math.cos(bridge.turn) * 0.05) - lift, 0.05);
-      const aside = (side) => [x + Math.cos(bridge.turn) * 0.42 * side, landAt(x) + lift + 0.12, z - Math.sin(bridge.turn) * 0.42 * side];
-      const order = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromEuler(new THREE.Euler(-tilt, bridge.turn, 0, 'YXZ')));
-      const turn = [order.x, order.y, order.z];
-      return [
-        [box(0.9, 0.05, 0.18), i % 2 ? '#e2a06a' : '#d88f58', [x, landAt(x) + lift - 0.03, z], turn],
-        ...[-1, 1].map((side) => [box(0.045, 0.05, 0.22), '#fff3ee', [aside(side)[0], aside(side)[1] + 0.1, aside(side)[2]], turn]),
-        ...(i % 3 ? [] : [-1, 1].map((side) => [box(0.045, 0.26, 0.045), '#c4306c', aside(side)])),
-      ];
-    }).flat();
-  });
   const solid = (geometry, material = ink, parent = root) => {
     const mesh = new THREE.Mesh(geometry, material);
     mesh.castShadow = true;
@@ -388,7 +377,6 @@ export function createLand(kit, plan, isLow) {
     parent.add(mesh);
     return mesh;
   };
-  if (deck.length) solid(assemble(deck));
 
   const lamps = [];
   const kinds = {};
