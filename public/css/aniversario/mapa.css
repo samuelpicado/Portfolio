@@ -410,14 +410,14 @@
 
   .map-stop[data-kind="chapter"] .map-card {
     inline-size: fit-content;
-    max-inline-size: min(56rem, 100% - 4rem);
+    max-inline-size: min(64rem, 100% - 4rem);
     margin-inline: auto;
     text-align: center;
   }
 
   .has-3d .map-stop[data-kind="chapter"] .map-card {
     display: grid;
-    grid-template-columns: auto 19rem;
+    grid-template-columns: auto 18rem;
     align-items: center;
     column-gap: 2.6rem;
     padding-block: 2rem 2.1rem;

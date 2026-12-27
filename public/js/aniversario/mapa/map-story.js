@@ -39,6 +39,9 @@ export const IDEAS = [
     id: 'idea-salida', year: 1, question: '¿Qué salida repetirías igual?', hint: 'Cine, concierto, cena: qué vieron y qué pasó.', kind: 'boleto',
   },
   {
+    id: 'idea-juego', year: 1, question: '¿Qué videojuego es especial para los dos?', hint: 'Cómo lo jugaron, dónde se atascaron y qué parte recuerdas. Puedes poner tus capturas.', kind: 'nota',
+  },
+  {
     id: 'idea-dificil', year: 1, question: '¿Qué momento difícil pasaron juntos?', hint: 'Solo si quieres contarlo. Cómo se acompañaron.', kind: 'nota',
   },
   {
