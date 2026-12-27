@@ -1,8 +1,11 @@
 import * as THREE from '../../../../assets/librerias/three.module.min.js';
-import { chooseActs, clamp, CUES, mix, mixTurn, playAct, smooth, span } from './pair-acts.js';
+import { clamp, CUES, mix, mixTurn, playAct, smooth, span } from './pair-acts.js';
+import { PAD } from './pair-shows.js';
 import { createDedal, createPliego, createScarf } from './pair-models.js';
 
 const NEAR = 0.1;
+const STOMP = 0.3;
+const PARTY = 3.4;
 const FIVE = 2.3;
 const ALONE = { felt: 1, paper: 2.2 };
 const TAU = Math.PI * 2;
@@ -33,6 +36,8 @@ export function createPair(kit, plan, stops, { sizeOf, isWide }) {
   const calls = both.map(() => ({ since: -9, last: 0 }));
   const five = { since: -9 };
   const pressed = [0, 0];
+  const stomps = both.map(() => ({ since: -9, isOn: false }));
+  let party = -9;
   const facing = [1, 1];
   let gait = 0;
   let before = 0;
@@ -57,6 +62,7 @@ export function createPair(kit, plan, stops, { sizeOf, isWide }) {
     const act = plan.acts[leg];
     const near = along(leg, p);
     const isEnd = act === 'heart';
+    const wait = stops[leg].kind === 'moment' && plan.isDeep(leg) ? 0.07 : 0;
     const [one, other] = [near(-0.52, 0.06), near(-0.75, 0.34)];
     [one, other].forEach((from, i) => {
       Object.keys(poses[i]).forEach((name) => { delete poses[i][name]; });
@@ -66,7 +72,7 @@ export function createPair(kit, plan, stops, { sizeOf, isWide }) {
     const tilt = playAct(act, { felt: poses[0], paper: poses[1], along: near, at: (t) => plan.pathAt(leg + clamp(t, 0, 0.9999)), p, time, distance }) ?? 0;
     const calm = isEnd
       ? [1 - smooth(clamp(p / 0.05)), 1 - smooth(clamp(p / 0.05))]
-      : [0, 1].map(() => Math.max(1 - smooth(clamp(p / NEAR)), smooth(clamp((p - 1 + NEAR) / NEAR))));
+      : [0, 1].map(() => Math.max(1 - smooth(clamp((p - wait) / NEAR)), smooth(clamp((p - 1 + NEAR) / NEAR))));
     const stop = !isEnd && p > 0.5 ? leg + 1 : leg;
     const done = isEnd ? smooth(span(p, 0.94, 1)) : 0;
     poses.forEach((pose, i) => {
@@ -75,7 +81,8 @@ export function createPair(kit, plan, stops, { sizeOf, isWide }) {
       pose.rest = rest;
       pose.x = mix(pose.x, x, rest);
       pose.z = mix(pose.z, z, rest);
-      pose.y = mix(pose.y, plan.landAt(pose.x), rest);
+      const isRaised = stops[Math.min(stops.length - 1, stop)].kind === 'chapter';
+      pose.y = mix(pose.y, plan.landAt(pose.x) + (isRaised ? PAD.high - PAD.sink * pressed[i] : 0), rest);
       pose.lean *= 1 - rest;
       pose.ahead = pose.turn;
     });
@@ -189,6 +196,21 @@ export function createPair(kit, plan, stops, { sizeOf, isWide }) {
         pose.cheer = bell((t - 0.1) / 0.75);
       }
     });
+    stomps.forEach(({ since }, i) => {
+      const t = (time - since) / STOMP;
+      if (t < 0 || t > 1) return;
+      const pose = poses[i];
+      pose.leap = Math.max(pose.leap ?? 0, 4 * t * (1 - t) * 0.36);
+      pose.cheer = Math.max(pose.cheer ?? 0, bell(t) * 0.5);
+    });
+    const glad = (time - party) / PARTY;
+    if (glad >= 0 && glad <= 1) {
+      const level = Math.min(1, glad * 8, (1 - glad) * 5);
+      poses.forEach((pose, i) => {
+        pose.leap = Math.max(pose.leap ?? 0, Math.abs(Math.sin((time - party) * 6.6 + i * 0.5)) * 0.24 * level);
+        pose.cheer = Math.max(pose.cheer ?? 0, level);
+      });
+    }
     const t = (time - five.since) / FIVE;
     if (t < 0 || t > 1) return;
     const [a, b] = poses;
@@ -236,6 +258,10 @@ export function createPair(kit, plan, stops, { sizeOf, isWide }) {
       cue(news.leg, news.p);
       const isGoing = Math.abs(speed) > 0.03 && news.p > 0.001;
       gait += ((isGoing && !still ? clamp(Math.abs(speed) * 2.4, 0.45, 1) : 0) - gait) * (1 - Math.exp(-seconds * 10));
+      stomps.forEach(({ since, isOn }, i) => {
+        const goal = isOn && (still || time - since > STOMP * 0.9) ? 1 : 0;
+        pressed[i] = still ? goal : pressed[i] + (goal - pressed[i]) * (1 - Math.exp(-seconds * 24));
+      });
       react(time);
       poses.forEach((pose, i) => {
         pose.press = pressed[i];
@@ -283,7 +309,7 @@ export function createPair(kit, plan, stops, { sizeOf, isWide }) {
       changeShape(poses[1], { time, seconds });
       spot.set(-0.03, 0.56, -0.13).applyMatrix4(felt.body.matrixWorld);
       scarf.move({ from: spot, turn: felt.root.rotation.y, seconds: Math.min(seconds, 0.034), time, floor: plan.landAt(one.x), size: SIZE });
-      const moved = Math.abs(progress - before) > 1e-5 || gait > 0.02 || time - five.since < FIVE || calls.some(({ since }, i) => time - since < (i ? ALONE.paper : ALONE.felt));
+      const moved = Math.abs(progress - before) > 1e-5 || gait > 0.02 || time - five.since < FIVE || time - party < PARTY || stomps.some(({ since }) => time - since < 1) || calls.some(({ since }, i) => time - since < (i ? ALONE.paper : ALONE.felt));
       before = progress;
       return { moved, sayings, tilt: news.tilt, act: news.act, p: news.p, leg: news.leg };
     },
@@ -304,7 +330,13 @@ export function createPair(kit, plan, stops, { sizeOf, isWide }) {
     },
     fiveAt: FIVE * 0.46,
 
-    press(who, level) { pressed[who] = level; },
+    levels: pressed,
+    press(who, isOn, time) {
+      const own = stomps[who];
+      if (isOn && !own.isOn) own.since = time;
+      own.isOn = isOn;
+    },
+    rejoice(time) { party = time; },
 
     boxOf(who, project) {
       const { x, y, z, leap = 0 } = poses[who];
@@ -317,5 +349,3 @@ export function createPair(kit, plan, stops, { sizeOf, isWide }) {
     middle() { return [(poses[0].x + poses[1].x) / 2, poses[0].y, Math.max(poses[0].z, poses[1].z)]; },
   };
 }
-
-export { chooseActs };

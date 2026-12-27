@@ -1,8 +1,7 @@
 import * as THREE from '../../../../assets/librerias/three.module.min.js';
-import { rounded, slab } from '../../lobby/lobby-kit.js';
+import { slab } from '../../lobby/lobby-kit.js';
 import { assemble, pleated } from '../map-land.js';
 
-const TAU = Math.PI * 2;
 const EYE = '#2b1230';
 const RED = '#d5156c';
 const FELT = { body: '#3fb0a4', belly: '#8fdccb', skin: '#ffe0c4', boot: '#6b3a63', cheek: '#ff9db4' };
@@ -13,7 +12,7 @@ const box = (x, y, z) => new THREE.BoxGeometry(x, y, z);
 const rod = (radius, height, sides = 12, top = radius) => new THREE.CylinderGeometry(top, radius, height, sides);
 const lathe = (points, sides = 26) => new THREE.LatheGeometry(points.map(([x, y]) => new THREE.Vector2(Math.max(0.0005, x), y)), sides);
 
-export function halfHeart(side, size) {
+function halfHeart(side, size) {
   const shape = new THREE.Shape();
   const many = 22;
   for (let i = 0; i <= many; i += 1) {
@@ -320,5 +319,3 @@ export function createScarf(ink) {
     },
   };
 }
-
-export const heartAt = (turn, size) => [16 * Math.sin(turn * TAU) ** 3 * size, (13 * Math.cos(turn * TAU) - 5 * Math.cos(2 * turn * TAU) - 2 * Math.cos(3 * turn * TAU) - Math.cos(4 * turn * TAU)) * size];

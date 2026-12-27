@@ -1,8 +1,9 @@
 import * as THREE from '../../../assets/librerias/three.module.min.js';
 import { dice } from '../comun/dice.js';
 import { chooseActs, POND } from './aventura/pair-acts.js';
+import { sizeIn, WORLDS } from './aventura/worlds.js';
 
-export const STEP = 6.3;
+const STEP = 6.3;
 const ROW = 6.8;
 const CLIMB = 0.4;
 const PIECE = 48;
@@ -13,7 +14,7 @@ const HEART = 0.098;
 const TAU = Math.PI * 2;
 const clamp = (value, min = 0, max = 1) => Math.min(max, Math.max(min, value));
 
-export const columnsFor = (count, aspect) => clamp(Math.round(Math.sqrt(count * aspect * 0.95)), 2, 6);
+const columnsFor = (count, aspect) => clamp(Math.round(Math.sqrt(count * aspect * 0.95)), 2, 6);
 
 function heartAround({ x, z }) {
   return Array.from({ length: 73 }, (_, i) => {
@@ -94,10 +95,8 @@ export function planMap(stops, loose, aspect) {
       bridges.push({ x: point.x, z: point.z, turn: Math.atan2(way.x, way.z), leg, half: 1.35 });
     });
   }));
-  const acts = chooseActs(legs.length, zones, new Set(bridges.map(({ leg }) => leg)), (leg) => {
-    const [from, to] = [places[leg], places[leg + 1]];
-    return Math.abs(to.x - from.x) < 3.4;
-  });
+  const isDeep = (leg) => leg < places.length - 1 && Math.abs(places[leg + 1].x - places[leg].x) < 3.4;
+  const acts = chooseActs(legs.length, zones, new Set(bridges.map(({ leg }) => leg)), isDeep);
   bridges.forEach((bridge) => {
     const { points, lengths } = legs[bridge.leg];
     const near = points.reduce((best, point, k) => (Math.hypot(point.x - bridge.x, point.z - bridge.z) < Math.hypot(points[best].x - bridge.x, points[best].z - bridge.z) ? k : best), 0);
@@ -159,10 +158,20 @@ export function planMap(stops, loose, aspect) {
     })];
   });
   const trail = legs.slice(0, -1).flatMap(({ points }, leg) => points.filter((_, k) => k % 3 === 0).map(({ x, z }) => ({ x, z, zone: zones[leg] })));
-  const zoneAt = (x, z) => trail.reduce((best, point) => {
-    const far = Math.hypot(point.x - x, point.z - z);
-    return far < best.far ? { far, zone: point.zone } : best;
-  }, { far: Infinity, zone: 0 }).zone;
+  trail.push({ x: end.x, z: end.z, zone: zones.at(-1) });
+  const sparse = trail.filter((_, i) => i % 2 === 0 || i === trail.length - 1);
+  const zoneGaps = (x, z) => {
+    const gaps = [9801, 9801, 9801, 9801];
+    sparse.forEach((point) => {
+      const far = (point.x - x) ** 2 + (point.z - z) ** 2;
+      if (far < gaps[point.zone]) gaps[point.zone] = far;
+    });
+    return gaps.map(Math.sqrt);
+  };
+  const zoneAt = (x, z) => {
+    const gaps = zoneGaps(x, z);
+    return gaps.indexOf(Math.min(...gaps));
+  };
   const toTrail = (x, z) => trail.reduce((near, point) => Math.min(near, Math.hypot(point.x - x, point.z - z)), Infinity);
   const toRiver = (x, z) => rivers.reduce((near, river) => Math.min(near, Math.abs(z - riverAt(river, x)) - river.half), ponds.flat().reduce((near, spot) => Math.min(near, Math.hypot(spot.x - x, spot.z - z) - spot.half), Infinity));
   const standing = places.map(({ x, z }, i) => ({ x, z, kind: stops[i].kind }));
@@ -194,7 +203,7 @@ export function planMap(stops, loose, aspect) {
   const parks = [];
   for (let turn = 0; turn < 90 && parks.length < Math.ceil((wide * (edges.near - edges.far)) / 74); turn += 1) {
     const [x, z, radius] = [roll(edges.left + 2, edges.right - 2), roll(edges.far + 2, edges.near - 2), roll(1.7, 2.7)];
-    if (toRiver(x, z) > radius * 0.6 && toEdge(x, z) > radius * 0.9 && parks.every((park) => Math.hypot(park.x - x, park.z - z) > park.radius + radius + 0.6)) parks.push({ x, z, radius, phase: roll(0, 9) });
+    if (toRiver(x, z) > radius * 0.6 && toEdge(x, z) > radius * 0.9 && parks.every((park) => Math.hypot(park.x - x, park.z - z) > park.radius + radius + 0.6)) parks.push({ x, z, radius, phase: roll(0, 9), zone: zoneAt(x, z) });
   }
   const inPark = (x, z) => parks.some((park) => Math.hypot(park.x - x, (park.z - z) * 1.25) < park.radius * 0.94);
 
@@ -221,10 +230,15 @@ export function planMap(stops, loose, aspect) {
     }
   }
   spots.sort((a, b) => b.room - a.room);
-  spots.forEach(({ x, z }) => {
-    if (landmarks.length < 7 && landmarks.every((other) => Math.hypot(other.x - x, other.z - z) > 6.4)) landmarks.push({ x, z });
+  spots.forEach((spot) => { spot.zone = zoneAt(spot.x, spot.z); });
+  const settle = (list, most, own) => list.forEach(({ x, z, zone }) => {
+    const { sights } = WORLDS[zone];
+    const used = landmarks.filter((mark) => mark.zone === zone).length;
+    if (landmarks.length >= most || used >= own || landmarks.some((other) => Math.hypot(other.x - x, other.z - z) < 5.6)) return;
+    landmarks.push({ x, z, zone, kind: sights[used] });
   });
-  landmarks.sort((a, b) => a.z - b.z);
+  settle(spots, 4, 1);
+  settle(spots, 9, 3);
 
   const items = [];
   const cell = 1.06;
@@ -234,19 +248,24 @@ export function planMap(stops, loose, aspect) {
       const [chance, kind, size, turn, tint] = [roll(), roll(), roll(), roll(-1, 1), roll()];
       if (inFootprint(x, z) || onLabel(x, z) || landmarks.some((mark) => Math.hypot(mark.x - x, mark.z - z) < 1.75)) continue;
       const near = toTrail(x, z);
+      const world = WORLDS[zoneAt(x, z)];
+      const pick = (list) => list[Math.floor(kind * list.length)];
+      const add = (own, scale) => items.push({ kind: own, x, z, size: scale * sizeIn(own), turn, tint });
       if (near < 0.62 || toRiver(x, z) < 0.24) continue;
       const isLow = inSight(x, z) || hides(x, z, 0.8, 2.3);
       if (inPark(x, z)) {
         if (chance > 0.84) continue;
-        items.push({ kind: isLow ? 'bush' : kind < 0.62 ? 'ball' : 'pine', x, z, size: isLow ? 0.3 + size * 0.14 : 0.72 + size * 0.5, turn, tint });
+        if (isLow) add(pick(world.low), 0.3 + size * 0.14);
+        else add(pick(world.grove), 0.72 + size * 0.5);
         continue;
       }
       if (toRoad(x, z) < 0.5) continue;
       if (isLow) {
-        if (chance < 0.34) items.push({ kind: 'bush', x, z, size: 0.24 + size * 0.14, turn, tint });
+        if (chance < 0.34) add(pick(world.low), 0.24 + size * 0.14);
       } else if (chance < 0.5 && near > 0.95) {
-        items.push({ kind: ['tall', 'wide', 'shop'][Math.floor(kind * 3)], x, z, size: 0.82 + size * 0.36, turn: turn * 0.3, tint });
-      } else if (chance < 0.74) items.push({ kind: kind < 0.7 ? 'ball' : 'pine', x, z, size: 0.6 + size * 0.42, turn, tint });
+        add(pick(world.homes), 0.82 + size * 0.36);
+        items.at(-1).turn *= 0.3;
+      } else if (chance < 0.74) add(pick(world.lone), 0.6 + size * 0.42);
     }
   }
 
@@ -255,6 +274,22 @@ export function planMap(stops, loose, aspect) {
     const [x, z] = [roll(edges.left + 1, edges.right - 1), roll(edges.far + 0.5, edges.near - 5)];
     if (!inSight(x, z, 2.4, 9) && clouds.every((other) => Math.hypot(other.x - x, other.z - z) > 3.6)) clouds.push({ x, z, y: roll(2.7, 3.7), size: roll(0.7, 1.15), phase: roll(0, 6) });
   }
+
+  const aloft = { stars: [], gulls: [], darts: [] };
+  const [birds, planes, lights] = [1, 2, 3].map((zone) => trail.filter((point) => point.zone === zone));
+  lights.forEach(({ x, z }) => {
+    for (let turn = 0; turn < 2; turn += 1) {
+      const [a, b] = [x + roll(-3.4, 3.4), z + roll(-3.6, 1)];
+      if (toEdge(a, b) < 0.3 || inSight(a, b, 2.2, 9) || aloft.stars.some((other) => Math.hypot(other.x - a, other.z - b) < 1.7)) continue;
+      aloft.stars.push({ x: a, z: b, y: roll(2, 3.5), size: roll(0.5, 0.95), phase: roll(0, 6), tint: roll() });
+    }
+  });
+  [[birds, aloft.gulls, 7], [planes, aloft.darts, 5]].forEach(([line, list, many]) => {
+    for (let i = 0; line.length && i < many; i += 1) {
+      const { x, z } = line[Math.floor(((i + 0.5) / many) * line.length)];
+      list.push({ x, z: z - 1.2, y: roll(2.3, 3.2), reach: roll(1.5, 2.6), pace: roll(0.16, 0.28) * (i % 2 ? 1 : -1), phase: roll(0, 6), size: roll(0.42, 0.62), tint: roll() });
+    }
+  });
 
   const boats = rivers.flatMap((river, i) => [0.24, 0.72].map((part) => {
     const x = edges.left + wide * (part + roll(-0.07, 0.07));
@@ -278,7 +313,8 @@ export function planMap(stops, loose, aspect) {
     count, columns, places, labels, edges, wide, panels, landAt, pathAt, stitches, rivers, riverAt, bridges, bridgeAt, parks, roads, landmarks, clouds, boats, prints,
     items: items.filter((item) => !isUnder(item)),
     heart: { x: end.x, z: end.z - 15 * HEART, wide: 32 * HEART },
-    legs: legs.length, acts, zones, zoneAt, ponds, travelled,
+    aloft,
+    legs: legs.length, acts, isDeep, zones, zoneGaps, ponds, travelled,
     long: (leg) => legs[leg].lengths.at(-1),
     sewing(progress) {
       const next = stitches.findIndex(({ at }) => at > progress);

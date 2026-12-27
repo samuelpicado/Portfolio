@@ -4,6 +4,7 @@ import { createKit } from '../lobby/lobby-kit.js';
 import { createSparks } from '../lobby/lobby-sparks.js';
 import { createPair } from './aventura/pair.js';
 import { createProps } from './aventura/pair-props.js';
+import { createShows } from './aventura/pair-shows.js';
 import { createLand } from './map-land.js';
 import { planMap } from './map-plan.js';
 import { createPrints, sizeOf } from './map-prints.js';
@@ -90,16 +91,18 @@ export function createMapScene(canvas, sky, { stops, loose, still }) {
         if (material === kit.gold || seen.has(material)) return;
         seen.add(material);
         ['map', 'emissiveMap', 'bumpMap'].forEach((name) => material[name]?.dispose());
+        material.userData.extra?.forEach((texture) => texture.dispose());
         material.dispose();
       });
     });
   }
 
-  function build() {
+  function* build() {
     if (scene) dispose(scene);
     scene = new THREE.Scene();
     scene.fog = new THREE.Fog('#ffdbe8', 12, 30);
     plan = planMap(story.stops, story.loose, view.width / view.height);
+    yield;
     const sun = new THREE.DirectionalLight('#ffffff', Math.PI * 0.62);
     sun.castShadow = true;
     sun.shadow.mapSize.setScalar(isSmall ? 1536 : 2048);
@@ -109,14 +112,18 @@ export function createMapScene(canvas, sky, { stops, loose, still }) {
     const air = new THREE.HemisphereLight('#ffffff', '#ffd7e2', Math.PI * 0.66);
     scene.add(sun, sun.target, air);
     const land = createLand(kit, plan);
+    yield;
     const thread = createThread(kit, plan);
     const prints = createPrints(kit, plan, story.stops, { sharp: view.height * Math.min(window.devicePixelRatio || 1, 2) > 1250 });
+    yield;
     const pair = createPair(kit, plan, story.stops, { sizeOf, isWide: view.isWide });
     const props = createProps(kit, plan);
+    const shows = createShows(kit, plan, story.stops, { isWide: view.isWide, street: land.street });
     const sparks = createSparks(kit, 34);
     const heaven = createSky();
-    scene.add(heaven, land.root, thread.root, prints.root, pair.root, props.root, sparks.mesh);
-    parts = { heaven, sun, air, land, thread, prints, pair, props, sparks };
+    yield;
+    scene.add(heaven, land.root, thread.root, prints.root, pair.root, props.root, shows.root, sparks.mesh);
+    parts = { heaven, sun, air, land, thread, prints, pair, props, shows, sparks };
     let mood = 0;
     const chapters = story.stops.filter(({ kind }) => kind === 'chapter');
     story.stops.forEach((stop) => {
@@ -125,6 +132,8 @@ export function createMapScene(canvas, sky, { stops, loose, still }) {
     });
     aim();
   }
+
+  const finish = (steps) => { while (!steps.next().done); };
 
   function fit([wide, tall], [across, down]) {
     return Math.max(tall / (2 * HALF * down), (wide * view.height) / (2 * HALF * across * view.width));
@@ -143,7 +152,7 @@ export function createMapScene(canvas, sky, { stops, loose, still }) {
       }
       if (stop.kind === 'chapter') {
         return {
-          target: [x, land + 1.6, z - 0.5], pitch: isWide ? 0.17 : 0.2, distance: fit([4.7, 2.3], isWide ? [0.56, 0.42] : [0.9, 0.42]), center: isWide ? [0.5, 0.35] : [0.5, 0.33],
+          target: [x, land + 1.6, z - 0.5], pitch: isWide ? 0.17 : 0.2, distance: fit([4.7, 2.3], isWide ? [0.56, 0.42] : [0.9, 0.42]), center: isWide ? [0.5, 0.34] : [0.5, 0.33],
         };
       }
       if (stop.kind === 'end') {
@@ -292,19 +301,30 @@ export function createMapScene(canvas, sky, { stops, loose, still }) {
     return [((corner.x + 1) / 2) * view.width, ((1 - corner.y) / 2) * view.height];
   }
 
+  function stretch() {
+    const [width, height] = [canvas.clientWidth || 1, canvas.clientHeight || 1];
+    view.width = width;
+    view.height = height;
+    view.isWide = width / height > 1;
+    density.now ||= density.most;
+    renderer.setPixelRatio(density.now);
+    renderer.setSize(width, height, false);
+  }
+
   let wasWide;
   return {
     view,
 
+    async open() {
+      stretch();
+      for (const steps = build(); !steps.next().done;) await new Promise((resolve) => { setTimeout(resolve); });
+      wasWide = view.isWide;
+      renderer.shadowMap.needsUpdate = true;
+    },
+
     resize() {
-      const [width, height] = [canvas.clientWidth || 1, canvas.clientHeight || 1];
-      view.width = width;
-      view.height = height;
-      view.isWide = width / height > 1;
-      density.now ||= density.most;
-      renderer.setPixelRatio(density.now);
-      renderer.setSize(width, height, false);
-      if (!scene || wasWide !== view.isWide) build();
+      stretch();
+      if (wasWide !== view.isWide) finish(build());
       else aim();
       wasWide = view.isWide;
       renderer.shadowMap.needsUpdate = true;
@@ -312,12 +332,12 @@ export function createMapScene(canvas, sky, { stops, loose, still }) {
 
     tell(news) {
       story = news;
-      build();
+      finish(build());
       renderer.shadowMap.needsUpdate = true;
     },
 
     draw({ progress, shown, seconds, time, raised, speed, look, isReady }) {
-      const { sun, land, thread, prints, pair, props, sparks } = parts;
+      const { sun, land, thread, prints, pair, props, shows, sparks } = parts;
       const lifted = smooth(clamp(shown));
       const pose = lifted < 1 ? blend(poseAt(progress), whole, lifted) : whole;
       place(pose);
@@ -341,11 +361,12 @@ export function createMapScene(canvas, sky, { stops, loose, still }) {
       });
       const news = pair.move({ progress, seconds, time, still, speed, look, raised });
       const laid = props.move({ progress, whole: lifted, tilt: news.tilt, act: news.act, leg: news.leg, p: news.p, time: still ? 0 : time });
+      const isShowing = shows.move({ progress, time, still, levels: pair.levels });
       thread.move({ progress, hold: pair.hold });
       prints.move({ progress, whole: lifted, time, still, speed, raised, camera: camera.position, fog: scene.fog });
       sparks.move(seconds);
       frames += 1;
-      if (moved || laid || news.moved || travel || (lifted > 0 && lifted < 1) || frames % 3 === 0) renderer.shadowMap.needsUpdate = true;
+      if (moved || laid || isShowing || news.moved || travel || (lifted > 0 && lifted < 1) || frames % 3 === 0) renderer.shadowMap.needsUpdate = true;
       renderer.render(scene, camera);
       if (isReady) resolve(seconds);
       return news.sayings;
@@ -360,6 +381,18 @@ export function createMapScene(canvas, sky, { stops, loose, still }) {
         sparks.mesh.position.set(x, y + 1.05, z + 0.1);
       }, pair.fiveAt * 1000);
       return said;
+    },
+    zoneOf: (i) => parts.shows.zoneOf(i),
+    press(who, isOn, time) { parts.pair.press(who, isOn, time); },
+    awake(i, time) {
+      const { land, pair, shows, sparks } = parts;
+      const { x, z } = plan.places[i];
+      land.wake({ x, z, zone: shows.zoneOf(i) }, time);
+      shows.start(i, time);
+      if (still) return;
+      pair.rejoice(time);
+      sparks.burst({ y: 0, wide: 2.6, size: 1.1, speed: 1.2 });
+      sparks.mesh.position.set(x, plan.landAt(x) + 1.5, z - 0.6);
     },
     boxOf(who) { return parts.pair.boxOf(who, project); },
 
@@ -400,6 +433,16 @@ export function createMapScene(canvas, sky, { stops, loose, still }) {
       };
     },
 
-    async compile() { await renderer.compileAsync(scene, camera); },
+    async compile() {
+      await renderer.compileAsync(scene, camera);
+      const pictures = new Set();
+      scene.traverse(({ material }) => [material].flat().filter(Boolean).forEach(({ map, emissiveMap, bumpMap, userData }) => {
+        [map, emissiveMap, bumpMap, ...(userData.extra ?? [])].forEach((texture) => { if (texture?.image) pictures.add(texture); });
+      }));
+      for (const texture of pictures) {
+        renderer.initTexture(texture);
+        await new Promise((resolve) => { setTimeout(resolve); });
+      }
+    },
   };
 }

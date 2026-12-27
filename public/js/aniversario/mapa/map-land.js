@@ -1,6 +1,10 @@
 import * as THREE from '../../../assets/librerias/three.module.min.js';
 import { slab } from '../lobby/lobby-kit.js';
-import { paintGround, paintHouse, paintWater } from './map-paint.js';
+import { board } from '../lobby/lobby-paint.js';
+import { createGround } from './aventura/world-ground.js';
+import { buildThing, createWorldInk, dart, gull, hangingStar, isWorldThing, SIGHTS, tintsOf } from './aventura/world-things.js';
+import { WORLDS } from './aventura/worlds.js';
+import { paintHouse, paintWater } from './map-paint.js';
 
 const TAU = Math.PI * 2;
 const TILE = 8;
@@ -249,7 +253,7 @@ const MARKS = {
   },
 };
 
-export function createLand(kit, plan, isLow) {
+export function createLand(kit, plan) {
   const root = new THREE.Group();
   const { edges, wide, panels, landAt } = plan;
   const deep = edges.near - edges.far;
@@ -280,10 +284,7 @@ export function createLand(kit, plan, isLow) {
   ground.setAttribute('position', new THREE.Float32BufferAttribute(top, 3));
   ground.setAttribute('uv', new THREE.Float32BufferAttribute(grounds, 2));
   ground.computeVertexNormals();
-  const paper = kit.toTexture(paintGround());
-  paper.wrapS = THREE.RepeatWrapping;
-  paper.wrapT = THREE.RepeatWrapping;
-  const sheet = new THREE.Mesh(ground, new THREE.MeshLambertMaterial({ map: paper }));
+  const sheet = new THREE.Mesh(ground, createGround(kit, plan, TILE));
   sheet.renderOrder = -20;
   sheet.receiveShadow = true;
   root.add(sheet);
@@ -343,14 +344,14 @@ export function createLand(kit, plan, isLow) {
     return geometry;
   };
   const greens = [];
-  const whole = (geometries, color, order) => {
-    if (!geometries.length) return;
+  const whole = (list, tone, order) => {
+    if (!list.length) return;
     greens.push(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
-    flat(assemble(geometries.map((geometry) => [geometry, color])), greens.at(-1), order);
+    flat(assemble(list.map(([park, grow]) => [blob(park, grow), WORLDS[park.zone].park[tone]])), greens.at(-1), order);
   };
-  whole(plan.parks.map((park) => blob(park, 0.09)), '#a9cf97', -17);
-  whole(plan.parks.map((park) => blob(park, 0)), '#cfe8b8', -16);
-  whole(plan.parks.map((park) => blob({ ...park, radius: park.radius * 0.52 }, 0)), '#dcefc6', -15);
+  whole(plan.parks.map((park) => [park, 0.09]), 0, -17);
+  whole(plan.parks.map((park) => [park, 0]), 1, -16);
+  whole(plan.parks.map((park) => [{ ...park, radius: park.radius * 0.52 }, 0]), 2, -15);
 
   const water = kit.toTexture(paintWater());
   water.wrapS = THREE.RepeatWrapping;
@@ -378,29 +379,35 @@ export function createLand(kit, plan, isLow) {
     return mesh;
   };
 
+  const world = createWorldInk();
   const lamps = [];
   const kinds = {};
   plan.items.forEach((item) => { (kinds[item.kind] ??= []).push(item); });
-  const groves = Object.entries(kinds).map(([kind, list]) => {
-    let material = ink;
-    if (HOUSES[kind]) {
+  const facades = {};
+  const facadeOf = (kind) => {
+    facades[kind] ??= (() => {
       const [map, light] = paintHouse(kind).map((canvas) => kit.toTexture(canvas));
-      material = new THREE.MeshLambertMaterial({ map, emissive: '#ffffff', emissiveMap: light, emissiveIntensity: 0, side: THREE.DoubleSide });
+      const material = new THREE.MeshLambertMaterial({ map, emissive: '#ffffff', emissiveMap: light, emissiveIntensity: 0, side: THREE.DoubleSide });
       lamps.push(material);
-    }
-    const mesh = new THREE.InstancedMesh((HOUSES[kind] ?? TREES[kind])(), material, list.length);
-    const tones = HOUSES[kind] ? WALLS : LEAVES;
+      return material;
+    })();
+    return facades[kind];
+  };
+  const groves = Object.entries(kinds).map(([kind, list]) => {
+    const isWorld = isWorldThing(kind);
+    const material = isWorld ? world.material : HOUSES[kind] ? facadeOf(kind) : ink;
+    const mesh = new THREE.InstancedMesh(isWorld ? buildThing(kind) : (HOUSES[kind] ?? TREES[kind])(), material, list.length);
+    const tones = isWorld ? tintsOf(kind) : HOUSES[kind] ? WALLS : LEAVES;
     list.forEach((item, i) => mesh.setColorAt(i, new THREE.Color(tones[Math.floor(item.tint * tones.length)])));
     mesh.castShadow = kind !== 'bush';
-    mesh.receiveShadow = Boolean(HOUSES[kind]);
+    mesh.receiveShadow = isWorld || Boolean(HOUSES[kind]);
     mesh.frustumCulled = false;
     root.add(mesh);
-    return { mesh, list: list.map((item) => ({ ...item, y: landAt(item.x), up: 0, speed: 0, moved: true })) };
+    return { mesh, list: list.map((item) => ({ ...item, y: landAt(item.x), up: 0, speed: 0, hop: 0 })) };
   });
 
-  const order = ['wheel', 'balloon', 'clock', 'mill', 'lighthouse'];
-  const marks = plan.landmarks.map(({ x, z }, i) => {
-    const { root: own, live } = MARKS[order[i % order.length]](ink);
+  const marks = plan.landmarks.map(({ x, z, kind }) => {
+    const { root: own, live } = SIGHTS[kind]?.(world.material) ?? MARKS[kind](ink);
     own.position.set(x, landAt(x), z);
     own.scale.setScalar(0.001);
     own.traverse((child) => {
@@ -423,6 +430,17 @@ export function createLand(kit, plan, isLow) {
   clouds.count = plan.clouds.length;
   clouds.frustumCulled = false;
   root.add(clouds);
+
+  const { stars, gulls, darts } = plan.aloft;
+  const [hung, flock, squad] = [[stars, hangingStar, 'lantern'], [gulls, gull, 'lantern'], [darts, dart, 'pencil']].map(([list, shape, dye]) => {
+    if (!list.length) return undefined;
+    const mesh = new THREE.InstancedMesh(shape(), world.material, list.length);
+    const tones = tintsOf(dye);
+    list.forEach((item, i) => mesh.setColorAt(i, new THREE.Color(tones[Math.floor(item.tint * tones.length)])));
+    mesh.frustumCulled = false;
+    root.add(mesh);
+    return mesh;
+  });
 
   const fold = (a, b, c) => [...a, ...b, ...c];
   const hull = new THREE.BufferGeometry();
@@ -467,9 +485,40 @@ export function createLand(kit, plan, isLow) {
     return true;
   };
 
+  const beams = plan.items.filter(({ kind }) => kind === 'lamp' || kind === 'lantern' || kind === 'candle');
+  const halo = (() => {
+    if (!beams.length) return undefined;
+    const [canvas, context] = board(128, 128, '#000000');
+    const shade = context.createRadialGradient(64, 64, 2, 64, 64, 63);
+    [[0, '#ffffff'], [0.3, '#9a9a9a'], [0.65, '#303030'], [1, '#000000']].forEach(([at, color]) => shade.addColorStop(at, color));
+    context.fillStyle = shade;
+    context.fillRect(0, 0, 128, 128);
+    const material = new THREE.MeshBasicMaterial({
+      map: kit.toTexture(canvas), color: '#ffb45e', blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8, fog: false,
+    });
+    const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), material, beams.length);
+    const spot = new THREE.Object3D();
+    beams.forEach(({ x, z, turn, size, kind }, i) => {
+      const reach = kind === 'lantern' ? 0.34 * size : 0;
+      const [a, b] = [x + Math.cos(turn) * reach, z - Math.sin(turn) * reach];
+      spot.position.set(a, landAt(a) + 0.02, b);
+      spot.rotation.set(0, 0, Math.atan((landAt(a + 0.1) - landAt(a - 0.1)) / 0.2));
+      spot.scale.setScalar(kind === 'candle' ? 0.9 + size : 2.3 * size + 0.5);
+      spot.updateMatrix();
+      mesh.setMatrixAt(i, spot.matrix);
+    });
+    mesh.frustumCulled = false;
+    mesh.visible = false;
+    root.add(mesh);
+    return mesh;
+  })();
+
   const place = new THREE.Object3D();
   place.rotation.order = 'YXZ';
   let isFirst = true;
+  const wave = { x: 0, z: 0, since: -99 };
+  let isLit = false;
+  let lit = 0;
 
   return {
     root,
@@ -477,11 +526,27 @@ export function createLand(kit, plan, isLow) {
     wide,
     deep,
 
+    wake({ x, z, zone }, time) {
+      Object.assign(wave, { x, z, since: time });
+      if (!zone) isLit = true;
+    },
+
     move({ seconds, time, x, z, reach, dusk, lifted, camera, still }) {
+      if (isLit && lit < 1) lit = still ? 1 : Math.min(1, lit + seconds / 1.6);
+      const beat = time - wave.since;
+      const hopOf = (thing) => {
+        if (still || beat > 3) return 0;
+        const t = (beat - Math.hypot(thing.x - wave.x, thing.z - wave.z) / 8) / 0.62;
+        return t > 0 && t < 1 ? 4 * t * (1 - t) : 0;
+      };
       hills.forEach((mesh) => { mesh.scale.x = 2.6 - 1.6 * lifted; });
       greens.forEach((material) => material.color.setRGB(1 - dusk * 0.2, 1 + dusk * 0.12, 1 - dusk * 0.06));
       const steps = Math.min(4, Math.max(1, Math.ceil(seconds / 0.017)));
-      const goalOf = (thing) => (Math.hypot(thing.x - x, thing.z - z) < REACH + reach + (thing.tint ?? 0) * 1.4 ? 1 : 0);
+      const blocks = (thing) => {
+        const front = thing.z - z - 3.2;
+        return lifted < 0.5 && front > 1 && front < 10 && Math.abs(thing.x - x) < 5.6;
+      };
+      const goalOf = (thing) => (!(thing.root && blocks(thing)) && Math.hypot(thing.x - x, thing.z - z) < REACH + reach + (thing.tint ?? 0) * 1.4 ? 1 : 0);
       const advance = (thing) => {
         const goal = goalOf(thing);
         if (still) {
@@ -497,9 +562,11 @@ export function createLand(kit, plan, isLow) {
       groves.forEach(({ mesh, list }) => {
         let changed = false;
         list.forEach((item, i) => {
-          if (!advance(item) && !isFirst) return;
-          const up = Math.max(0.0001, item.up);
-          place.position.set(item.x, item.y - 0.01, item.z);
+          const hop = hopOf(item);
+          if (!advance(item) && !isFirst && hop === item.hop) return;
+          item.hop = hop;
+          const up = Math.max(0.0001, item.up) * (1 + hop * 0.12);
+          place.position.set(item.x, item.y - 0.01 + hop * 0.34, item.z);
           place.rotation.set(-1.45 * (1 - Math.min(1, up)), item.turn, 0);
           place.scale.set(item.size * Math.min(1, up * 1.8), item.size * up, item.size * Math.min(1, up * 1.8));
           place.updateMatrix();
@@ -538,12 +605,49 @@ export function createLand(kit, plan, isLow) {
         boats.setMatrixAt(i, place.matrix);
       });
       boats.instanceMatrix.needsUpdate = true;
-      lamps.forEach((material) => { material.emissiveIntensity = dusk * 0.95; });
+      const seen = (item, far) => clamp((Math.hypot(item.x - camera.x, item.y - camera.y, item.z - camera.z) - 2.6) / 2) * clamp((far - Math.hypot(item.x - x, item.z - z)) / 3);
+      if (hung) {
+        stars.forEach((item, i) => {
+          place.position.set(item.x, landAt(item.x) + item.y, item.z);
+          place.rotation.set(0, still ? 0.2 : Math.sin(time * 0.5 + item.phase) * 0.7, 0);
+          place.scale.setScalar(Math.max(0.0001, item.size * seen(item, REACH + reach + 4)));
+          place.updateMatrix();
+          hung.setMatrixAt(i, place.matrix);
+        });
+        hung.instanceMatrix.needsUpdate = true;
+      }
+      [[flock, gulls, 0.26], [squad, darts, 0.42]].forEach(([mesh, list, bank]) => {
+        if (!mesh) return;
+        list.forEach((item, i) => {
+          const turn = (still ? 0 : time * item.pace) + item.phase;
+          const way = Math.sign(item.pace);
+          place.position.set(item.x + Math.cos(turn) * item.reach, landAt(item.x) + item.y + (still ? 0 : Math.sin(time * 0.9 + item.phase) * 0.12), item.z + Math.sin(turn) * item.reach * 0.6);
+          place.rotation.set(0, Math.atan2(-Math.sin(turn) * way, Math.cos(turn) * 0.6 * way), -bank * way);
+          place.scale.setScalar(Math.max(0.0001, item.size * seen(item, REACH + reach + 4)));
+          place.updateMatrix();
+          mesh.setMatrixAt(i, place.matrix);
+        });
+        mesh.instanceMatrix.needsUpdate = true;
+      });
+      const glow = Math.max(dusk, lit * 0.8);
+      world.uniforms.glow.value = 0.12 + glow * 0.68;
+      world.uniforms.clock.value = still ? 0 : time;
+      lamps.forEach((material) => { material.emissiveIntensity = glow * 0.95; });
+      if (halo) {
+        halo.visible = glow > 0.02;
+        halo.material.opacity = Math.max(dusk * 0.62, lit * 0.3);
+      }
       isFirst = false;
       return moved;
     },
 
-    hills,
-    isLow,
+    street: (many) => Object.keys(HOUSES).map((kind) => {
+      const mesh = new THREE.InstancedMesh(HOUSES[kind](), facadeOf(kind), many);
+      for (let i = 0; i < many; i += 1) mesh.setColorAt(i, new THREE.Color(WALLS[(i * 2 + kind.length) % WALLS.length]));
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      mesh.frustumCulled = false;
+      return mesh;
+    }),
   };
 }

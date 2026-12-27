@@ -13,6 +13,13 @@ const SHOWN = 3;
 const NEAR = 0.24;
 const LONG = 420;
 const LEG = 1.15;
+const TOGETHER = 2.5;
+const WORLDS = [
+  ['Pulsen los dos a la vez para despertar el barrio.', 'El barrio está despierto.', [['unfold', 1.2]]],
+  ['Pulsen los dos a la vez para llamar a la ballena.', 'La ballena vino a saludar.', [['splash', 0.7, 0.4], ['splash', 1, 1.95], ['splash', 0.7, 2.4], ['splash', 0.9, 3.75]]],
+  ['Pulsen los dos a la vez para pintar un arcoíris.', 'El arcoíris se queda aquí.', [['scratch', 0.9, 0.5], ['scratch', 0.8, 1.1], ['scratch', 0.9, 1.7]]],
+  ['Pulsen los dos a la vez para soltar los farolillos.', 'Los farolillos ya están arriba.', [['match', 0.6, 0.1], ['blow', 0.4, 0.9]]],
+];
 
 const map = document.querySelector('.map');
 const part = (name) => map.querySelector(`.map-${name}`);
@@ -72,6 +79,81 @@ function paragraphs(text, name) {
   return block;
 }
 
+function duoOf(i) {
+  const [call] = WORLDS[scene.zoneOf(i)];
+  const box = make('div', 'map-duo');
+  box.setAttribute('role', 'group');
+  const hint = make('p', 'map-duo-hint', call);
+  hint.id = `duo-${i}`;
+  hint.setAttribute('role', 'status');
+  box.setAttribute('aria-labelledby', hint.id);
+  const buttons = [['Dedal', 'A'], ['Pliego', 'L']].map(([name, key], who) => {
+    const button = make('button', 'map-press');
+    button.type = 'button';
+    button.dataset.who = who;
+    button.append(make('span', '', name), make('kbd', '', key));
+    button.lastElementChild.setAttribute('aria-hidden', 'true');
+    button.addEventListener('pointerdown', (event) => {
+      if (event.button) return;
+      button.isHeld = true;
+      push(who, i);
+    });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach((name) => button.addEventListener(name, () => {
+      if (!button.isHeld) return;
+      button.isHeld = false;
+      fall(who);
+    }));
+    button.addEventListener('click', (event) => { if (!event.detail) push(who, i); });
+    return button;
+  });
+  box.append(hint, ...buttons);
+  return box;
+}
+
+const turns = [0, 0];
+const duoHere = () => {
+  const i = Math.round(progress);
+  return !isWhole && Math.abs(progress - i) < NEAR && stops[i]?.stop.kind === 'chapter' ? i : -1;
+};
+const pressOf = (i, who) => stops[i]?.card.querySelector(`.map-press[data-who="${who}"]`);
+function release(who, i) {
+  clearTimeout(turns[who]);
+  turns[who] = 0;
+  pressOf(i, who)?.classList.remove('is-on', 'is-falling');
+  scene?.press(who, false, clock);
+}
+function fall(who, i = duoHere()) {
+  if (!turns[who]) return;
+  clearTimeout(turns[who]);
+  pressOf(i, who)?.classList.add('is-falling');
+  turns[who] = setTimeout(() => release(who, i), TOGETHER * 1000);
+}
+function push(who, i = duoHere()) {
+  if (!scene || i < 0 || i !== duoHere()) return;
+  sound.wake();
+  const button = pressOf(i, who);
+  clearTimeout(turns[who]);
+  button.classList.remove('is-falling');
+  button.classList.add('is-on');
+  scene.press(who, true, clock);
+  sound.play('press', 0.8);
+  turns[who] = setTimeout(() => {}, 0);
+  start();
+  if (!button.isHeld) requestAnimationFrame(() => fall(who, i));
+  if (!turns[1 - who]) return;
+  const [, done, cues] = WORLDS[scene.zoneOf(i)];
+  button.parentElement.querySelector('.map-duo-hint').textContent = done;
+  button.parentElement.classList.add('is-done');
+  setTimeout(() => {
+    if (!scene) return;
+    scene.awake(i, clock);
+    sound.play('complete');
+    cues.forEach(([name, level, late = 0]) => setTimeout(() => sound.play(name, level), late * 1000));
+    start();
+  }, 320);
+  setTimeout(() => [0, 1].forEach((each) => release(each, i)), 720);
+}
+
 function cardOf(stop, i) {
   const section = make(stop.kind === 'moment' ? 'article' : 'section', 'map-stop');
   section.dataset.kind = stop.kind;
@@ -92,11 +174,14 @@ function cardOf(stop, i) {
     });
     card.append(next);
   } else if (stop.kind === 'chapter') {
-    card.append(make('h2', 'map-chapter', stop.name));
-    if (stop.from) card.append(make('p', 'map-lead', `Del ${sayLong(stop.from)} al ${sayLong(stop.to)}`));
-    if (stop.note) card.append(paragraphs(stop.note, 'map-note'));
+    const words = make('div', 'map-words');
+    card.append(words);
+    words.append(make('h2', 'map-chapter', stop.name));
+    if (stop.from) words.append(make('p', 'map-lead', `Del ${sayLong(stop.from)} al ${sayLong(stop.to)}`));
+    if (stop.note) words.append(paragraphs(stop.note, 'map-note'));
     const facts = [stop.days && many(stop.days, 'día', 'días'), stop.count && many(stop.count, 'foto en el álbum', 'fotos en el álbum')].filter(Boolean);
-    if (facts.length) card.append(make('p', 'map-facts', facts.join(', ')));
+    if (facts.length) words.append(make('p', 'map-facts', facts.join(', ')));
+    if (scene) card.append(duoOf(i));
   } else if (stop.kind === 'end') {
     const { days, all, photos: count, moments } = stop.facts;
     card.append(make('h2', 'map-chapter', stop.day ? sayLong(stop.day) : 'Fin del hilo'));
@@ -178,7 +263,7 @@ function measure() {
     const tall = card.offsetHeight;
     let rest;
     if (stop.kind === 'start') rest = isWide ? (height - tall) * 0.46 : height * 0.14;
-    else if (stop.kind === 'chapter') rest = isWide ? height * 0.62 : height * 0.56;
+    else if (stop.kind === 'chapter') rest = isWide ? height * 0.66 : height * 0.56;
     else if (stop.kind === 'end') rest = isWide ? (height - tall) / 2 : height * 0.54;
     else rest = isWide ? (height - tall) / 2 : height * 0.56;
     rest = Math.round(Math.max(safe, rest));
@@ -318,7 +403,7 @@ const friends = [['Dedal', 'felt'], ['Pliego', 'paper']].map(([name, kind], who)
   Object.assign(button, { type: 'button', hidden: true });
   button.setAttribute('aria-label', `Saludar a ${name}`);
   button.dataset.kind = kind;
-  button.addEventListener('click', () => greet(who));
+  button.addEventListener('click', () => (duoHere() < 0 ? greet(who) : push(who)));
   map.append(button);
   return button;
 });
@@ -455,7 +540,7 @@ async function build(arranged) {
     ]);
     map.classList.add('has-3d');
     const made = createMapScene(canvas, map, { ...arranged, still: reducedMotion.matches });
-    made.resize();
+    await made.open();
     scene = made;
     canvas.addEventListener('webglcontextlost', () => {
       scene = undefined;
@@ -520,7 +605,7 @@ wholeButton.addEventListener('click', () => {
 writeButton.addEventListener('click', () => openEditor());
 document.addEventListener('keydown', (event) => {
   const who = ['a', 'l'].indexOf(event.key.toLowerCase());
-  if (who >= 0 && !event.repeat && !event.altKey && !event.ctrlKey && !event.metaKey && !document.querySelector('dialog[open]')) greet(who);
+  if (who >= 0 && !event.repeat && !event.altKey && !event.ctrlKey && !event.metaKey && !document.querySelector('dialog[open]')) (duoHere() < 0 ? greet : push)(who);
   if (event.key === 'Escape' && isWhole && !document.querySelector('dialog[open]')) lookWhole(false);
   const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
   if (!step || isWhole || event.altKey || event.ctrlKey || event.metaKey || document.querySelector('dialog[open]')) return;

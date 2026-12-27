@@ -220,7 +220,8 @@ export function createPrints(kit, plan, stops, { sharp }) {
       hang();
       sets.forEach((set, i) => {
         if (!set) return;
-        const up = (1 - smooth(clamp((Math.abs(progress - i) - 0.1) / 0.46))) * (1 - whole);
+        const isCrossed = progress > i && plan.isDeep(i);
+        const up = (1 - smooth(clamp((Math.abs(progress - i) - (isCrossed ? 0.02 : 0.1)) / (isCrossed ? 0.09 : 0.46)))) * (1 - whole);
         set.forEach((own, k) => {
           const mine = smooth(clamp(up * 1.3 - k * 0.15));
           own.hinge.rotation.x = -Math.PI / 2 + mine * (Math.PI / 2 - LEAN);
