@@ -4,7 +4,6 @@ import {
 } from '../base/table-set.js';
 
 const { isQueen, sideOf } = rules;
-const place = (square) => [(square & 7) - 3.5, (square >> 3) - 3.5];
 const nameOf = (square) => `${'abcdefgh'[square & 7]}${(square >> 3) + 1}`;
 const HIGH = 0.2;
 
@@ -30,8 +29,12 @@ export default {
 
   pieces: (stage) => [...trayPieces(TRAY), ...heartPieces, () => manOf(stage), () => crownOf(stage)],
 
-  create({ stage, hands, sound, coatsOf, pictures, isUpright }) {
+  create({
+    stage, hands, sound, coatsOf, pictures, isUpright, link,
+  }) {
     const { coats } = stage;
+    const way = link?.seat === 1 ? -1 : 1;
+    const place = (square) => [((square & 7) - 3.5) * way, ((square >> 3) - 3.5) * way];
     tray(stage, TRAY);
     sheet(stage, checks(stage), 8, 8);
     scatter(stage, pictures, [9]);
@@ -55,9 +58,9 @@ export default {
     const layAt = (side) => {
       const i = taken[side];
       taken[side] += 1;
-      const way = side ? 1 : -1;
-      const [along, away, high] = [way * (3.4 - (i % 6) * 0.86), way * 4.92, -0.5 + Math.floor(i / 6) * HIGH];
-      return isUpright ? [along, away + way * 0.1, high] : [away, along, high];
+      const to = side ? way : -way;
+      const [along, away, high] = [to * (3.4 - (i % 6) * 0.86), to * 4.92, -0.5 + Math.floor(i / 6) * HIGH];
+      return isUpright ? [along, away + to * 0.1, high] : [away, along, high];
     };
     const spotOf = (square, label) => ({ id: square, x: place(square)[0], y: place(square)[1], label, r: 0.48, z: 0.1 });
     let trail = [];
@@ -88,6 +91,9 @@ export default {
     }
 
     return {
+      way,
+      pieceAt: (square) => pieces[square],
+
       set({ board }, moves = []) {
         [...stage.world.children].filter(({ userData }) => userData.isPiece).forEach((piece) => stage.release(piece));
         taken = [0, 0];

@@ -175,6 +175,10 @@
   scale: .92;
 }
 
+.duelist[data-away] .duel-heart svg { opacity: .32; }
+
+.duelist[data-away] .duel-name { opacity: .7; }
+
 .duel-heart {
   position: relative;
   display: grid;
@@ -188,6 +192,7 @@
 .duel-heart svg {
   inline-size: 100%;
   block-size: 100%;
+  transition: opacity .25s ease-out;
   filter: drop-shadow(0 2px 2px rgb(120 0 74 / .3));
 }
 

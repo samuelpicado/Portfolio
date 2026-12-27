@@ -6,13 +6,15 @@ import { GROWTH, painted, prepareHeartReveal, rehearseHeartReveal } from './hear
 import { setupRooms } from './heart-rooms.js';
 import { createHeartSound } from '../../corazon/heart-sound.js';
 import { askTilt, watchTilt } from '../comun/heart-tilt.js';
+import { setupInvitation } from '../lobby/invitation.js';
 import { createLobby } from '../lobby/lobby.js';
 import { warmPrints } from '../lobby/lobby-wall.js';
-import { session, signIn } from '../comun/server.js';
+import { inside, session, signIn } from '../comun/server.js';
 
 const INSIDE = '#dentro';
 const GUEST = 'aniversario-nombre';
 const PATIENCE = 20000;
+const SETTLED = 3200;
 const NO_MOTION = {
   insecure: 'Sin giroscopio: abre esta web con https://',
   still: 'Sin giroscopio: quita «Reducir movimiento»',
@@ -35,6 +37,8 @@ const sound = createHeartSound();
 const lobby = createLobby(document.getElementById('gate-success'), sound);
 const film = createHeartFilm(document.getElementById('gate-success'), lobby);
 let lock = null;
+let settle;
+const settled = new Promise((resolve) => { settle = () => setTimeout(resolve, SETTLED); });
 
 function setupLock() {
   const host = document.querySelector('.lock-visual');
@@ -144,6 +148,7 @@ function setupForm() {
     success.focus({ preventScroll: true });
     document.querySelector('.lock-visual')?.dispatchEvent(new Event('heartlock:rest'));
     film.roll();
+    settle();
   }
 
   reveal?.addEventListener('click', () => {
@@ -224,6 +229,7 @@ function setupForm() {
     document.querySelector('.lock-visual')?.dispatchEvent(new Event('heartlock:rest'));
     film.arrive(door && rooms.begin(door, trial));
     if (!door) success.focus({ preventScroll: true });
+    settle();
   }
 
   function stayOut() {
@@ -281,6 +287,12 @@ const rooms = setupRooms({
   inside: INSIDE,
 });
 const resetForm = setupForm();
+Promise.all([inside, settled]).then(([files]) => {
+  if (!files) return;
+  setupInvitation({
+    card: document.querySelector('.invite'), place: document.getElementById('gate-success'), sound, visit: (game) => rooms.visit('juegos', `mesa-${game}`),
+  });
+});
 setupMotionAsk();
 const welcomeLinks = document.querySelectorAll('.back-link, .success-link');
 if (!setupInsideWelcome({

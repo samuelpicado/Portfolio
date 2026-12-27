@@ -2,19 +2,14 @@ import { randomBytes } from 'node:crypto';
 import { accounts, check, closeSession, countWrong, forgive, mustWait, openSession, whoIs } from './accounts.mjs';
 import { allow, FOLDER, formatOf, isReady, kindOf, open, readReference, remove, toReference, TYPES } from './cloudinary.mjs';
 import { read, write } from './diary.mjs';
+import { listen, look, order } from './far-games.mjs';
 import * as games from './games.mjs';
+import { Refusal } from './refusal.mjs';
 
 const FILES = ['source', 'medium', 'small', 'live', 'video'];
 const SLOW = 700;
 const LONGEST = 2e6;
 const AT_ONCE = 60;
-
-class Refusal extends Error {
-  constructor(status, message) {
-    super(message);
-    this.status = status;
-  }
-}
 
 const say = (body, status = 200, headers = {}) => Response.json(body, {
   status, headers: { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', ...headers },
@@ -168,6 +163,8 @@ async function route(request) {
   if (!name) throw new Refusal(401, 'Hay que abrir el candado.');
   if (path === 'recuerdos') return method === 'POST' ? change(request, name) : say({ memories: toPage(await read()) });
   if (path === 'partidas' && method === 'POST') return play(request);
+  if (path === 'mesa') return say(method === 'POST' ? await order(name, await readBody(request)) : await look(name));
+  if (path.startsWith('mesa/') && method === 'GET') return listen(request, name, path.slice('mesa/'.length));
   if (path === 'subidas' && method === 'POST') return permissions(request);
   if (path.startsWith('archivo/') && method === 'GET') return send(path.slice('archivo/'.length), request);
   throw new Refusal(404, 'No está.');

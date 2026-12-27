@@ -2,12 +2,17 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "outputDirectory": "public",
   "trailingSlash": true,
+  "fluid": true,
+  "functions": {
+    "api/mesa.mjs": { "supportsCancellation": true }
+  },
   "redirects": [
     { "source": "/portfolio/formulario.html", "destination": "/aniversario/", "permanent": false },
     { "source": "/portfolio", "destination": "/", "permanent": false },
     { "source": "/portfolio/(.*)", "destination": "/", "permanent": false }
   ],
   "rewrites": [
+    { "source": "/api/aniversario/mesa/(.+)", "destination": "/api/mesa" },
     { "source": "/api/aniversario/(.*)", "destination": "/api/aniversario" }
   ]
 }

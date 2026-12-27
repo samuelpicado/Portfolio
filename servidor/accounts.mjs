@@ -11,7 +11,8 @@ const same = (one, other) => timingSafeEqual(hash(one), hash(other));
 const plain = (name) => name.trim().normalize('NFC').toLocaleLowerCase('es');
 
 export function accounts() {
-  return Object.entries(process.env).filter(([key]) => /^ANIVERSARIO_CUENTA(_\d+)?$/.test(key)).map(([key, value]) => {
+  return Object.keys(process.env).filter((key) => /^ANIVERSARIO_CUENTA(_\d+)?$/.test(key)).sort().map((key) => {
+    const value = process.env[key];
     const cut = value.indexOf(':');
     const account = { name: value.slice(0, cut).trim(), password: value.slice(cut + 1).trim() };
     if (cut > 0 && account.name && account.password.length >= SHORTEST) return account;

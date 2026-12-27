@@ -7,6 +7,7 @@ export function createHands(stage, group, { sound, reducedMotion }) {
   let buttons = [];
   let apart = 0;
   let between;
+  let heed = () => {};
   const fingers = new Map();
 
   const isLive = () => session === stage.session;
@@ -155,6 +156,7 @@ export function createHands(stage, group, { sound, reducedMotion }) {
 
   return {
     end,
+    heed(listener = () => {}) { heed = listener; },
     refresh() { if (buttons.length && isLive()) show(listen.read?.() ?? buttons.map(({ option }) => option), document.activeElement?.option?.id); },
 
     pick(options, { onHover = () => {}, marks, focus, away } = {}) {
@@ -277,6 +279,7 @@ export function createHands(stage, group, { sound, reducedMotion }) {
           const { home } = piece.userData;
           stage.hop(piece, [home[0], home[1], home[2] + rise], { duration: 150, arc: 0 });
           sound.play('pick');
+          heed({ from: option.id });
           stage.mark(marksFor(option, targets));
           if (isKey || group.contains(document.activeElement)) show([...targets, ...sources.filter((some) => some !== option)], targets[0]?.id);
           else show([...targets, ...sources.filter((some) => some !== option)]);
@@ -290,6 +293,7 @@ export function createHands(stage, group, { sound, reducedMotion }) {
         };
         const drop = () => {
           put(false);
+          heed({});
           rest();
           show(sources);
         };
@@ -308,6 +312,7 @@ export function createHands(stage, group, { sound, reducedMotion }) {
             const spot = stage.onLevel(now.x, now.y, home[2] + rise * 0.6);
             piece.userData.hop = undefined;
             piece.position.set(spot.x, spot.y, home[2] + rise);
+            heed({ from: from.id, x: spot.x, y: spot.y });
             group.style.cursor = 'grabbing';
             look(nearest(targets, now));
             stage.stir();

@@ -24,7 +24,7 @@ export function setupRooms({ links, screen, film, lobby, inside }) {
     new Promise((resolve) => { window.addEventListener('room:ready', resolve, { once: true }); }), wait(PATIENCE),
   ]);
 
-  async function open(link, direct) {
+  async function open(link, { direct, address = link.href } = {}) {
     if (frame) return;
     const mine = document.createElement('iframe');
     frame = mine;
@@ -50,7 +50,7 @@ export function setupRooms({ links, screen, film, lobby, inside }) {
       mine.dataset.grown = '';
       mine.style.opacity = 0;
       const ready = readiness();
-      mine.src = link.href;
+      mine.src = address;
       document.body.append(mine);
       await ready;
       if (frame !== mine) return;
@@ -60,7 +60,7 @@ export function setupRooms({ links, screen, film, lobby, inside }) {
       film.cover(true);
       document.body.append(mine);
       await fade(mine, [0, 1]);
-      if (frame === mine) mine.src = link.href;
+      if (frame === mine) mine.src = address;
     }
     if (frame !== mine) return;
     screen.dataset.covered = '';
@@ -121,6 +121,23 @@ export function setupRooms({ links, screen, film, lobby, inside }) {
   });
 
   return {
+    async visit(name, trial) {
+      const link = [...links].find(({ dataset }) => dataset.room === name);
+      const address = `${link.href}#${trial}`;
+      if (frame && opener === link && frame.contentDocument?.readyState === 'complete') {
+        frame.contentWindow.dispatchEvent(new CustomEvent('room:visit', { detail: trial }));
+        return;
+      }
+      if (frame) {
+        owner.history.replaceState(owner.history.state, '', address);
+        await close();
+      } else {
+        if (owner === window) history.replaceState(history.state, '', inside);
+        owner.history.pushState({ ...owner.history.state, room: true }, '', address);
+      }
+      open(link, { address });
+    },
+
     begin(name, trial) {
       const link = [...links].find(({ dataset }) => dataset.room === name);
       history.replaceState(null, '', inside);
@@ -131,7 +148,7 @@ export function setupRooms({ links, screen, film, lobby, inside }) {
         readiness().then(() => wait(SETTLING)),
         new Promise((resolve) => { window.addEventListener('popstate', resolve, { once: true }); }),
       ]);
-      open(link, address);
+      open(link, { direct: address });
       return ready;
     },
   };

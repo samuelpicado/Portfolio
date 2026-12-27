@@ -3,7 +3,7 @@ import { stat } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { createServer as createSafeServer } from 'node:https';
 import { extname, join, normalize } from 'node:path';
-import { Readable } from 'node:stream';
+import { pipeline, Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { answer } from '../servidor/routes.mjs';
 import { addresses, getCertificate } from './certificado.mjs';
@@ -41,7 +41,7 @@ async function attend(asked, response) {
     }));
     response.writeHead(given.status === 499 ? 400 : given.status, Object.fromEntries(given.headers));
     if (!given.body) return response.end();
-    return Readable.fromWeb(given.body).on('error', () => response.destroy()).pipe(response);
+    return pipeline(Readable.fromWeb(given.body), response, () => {});
   } catch (problem) {
     console.error(problem);
     return response.headersSent ? response.destroy() : response.writeHead(500).end();

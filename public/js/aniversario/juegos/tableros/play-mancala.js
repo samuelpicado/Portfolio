@@ -68,12 +68,15 @@ export default {
 
   pieces: (stage) => Object.keys(PARTS).map((name) => () => modelOf(stage, name)),
 
-  create({ stage, hands, sound, coatsOf, pictures, namesOf, isUpright }) {
+  create({
+    stage, hands, sound, coatsOf, pictures, namesOf, isUpright, link,
+  }) {
     const { coats } = stage;
     const board = new THREE.Group();
-    board.rotation.z = isUpright ? Math.PI / 2 : 0;
+    const way = link?.seat === 1 ? -1 : 1;
+    board.rotation.z = (isUpright ? Math.PI / 2 : 0) + (way < 0 ? Math.PI : 0);
     stage.world.add(board);
-    const onTable = (x, y, z = 0) => (isUpright ? [-y, x, z] : [x, y, z]);
+    const onTable = (x, y, z = 0) => (isUpright ? [-y * way, x * way, z] : [x * way, y * way, z]);
     const at = (pit, z) => onTable(...spot(pit), z);
 
     const model = (name) => modelOf(stage, name);

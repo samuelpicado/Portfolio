@@ -24,9 +24,9 @@ export default {
   pieces: (stage) => [...trayPieces(TRAY), ...modelPieces.map((make) => () => make(stage))],
 
   create({
-    stage, hands, sound, pictures, isUpright, mode, say,
+    stage, hands, sound, pictures, isUpright, mode, say, link,
   }, start) {
-    const isTurned = mode !== 'versus' && rules.seatOf(start, 0) === 1;
+    const isTurned = link ? rules.seatOf(start, link.seat) === 1 : mode !== 'versus' && rules.seatOf(start, 0) === 1;
     const way = isTurned ? -1 : 1;
     const coats = pieceCoats(stage);
     const maps = markMaps(stage);
@@ -164,6 +164,9 @@ export default {
     }
 
     return {
+      way,
+      pieceAt: (square) => pieces[square],
+
       set(state, moves = []) {
         const isFresh = !all.size;
         clear();

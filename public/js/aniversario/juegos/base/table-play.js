@@ -1,3 +1,4 @@
+import { playFar } from './far-duel.js';
 import { createHands } from './table-hands.js';
 import { createStage } from './table-stage.js';
 
@@ -237,6 +238,7 @@ export function createTable(section, {
     side.replaceChildren();
     setBar();
     hands?.end();
+    hands?.heed();
     stage?.close();
   }
 
@@ -249,7 +251,7 @@ export function createTable(section, {
       return game;
     },
     async play(name, {
-      mode, level, first, pictures, kept, settings, data, photos,
+      mode, level, first, pictures, kept, settings, data, photos, link,
     }) {
       halt();
       const { default: game } = await GAMES[name]();
@@ -257,9 +259,9 @@ export function createTable(section, {
       const coatsOf = mode === 'versus' ? ['rose', 'chrome'] : ['rose', 'gold'];
       const namesOf = mode === 'versus' ? names : [mode === 'team' ? 'Ustedes' : 'Tú', 'La web'];
       const ctx = {
-        stage, hands, sound, cheer, coatsOf, namesOf, names, pictures, isUpright, ask, setBar, press, say, showCard, hideCard: () => shut(), photos, showTurn, mode, level, first, settings, data, reducedMotion, setSide, spotOf, ponder: (state) => ponder(name, game.rules, state, level), keep: (state) => keep(name, state),
+        stage, hands, sound, cheer, coatsOf, namesOf, names, pictures, isUpright, ask, setBar, press, say, showCard, hideCard: () => shut(), photos, showTurn, mode, level, first, settings, data, reducedMotion, setSide, spotOf, ponder: (state) => ponder(name, game.rules, state, level), keep: (state) => keep(name, state), link,
       };
-      const running = game.play ? game.play(ctx, kept) : duel(name, game, ctx, kept);
+      const running = link ? playFar(game, ctx, { press }) : game.play ? game.play(ctx, kept) : duel(name, game, ctx, kept);
       if (!game.isLate) await stage.compile();
       return running;
     },

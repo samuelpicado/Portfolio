@@ -80,6 +80,8 @@ En el sitio publicado, el candado lo abre una función de Vercel, y las fotos, e
 - `servidor/cloudinary.mjs` sube, firma, lee y borra. El navegador envía las fotos directamente a Cloudinary, con un permiso para un solo archivo que caduca en una hora.
 - `servidor/diary.mjs` guarda títulos, días y descripciones en pequeños archivos JSON junto a las fotos. Cada cambio es un archivo nuevo, así que dos personas pueden añadir a la vez.
 - `servidor/games.mjs` guarda las partidas en curso, un archivo por partida en `aniversario/juegos/en-curso/<juego>/`, y la lista de rompecabezas completados en `aniversario/juegos/completados/`. Al terminar una partida o quitarla, su archivo se borra. Un juego nuevo necesita su carpeta en `SHELVES`; sin ella, sus partidas se quedan solo en el navegador.
+- `servidor/far-games.mjs` lleva las partidas entre dos dispositivos: comprueba que cada jugada salga de una de las dos cuentas y siga a la última, y avisa a la otra persona. `far-store.mjs` las guarda en Upstash Redis; en el servidor local, si faltan sus llaves, en la memoria mientras siga encendido. `refusal.mjs` son las respuestas de «esto no se puede».
+- `api/mesa.mjs` es la misma función que `api/aniversario.mjs`, pero atiende solo las conexiones que se quedan abiertas durante una partida. En Vercel cada una dura cinco minutos como mucho; se cierra sola un poco antes y el navegador la abre de nuevo sin que se note.
 - En el navegador, `js/aniversario/comun/server.js` abre la sesión y da las direcciones, y `memories.js` elige entre el servidor (`memories-server.js`) y el propio navegador (`memories-here.js`).
 
 Las llaves son variables de entorno, en Vercel y en un archivo `.env` o `.env.local` que `.gitignore` deja fuera:
@@ -89,7 +91,9 @@ CLOUDINARY_URL=cloudinary://llave:secreto@nube
 ANIVERSARIO_CUENTA=usuario:contraseña
 ```
 
-Si hay más de una cuenta, llevan número: `ANIVERSARIO_CUENTA_1`, `ANIVERSARIO_CUENTA_2`. Cada contraseña necesita 8 caracteres o más. Sin `CLOUDINARY_URL` o sin ninguna cuenta, el candado no se abre. El usuario es el nombre con el que saluda la página.
+Para jugar en dos pantallas hacen falta dos cuentas, una por persona. La segunda va en `ANIVERSARIO_CUENTA_2`; si coincide con uno de los `nombres` de `datos.json`, cada quien juega con su corazón, y si no, con el orden de las cuentas. Cada contraseña necesita 8 caracteres o más. Sin `CLOUDINARY_URL` o sin ninguna cuenta, el candado no se abre. El usuario es el nombre con el que saluda la página.
+
+Las partidas en dos pantallas necesitan además una base Upstash Redis, que es gratuita. Se crea en el proyecto de Vercel, en «Storage», eligiendo Upstash for Redis y la región de Washington, que es donde corre la función. Al conectarla al proyecto, Vercel añade `KV_REST_API_URL` y `KV_REST_API_TOKEN`, y tras volver a publicar aparece la opción «En dos pantallas». Sin la base o sin la segunda cuenta, esa opción no sale y lo demás funciona igual.
 
 Para subir lo que hay en `public/assets/privado/`, y otra vez después de cada cambio, con Node 22 o posterior:
 
@@ -119,17 +123,17 @@ Las rutas parten de `public/`. El código del aniversario, en `js/aniversario/`,
 
 ```
 acceso/               candado, formulario, video y canción
-lobby/                corazón, objetos que giran y muro de fotos
+lobby/                corazón, objetos que giran, muro de fotos y aviso de invitación
 carta/                sobre y carta
 album/                libro y formulario para añadir recuerdos
 hoy/                  marco y cámara de la foto del día
 juegos/juegos.js      la sala de juegos
-  base/               lo que comparten: mesa 3D, tapas, marcador, partidas guardadas y la web como rival
+  base/               lo que comparten: mesa 3D, tapas, marcador, partidas guardadas, la web como rival y la partida a distancia
   tableros/           tableros, cartas, Jenga y 21
   monopoly/
   asesino/            «Descubre al asesino»
   rompecabezas/       con su catálogo de imágenes
-comun/                lo que usan varias secciones: fotos, recuerdos, sesión, giroscopio, nitidez y azar
+comun/                lo que usan varias secciones: fotos, recuerdos, sesión, partidas a distancia, giroscopio, nitidez y azar
 ```
 
 Cada archivo nuevo va en la carpeta de su sección, y pasa a `comun/` cuando lo necesitan varias.
@@ -168,6 +172,7 @@ Cada archivo nuevo va en la carpeta de su sección, y pasa a `comun/` cuando lo 
 - Para que nada se detenga al abrirse, cada pantalla se prepara antes y sin que se vea. `formulario.js` pinta dos fotos del muro al cargar la página, y el saludo, mientras se escribe la contraseña. En la sala, las tapas y el control se montan por partes. Al elegir un tablero, `table-play.js` lo monta en seco mientras se decide el modo: hace una por una las piezas que cada `play-*.js` enumera en `pieces`, y `table-stage.js` guarda esas piezas y lo pintado para la partida. Al volver al lobby se suelta todo.
 - Las reglas son las de siempre, con sus tablas: en ajedrez, por ahogado, por repetición, a las cincuenta jugadas o cuando ya no se puede dar mate; en damas, por repetición, a las cuarenta jugadas de damas sin comer o si tres damas no vencen a una en trece. En el parchís por equipos, quien termina primero mueve las fichas de su pareja.
 - Las partidas a medias de todos los juegos, menos la «Carrera» del rompecabezas, las guarda `kept-games.js`, y su caja lo avisa. Cada jugada queda al momento en el navegador; a Cloudinary sube a los pocos segundos de empezar, cada dos minutos y al salir, así que se puede empezar en el teléfono y seguir en el PC. Si los dos dispositivos cambiaron la misma partida, vale la última jugada. Lo que se termina o se quita en uno desaparece del otro, y sin conexión queda pendiente hasta que vuelva. El marcador y las mejores marcas no salen del navegador. En dominó y batalla naval lo secreto se tapa al pasar el turno, y una carta pregunta quién mira.
+- El ajedrez, las damas, el reversi y el mancala se pueden jugar «En dos pantallas», cada quien con su cuenta. `comun/far-tables.js` pregunta cada seis segundos qué partidas hay, y con eso la estantería dice a quién le toca y `lobby/invitation.js` saca el aviso en cualquier sección. Dentro de la partida, `far-link.js` mantiene una conexión abierta por la que llegan las jugadas, la presencia de la otra persona y la pieza que está moviendo, y vuelve a conectarse sola si se corta; si una red no la permite, pregunta cada cuatro segundos. `far-duel.js` es la versión a distancia de `duel` en `table-play.js`: cada jugada se comprueba con las mismas reglas en los dos lados, y deshacer necesita el permiso de la otra persona. Estas partidas no pasan por Cloudinary: viven en la base de datos hasta que las dos personas ven el final o una la quita, y como mucho 60 días sin jugar. Para añadir otro juego por turnos hay que ponerlo en `GAMES` de `servidor/far-games.mjs`, darle el campo `PLACE` en `juegos.js` y su nombre en `invitation.js`.
 - En «Nuestro camino», `path-dares.js` trae veinte retos y `path-props.js` los edificios de las casillas especiales. En la batalla naval, `fleet-ships.js` construye los cinco barcos.
 - Desde el lobby, el sobre, el álbum, el marco o el control crecen hasta quedar justo en el sitio del de su sección: `heart-rooms.js` la abre en un marco encima de esa página y cambia la dirección, de modo que al volver la canción sigue sin esperar un toque. El álbum cierra antes sus tapas. Si la sección se abre por su dirección o se recarga, `doorstep.js` la lleva a ese mismo marco, con el lobby debajo. `aniversario/#dentro` no pide abrir el candado otra vez mientras dure la sesión.
 
