@@ -52,8 +52,7 @@ export function dressed(pieces) {
   return geometry;
 }
 
-export function createWorldInk() {
-  const uniforms = { glow: { value: 0 }, clock: { value: 0 } };
+export function createWorldInk(uniforms = { glow: { value: 0 }, clock: { value: 0 } }) {
   const material = new THREE.MeshLambertMaterial({ vertexColors: true });
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);

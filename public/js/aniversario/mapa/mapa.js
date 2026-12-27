@@ -569,16 +569,28 @@ function wake() {
   setTimeout(() => sound.prepare(), 900);
 }
 
+let hovered = 0;
 window.addEventListener('pointermove', (event) => {
   if (event.pointerType !== 'mouse') return;
   look[0] = (event.clientX / window.innerWidth) * 2 - 1;
   look[1] = (event.clientY / window.innerHeight) * 2 - 1;
+  if (!scene || !isAwake) return;
+  scene.stir(clock);
+  if (event.target !== canvas || event.timeStamp - hovered < 90) return;
+  hovered = event.timeStamp;
+  canvas.style.cursor = scene.pick(event.clientX, event.clientY) || (!isWhole && shown < 0.1 && scene.canTouch(event.clientX, event.clientY)) ? 'pointer' : '';
 }, { passive: true });
 
 canvas.addEventListener('click', (event) => {
   if (!scene || photoView.isOpen) return;
   const found = scene.pick(event.clientX, event.clientY);
-  if (!found) return;
+  if (!found) {
+    if (isWhole || shown > 0.1) return;
+    sound.wake();
+    scene.touch(event.clientX, event.clientY, clock).forEach((what) => sound.play(...what));
+    start();
+    return;
+  }
   sound.wake();
   if (found.stop >= 0) {
     if (isWhole) {

@@ -3,9 +3,12 @@ import { createStudio } from '../carta/letter-envelope.js';
 import { createKit } from '../lobby/lobby-kit.js';
 import { createSparks } from '../lobby/lobby-sparks.js';
 import { createDust, createLens } from './aventura/lens.js';
+import { createCritters } from './aventura/critters.js';
 import { createPair } from './aventura/pair.js';
 import { createProps } from './aventura/pair-props.js';
 import { createShows } from './aventura/pair-shows.js';
+import { createPuffs } from './aventura/puffs.js';
+import { createLife } from './aventura/world-life.js';
 import { createLand } from './map-land.js';
 import { planMap } from './map-plan.js';
 import { createPrints, sizeOf } from './map-prints.js';
@@ -52,6 +55,11 @@ const MOODS = [
   { low: '#a27acb', top: '#2d1f66', sun: '#ffbede', air: '#b7a4ea', dusk: 1 },
 ].map((mood) => ({ ...mood, ...Object.fromEntries(['low', 'top', 'sun', 'air'].map((name) => [name, new THREE.Color(mood[name])])) }));
 
+const TOUCHES = {
+  critter: [['pick']], plant: [['paper', 0.26, 0.5]], house: [['place', 0.7], ['paper', 0.2, 0.3]], light: [['pass', 6, 0.7]], small: [['pebble', 0.8]], mark: [['pass', 3, 0.8], ['timber', 0.3]], cloud: [['splash', 0.35]], giant: [['timber', 0.6]], ground: [['pebble', 0.4]],
+};
+const FINGER = 26;
+
 export function createMapScene(canvas, sky, { stops, loose, still }) {
   const renderer = new THREE.WebGLRenderer({
     canvas, alpha: false, antialias: true, powerPreference: 'high-performance',
@@ -89,6 +97,7 @@ export function createMapScene(canvas, sky, { stops, loose, still }) {
     root.traverse((child) => {
       child.geometry?.dispose();
       child.dispose?.();
+      child.customDepthMaterial?.dispose();
       [child.material].flat().filter(Boolean).forEach((material) => {
         if (material === kit.gold || seen.has(material)) return;
         seen.add(material);
@@ -118,15 +127,23 @@ export function createMapScene(canvas, sky, { stops, loose, still }) {
     const thread = createThread(kit, plan);
     const prints = createPrints(kit, plan, story.stops, { sharp: view.height * Math.min(window.devicePixelRatio || 1, 2) > 1250 });
     yield;
-    const pair = createPair(kit, plan, story.stops, { sizeOf, isWide: view.isWide });
+    const puffs = createPuffs();
+    const pair = createPair(kit, plan, story.stops, { sizeOf, isWide: view.isWide, puffs });
+    const critters = createCritters(plan, land.crowded);
+    const life = createLife(plan, land.crowded, puffs);
+    yield;
     const props = createProps(kit, plan);
     const shows = createShows(kit, plan, story.stops, { isWide: view.isWide, street: land.street });
     const sparks = createSparks(kit, 34);
     const heaven = createSky();
     const dust = createDust();
     yield;
-    scene.add(heaven, land.root, thread.root, prints.root, pair.root, props.root, shows.root, sparks.mesh, dust.points);
-    parts = { heaven, dust, sun, air, land, thread, prints, pair, props, shows, sparks };
+    scene.add(heaven, land.root, thread.root, prints.root, pair.root, props.root, shows.root, sparks.mesh, dust.points, puffs.mesh, critters.root, life.root);
+    const shades = [0, 1].map(() => new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }));
+    scene.traverse((child) => {
+      if (child.isInstancedMesh && child.castShadow) child.customDepthMaterial = shades[Number(Boolean(child.instanceColor))];
+    });
+    parts = { heaven, dust, sun, air, land, thread, prints, pair, props, shows, sparks, puffs, critters, life };
     let mood = 0;
     const chapters = story.stops.filter(({ kind }) => kind === 'chapter');
     story.stops.forEach((stop) => {
@@ -314,9 +331,58 @@ export function createMapScene(canvas, sky, { stops, loose, still }) {
     renderer.setSize(width, height, false);
   }
 
+  const folkOf = (lifted) => (lifted > 0.5 ? [] : parts.pair.poses.filter(({ x }) => Number.isFinite(x)));
+
+  function thingAt(px, py) {
+    const { land, critters } = parts;
+    let [best, score] = [undefined, 1];
+    [...critters.things(), ...land.things()].forEach((thing) => {
+      const [x, foot] = project(thing.x, thing.y, thing.z);
+      if (corner.z > 1) return;
+      const [, top] = project(thing.x, thing.y + thing.tall, thing.z);
+      const half = Math.max(thing.what === 'critter' ? FINGER : FINGER * 0.6, (foot - top) / 2);
+      const wide = half * (thing.what === 'cloud' ? 1.9 : thing.what === 'giant' ? 1.1 : 0.85);
+      const far = Math.hypot((px - x) / wide, (py - (foot + top) / 2) / (half * 1.08)) + (thing.what === 'critter' ? -0.4 : 0) - thing.z * 0.004 + plan.edges.near * 0.004;
+      if (far < score) [best, score] = [thing, far];
+    });
+    return best;
+  }
+
+  function groundAt(px, py) {
+    caster.setFromCamera({ x: (px / view.width) * 2 - 1, y: 1 - (py / view.height) * 2 }, camera);
+    const { origin, direction } = caster.ray;
+    if (direction.y > -0.02) return undefined;
+    const t = (0.1 - origin.y) / direction.y;
+    const [x, z] = [origin.x + direction.x * t, origin.z + direction.z * t];
+    const { edges } = plan;
+    return t < 30 && x > edges.left && x < edges.right && z > edges.far && z < edges.near ? { what: 'ground', x, y: plan.landAt(x), z, tall: 0, color: '#fff6ee' } : undefined;
+  }
+
   let wasWide;
   return {
     view,
+
+    canTouch: (x, y) => !still && Boolean(thingAt(x, y)),
+
+    touch(x, y, time) {
+      if (still) return [];
+      const thing = thingAt(x, y) ?? groundAt(x, y);
+      if (!thing) return [];
+      const { pair, puffs } = parts;
+      const { what, own, color } = thing;
+      if (own) own.poked = time;
+      pair.notice(thing, time);
+      if (what === 'cloud') {
+        for (let i = 0; i < 16; i += 1) puffs.add({ x: thing.x + (((i * 0.618) % 1) - 0.5) * 1.5 * own.size, y: thing.y - (i % 4) * 0.08, z: thing.z + 0.1 + (i % 3) * 0.05, up: -2.1 - (i % 3) * 0.35, size: 0.034, long: 1 + (i % 4) * 0.12, color });
+      } else if (what === 'plant') {
+        for (let i = 0; i < 9; i += 1) {
+          const turn = i * 2.4;
+          puffs.add({ x: thing.x + Math.cos(turn) * 0.2, y: thing.y + thing.tall * (0.55 + (i % 3) * 0.16), z: thing.z + Math.sin(turn) * 0.2, side: Math.cos(turn) * 0.9, ahead: Math.sin(turn) * 0.7, up: 0.3 - (i % 3) * 0.32, size: 0.036, long: 0.9, color });
+        }
+      } else puffs.ring({ x: thing.x, y: thing.y, z: thing.z + (what === 'house' ? 0.3 : 0), many: what === 'giant' ? 12 : 8, size: what === 'giant' ? 0.16 : what === 'ground' ? 0.045 : 0.06, reach: what === 'giant' ? 2.4 : 0.9, color });
+      return TOUCHES[what];
+    },
+    stir(time) { parts.pair.stir(time); },
 
     async open() {
       stretch();
@@ -340,7 +406,7 @@ export function createMapScene(canvas, sky, { stops, loose, still }) {
     },
 
     draw({ progress, shown, seconds, time, raised, speed, look, isReady }) {
-      const { sun, land, thread, prints, pair, props, shows, sparks } = parts;
+      const { sun, land, thread, prints, pair, props, shows, sparks, puffs, critters, life } = parts;
       const lifted = smooth(clamp(shown));
       const pose = lifted < 1 ? blend(poseAt(progress), whole, lifted) : whole;
       place(pose);
@@ -360,16 +426,20 @@ export function createMapScene(canvas, sky, { stops, loose, still }) {
       sun.position.copy(sun.target.position).add(corner.set(-21, 25, 15));
       const travel = Math.min(1, Math.abs(progress - Math.round(progress)) * 2);
       const moved = land.move({
-        seconds, time, x, z: z - 3.2, reach: lifted * 70, dusk, lifted, camera: camera.position, still,
+        seconds, time, x, z: z - 3.2, reach: lifted * 70, dusk, lifted, camera: camera.position, still, folk: folkOf(lifted),
       });
-      const news = pair.move({ progress, seconds, time, still, speed, look, raised });
+      const news = pair.move({ progress, seconds, time, still, speed, look, raised, whole: lifted });
+      critters.move({ x, z: z - 1, time, seconds, folk: folkOf(lifted), isPassing: Math.abs(speed) > 0.05, still, lifted });
+      life.move({ x, z: z - 2.4, time, zone: plan.zones[Math.min(plan.zones.length - 1, Math.round(progress))] ?? 0, still, lifted });
+      if (!still) puffs.move(seconds);
       const laid = props.move({ progress, whole: lifted, tilt: news.tilt, act: news.act, leg: news.leg, p: news.p, time: still ? 0 : time });
       const isShowing = shows.move({ progress, time, still, levels: pair.levels });
       thread.move({ progress, hold: pair.hold });
       prints.move({ progress, whole: lifted, time, still, speed, raised, camera: camera.position, fog: scene.fog });
       sparks.move(seconds);
       frames += 1;
-      if (moved || laid || isShowing || news.moved || travel || (lifted > 0 && lifted < 1) || frames % 3 === 0) renderer.shadowMap.needsUpdate = true;
+      const isStirred = moved || laid || isShowing || news.moved || travel || (lifted > 0 && lifted < 1);
+      if ((isStirred && (!isSmall || frames % 2 === 0)) || frames % 3 === 0) renderer.shadowMap.needsUpdate = true;
       parts.dust.move({ target: pose.target, time: still ? 0 : time, dusk, height: view.height * density.now, level: 1 - lifted });
       renderer.render(scene, camera);
       lens.draw({ middle: 1 - pose.center[1], half: mix(mix(0.3, 0.17, travel), 0.34, lifted), most: 1 - lifted * 0.5, dusk });

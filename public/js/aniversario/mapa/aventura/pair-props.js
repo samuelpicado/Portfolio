@@ -68,7 +68,7 @@ export function createProps(kit, plan) {
   const post = assemble([-1, 1].flatMap((side) => [[box(0.05, 0.28, 0.05), '#c4306c', [side * 0.42, 0.13, 0]], [new THREE.SphereGeometry(0.038, 8, 6), '#ffd07c', [side * 0.42, 0.3, 0]]]));
   const kinds = [[plank, () => true], [rail, () => true], [post, (i) => i % 3 === 0]].map(([geometry, has]) => {
     const list = planks.filter(({ i }) => has(i));
-    const mesh = new THREE.InstancedMesh(geometry, ink, Math.max(1, list.length));
+    const mesh = new THREE.InstancedMesh(geometry, crafted(new THREE.MeshLambertMaterial({ vertexColors: true })), Math.max(1, list.length));
     mesh.count = list.length;
     mesh.castShadow = true;
     mesh.receiveShadow = true;
@@ -185,7 +185,7 @@ export function createProps(kit, plan) {
         own.arm.rotation.x = mix(0.23, -0.23, goal);
       });
       spools.forEach((own) => {
-        const at = clamp(progress - own.leg, SPOOL.from, SPOOL.to);
+        const at = clamp(progress - own.leg, SPOOL.from, SPOOL.to) - smooth(clamp((progress - own.leg - 0.8) / 0.2)) * 0.36;
         if (at === own.shown) return;
         own.shown = at;
         const here = plan.pathAt(own.leg + at);

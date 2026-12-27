@@ -62,12 +62,13 @@ export function createShows(kit, plan, stops, { isWide, street }) {
   const root = new THREE.Group();
   const ink = crafted(new THREE.MeshLambertMaterial({ vertexColors: true }));
   const world = createWorldInk();
+  const crowded = createWorldInk(world.uniforms).material;
   world.uniforms.glow.value = 0.85;
   const place = new THREE.Object3D();
   place.rotation.order = 'YXZ';
 
   const crowd = (shape, tones, many, own) => {
-    const mesh = new THREE.InstancedMesh(shape(), world.material, many);
+    const mesh = new THREE.InstancedMesh(shape(), crowded, many);
     const colors = tintsOf(tones);
     for (let i = 0; i < many; i += 1) mesh.setColorAt(i, colors[i % colors.length]);
     mesh.frustumCulled = false;

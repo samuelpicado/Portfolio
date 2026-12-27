@@ -25,18 +25,33 @@ function halfHeart(side, size) {
   return new THREE.ExtrudeGeometry(shape, { depth: size * 0.16, bevelEnabled: true, bevelThickness: size * 0.05, bevelSize: size * 0.035, bevelSegments: 2 });
 }
 
-function face(spots, { size, cheek, out, brow }) {
-  const [x, y, z] = spots;
+function face([x, y, z], { size, cheek, out, brow, bend }) {
+  const half = (wide) => {
+    const shape = new THREE.Shape();
+    shape.moveTo(-wide, 0);
+    shape.lineTo(wide, 0);
+    shape.absarc(0, 0, wide, 0, -Math.PI, true);
+    return new THREE.ExtrudeGeometry(shape, { depth: size * 0.12, bevelEnabled: true, bevelThickness: size * 0.05, bevelSize: size * 0.05, bevelSegments: 1, curveSegments: 10 });
+  };
+  const tilt = [bend, 0, 0];
   return {
     eyes: assemble([-1, 1].flatMap((side) => [
       [ball(size, 14, 12), EYE, [side * x, 0, z], [], [0.82, 1.12, 0.5]],
       [ball(size * 0.3, 8, 6), '#ffffff', [side * x + size * 0.26, size * 0.42, z + size * 0.42]],
       [ball(size * 0.15, 6, 5), '#ffffff', [side * x - size * 0.24, -size * 0.34, z + size * 0.44]],
     ])),
-    skin: [
-      ...[-1, 1].map((side) => [new THREE.CapsuleGeometry(size * 0.16, size * 0.78, 3, 7), brow, [side * x * 1.06, y + size * 1.86, z - out * 0.3], [0, side * 0.3, Math.PI / 2 - side * 0.16]]),
-      ...[-1, 1].map((side) => [ball(size * 0.92, 12, 8), cheek, [side * (x + size * 1.5), y - size * 1.5, z - out], [0, side * 0.42, 0], [1, 0.62, 0.3]]),
-      [new THREE.TorusGeometry(size * 0.62, size * 0.13, 6, 12, Math.PI * 0.86), '#a8324f', [0, y - size * 1.15, z + size * 0.12], [0, 0, Math.PI * 1.07]],
+    glad: assemble([-1, 1].map((side) => [new THREE.TorusGeometry(size * 0.82, size * 0.24, 6, 16, Math.PI * 0.84), EYE, [side * x, -size * 0.36, z + size * 0.2], [0, 0, Math.PI * 0.08]])),
+    brows: [-1, 1].map((side) => [assemble([[new THREE.CapsuleGeometry(size * 0.16, size * 0.78, 3, 7), brow, [], [0, side * 0.3, Math.PI / 2 - side * 0.16]]]), [side * x * 1.06, y + size * 1.86, z - out * 0.3]]),
+    lip: [0, y - size * 1.15, z + size * 0.12],
+    mouths: {
+      smile: assemble([[new THREE.TorusGeometry(size * 0.62, size * 0.13, 6, 12, Math.PI * 0.86), '#a8324f', [], [0, 0, Math.PI * 1.07]]]),
+      flat: assemble([[new THREE.CapsuleGeometry(size * 0.12, size * 0.62, 3, 7), '#a8324f', [0, -size * 0.2, size * 0.04], [0, 0, Math.PI / 2]]]),
+      laugh: assemble([
+        [half(size * 0.74), '#8e1f3f', [0, size * 0.12, 0], tilt], [half(size * 0.42), '#ff8fa8', [0, -size * 0.2, size * 0.1], tilt], [box(size * 1.14, size * 0.18, size * 0.1), '#ffffff', [0, size * 0.03, size * 0.16], tilt],
+      ]),
+      oh: assemble([[ball(size * 0.5, 14, 10), '#8e1f3f', [0, -size * 0.2, 0], [], [0.86, 1.12, 0.4]], [ball(size * 0.26, 10, 8), '#ff8fa8', [0, -size * 0.46, size * 0.12], [], [1.1, 0.7, 0.5]]]),
+    },
+    skin: [      ...[-1, 1].map((side) => [ball(size * 0.92, 12, 8), cheek, [side * (x + size * 1.5), y - size * 1.5, z - out], [0, side * 0.42, 0], [1, 0.62, 0.3]]),
     ],
   };
 }
@@ -66,9 +81,21 @@ function figure(parts, ink) {
   const head = joint(body, parts.neck, parts.head);
   const eyes = add(head, parts.eyes);
   eyes.position.y = parts.eyeline;
+  const { look, seat: [dx, dy, dz] } = parts;
+  const trait = (geometry, [x, y, z]) => {
+    const mesh = add(head, geometry);
+    mesh.castShadow = false;
+    mesh.position.set(x + dx, y + dy, z + dz);
+    return mesh;
+  };
+  const glad = add(head, look.glad);
+  glad.position.y = parts.eyeline;
+  glad.visible = false;
+  const brows = look.brows.map(([geometry, spot]) => trait(geometry, spot));
+  const mouths = Object.fromEntries(Object.entries(look.mouths).map(([name, geometry]) => [name, trait(geometry, look.lip)]));
   const arms = [-1, 1].map((side) => joint(body, [side * parts.shoulder[0], parts.shoulder[1], parts.shoulder[2]], parts.arm(side)));
   const legs = [-1, 1].map((side) => joint(body, [side * parts.hip[0], parts.hip[1], 0], parts.leg(side)));
-  return { root, body, head, eyes, arms, legs, add, joint };
+  return { root, body, head, eyes, glad, brows, browline: brows[0].position.y, mouths, arms, legs, add, joint };
 }
 
 function dimples(kit) {
@@ -101,7 +128,7 @@ function thimble() {
 }
 
 export function createDedal(kit, ink, lacquer) {
-  const look = face([0.078, 0, 0.176], { size: 0.036, cheek: FELT.cheek, out: 0.034, brow: '#8a4a34' });
+  const look = face([0.078, 0, 0.176], { size: 0.036, cheek: FELT.cheek, out: 0.034, brow: '#8a4a34', bend: 0.26 });
   const own = figure({
     trunk: [
       [lathe([[0, 0.2], [0.12, 0.205], [0.172, 0.265], [0.186, 0.34], [0.172, 0.43], [0.135, 0.53], [0.1, 0.59], [0, 0.6]]), FELT.body],
@@ -125,6 +152,8 @@ export function createDedal(kit, ink, lacquer) {
       ...look.skin.map(([shape, color, [x, y, z], ...rest]) => [shape, color, [x, y + 0.12, z], ...rest]),
       ...[-1, 1].map((side) => [ball(0.045, 10, 8), FELT.skin, [side * 0.2, 0.11, 0], [], [0.6, 1, 1]]),
     ],
+    look,
+    seat: [0, 0.12, 0],
     eyes: look.eyes,
     eyeline: 0.13,
     shoulder: [0.158, 0.5, 0.012],
@@ -161,7 +190,7 @@ function accordion(color, other, { wide, long, folds, deep }) {
 }
 
 export function createPliego(kit, ink, lacquer) {
-  const look = face([0.086, 0, 0.128], { size: 0.036, cheek: PAPER.cheek, out: 0.006, brow: '#5b47bd' });
+  const look = face([0.086, 0, 0.128], { size: 0.036, cheek: PAPER.cheek, out: 0.006, brow: '#5b47bd', bend: 0 });
   const [wide, tall, cut] = [0.46, 0.4, 0.135];
   const sheet = new THREE.Shape();
   const soft = 0.05;
@@ -204,6 +233,8 @@ export function createPliego(kit, ink, lacquer) {
       [cord([[-0.19, 0.34, 0.1], [-0.19, 0.45, 0.106], [-0.165, 0.475, 0.106], [-0.14, 0.45, 0.106], [-0.14, 0.31, 0.106], [-0.158, 0.29, 0.106], [-0.176, 0.31, 0.106], [-0.176, 0.42, 0.106]], 0.0085, { segments: 60, sides: 6 }), '#ff6f9f'],
       ...look.skin.map(([shape, color, [x, y, z], ...rest]) => [shape, color, [x, y + 0.18, z - 0.018], ...rest]),
     ],
+    look,
+    seat: [0, 0.18, -0.018],
     eyes: look.eyes,
     eyeline: 0.19,
     shoulder: [0.15, 0.49, 0.012],

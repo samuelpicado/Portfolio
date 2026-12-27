@@ -307,10 +307,31 @@ export function planMap(stops, loose, aspect) {
       return;
     }
   }));
+  const critters = [];
+  const move = (leg, tries, at) => {
+    for (let turn = 0; turn < tries; turn += 1) {
+      const [x, z] = at();
+      const isClear = toRiver(x, z) > 0.5 && toEdge(x, z) > 0.6 && !onLabel(x, z) && prints.every((print) => Math.hypot(print.x - x, print.z - z) > 1);
+      if (!isClear || critters.some((other) => Math.hypot(other.x - x, other.z - z) < 0.9)) continue;
+      const { folk } = WORLDS[zones[Math.min(zones.length - 1, leg)]];
+      critters.push({ x, z, kind: folk[critters.length % folk.length], seed: roll() });
+      return;
+    }
+  };
+  for (let leg = 0; leg < legs.length - 1; leg += 1) {
+    [0.3, 0.68].forEach((part, i) => move(leg, 16, () => {
+      const { x, z, turn } = pathAt(leg + part + roll(-0.13, 0.13));
+      const side = ((leg + i) % 2 ? 1 : -1) * roll(0.7, 1.25);
+      const [a, b] = [x + Math.cos(turn) * side, z - Math.sin(turn) * side];
+      return inFootprint(a, b, 0.1) ? [edges.left, edges.far] : [a, b];
+    }));
+    const { x, z } = places[leg];
+    move(leg, 12, () => [x + ((leg % 2) * 2 - 1) * roll(0.5, 1.9), z + roll(0.62, 1.25)]);
+  }
   const isUnder = ({ x, z }) => prints.some((print) => Math.hypot(print.x - x, print.z - z) < 0.92);
 
   return {
-    count, columns, places, labels, edges, wide, panels, landAt, pathAt, stitches, rivers, riverAt, bridges, bridgeAt, parks, roads, landmarks, clouds, boats, prints,
+    count, columns, places, labels, edges, wide, panels, landAt, pathAt, stitches, rivers, riverAt, bridges, bridgeAt, parks, roads, landmarks, clouds, boats, prints, critters,
     items: items.filter((item) => !isUnder(item)),
     heart: { x: end.x, z: end.z - 15 * HEART, wide: 32 * HEART },
     aloft,

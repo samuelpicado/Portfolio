@@ -1,5 +1,6 @@
 import * as THREE from '../../../assets/librerias/three.module.min.js';
 import { crafted } from './aventura/craft.js';
+import { breezy } from './aventura/world-life.js';
 import { createGiants } from './aventura/giants.js';
 import { slab } from '../lobby/lobby-kit.js';
 import { board } from '../lobby/lobby-paint.js';
@@ -11,6 +12,11 @@ import { paintHouse, paintWater } from './map-paint.js';
 const TAU = Math.PI * 2;
 const TILE = 8;
 const REACH = 16.5;
+const SHAKE = 1.5;
+const BRUSH = 1.05;
+const HARD = new Set(['tall', 'wide', 'shop', 'hut', 'books', 'bucket', 'eraser', 'shell', 'starfish', 'clip']);
+const LIGHTS = new Set(['lamp', 'lantern', 'candle']);
+const TALL = { bush: 0.55, shell: 0.3, starfish: 0.2, bucket: 0.45, eraser: 0.35, clip: 0.5, pin: 0.5, candle: 0.5, pencil: 1.6, crayon: 1.3, palm: 1.4, lantern: 1.4 };
 const clamp = (value, min = 0, max = 1) => Math.min(max, Math.max(min, value));
 
 const seat = new THREE.Object3D();
@@ -382,6 +388,8 @@ export function createLand(kit, plan) {
   };
 
   const world = createWorldInk();
+  const crowded = createWorldInk(world.uniforms).material;
+  const leafy = crafted(breezy(new THREE.MeshLambertMaterial({ vertexColors: true }), world.uniforms.clock));
   const giants = createGiants(plan, world.material);
   root.add(giants.root);
   const lamps = [];
@@ -399,7 +407,7 @@ export function createLand(kit, plan) {
   };
   const groves = Object.entries(kinds).map(([kind, list]) => {
     const isWorld = isWorldThing(kind);
-    const material = isWorld ? world.material : HOUSES[kind] ? facadeOf(kind) : ink;
+    const material = isWorld ? crowded : HOUSES[kind] ? facadeOf(kind) : leafy;
     const mesh = new THREE.InstancedMesh(isWorld ? buildThing(kind) : (HOUSES[kind] ?? TREES[kind])(), material, list.length);
     const tones = isWorld ? tintsOf(kind) : HOUSES[kind] ? WALLS : LEAVES;
     list.forEach((item, i) => mesh.setColorAt(i, new THREE.Color(tones[Math.floor(item.tint * tones.length)])));
@@ -407,7 +415,12 @@ export function createLand(kit, plan) {
     mesh.receiveShadow = isWorld || Boolean(HOUSES[kind]);
     mesh.frustumCulled = false;
     root.add(mesh);
-    return { mesh, list: list.map((item) => ({ ...item, y: landAt(item.x), up: 0, speed: 0, hop: 0 })) };
+    return {
+      mesh,
+      list: list.map((item) => ({
+        ...item, y: landAt(item.x), up: 0, speed: 0, hop: 0, poked: -9, bend: 0, isBusy: false, isSoft: !HARD.has(kind), color: `#${new THREE.Color(tones[Math.floor(item.tint * tones.length)]).getHexString()}`,
+      })),
+    };
   });
 
   const marks = plan.landmarks.map(({ x, z, kind }) => {
@@ -419,7 +432,7 @@ export function createLand(kit, plan) {
       child.receiveShadow = true;
     });
     root.add(own);
-    return { root: own, live, x, z, size: 1, up: 0, speed: 0, turn: 0 };
+    return { root: own, live, kind, x, z, size: 1, up: 0, speed: 0, turn: 0, poked: -9, spin: 0 };
   });
 
   const puff = new THREE.Shape();
@@ -438,7 +451,7 @@ export function createLand(kit, plan) {
   const { stars, gulls, darts } = plan.aloft;
   const [hung, flock, squad] = [[stars, hangingStar, 'lantern'], [gulls, gull, 'lantern'], [darts, dart, 'pencil']].map(([list, shape, dye]) => {
     if (!list.length) return undefined;
-    const mesh = new THREE.InstancedMesh(shape(), world.material, list.length);
+    const mesh = new THREE.InstancedMesh(shape(), crowded, list.length);
     const tones = tintsOf(dye);
     list.forEach((item, i) => mesh.setColorAt(i, new THREE.Color(tones[Math.floor(item.tint * tones.length)])));
     mesh.frustumCulled = false;
@@ -529,13 +542,30 @@ export function createLand(kit, plan) {
     middle,
     wide,
     deep,
+    crowded,
 
     wake({ x, z, zone }, time) {
       Object.assign(wave, { x, z, since: time });
       if (!zone) isLit = true;
     },
 
-    move({ seconds, time, x, z, reach, dusk, lifted, camera, still }) {
+    things() {
+      return [
+        ...groves.flatMap(({ list }) => list.filter(({ up }) => up > 0.6).map((own) => ({
+          own, what: LIGHTS.has(own.kind) ? 'light' : HOUSES[own.kind] || own.kind === 'hut' || own.kind === 'books' ? 'house' : own.isSoft ? 'plant' : 'small', name: own.kind, x: own.x, y: own.y, z: own.z, tall: (TALL[own.kind] ?? 1.1) * own.size, color: own.color,
+        }))),
+        ...marks.filter(({ up }) => up > 0.6).map((own) => ({ own, what: 'mark', name: own.kind, x: own.x, y: landAt(own.x), z: own.z, tall: 2.3, color: '#ffe3a6' })),
+        ...plan.clouds.map((own) => ({ own, what: 'cloud', name: 'cloud', x: own.x, y: landAt(own.x) + own.y - 0.2 * own.size, z: own.z, tall: 0.95 * own.size, color: '#bfe6f4' })),
+        ...giants.things(),
+      ];
+    },
+
+    move({ seconds, time, x, z, reach, dusk, lifted, camera, still, folk }) {
+      water.offset.set(still ? 0 : -time * 0.026, still ? 0 : Math.sin(time * 0.5) * 0.02);
+      const shakeOf = ({ poked }) => {
+        const t = time - poked;
+        return still || t > SHAKE ? 0 : Math.sin(t * 17) * Math.exp(-t * 3.4);
+      };
       if (isLit && lit < 1) lit = still ? 1 : Math.min(1, lit + seconds / 1.6);
       const beat = time - wave.since;
       const hopOf = (thing) => {
@@ -543,7 +573,7 @@ export function createLand(kit, plan) {
         const t = (beat - Math.hypot(thing.x - wave.x, thing.z - wave.z) / 8) / 0.62;
         return t > 0 && t < 1 ? 4 * t * (1 - t) : 0;
       };
-      giants.move({ x, z, far: 34 + reach * 2 });
+      giants.move({ x, z, far: 34 + reach * 2, time, still });
       hills.forEach((mesh) => { mesh.scale.x = 2.6 - 1.6 * lifted; });
       greens.forEach((material) => material.color.setRGB(1 - dusk * 0.2, 1 + dusk * 0.12, 1 - dusk * 0.06));
       const steps = Math.min(4, Math.max(1, Math.ceil(seconds / 0.017)));
@@ -568,12 +598,31 @@ export function createLand(kit, plan) {
         let changed = false;
         list.forEach((item, i) => {
           const hop = hopOf(item);
-          if (!advance(item) && !isFirst && hop === item.hop) return;
+          const shake = shakeOf(item);
+          let [bend, dx, dz] = [0, 0, 0];
+          const was = item.bend;
+          if (item.isSoft && !still && item.up > 0.5) {
+            folk.forEach((one) => {
+              const [a, b] = [item.x - one.x, item.z - one.z];
+              if (Math.abs(a) > BRUSH || Math.abs(b) > BRUSH) return;
+              const level = Math.max(0, 1 - Math.hypot(a, b) / BRUSH);
+              if (level > bend) [bend, dx, dz] = [level, a, b];
+            });
+            if (bend) item.way = Math.atan2(dx, dz) - item.turn;
+            item.bend += (bend - item.bend) * (1 - Math.exp(-seconds * 9));
+            if (item.bend < 0.002) item.bend = 0;
+          }
+          const isBusy = Boolean(shake) || Math.abs(item.bend - was) > 0.0006;
+          const isStirred = isBusy || item.isBusy;
+          item.isBusy = isBusy;
+          if (!advance(item) && !isFirst && hop === item.hop && !isStirred) return;
           item.hop = hop;
-          const up = Math.max(0.0001, item.up) * (1 + hop * 0.12);
-          place.position.set(item.x, item.y - 0.01 + hop * 0.34, item.z);
-          place.rotation.set(-1.45 * (1 - Math.min(1, up)), item.turn, 0);
-          place.scale.set(item.size * Math.min(1, up * 1.8), item.size * up, item.size * Math.min(1, up * 1.8));
+          const up = Math.max(0.0001, item.up) * (1 + hop * 0.12 + shake * 0.16);
+          const lean = item.bend * 0.55;
+          place.position.set(item.x, item.y - 0.01 + hop * 0.34 + Math.max(0, shake) * 0.12, item.z);
+          place.rotation.set(-1.45 * (1 - Math.min(1, item.up)) + (lean ? Math.cos(item.way) * lean : 0), item.turn, (lean ? -Math.sin(item.way) * lean : 0) + shake * (item.isSoft ? 0.2 : 0.06));
+          const broad = item.size * Math.min(1, item.up * 1.8) * (1 - shake * 0.09);
+          place.scale.set(broad, item.size * up, broad);
           place.updateMatrix();
           mesh.setMatrixAt(i, place.matrix);
           changed = true;
@@ -582,20 +631,25 @@ export function createLand(kit, plan) {
         moved ||= changed;
       });
       marks.forEach((mark) => {
-        if (advance(mark)) {
-          mark.root.scale.setScalar(Math.max(0.001, mark.up));
+        const shake = shakeOf(mark);
+        if (advance(mark) || shake || mark.isBusy) {
+          mark.root.scale.set(Math.max(0.001, mark.up * (1 - shake * 0.06)), Math.max(0.001, mark.up * (1 + shake * 0.1)), Math.max(0.001, mark.up * (1 - shake * 0.06)));
           mark.root.rotation.x = -1.3 * (1 - Math.min(1, mark.up));
+          mark.root.rotation.z = shake * 0.05;
           moved = true;
         }
+        mark.isBusy = Boolean(shake);
+        if (!still) mark.spin += seconds * 7 * Math.exp(-Math.max(0, time - mark.poked) * 0.9);
         mark.root.visible = mark.up > 0.01;
-        if (mark.root.visible && mark.live) mark.live(still ? 2 : time);
+        if (mark.root.visible && mark.live) mark.live(still ? 2 : time + mark.spin);
       });
       plan.clouds.forEach((item, i) => {
         const near = Math.hypot(item.x - camera.x, item.y - camera.y, item.z - camera.z);
         const shown = clamp((near - 2.6) / 2) * clamp((camera.y - item.y + 9) / 3);
+        const shake = shakeOf({ poked: item.poked ?? -9 });
         place.position.set(item.x + (still ? 0 : Math.sin(time * 0.16 + item.phase) * 0.16), landAt(item.x) + item.y, item.z);
         place.rotation.set(0, still ? 0 : Math.sin(time * 0.23 + item.phase) * 0.12, 0);
-        place.scale.setScalar(Math.max(0.0001, item.size * shown));
+        place.scale.set(Math.max(0.0001, item.size * shown * (1 + shake * 0.12)), Math.max(0.0001, item.size * shown * (1 - shake * 0.2)), Math.max(0.0001, item.size * shown));
         place.updateMatrix();
         clouds.setMatrixAt(i, place.matrix);
       });

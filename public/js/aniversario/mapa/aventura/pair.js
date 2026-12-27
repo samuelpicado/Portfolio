@@ -2,7 +2,9 @@ import * as THREE from '../../../../assets/librerias/three.module.min.js';
 import { crafted } from './craft.js';
 import { clamp, CUES, mix, mixTurn, playAct, smooth, span } from './pair-acts.js';
 import { PAD } from './pair-shows.js';
+import { createEmotes } from './pair-emotes.js';
 import { createDedal, createPliego, createScarf } from './pair-models.js';
+import { createMoods } from './pair-moods.js';
 
 const NEAR = 0.1;
 const STOMP = 0.3;
@@ -13,7 +15,7 @@ const TAU = Math.PI * 2;
 const DOWN = new THREE.Vector3(0, -1, 0);
 const bell = (t) => Math.sin(clamp(t) * Math.PI);
 
-export function createPair(kit, plan, stops, { sizeOf, isWide }) {
+export function createPair(kit, plan, stops, { sizeOf, isWide, puffs }) {
   const root = new THREE.Group();
   const ink = crafted(new THREE.MeshLambertMaterial({ vertexColors: true }), { size: 0.42, depth: 0.42, rim: 0.7 });
   const lacquer = new THREE.MeshStandardMaterial({ color: '#ff2f92', roughness: 0.24, metalness: 0.18, envMap: kit.gold.envMap, envMapIntensity: 0.9 });
@@ -21,7 +23,9 @@ export function createPair(kit, plan, stops, { sizeOf, isWide }) {
   const felt = createDedal(kit, ink, lacquer);
   const paper = createPliego(kit, ink, lacquer);
   const scarf = createScarf(ink);
-  root.add(felt.root, paper.root, scarf.mesh);
+  const moods = createMoods();
+  const emotes = createEmotes(kit, SIZE);
+  root.add(felt.root, paper.root, scarf.mesh, emotes.root);
   const both = [felt, paper];
 
   const rests = stops.map((stop, i) => {
@@ -39,6 +43,10 @@ export function createPair(kit, plan, stops, { sizeOf, isWide }) {
   const pressed = [0, 0];
   const stomps = both.map(() => ({ since: -9, isOn: false }));
   let party = -9;
+  let feel = [];
+  const weights = both.map(() => ({ up: 0, speed: 0, y: undefined, rate: 0, step: 0, brow: 0, shut: 0, gaze: 0, hasPuffed: false }));
+  const seen = { x: 0, z: 0, since: -9 };
+  const sighted = [0, 0];
   const facing = [1, 1];
   let gait = 0;
   let before = 0;
@@ -90,8 +98,61 @@ export function createPair(kit, plan, stops, { sizeOf, isWide }) {
     return { act, p, leg, tilt, done };
   }
 
-  function swing(limb, x, z, target, level, body) {
-    turned.setFromEuler(limb.rotation.set(x, 0, z));
+  function weigh(pose, i, { seconds, still, stride, isMoving }) {
+    const own = weights[i];
+    const y = pose.y + (pose.leap ?? 0);
+    const was = own.y ?? y;
+    own.y = y;
+    if (still || Math.abs(y - was) > 0.8) {
+      Object.assign(own, { up: 0, speed: 0, rate: 0 });
+      return 0;
+    }
+    const rate = clamp((y - was) / Math.max(seconds, 0.004), -6, 6);
+    own.speed += (rate - own.rate) * 6.2;
+    const inWater = pose.shape === 'boat' || pose.row;
+    if (own.rate < -1.2 && rate > -0.4 && !pose.sit && !pose.fold) puffs.ring({ x: pose.x, y: pose.y, z: pose.z, many: 7, size: 0.035 + Math.min(4, -own.rate) * 0.012, reach: 0.5 + Math.min(4, -own.rate) * 0.16 });
+    own.rate = rate;
+    const steps = Math.max(1, Math.ceil(seconds / 0.012));
+    for (let k = 0; k < steps; k += 1) {
+      own.speed += (-own.up * 240 - own.speed * 13) * (seconds / steps);
+      own.up += own.speed * (seconds / steps);
+    }
+    own.up = clamp(own.up, -2, 2.4);
+    const step = Math.floor(stride / Math.PI);
+    if (step !== own.step && isMoving > 0.45 && !inWater) {
+      const side = step % 2 ? 0.08 : -0.08;
+      puffs.add({ x: pose.x + Math.cos(pose.turn) * side - Math.sin(pose.turn) * 0.1, y: pose.y + 0.03, z: pose.z - Math.sin(pose.turn) * side - Math.cos(pose.turn) * 0.1, size: 0.034, up: 0.16, side: -Math.sin(pose.turn) * 0.3, ahead: -Math.cos(pose.turn) * 0.3, long: 0.5 });
+    }
+    own.step = step;
+    return own.up;
+  }
+
+  function dressFace(own, mood, weight, { seconds, time, cheer, blink, gaze }) {
+    const soft = 1 - Math.exp(-seconds * 15);
+    weight.brow += (mood.brow + cheer * 0.6 - weight.brow) * soft;
+    weight.shut += (mood.shut - weight.shut) * soft;
+    const isGlad = mood.joy || cheer > 0.55;
+    own.eyes.visible = !isGlad;
+    own.glad.visible = isGlad;
+    own.eyes.scale.y = Math.max(0.07, blink * (1 - weight.shut * 0.93));
+    weight.gaze += (clamp(gaze, -1, 1) - weight.gaze) * soft;
+    own.eyes.position.x = weight.gaze * 0.011;
+    own.brows.forEach((mesh, k) => {
+      const side = k ? 1 : -1;
+      mesh.position.y = own.browline + weight.brow * (weight.brow < 0 ? 0.009 : 0.02);
+      mesh.rotation.z = -side * weight.brow * (weight.brow < 0 ? 0.38 : 0.12);
+    });
+    const wanted = cheer > 0.4 ? 'laugh' : mood.mouth;
+    Object.entries(own.mouths).forEach(([name, mesh]) => {
+      mesh.visible = name === wanted;
+      if (!mesh.visible) return;
+      if (name === 'oh') mesh.scale.setScalar(mood.gape);
+      if (name === 'laugh') mesh.scale.y = 1 + Math.sin(time * 15) * 0.12;
+    });
+  }
+
+  function swing(limb, x, y, z, target, level, body) {
+    turned.setFromEuler(limb.rotation.set(x, y, z));
     if (level > 0) {
       aim.copy(target);
       body.worldToLocal(aim).sub(limb.position).normalize();
@@ -101,38 +162,49 @@ export function createPair(kit, plan, stops, { sizeOf, isWide }) {
   }
 
   function dressPose(own, pose, i, { time, seconds, still, stride, look, isBack }) {
-    const { root: base, body, head, eyes, arms, legs } = own;
+    const { root: base, body, head, arms, legs } = own;
+    const mood = feel[i];
+    const inward = i ? -1 : 1;
     const isMoving = clamp(pose.gait * gait);
     const rest = pose.rest * (1 - isMoving * 0.6);
     const inAct = pose.sit || pose.hang || pose.fold || pose.wide;
     facing[i] += ((isBack && !inAct ? -1 : 1) - facing[i]) * (1 - Math.exp(-seconds * 9));
     const heading = pose.ahead + (1 - facing[i]) * Math.PI * 0.5;
-    const turn = mixTurn(heading, (i ? -0.34 : 0.34) + look[0] * 0.16, smooth(pose.rest));
+    const turn = mixTurn(heading, inward * (0.34 + mood.toward * 1.1) + look[0] * 0.16, smooth(pose.rest));
     const beat = still ? 0 : time * 1.9 + i * 1.4;
     const air = pose.sit ?? 0;
     const hang = pose.hang ?? 0;
     const leap = pose.leap ?? 0;
-    base.position.set(pose.x, pose.y + leap, pose.z);
-    base.rotation.set(pose.pitch, turn + (pose.spin ?? 0), pose.roll);
+    base.position.set(pose.x + mood.aside, pose.y + leap + mood.lift, pose.z);
+    base.rotation.set(pose.pitch, turn + (pose.spin ?? 0) + mood.turn, pose.roll);
     base.scale.setScalar(SIZE);
     const [sin, cos] = [Math.sin(stride), Math.cos(stride)];
     const squat = Math.max(pose.squat ?? 0, (pose.press ?? 0) * 0.5);
     body.position.y = Math.abs(cos) * 0.045 * isMoving - squat * 0.075 - air * 0.12;
-    body.rotation.set(pose.lean * isMoving + squat * 0.2, 0, sin * 0.05 * isMoving);
+    const press = squat + mood.squash + weigh(pose, i, { seconds, still, stride, isMoving });
+    body.rotation.set(pose.lean * isMoving + squat * 0.2 + mood.body[0], mood.body[1], sin * 0.05 * isMoving + mood.body[2]);
     const puff = Math.sin(beat) * 0.012 * rest;
-    body.scale.set(1 + squat * 0.07 - puff * 0.5, 1 - squat * 0.13 + puff, 1 + squat * 0.07 - puff * 0.5);
+    const broad = Math.max(0.7, 1 + press * 0.07 - puff * 0.5);
+    body.scale.set(broad, Math.max(0.34, 1 - press * 0.13 + puff), broad);
     const glance = still ? 0 : smooth(clamp(Math.sin(time * 0.42 + i * 2.4) * 3 - 1.7));
+    const aside = clamp(Math.atan2(Math.sin(sighted[i] - base.rotation.y), Math.cos(sighted[i] - base.rotation.y)), -1.15, 1.15) * sight(time) * pose.rest;
     head.rotation.set(
-      -body.rotation.x * 0.7 + rest * (look[1] * 0.18 + Math.sin(beat * 0.5) * 0.03) - (pose.cheer ?? 0) * 0.25,
-      rest * (look[0] * 0.3 + glance * (i ? 0.75 : -0.75)) + sin * 0.05 * isMoving,
-      rest * Math.sin(beat * 0.37 + i) * 0.05,
+      mood.head[0] + weights[i].speed * 0.006 - body.rotation.x * 0.7 + rest * (look[1] * 0.18 + Math.sin(beat * 0.5) * 0.03) - (pose.cheer ?? 0) * 0.25,
+      mood.head[1] + mood.look * inward * 0.75 + aside + rest * (look[0] * 0.3 + glance * (i ? 0.75 : -0.75) * (1 - mood.level)) + sin * 0.05 * isMoving,
+      mood.head[2] + rest * Math.sin(beat * 0.37 + i) * 0.05,
     );
     const blink = (time * 0.27 + i * 0.43) % 1;
-    eyes.scale.y = !still && blink < 0.035 ? Math.max(0.08, Math.abs(blink / 0.0175 - 1)) : 1 - (pose.cheer ?? 0) * 0.35;
+    dressFace(own, mood, weights[i], { seconds, time: still ? 0 : time, cheer: Math.max(pose.cheer ?? 0, pose.five ?? 0), gaze: head.rotation.y * 1.6 + look[0] * 0.5 * rest, blink: !still && blink < 0.035 ? Math.abs(blink / 0.0175 - 1) : 1 });
+    if (own.hat) {
+      own.hat.position.y = 0.215 + mood.hat[0] + Math.max(0, -weights[i].up) * 0.022;
+      own.hat.rotation.z = 0.09 + mood.hat[2] + sin * 0.03 * isMoving;
+    }
+    if (mood.puff && !weights[i].hasPuffed) puffs.ring({ x: pose.x, y: pose.y, z: pose.z, many: 6, size: 0.04, reach: 0.6 });
+    weights[i].hasPuffed = mood.puff;
 
     legs.forEach((limb, k) => {
       const step = (k ? 1 : -1) * sin * 0.85 * isMoving;
-      limb.rotation.set(mix(step, -1.4, air) + hang * (0.18 + Math.sin(time * 5 + k * 2.4 + i) * 0.16) - squat * 0.5 * (k ? 1 : -1), 0, (k ? 1 : -1) * air * 0.22);
+      limb.rotation.set(mix(step, -1.4, air) + hang * (0.18 + Math.sin(time * 5 + k * 2.4 + i) * 0.16) - squat * 0.5 * (k ? 1 : -1) - k * mood.foot * 0.8, 0, (k ? 1 : -1) * air * 0.22);
       limb.position.y = own.hipY + squat * 0.05;
     });
 
@@ -152,12 +224,22 @@ export function createPair(kit, plan, stops, { sizeOf, isWide }) {
         z = mix(z, 0, pose.lay);
       }
       if (pose.wave && k === (i ? 0 : 1)) z = mix(z, side * (2.5 + Math.sin(time * 11) * 0.35), pose.wave);
-      const grip = i ? 0 : Math.max(0, hold.grip - cheer) * (1 - hang) * (k ? 1 : 1 - pose.rest * 0.999);
-      swing(limb, x, z, hand, grip, body);
+      const grip = i ? 0 : Math.max(0, hold.grip - cheer) * (1 - hang) * (k ? 0.5 + Math.cos(mood.turn) * 0.5 : 1 - pose.rest * 0.999);
+      const isFree = i ? !mood.isOne || !k : !k;
+      if (isFree) {
+        x += mood.free[0];
+        z += side * mood.free[1];
+      }
+      swing(limb, x, isFree ? side * mood.free[2] : 0, z, hand, grip, body);
     });
   }
 
-  function changeShape(pose, { time, seconds }) {
+  function sight(time) {
+    const t = (time - seen.since) / 1.9;
+    return t > 0 && t < 1 ? Math.min(smooth(clamp(t / 0.16)), 1 - smooth(clamp((t - 0.72) / 0.28))) : 0;
+  }
+
+  function changeShape(pose, { time }) {
     const t = clamp(pose.fold);
     const isFolded = t > 0.5;
     paper.body.visible = !isFolded;
@@ -173,7 +255,6 @@ export function createPair(kit, plan, stops, { sizeOf, isWide }) {
       shape.rotation.y = (1 - size) * -Math.PI;
     });
     if (paper.shapes.crane.visible) paper.wings.forEach((wing, k) => { wing.rotation.z = (k ? 1 : -1) * (0.25 + Math.sin(time * 15) * 0.75); });
-    return seconds;
   }
 
   function react(time) {
@@ -253,7 +334,7 @@ export function createPair(kit, plan, stops, { sizeOf, isWide }) {
     hold,
     poses,
 
-    move({ progress, seconds, time, still, speed, look, raised }) {
+    move({ progress, seconds, time, still, speed, look, raised, whole }) {
       sayings = [];
       const news = chart(progress, still ? 0 : time);
       cue(news.leg, news.p);
@@ -271,6 +352,11 @@ export function createPair(kit, plan, stops, { sizeOf, isWide }) {
           pose.cheer = raised;
         }
       });
+      const near = Math.min(stops.length - 1, Math.round(progress));
+      const isBusy = raised > 0 || pressed.some((level) => level > 0.04) || time - five.since < FIVE || time - party < PARTY || time - seen.since < 1.9 || calls.some(({ since }, i) => time - since < (i ? ALONE.paper : ALONE.felt));
+      feel = moods.move({ time, seconds, still, rest: poses.map(({ rest }) => rest), isBusy, stop: stops[near], at: near, act: news.act, p: news.p, haste: Math.abs(speed) });
+      if (sight(time) > 0.3) feel.forEach((mood) => { mood.brow = Math.max(mood.brow, 0.7); });
+      poses.forEach((pose, i) => { sighted[i] = Math.atan2(seen.x - pose.x, seen.z + 0.6 - pose.z); });
       const [one] = poses;
       const [sin, cos] = [Math.sin(one.ahead), Math.cos(one.ahead)];
       const beat = plan.sewing(progress);
@@ -307,7 +393,8 @@ export function createPair(kit, plan, stops, { sizeOf, isWide }) {
           own.root.updateMatrixWorld(true);
         }
       });
-      changeShape(poses[1], { time, seconds });
+      changeShape(poses[1], { time });
+      emotes.move({ poses, moods: feel, time: still ? 0 : time, seconds, level: 1 - whole });
       spot.set(-0.03, 0.56, -0.13).applyMatrix4(felt.body.matrixWorld);
       scarf.move({ from: spot, turn: felt.root.rotation.y, seconds: Math.min(seconds, 0.034), time, floor: plan.landAt(one.x), size: SIZE });
       const moved = Math.abs(progress - before) > 1e-5 || gait > 0.02 || time - five.since < FIVE || time - party < PARTY || stomps.some(({ since }) => time - since < 1) || calls.some(({ since }, i) => time - since < (i ? ALONE.paper : ALONE.felt));
@@ -315,8 +402,15 @@ export function createPair(kit, plan, stops, { sizeOf, isWide }) {
       return { moved, sayings, tilt: news.tilt, act: news.act, p: news.p, leg: news.leg };
     },
 
+    notice({ x, z }, time) {
+      moods.stir(time);
+      Object.assign(seen, { x, z, since: time });
+    },
+    stir(time) { moods.stir(time); },
+
     call(who, time) {
       const [mine, others] = [calls[who], calls[1 - who]];
+      moods.calm(time);
       if (time - five.since < FIVE) return undefined;
       const isTogether = time - others.last < 1.5 && poses.every(({ rest }) => rest > 0.98);
       mine.last = time;

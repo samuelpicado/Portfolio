@@ -145,22 +145,36 @@ export function createGiants(plan, ink) {
   });
   along(edges.left + 1, edges.right - 1, (at, i) => spots.push([at, edges.far - 2.8 - (i % 2) * 1.2, 0]));
   const shapes = {};
-  const things = spots.map(([a, b, turn], i) => {
+  const parts = spots.map(([a, b, turn], i) => {
     const kind = ORDER[(i * 3 + Math.floor(i / 7)) % ORDER.length];
     shapes[kind] ??= dressed(GIANTS[kind]());
     const mesh = new THREE.Mesh(shapes[kind], ink);
     mesh.position.set(a, -0.12, b);
     mesh.rotation.y = turn + Math.sin(i * 2.7) * 0.4;
-    mesh.scale.setScalar(1.12 + ((i * 0.618) % 1) * 0.5);
+    const size = 1.12 + ((i * 0.618) % 1) * 0.5;
+    mesh.scale.setScalar(size);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     root.add(mesh);
-    return mesh;
+    return { mesh, kind, size, x: a, z: b, turn: mesh.rotation.y, poked: -9, seed: (i * 0.618) % 1 };
   });
   return {
     root,
-    move({ x: near, z: ahead, far }) {
-      things.forEach((mesh) => { mesh.visible = Math.hypot(mesh.position.x - near, mesh.position.z - ahead) < far; });
+    move({ x: near, z: ahead, far, time, still }) {
+      parts.forEach((own) => {
+        const { mesh, size, turn, seed } = own;
+        mesh.visible = Math.hypot(own.x - near, own.z - ahead) < far;
+        if (!mesh.visible || still) return;
+        const beat = (time * 0.11 + seed) % 1;
+        const since = Math.min(time - own.poked, beat * 9);
+        const level = since === beat * 9 ? 0.4 : 1;
+        const shake = since < 1.6 ? Math.sin(since * 15) * Math.exp(-since * 3.2) * level : 0;
+        const hop = since < 0.5 ? 4 * (since / 0.5) * (1 - since / 0.5) * 0.36 * level : 0;
+        mesh.position.y = -0.12 + hop;
+        mesh.rotation.set(0, turn + shake * 0.12, shake * 0.05);
+        mesh.scale.set(size * (1 - shake * 0.07), size * (1 + shake * 0.12), size * (1 - shake * 0.07));
+      });
     },
+    things: () => parts.filter(({ mesh }) => mesh.visible).map((own) => ({ own, what: 'giant', name: own.kind, x: own.x, y: -0.12, z: own.z, tall: 2.4 * own.size, color: '#ffe3c4' })),
   };
 }

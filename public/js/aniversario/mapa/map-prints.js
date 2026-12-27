@@ -105,7 +105,7 @@ export function createPrints(kit, plan, stops, { sharp }) {
     [new THREE.CylinderGeometry(0.014, 0.003, 0.4, 10), [0, 0.2]],
     [turned([[0, 0], [0.022, 0], [0.03, 0.014], [0.042, 0.03], [0.036, 0.046], [0, 0.05]], 14, true), [0, 0.3]],
   ]);
-  const needles = new THREE.InstancedMesh(needle, kit.gold, spots.length);
+  const needles = new THREE.InstancedMesh(needle, kit.gold.clone(), spots.length);
   needles.castShadow = true;
   needles.frustumCulled = false;
   const lacquer = createLacquer(kit.heartMap);
