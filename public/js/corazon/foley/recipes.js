@@ -152,6 +152,17 @@ const RECIPES = {
     s.thump(0, { from: 210, to: 130, length: 0.05, level: 0.14 });
     return s.finish({ loud: 0.13 });
   }],
+  rip: [4, 0.95, (s) => {
+    s.thump(0, { from: 130, to: 74, length: 0.12, level: 0.45 });
+    s.drag(0, { length: 0.34, pace: (t) => mix(120, 460, t ** 1.4), grit: 0.5, level: 0.4, modes: [[760, 0.6, 0.012], [1500, 0.9, 0.008], [2900, 0.7, 0.005], [5200, 0.4, 0.003]], shape: (t) => 0.3 + 0.7 * Math.sin(Math.PI * t ** 1.3) });
+    s.hiss(0, { length: 0.36, low: (t) => mix(700, 2100, t), high: (t) => mix(3800, 8200, t), level: 0.24, shape: (t) => Math.sin(Math.PI * t) });
+    for (let i = 0; i < 7; i += 1) {
+      const at = 0.3 + i * 0.055 + s.some(0, 0.03);
+      s.hiss(at, { length: 0.08, low: 230, high: s.some(1300, 2300), level: 0.36 * (1 - i * 0.08), bend: 2.4 });
+      s.thump(at, { from: s.some(150, 200), to: 90, length: 0.05, level: 0.2 });
+    }
+    return s.finish({ loud: 0.16 });
+  }],
   cloth: [5, 0.36, (s) => {
     s.hiss(0, { length: 0.32, low: 260, high: (t) => mix(1500, 2700, Math.sin(t * Math.PI)), level: 0.6, shape: (t) => Math.sin(Math.PI * t) * (0.6 + 0.4 * Math.sin(t * 26 + 1)) });
     s.thump(0.05, { from: 130, to: 80, length: 0.09, level: 0.2 });
@@ -236,6 +247,16 @@ const RECIPES = {
     s.hiss(gap, { length: 0.006, low: 3000, high: 10000, level: 0.3 });
     s.hiss(0, { length: 0.05, low: 200, high: 1300, level: 0.24 });
     return s.finish({ loud: 0.15 });
+  }],
+  beads: [3, 1.9, (s) => {
+    let at = 0.01;
+    for (let i = 0; i < 40 && at < 1.7; i += 1) {
+      const lift = 2 ** ([0, 2, 4, 7, 9][i % 5] / 12 + Math.floor(i / 5) / 8);
+      const tone = 1180 * lift * s.some(0.985, 1.015);
+      s.ring(at, [[tone, 1, 0.07], [tone * 2.31, 0.5, 0.036], [tone * 4.02, 0.22, 0.016]], { level: 0.16 + 0.24 * Math.sin((i / 40) * Math.PI), hard: s.some(0.6, 0.85) });
+      at += s.some(0.026, 0.052);
+    }
+    return s.finish({ loud: 0.09, peak: 0.6 });
   }],
   bead: [8, 0.24, (s) => {
     const tone = s.some(2050, 2850);
@@ -396,6 +417,47 @@ const RECIPES = {
     s.hiss(0, { length: 0.8, low: 260, high: (t) => mix(800, 1900, Math.sin(t * Math.PI)), level: 0.4, shape: (t) => Math.sin(Math.PI * t ** 0.7) ** 1.4 });
     for (let i = 0; i < 26; i += 1) s.bubble(0.08 + s.random() * 0.72, { wide: s.some(3, 12), level: s.some(0.05, 0.22), rise: s.some(0.04, 0.16) });
     return s.finish({ loud: 0.13 });
+  }],
+  whale: [3, 3, (s, k) => {
+    const song = glide([[0, 5, 9, 12, 10, 5, 2], [7, 12, 14, 9, 5, 7, 3], [0, 3, 10, 12, 7, 9, 4]][k]);
+    const tone = s.some(126, 138);
+    const sing = (at, level, lean, breath) => s.voice(at, {
+      length: 1.9, level, breath, wobble: 0.017,
+      pitch: (t) => tone * lean * 2 ** (song(t) / 12),
+      mouth: (t) => [[mix(330, 520, Math.sin(t * Math.PI)), 4], [mix(720, 1080, Math.sin(t * Math.PI)), 6], [2100, 9]],
+      shape: (t) => Math.sin(Math.PI * t ** 0.72) ** 0.8 * (0.82 + 0.18 * Math.sin(t * 34)),
+    });
+    [[0, 1, 1, 0.05], [0.012, 0.5, 2.004, 0.02], [0.23, 0.34, 0.998, 0], [0.47, 0.2, 1.003, 0], [0.74, 0.1, 0.997, 0]].forEach((own) => sing(...own));
+    for (let i = 0; i < 9; i += 1) s.bubble(0.1 + s.random() * 1.9, { wide: s.some(6, 15), level: s.some(0.03, 0.1), rise: s.some(0.05, 0.14) });
+    return s.finish({ loud: 0.17, peak: 0.8, floor: 90 });
+  }],
+  calf: [4, 1.5, (s, k) => {
+    const song = glide([[0, 7, 12, 9], [3, 0, 8, 14], [0, 9, 5, 12], [5, 12, 9, 2]][k]);
+    const tone = s.some(318, 350);
+    const sing = (at, level, lean) => s.voice(at, {
+      length: 0.74, level, breath: 0.05, wobble: 0.02,
+      pitch: (t) => tone * lean * 2 ** (song(t) / 12),
+      mouth: (t) => [[mix(520, 880, t), 5], [mix(1300, 1900, t), 8], [3100, 9]],
+      shape: (t) => Math.min(1, t * 7) * Math.sin(Math.PI * t ** 0.8) ** 0.6 * (t > 0.4 && t < 0.47 ? 0.45 : 1),
+    });
+    [[0, 1, 1], [0.008, 0.26, 2.006], [0.19, 0.26, 1.002], [0.39, 0.13, 0.998]].forEach((own) => sing(...own));
+    return s.finish({ loud: 0.14, peak: 0.75, floor: 150 });
+  }],
+  spout: [4, 1.5, (s) => {
+    s.thump(0, { from: 210, to: 92, length: 0.09, level: 0.4 });
+    s.hiss(0, { length: 0.95, low: (t) => mix(520, 1500, t), high: (t) => mix(7600, 3400, t), q: 0.9, level: 0.6, shape: (t) => Math.min(1, t * 22) * (1 - t) ** 1.5 * (0.86 + 0.14 * Math.sin(t * 61)) });
+    s.hiss(0.02, { length: 0.5, low: 190, high: 700, q: 1.6, level: 0.34, shape: (t) => Math.sin(Math.PI * t ** 0.5) });
+    for (let i = 0; i < 30; i += 1) s.bubble(0.42 + s.random() ** 0.8 * 0.95, { wide: s.some(1.8, 5), level: s.some(0.05, 0.2), rise: s.some(0.08, 0.24) });
+    return s.finish({ loud: 0.16 });
+  }],
+  plunge: [4, 2, (s) => {
+    s.thump(0, { from: 152, to: 40, length: 0.34, level: 0.95 });
+    s.thump(0.05, { from: 250, to: 110, length: 0.12, level: 0.3 });
+    s.hiss(0, { length: 1.25, low: (t) => mix(210, 1500, t), high: (t) => mix(8200, 2300, t), level: 0.72, rise: 0.05, bend: 2.8 });
+    s.hiss(0.16, { length: 0.8, low: 120, high: 520, level: 0.5, shape: (t) => Math.sin(Math.PI * t ** 0.6) });
+    for (let i = 0; i < 24; i += 1) s.bubble(0.12 + s.random() * 0.7, { wide: s.some(8, 22), level: s.some(0.08, 0.3), rise: s.some(0.04, 0.12) });
+    for (let i = 0; i < 46; i += 1) s.bubble(0.38 + s.random() ** 1.3 * 1.5, { wide: s.some(1.6, 5.5), level: s.some(0.04, 0.2), rise: s.some(0.06, 0.24) });
+    return s.finish({ loud: 0.24, drive: 0.4 });
   }],
   sink: [1, 2, (s) => {
     s.hiss(0, { length: 1, low: 130, high: (t) => mix(1300, 340, t), level: 0.5, shape: (t) => Math.sin(Math.PI * t ** 0.6) });
@@ -638,7 +700,7 @@ function paint(name, k) {
   return loop;
 }
 
-const isDark = (name) => LOOPS[name] || /^(el|ella)-/.test(name);
+const isDark = (name) => LOOPS[name] || /^(el|ella)-|^whale$/.test(name);
 export function render(name, k = 0) {
   const tape = paint(name, k);
   return isDark(name) ? { tape: halve(tape), rate: RATE / 2 } : { tape, rate: RATE };
