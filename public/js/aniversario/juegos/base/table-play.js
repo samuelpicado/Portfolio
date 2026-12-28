@@ -277,6 +277,10 @@ export function createTable(section, {
       if (!game.isLate) await stage.compile();
       return running;
     },
+    async deal(name, settings, first) {
+      const game = await this.prepare(name);
+      return game.deal?.({ ...settings, first }, (state) => ponder(name, game.rules, state, settings.level));
+    },
     async rehearse(name, { mode, level, settings, data, photos, pictures }) {
       const game = await this.prepare(name);
       let since = 0;

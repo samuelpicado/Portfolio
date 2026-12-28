@@ -13,7 +13,7 @@ const LAST_TRIES = 5;
 const LOSING = ['move', 'add', 'patch'];
 const wait = (time) => new Promise((resolve) => { setTimeout(resolve, time); });
 
-function patched(state, set) {
+export function patched(state, set) {
   const next = new Map(Object.entries(state ?? {}));
   Object.entries(set).forEach(([name, value]) => {
     next.delete(name);
@@ -245,6 +245,7 @@ export function createLink(first) {
     get isLater() { return isLater; },
     get trouble() { return trouble; },
     follow(listener, touched = () => {}, patch = () => {}) { [follower, onTouch, onPatch] = [listener, touched, patch]; },
+    peek,
     news: () => new Promise((resolve) => {
       if (news.length) resolve();
       else tell = resolve;
@@ -258,6 +259,7 @@ export function createLink(first) {
     send(type, body, { isCalm } = {}) {
       const mine = round;
       line = line.then(() => deliver(type, body, mine, isCalm));
+      return line;
     },
     async touch(value, gap = GAP) {
       if (!isNear) return;

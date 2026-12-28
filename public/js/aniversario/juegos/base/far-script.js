@@ -1,10 +1,12 @@
+import { createSign } from './far-sign.js';
+
 const WEB = 2;
 const BEHIND = 6;
 const REMEMBERED = 8;
 const PATIENCE = 4000;
 const never = () => new Promise(() => {});
 const nothing = () => {};
-const makeKey = () => [0, 1].map(() => Math.random().toString(36).slice(2, 10)).join('');
+export const makeKey = () => [0, 1].map(() => Math.random().toString(36).slice(2, 10)).join('');
 const sorted = (_, value) => (value && typeof value === 'object' && !Array.isArray(value) ? Object.fromEntries(Object.entries(value).sort(([one], [other]) => (one < other ? -1 : 1))) : value);
 const textOf = (state) => JSON.stringify(state, sorted);
 
@@ -22,11 +24,10 @@ export const ALONE = {
   expect: nothing,
 };
 
-export function createScript(link, {
-  names, showTurn, say, sound, mode,
-}) {
+export function createScript(link, room) {
+  const { showTurn, mode } = room;
   const { seat, match: first } = link;
-  const friend = names[1 - seat];
+  const sign = createSign(link, room);
   const mine = new Set();
   const queue = [];
   const waits = new Set();
@@ -40,9 +41,7 @@ export function createScript(link, {
   let letter;
   let flushing = 0;
   let asking;
-  let shown;
   let isOver = false;
-  let wasNear = link.isNear;
   let giveUp;
   const failure = new Promise((resolve) => { giveUp = resolve; });
 
@@ -127,29 +126,9 @@ export function createScript(link, {
     return heard;
   }
 
-  function noteOf({ who, note }, isBig) {
-    const turn = who === seat ? 'Te toca' : who === WEB ? 'Le toca a la web' : `Le toca a ${friend}`;
-    const parts = isBig ? [note] : [turn, note];
-    if (link.trouble) parts.push(link.trouble);
-    else if (link.isNear === false) {
-      if (!link.hasCome) parts.push(link.isLater ? `${friend} no puede ahora. La partida queda guardada` : `Esperando a ${friend}`);
-      else parts.push(`${friend} no está en la mesa`);
-    }
-    return parts.filter(Boolean).join('. ');
-  }
   function refresh() {
     if (isOver) return;
-    if (shown?.who !== undefined) {
-      const { who, title, isBig } = shown;
-      showTurn({
-        ...shown, title: title ?? (who === seat ? 'Te toca' : who === WEB ? undefined : `Le toca a ${friend}`), note: noteOf(shown, isBig), away: link.isNear === false ? 1 - seat : undefined,
-      });
-    }
-    if (link.isNear && !wasNear) {
-      sound.play('fit', 0.7);
-      say(`${friend} está en la mesa.`);
-    }
-    wasNear = link.isNear;
+    sign.refresh();
     read();
   }
 
@@ -173,7 +152,7 @@ export function createScript(link, {
 
   return {
     failure,
-    kept: first.state ?? undefined,
+    kept: structuredClone(first.state ?? undefined),
     flush,
     finish(winner) {
       flush();
@@ -182,7 +161,7 @@ export function createScript(link, {
     },
     tools: {
       seat,
-      friend,
+      friend: sign.friend,
       isFar: true,
       random() {
         draws += 1;
@@ -199,9 +178,11 @@ export function createScript(link, {
         check();
       },
       showTurn(now) {
-        shown = now;
-        if (now.who === undefined) showTurn(now);
-        else refresh();
+        if (isOver) showTurn(now);
+        else {
+          sign.show(now);
+          if (now.who !== undefined) read();
+        }
       },
       async decide(who, label, ask, { watch, isFree = false } = {}) {
         const found = claim({ who, label, isFree });

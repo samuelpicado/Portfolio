@@ -76,6 +76,16 @@
   box-shadow: 0 0 0 2.5px #e0008f, 0 .4rem 1rem -.3rem rgb(190 0 122 / .5);
 }
 
+@keyframes be-theirs {
+  from { outline-color: transparent; }
+}
+
+.games .suspect[data-theirs] {
+  animation: be-theirs .18s ease-out;
+  outline: 2.5px dashed #5b67b8;
+  outline-offset: 1.5px;
+}
+
 .suspect-face {
   position: relative;
   grid-row: 1 / 3;

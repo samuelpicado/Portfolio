@@ -10,7 +10,7 @@ const TILE = 256;
 const LETTERS = 'ABCDEFGHV';
 export const GLYPHS = Object.fromEntries([
   ...[...LETTERS].map((letter, i) => [letter, i]), ...[...LETTERS].map((letter, i) => [`no${letter}`, 9 + i]),
-  ['cross', 18], ['glow', 19], ['here', 20], ['chalk', 21], ['shade', 22], ['wrong', 23],
+  ['cross', 18], ['glow', 19], ['here', 20], ['chalk', 21], ['shade', 22], ['there', 23],
 ]);
 
 function chaos(seed) {
@@ -568,8 +568,8 @@ function paintGlyphs() {
       brush.lineTo(27, -25);
       brush.stroke();
     })));
-    [['cross', '#5b1d50'], ['wrong', '#e0123f']].forEach(([name, color]) => on(name, () => {
-      [[21, 'rgba(255, 255, 255, .92)'], [12.5, color]].forEach(([width, tone]) => {
+    on('cross', () => {
+      [[21, 'rgba(255, 255, 255, .92)'], [12.5, '#5b1d50']].forEach(([width, tone]) => {
         brush.lineWidth = width;
         brush.strokeStyle = tone;
         [[-1, 1], [1, 1]].forEach(([side]) => {
@@ -579,7 +579,21 @@ function paintGlyphs() {
           brush.stroke();
         });
       });
-    }));
+    });
+    on('there', () => {
+      brush.shadowColor = 'rgba(40, 30, 90, .5)';
+      brush.shadowBlur = 10;
+      brush.strokeStyle = '#ffffff';
+      brush.lineWidth = 11;
+      brush.beginPath();
+      brush.roundRect(-35, -35, 70, 70, 12);
+      brush.stroke();
+      brush.shadowColor = 'transparent';
+      brush.strokeStyle = '#5b67b8';
+      brush.lineWidth = 6;
+      brush.setLineDash([11, 9]);
+      brush.stroke();
+    });
     on('glow', () => {
       brush.shadowColor = 'rgba(255, 246, 196, .95)';
       brush.shadowBlur = 20;

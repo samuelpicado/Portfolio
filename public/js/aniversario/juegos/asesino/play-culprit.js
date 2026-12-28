@@ -12,6 +12,9 @@ import { createHeap, hoop, orb } from './culprit-parts.js';
 import { PEOPLE } from './culprit-people.js';
 import { KINDS } from './culprit-scenes.js';
 import {
+  beginCase, changesOf, gather, publicOf, readNotes, remember, takeBack, writeNotes,
+} from './culprit-share.js';
+import {
   createSheet, letterOf, motiveOf, nameOf, roomOf, titleOf, weaponOf,
 } from './culprit-sheet.js';
 import {
@@ -29,6 +32,11 @@ const MANY = 80;
 const SHOWN = 2100;
 const OUT = -1;
 const SHORT = 7;
+const ASIDE = 3800;
+const LATE = 420;
+const HELD = 0.55;
+const nothing = () => {};
+const stay = (promise) => promise;
 const capital = (text) => text[0].toUpperCase() + text.slice(1);
 const count = (value, one, more) => `${value} ${value === 1 ? one : more}`;
 const list = (names) => (names.length > 1 ? `${names.slice(0, -1).join(', ')} y ${names.at(-1)}` : names[0]);
@@ -37,10 +45,12 @@ const readPast = () => {
   try { return JSON.parse(localStorage.getItem(PLACE)) ?? {}; } catch { return {}; }
 };
 let waiting;
-async function takeCase({ level, ponder, stage, isRehearsal }) {
+async function takeCase({
+  level, ponder, isRehearsal, bound = stay,
+}) {
   const past = readPast();
   const known = past[level] ?? [];
-  const file = waiting?.level === level ? waiting : await stage.bound(ponder({ level, seed: Math.floor(Math.random() * 2 ** 31), past: known }));
+  const file = waiting?.level === level ? waiting : await bound(ponder({ level, seed: Math.floor(Math.random() * 2 ** 31), past: known }));
   waiting = isRehearsal ? file : undefined;
   if (!isRehearsal) {
     try { localStorage.setItem(PLACE, JSON.stringify({ ...past, [level]: [file.scene, ...known.filter((id) => id !== file.scene)].slice(0, 2) })); } catch {}
@@ -157,10 +167,10 @@ function setSigns(stage, plan, isUpright) {
 
 async function play(ctx, kept) {
   const {
-    stage, hands, sound, mode, level, first, settings, names: people, isUpright, press, say, showTurn, showCard, setBar, setSide, keep, reducedMotion, isRehearsal, cheer, coatsOf, spotOf,
+    stage, hands, sound, mode, level, first, settings, names: people, isUpright, press, say, showTurn, showCard, setBar, setSide, keep, reducedMotion, isRehearsal, cheer, coatsOf, spotOf, hideCard, link, seat: mine, friend, isFar, shared, decide, expect,
   } = ctx;
   const isDuel = mode === 'versus';
-  const file = kept?.state.file ?? await takeCase(ctx);
+  const file = shared?.read().file ?? kept?.state.file ?? await takeCase({ ...ctx, bound: stage.bound });
   const { plan, house, people: figures } = await build(stage, file);
   const { size, cells } = plan;
   const victim = file.cast.length - 1;
@@ -169,15 +179,23 @@ async function play(ctx, kept) {
   const name = (who) => nameOf(file, who);
   const isShe = (who) => PEOPLE[file.cast[who]].isShe;
   const all = file.cast.map((_, who) => who);
-  let state = kept?.state ?? {
-    file, spots: all.map(() => OUT), crosses: [], notes: {}, strikes: [], cleared: [], owners: {}, points: [0, 0], turn: first, spent: 0, hints: 0, misses: 0,
-  };
+  let state = { ...beginCase(file, first), ...kept?.state };
+  if (shared) state = { ...beginCase(file, first), ...gather(shared.read(), cells, all.length), spent: shared.read().spent ?? 0 };
+  else if (isFar) Object.assign(state, readNotes(link.match.id));
+  const isNew = link ? !link.match.step : !kept;
+  const isMine = () => mine === undefined || state.turn === mine;
   let [chosen, over, shown, carried] = [undefined, OUT, OUT, undefined];
   let tool = 'place';
   let isBusy = true;
   let isNaming = false;
   let isOver = false;
   let target = OUT;
+  let isClosing = false;
+  let theirs = {};
+  let aside = '';
+  let feel = shared ? (touch) => shared.touch(touch) : nothing;
+  let place = nothing;
+  let entry;
   const past = [];
 
   const clearSigns = await setScene(stage, plan, house, skins, isUpright);
@@ -214,7 +232,18 @@ async function play(ctx, kept) {
   const whoAt = (cell) => state.spots.indexOf(cell);
   const placed = () => all.filter((who) => at(who) >= 0);
   const isWhole = () => placed().length === all.length;
-  const save = () => { if (!isOver) keep({ state }); };
+  function save() {
+    if (isOver) return;
+    if (!isFar) keep({ state });
+    else if (!shared) writeNotes(link.match.id, state);
+    else {
+      const flat = shared.read();
+      const set = changesOf(flat, state);
+      if (!Object.keys(set).length) return;
+      if (entry) remember(entry, flat, set);
+      shared.put({ ...set, spent: state.spent });
+    }
+  }
   const domains = {};
   const domainOf = (who) => { domains[who] ??= new Set(fitsAlone(file, who)); return domains[who]; };
 
@@ -264,6 +293,12 @@ async function play(ctx, kept) {
         glyph: 'here', x, y, z: z + 0.002, size: 1,
       });
     });
+    if (theirs.cell >= 0 && cells[theirs.cell].isOpen && !isOver) {
+      const [x, y, z] = footOf(theirs.cell);
+      low.push({
+        glyph: 'there', x, y, z: z + 0.004, size: 1,
+      });
+    }
     ground.draw(low);
     notebook.draw(high);
   }
@@ -314,12 +349,12 @@ async function play(ctx, kept) {
     draw();
     clearSigns(placed().filter((who) => who !== carried && who !== victim).map((who) => footOf(at(who))));
     const left = all.length - placed().length;
-    const free = isDuel ? 'Toca a alguien del expediente para ver dónde pudo estar.' : 'Toca a alguien para leer su pista.';
+    const free = !isDuel ? 'Toca a alguien para leer su pista.' : isMine() ? 'Toca a alguien del expediente para ver dónde pudo estar.' : 'Mientras tanto puedes leer las pistas y anotar en el plano. Tus notas solo las ves tú.';
     sheet.show({
-      chosen, spots: state.spots, tool, cleared: state.cleared, isNaming, idle: isNaming ? `Toca a quien estaba a solas con ${name(victim)}.` : left ? free : 'Todos tienen lugar. Falta decir quién fue.',
+      chosen, theirs: theirs.who ?? undefined, spots: state.spots, tool, cleared: state.cleared, isNaming, idle: isNaming ? `Toca a quien estaba a solas con ${name(victim)}.` : left ? free : 'Todos tienen lugar. Falta decir quién fue.',
     });
     if (isNaming) showBar([{ id: 'back', label: 'Todavía no' }], '¿Quién fue?');
-    else if (isDuel) showBar([{ id: 'accuse', label: 'Acusar', isMain: true, isOff: isBusy }]);
+    else if (isDuel) showBar(isMine() ? [{ id: 'accuse', label: 'Acusar', isMain: true, isOff: isBusy }] : []);
     else {
       showBar([
         { id: 'undo', label: 'Deshacer', isOff: !past.length }, { id: 'hint', label: 'Pista', isOff: isWhole() && !state.spots.some((some, who) => some !== file.spots[who]) }, { id: 'accuse', label: 'Acusar', isMain: true, isOff: left > 0 },
@@ -327,13 +362,41 @@ async function play(ctx, kept) {
     }
     if (isDuel) {
       showTurn({
-        mode, isBig: true, who: state.turn, note: scoreText(),
+        mode, isBig: true, who: state.turn, note: theirs.isNaming ? 'Va a acusar a alguien' : scoreText(),
       });
     } else {
       showTurn({
-        mode: 'solo', isBig: true, who: WEB, title: titleOf(file), note: left ? `${left === 1 ? 'Falta' : 'Faltan'} ${count(left, 'persona', 'personas')}` : '¿Quién fue?',
+        mode: shared ? mode : 'solo', isBig: true, who: WEB, title: titleOf(file), note: aside || (left ? `${left === 1 ? 'Falta' : 'Faltan'} ${count(left, 'persona', 'personas')}` : '¿Quién fue?'),
       });
     }
+  }
+
+  let pointed = '';
+  function point() {
+    if (!isFar) return;
+    const who = carried ?? chosen;
+    const touch = {
+      who: who ?? null, cell: who === undefined && !isNaming ? OUT : over, isNaming, isCarried: carried !== undefined,
+    };
+    const text = JSON.stringify(touch);
+    if (text === pointed) return;
+    pointed = text;
+    feel(touch);
+  }
+  function aim(cell) {
+    if (cell === over) return;
+    over = cell;
+    draw();
+    point();
+  }
+  async function tellAside(text) {
+    aside = text;
+    say(`${text}.`);
+    refresh();
+    await stage.wait(ASIDE);
+    if (aside !== text) return;
+    aside = '';
+    if (!isOver) refresh();
   }
 
   const soften = (part) => 1 - (1 - part) ** 3;
@@ -377,8 +440,41 @@ async function play(ctx, kept) {
     }, { ease: soften });
     if (own === doll.turn) root.visible = false;
   }
+  function hold(who, cell) {
+    const doll = dolls[who];
+    const { root } = doll;
+    const [x, y] = cell >= 0 ? footOf(cell) : [root.position.x, root.position.y];
+    doll.turn += 1;
+    const own = doll.turn;
+    root.userData.hop = undefined;
+    root.scale.setScalar(1);
+    pose(who, OUT);
+    if (!root.visible) {
+      if (cell < 0) return;
+      root.position.set(x, y, HELD + 0.7);
+      root.visible = true;
+    }
+    const from = root.position.clone();
+    stage.tween(170, (part) => {
+      if (own !== doll.turn) return;
+      root.position.set(from.x + (x - from.x) * part, from.y + (y - from.y) * part, from.z + (HELD - from.z) * part);
+    }, { ease: soften });
+  }
+  const isHeld = (who) => who === carried || (theirs.isCarried && theirs.who === who);
+  async function heed(touch) {
+    if (isOver) return;
+    const before = theirs;
+    theirs = touch;
+    if (theirs.isCarried && theirs.who !== carried) hold(theirs.who, theirs.cell ?? OUT);
+    if (before.who !== theirs.who || before.isNaming !== theirs.isNaming) refresh();
+    else draw();
+    if (!before.isCarried || theirs.isCarried) return;
+    await stage.wait(LATE);
+    if (!isOver && !(isDuel && isBusy)) arrange();
+  }
   function arrange() {
     all.forEach((who) => {
+      if (isHeld(who)) return;
       const { root } = dolls[who];
       if (at(who) < 0) {
         if (root.visible) leave(who);
@@ -391,7 +487,8 @@ async function play(ctx, kept) {
 
   const snapshot = () => structuredClone({ spots: state.spots, crosses: state.crosses, notes: state.notes });
   function note(before = snapshot()) {
-    past.push(before);
+    if (shared) entry = {};
+    past.push(entry ?? before);
     if (past.length > MANY) past.shift();
   }
   function choose(who, isQuiet) {
@@ -399,6 +496,7 @@ async function play(ctx, kept) {
     target = OUT;
     if (who !== undefined && !isQuiet) sound.play('pick');
     refresh();
+    point();
   }
 
   function clashAt(who, cell) {
@@ -423,6 +521,9 @@ async function play(ctx, kept) {
   async function tryDuel(who, cell) {
     isBusy = true;
     const side = state.turn;
+    theirs = {};
+    if (isFar) arrange();
+    refresh();
     state.spots[who] = cell;
     draw();
     await land(who, cell);
@@ -449,25 +550,25 @@ async function play(ctx, kept) {
       leave(who);
     }
     state.turn = 1 - side;
-    chosen = undefined;
+    if (!isFar || side === mine || chosen === who) chosen = undefined;
     save();
     await stage.wait(reducedMotion.matches ? 200 : 700);
     isBusy = false;
     refresh();
-    say(`Le toca a ${people[state.turn]}. ${scoreText()}.`);
+    say(`${state.turn === mine ? 'Te toca' : `Le toca a ${people[state.turn]}`}. ${scoreText()}.`);
   }
   function claim(who) {
     rings[who].visible = true;
     rings[who].material = stage.coats[coatsOf[state.owners[who]]];
   }
   function put(who, cell) {
-    const problem = whyNot(who, cell);
+    const problem = isDuel && !isMine() ? `Ahora le toca a ${friend}.` : whyNot(who, cell);
     if (problem) {
       refuse(problem, cell);
       return false;
     }
     if (isDuel) {
-      tryDuel(who, cell);
+      place({ who, cell });
       return true;
     }
     if (at(who) !== cell) note();
@@ -477,7 +578,9 @@ async function play(ctx, kept) {
     carried = undefined;
     target = OUT;
     save();
+    entry = undefined;
     refresh();
+    point();
     if (isWhole()) say('Todos tienen lugar. Falta decir quién fue.');
     return true;
   }
@@ -488,7 +591,9 @@ async function play(ctx, kept) {
     leave(who);
     carried = undefined;
     save();
+    entry = undefined;
     refresh();
+    point();
   }
 
   function touchPlace(cell, who) {
@@ -525,11 +630,13 @@ async function play(ctx, kept) {
       else delete state.notes[cell];
     }
     sound.play(tool === 'cross' ? 'scrape' : 'pebble', 0.55);
+    if (shared) save();
     draw();
   }
   function endStroke() {
     if (stroke?.isKept) {
       save();
+      entry = undefined;
       refresh();
     }
     stroke = undefined;
@@ -572,15 +679,12 @@ async function play(ctx, kept) {
     pose(who, OUT);
     sound.play('pick');
     refresh();
+    point();
   }
   function carry(spot) {
     const { x, y } = stage.onLevel(spot.x, spot.y, 0.5);
     dolls[carried].root.position.set(x, y, 0.55);
-    const cell = cellAt(spot);
-    if (cell !== over) {
-      over = cell;
-      draw();
-    }
+    aim(cellAt(spot));
     label(OUT);
     stage.stir();
   }
@@ -602,6 +706,7 @@ async function play(ctx, kept) {
     } else leave(who);
     carried = undefined;
     refresh();
+    point();
   }
 
   const rowName = (cell) => {
@@ -635,11 +740,7 @@ async function play(ctx, kept) {
         const who = tool === 'place' ? dollAt(spot) : undefined;
         const cell = who === undefined ? cellAt(spot) : at(who);
         const isAble = cell >= 0 && cells[cell].isOpen;
-        const next = isAble ? cell : OUT;
-        if (next !== over) {
-          over = next;
-          draw();
-        }
+        aim(isAble ? cell : OUT);
         label(cell);
         return isAble ? 'pointer' : '';
       },
@@ -678,9 +779,8 @@ async function play(ctx, kept) {
         hands.refresh();
       },
       focus(option) {
-        over = cells[option.id].isOpen ? option.id : OUT;
         label(option.id);
-        draw();
+        aim(cells[option.id].isOpen ? option.id : OUT);
       },
       steer(from, [right, low]) {
         let { row, col } = cells[from.id];
@@ -722,10 +822,7 @@ async function play(ctx, kept) {
     },
     onHover(who) {
       if (isBusy || carried !== undefined) return;
-      const cell = who >= 0 ? at(who) : OUT;
-      if (cell === over) return;
-      over = cell;
-      draw();
+      aim(who >= 0 ? at(who) : OUT);
     },
   });
   let grip;
@@ -739,7 +836,7 @@ async function play(ctx, kept) {
     isDragged = false;
     if (!card || event.button || !event.isPrimary || isBusy || isNaming || sheet.root.hasAttribute('data-open')) return;
     const who = Number(card.dataset.who);
-    if (isDuel && at(who) >= 0) return;
+    if (isDuel && (at(who) >= 0 || !isMine())) return;
     grip = {
       who, card, id: event.pointerId, x: event.clientX, y: event.clientY,
     };
@@ -782,8 +879,8 @@ async function play(ctx, kept) {
     isBusy = true;
     sheet.close();
     state.hints += 1;
-    choose(help.who, true);
     save();
+    choose(help.who, true);
     const ending = isShe(help.who) ? 'a' : 'o';
     if (help.sort === 'wrong') {
       target = help.at;
@@ -839,6 +936,7 @@ async function play(ctx, kept) {
     chosen = undefined;
     over = OUT;
     refresh();
+    point();
     say(`¿Quién fue? Toca a quien estaba a solas con ${name(victim)}.`);
     const suspects = placed().filter((who) => who !== victim && !state.cleared.includes(who));
     const seen = suspects.map((who) => {
@@ -848,26 +946,22 @@ async function play(ctx, kept) {
       };
     });
     const picked = await Promise.race([
-      press('back'), new Promise((resolve) => { nameIt = resolve; }), ...(seen.length ? [hands.pick(seen, { onHover(option) {
-        over = option ? at(option.id) : OUT;
-        draw();
-      } })] : []),
+      press('back'), new Promise((resolve) => { nameIt = resolve; }), ...(seen.length ? [hands.pick(seen, { onHover: (option) => aim(option ? at(option.id) : OUT) })] : []),
     ]);
     nameIt = () => {};
     isNaming = false;
     hands.end();
     over = OUT;
-    if (picked === 'back') {
-      roam();
-      refresh();
-      return undefined;
-    }
-    if (picked === file.killer) return picked;
-    await missed(picked);
+    point();
+    if (picked !== 'back') return picked;
+    roam();
+    refresh();
     return undefined;
   }
   async function missed(who) {
     isBusy = true;
+    hands.end();
+    theirs = {};
     state.cleared.push(who);
     state.misses += 1;
     sound.play('locked');
@@ -880,7 +974,7 @@ async function play(ctx, kept) {
     refresh();
     await showCard({
       title: `No fue ${name(who)}`,
-      text: isDuel ? `${people[1 - side]} suma ${MISSED} puntos por la acusación falsa.` : `No estaba a solas con ${name(victim)}. Mira quién comparte zona con ${isShe(victim) ? 'ella' : 'él'}.`,
+      text: isDuel ? `${1 - side === mine ? 'Sumas' : `${people[1 - side]} suma`} ${MISSED} puntos por la acusación falsa${isFar && side !== mine ? ` de ${friend}` : ''}.` : `No estaba a solas con ${name(victim)}. Mira quién comparte zona con ${isShe(victim) ? 'ella' : 'él'}.`,
       buttons: [['close', 'Seguir']],
     });
     isBusy = false;
@@ -891,11 +985,15 @@ async function play(ctx, kept) {
   async function finish() {
     isOver = true;
     isBusy = true;
+    hands.end();
+    theirs = {};
+    aside = '';
     const { killer } = file;
     const side = state.turn;
     chosen = undefined;
-    if (isDuel) {
-      state.points[side] += CLOSED;
+    if (isDuel || shared) {
+      if (isDuel) state.points[side] += CLOSED;
+      carried = undefined;
       all.forEach((who) => { state.spots[who] = file.spots[who]; });
       arrange();
       await stage.wait(reducedMotion.matches ? 100 : 700);
@@ -930,13 +1028,93 @@ async function play(ctx, kept) {
     if (isDuel) {
       const [one, other] = state.points;
       return {
-        winner: one === other ? side : Number(other > one), at: spot, again: 'Otro caso', text: `${people[side]} descubrió que fue ${name(killer)}. ${people[0]} terminó con ${count(one, 'punto', 'puntos')} y ${people[1]} con ${other}.`,
+        winner: winnerOf(state.points, side), at: spot, again: 'Otro caso', text: `${side === mine ? 'Descubriste' : `${people[side]} descubrió`} que fue ${name(killer)}. ${people[0]} terminó con ${count(one, 'punto', 'puntos')} y ${people[1]} con ${other}.`,
       };
     }
     const aid = [state.hints && count(state.hints, 'pista', 'pistas'), state.misses && count(state.misses, 'error', 'errores')].filter(Boolean);
     return {
       winner: 0, at: spot, title: 'Caso resuelto', again: 'Otro caso', text: `${titleOf(file)}: fue ${name(killer)}, con ${weapon}.`, time: state.spent, timeOf: level, isClean: !state.hints, aid: aid.length ? `con ${list(aid)}` : 'sin pistas ni errores',
     };
+  }
+
+  function undo() {
+    while (past.length) {
+      const last = past.pop();
+      const set = shared && takeBack(last, shared.read(), cells);
+      if (set && !Object.keys(set).length) continue;
+      chosen = undefined;
+      target = OUT;
+      sound.play('paper', 0.24, 0.5);
+      if (set) {
+        shared.put(set);
+        state = { ...state, ...gather(shared.read(), cells, all.length) };
+      } else state = { ...state, ...last };
+      arrange();
+      if (!shared) save();
+      break;
+    }
+    refresh();
+  }
+
+  let close;
+  const closed = new Promise((resolve) => { close = resolve; });
+  function hear(flat, by) {
+    if (isOver || isClosing) return;
+    state.spent = Math.max(state.spent, flat.spent ?? 0);
+    if (flat.closed !== undefined) {
+      isClosing = true;
+      hideCard();
+      nameIt('back');
+      close();
+      return;
+    }
+    const before = state;
+    const next = gather(flat, cells, all.length);
+    if (Object.entries(next).every(([key, value]) => JSON.stringify(value) === JSON.stringify(before[key]))) return;
+    state = { ...state, ...next };
+    const moved = all.filter((who) => at(who) !== before.spots[who]);
+    if (moved.length) {
+      if (isNaming) nameIt('back');
+      if (moved.includes(chosen) && carried === undefined) chosen = undefined;
+      arrange();
+    }
+    refresh();
+    if (by !== 1 - mine) return;
+    const [who] = moved;
+    const accused = state.cleared.find((some) => !before.cleared.includes(some));
+    if (accused !== undefined) tellAside(`${friend} acusó a ${name(accused)} y no fue`);
+    else if (state.misses > before.misses) tellAside(`${friend} revisó el caso y todavía no cierra`);
+    else if (state.hints > before.hints) tellAside(`${friend} pidió una pista`);
+    else if (who !== undefined) tip(`${friend} ${at(who) < 0 ? 'quitó' : before.spots[who] < 0 ? 'puso' : 'movió'} a ${name(who)}`, at(who) < 0 ? before.spots[who] : at(who));
+  }
+
+  async function takeMove(share) {
+    feel = share;
+    for (;;) {
+      const move = await Promise.race([new Promise((resolve) => { place = resolve; }), press('accuse')]);
+      place = nothing;
+      const accused = move === 'accuse' && !isBusy ? await accuse() : undefined;
+      if (move !== 'accuse' || accused !== undefined) {
+        feel = nothing;
+        pointed = '';
+        return move === 'accuse' ? { accused } : move;
+      }
+    }
+  }
+  const winnerOf = ([one, other], side) => (one === other ? side : Number(other > one));
+  async function playDuel() {
+    for (;;) {
+      if (isFar) keep({ state: publicOf(state) });
+      const side = state.turn;
+      const { who, cell, accused } = await stage.bound(decide(side, 'move', takeMove, { watch: heed }));
+      if (accused === file.killer) {
+        expect(side, { winner: winnerOf(state.points.map((some, i) => some + (i === side ? CLOSED : 0)), side) });
+        return finish();
+      }
+      expect(1 - side);
+      if (accused === undefined) await tryDuel(who, cell);
+      else await missed(accused);
+    }
   }
 
   setSide(sheet.root);
@@ -954,8 +1132,12 @@ async function play(ctx, kept) {
   }
   await stage.compile();
   if (isRehearsal) return undefined;
-  save();
-  if (!kept) {
+  if (!isFar) save();
+  shared?.follow({
+    changed: hear, touched: heed, left() { if (Object.keys(theirs).length) heed({}); },
+  });
+  if (shared) hear(shared.read());
+  if (isNew) {
     await showCard({
       title: titleOf(file),
       text: `${name(victim)} no llegó al final de la noche. En la escena apareció ${weaponOf(file)}.`,
@@ -965,8 +1147,10 @@ async function play(ctx, kept) {
     });
   }
   isBusy = false;
+  if (isClosing) return finish();
   roam();
   refresh();
+  if (isDuel) return playDuel();
   (async () => {
     for (;;) {
       await stage.wait(1000);
@@ -974,21 +1158,20 @@ async function play(ctx, kept) {
     }
   })();
   for (;;) {
-    const id = await press('undo', 'hint', 'accuse');
+    const id = await Promise.race([press('undo', 'hint', 'accuse'), closed]);
+    if (isClosing) return finish();
     if (isBusy) continue;
-    if (id === 'undo') {
-      const last = past.pop();
-      if (last) {
-        state = { ...state, ...last };
-        chosen = undefined;
-        target = OUT;
-        sound.play('paper', 0.24, 0.5);
-        arrange();
-        save();
+    if (id === 'undo') undo();
+    else if (id === 'hint') await giveHint();
+    else {
+      const picked = await accuse();
+      if (picked === file.killer && !isClosing) {
+        shared?.end({ closed: picked, spent: state.spent });
+        return finish();
       }
-      refresh();
-    } else if (id === 'hint') await giveHint();
-    else if (await accuse() !== undefined) return finish();
+      if (picked !== undefined && !isClosing) await missed(picked);
+    }
+    if (isClosing) return finish();
   }
 }
 
@@ -999,6 +1182,10 @@ export default {
   isLate: true,
   bar: ['Deshacer', 'Pista', 'Acusar'],
   rules: { think },
+  async deal({ mode, level, first }, ponder) {
+    const file = await takeCase({ level, ponder });
+    return mode === 'team' ? { file } : { state: publicOf(beginCase(file, first)) };
+  },
   frame(width, height, mode, { level }) {
     const whole = LEVELS[level].size + RIM * 2;
     return { size: [whole, whole, 0.55], at: [0, 0] };

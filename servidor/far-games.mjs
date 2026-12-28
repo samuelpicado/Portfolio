@@ -30,7 +30,7 @@ const isReady = () => peopleOf().length === 2 && Boolean(findStore());
 
 const canUndo = ({ past, over }) => [0, 1].map((seat) => !over && past.some(({ turn }) => turn === seat));
 const isDuel = (game) => DUELS.includes(game);
-const toPage = ({ past, keys, ...match }) => (isDuel(match.game) ? { ...match, canUndo: canUndo({ past, over: match.over }) } : match);
+const toPage = ({ past, keys, ...match }) => (isDuel(match.game) ? { ...match, canUndo: canUndo({ past, over: match.over }) } : { ...match, keys });
 const toBrief = ({
   id, game, version, step, seats, turn, at, over, seen, last, asking, isMet,
 }) => ({

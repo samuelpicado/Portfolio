@@ -5,6 +5,7 @@ import { choosePairs, createCards, hasMoment, layCards, winnerOf } from './table
 import { createCheer } from './base/game-cheer.js';
 import { createLink } from './base/far-link.js';
 import { createScript } from './base/far-script.js';
+import { createShared } from './base/far-shared.js';
 import { createFour, emptyCells } from './tableros/game-four.js';
 import { createPuzzle } from './rompecabezas/game-puzzle.js';
 import { createScore } from './base/game-score.js';
@@ -266,12 +267,15 @@ const GAMES = {
     is3D: true,
     fields: [
       WHO('Por turnos, cada quien ubica a una persona. Acertar da un punto y descubrir al culpable da tres.', 'Resuelven el caso juntos, sin turnos y sin prisa.', 'Tú y el expediente, sin prisa.'),
+      PLACE,
       { name: 'level', says: 'El caso', options: [
         ['easy', 'Fácil', '6 personas en un plano de 6 por 6.'], ['normal', 'Normal', '7 personas en un plano de 7 por 7.'], ['hard', 'Difícil', '8 personas en un plano de 8 por 8.'], ['expert', 'Experto', '9 personas en un plano de 9 por 9.'],
       ] },
       { name: 'help', says: 'Ayuda', options: [['yes', 'Con luz', 'Al elegir a alguien se iluminan los lugares que van con su pista.'], ['no', 'Sin luz', 'Solo ustedes, las pistas y el plano.']] },
     ],
-    defaults: { mode: 'team', level: 'easy', help: 'yes' },
+    farModes: BOTH,
+    isTogether: ({ mode }) => mode === 'team',
+    defaults: { mode: 'team', place: 'here', level: 'easy', help: 'yes' },
     help: ['Cada persona tiene una pista de dónde estaba. Con las pistas se llega a un único lugar para cada una.', 'Hay exactamente una persona en cada fila y en cada columna.', 'Quien quedó a solas con la víctima en la misma zona es culpable.', 'Toca un retrato y luego el plano, o arrástralo hasta su lugar. Para quitar a alguien, tócalo dos veces.', 'Se puede estar sobre sillas, sofás, bancas, camas, alfombras, toallas, charcos, paja y dentro de la bañera. Los demás muebles estorban.', '«Junto a» es pegado por un lado, sin contar las diagonales, y en la misma zona.', 'Una esquina es donde se juntan dos paredes de la zona. Lo que hay en su fila o en su columna cuenta aunque haya paredes en medio.', 'Norte es hacia arriba del plano. «Al norte de Ana» es en cualquier fila más arriba que la de ella.', 'Con «Anotar» dejas letras de quién podría ir ahí y con «Tachar» marcas donde no va nadie. Puedes deslizar el dedo.'],
   },
 };
@@ -1371,7 +1375,7 @@ function playFar(match) {
   hangUp();
   link = createLink(match);
   if ('base' in match) {
-    script = createScript(link, {
+    script = (GAMES[match.game].isTogether?.(match.settings) ? createShared : createScript)(link, {
       names: score.names, showTurn: chosen === 'cards' ? showTurn : showSideTurn, say: (text) => { says.textContent = text; }, sound, mode: match.settings.mode,
     });
   }
@@ -1379,8 +1383,10 @@ function playFar(match) {
 }
 
 async function dealFar(game, settings, first) {
-  const { deal, isOpen } = GAMES[game];
-  if (!DUELS.includes(game)) return { turn: isOpen?.(settings) ? null : first, state: deal?.(settings, first) };
+  const {
+    deal, isOpen, isTogether, is3D,
+  } = GAMES[game];
+  if (!DUELS.includes(game)) return { turn: isOpen?.(settings) || isTogether?.(settings) ? null : first, state: deal ? deal(settings, first) : is3D ? await table.deal(game, settings, first) : undefined };
   const { rules } = await table.prepare(game);
   const state = rules.begin({ first });
   return {

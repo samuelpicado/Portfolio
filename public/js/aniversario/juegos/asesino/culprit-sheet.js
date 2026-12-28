@@ -102,12 +102,13 @@ export function createSheet(file, portraits, {
     root,
     close: () => open(false),
     show({
-      chosen, spots, tool, cleared, isNaming, idle,
+      chosen, theirs, spots, tool, cleared, isNaming, idle,
     }) {
       root.toggleAttribute('data-naming', Boolean(isNaming));
       cards.forEach((card, who) => {
         card.setAttribute('aria-pressed', String(who === chosen));
         card.toggleAttribute('data-placed', spots[who] >= 0);
+        card.toggleAttribute('data-theirs', who === theirs && who !== chosen);
         card.toggleAttribute('data-cleared', cleared.includes(who));
         card.disabled = Boolean(isNaming) && (who === victim || cleared.includes(who));
       });
