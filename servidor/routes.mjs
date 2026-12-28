@@ -4,6 +4,7 @@ import { allow, FOLDER, formatOf, isReady, kindOf, open, readReference, remove, 
 import { read, write } from './diary.mjs';
 import { listen, look, order } from './far-games.mjs';
 import * as games from './games.mjs';
+import * as jar from './jar.mjs';
 import { Refusal } from './refusal.mjs';
 import * as story from './story.mjs';
 
@@ -164,6 +165,7 @@ async function route(request) {
   if (!name) throw new Refusal(401, 'Hay que abrir el candado.');
   if (path === 'recuerdos') return method === 'POST' ? change(request, name) : say({ memories: toPage(await read()) });
   if (path === 'mapa') return say(method === 'POST' ? await story.write(name, await readBody(request)) : await story.read(name));
+  if (path === 'frasco') return say(method === 'POST' ? await jar.write(name, await readBody(request)) : await jar.read(name));
   if (path === 'partidas' && method === 'POST') return play(request);
   if (path === 'mesa') return say(method === 'POST' ? await order(name, await readBody(request)) : await look(name));
   if (path.startsWith('mesa/') && method === 'GET') return listen(request, name, path.slice('mesa/'.length));
