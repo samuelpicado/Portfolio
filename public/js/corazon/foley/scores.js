@@ -21,6 +21,7 @@ export const SETS = {
   letter: [...PAPER, 'wax', 'paper-crumple'],
   today: [...PAPER, 'heart', 'shutter', 'button', 'wood-knock', 'whoosh', 'tape'],
   table: TABLE,
+  jar: [...PAPER, 'heart', 'button', 'whoosh', 'cloth', 'cork-squeak', 'cork-pop', 'cork-set', 'glass-tap', 'glass-set', 'note-drop', 'note-glass', 'perforation', 'paper-rip'],
   map: [...PAPER, 'heart', 'button', 'paper-rip', 'scratch', 'match', 'blow', 'wood-place', 'wood-knock', 'splash', 'drop', 'whoosh'],
 };
 
@@ -495,6 +496,93 @@ export function composeSounds(context, output, foley) {
       [-0.6, 0.6].forEach((pan) => put(bus, 'whoosh', at, 0.34, { rate: 0.72, pan }));
       [0, 2, 4, 5, 7, 9].forEach((step, i) => chime(bus, at + i * 0.13, tines[step] / 2, 0.066, i * 0.24 - 0.6));
       return 0.9 + this.arrive(bus, at + 0.86);
+    },
+
+    squeak(bus, at, level) {
+      near(bus, 0.2);
+      put(bus, 'cork-squeak', at, level);
+      return 0.5;
+    },
+
+    uncork(bus, at) {
+      spacious(bus, 0.2);
+      near(bus, 0.22);
+      put(bus, 'cork-squeak', at, 0.6, { rate: 1.16 });
+      put(bus, 'cork-pop', at + 0.17, 1);
+      put(bus, 'whoosh', at + 0.2, 0.26, { rate: 1.2, pan: 0.3 });
+      put(bus, 'cork-set', at + 0.88, 0.8, { pan: 0.4 });
+      return 1.3;
+    },
+
+    recork(bus, at) {
+      near(bus, 0.22);
+      put(bus, 'whoosh', at, 0.2, { rate: 1.3, pan: 0.2 });
+      put(bus, 'cork-set', at + 0.42, 0.7);
+      put(bus, 'cork-squeak', at + 0.44, 0.4, { rate: 0.8 });
+      return 1;
+    },
+
+    clink(bus, at, level) {
+      near(bus, 0.26);
+      put(bus, 'glass-tap', at, level);
+      return 0.9;
+    },
+
+    settle(bus, at, level) {
+      near(bus, 0.22);
+      put(bus, 'glass-set', at, level);
+      return 0.8;
+    },
+
+    note(bus, at, level, isGlass, pan) {
+      near(bus, 0.24);
+      put(bus, isGlass ? 'note-glass' : 'note-drop', at, level, { rate: some(0.88, 1.14), pan });
+      return 0.3;
+    },
+
+    pluck(bus, at) {
+      near(bus, 0.2);
+      put(bus, 'paper-slide', at, 0.9, { rate: 1.1 });
+      put(bus, 'note-glass', at + 0.24, 0.5, { pan: 0.1 });
+      put(bus, 'cloth', at + 0.34, 0.4, { rate: 1.3 });
+      return 0.8;
+    },
+
+    crease(bus, at, step, isShutting) {
+      near(bus, 0.18);
+      put(bus, isShutting ? 'paper-fold' : 'paper-turn', at, 0.9 - step * 0.12, { rate: (isShutting ? 1.04 : 1.2) + step * 0.1 });
+      put(bus, 'paper-tick', at + (isShutting ? 0.24 : 0.02), 0.7, { rate: 0.94 + step * 0.08 });
+      return 0.9;
+    },
+
+    perforate(bus, at, along) {
+      near(bus, 0.18);
+      put(bus, 'paper-tick', at, 0.5 + along * 0.3, { rate: 1.1 + along * 0.4, pan: along * 0.8 - 0.4 });
+      return 0.2;
+    },
+
+    cutting(bus, at) {
+      near(bus, 0.2);
+      put(bus, 'perforation', at, 1);
+      put(bus, 'cloth', at + 0.42, 0.5);
+      put(bus, 'note-drop', at + 0.95, 0.5);
+      return 1.3;
+    },
+
+    sealed(bus, at) {
+      spacious(bus, 0.24);
+      put(bus, 'stamp', at, 1.1);
+      [[0.08, 3], [0.18, 5], [0.28, 7]].forEach(([time, step]) => chime(bus, at + time, tines[step] / 2, 0.06));
+      return 1.4;
+    },
+
+    charm(bus, at) {
+      spacious(bus, 0.3);
+      near(bus, 0.2);
+      put(bus, 'paper-fold', at, 0.8, { rate: 1.2 });
+      put(bus, 'heart', at + 0.24, 0.5);
+      [[0.22, 5], [0.31, 7], [0.42, 9]].forEach(([time, step], i) => chime(bus, at + time, tines[step], 0.05, i * 0.3 - 0.3));
+      return 1.3;
     },
 
     landing(bus, at) {

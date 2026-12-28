@@ -140,6 +140,63 @@ const RECIPES = {
     s.hiss(0, { length: 0.33, low: 1700, high: 7800, level: 0.16, shape: (t) => Math.min(1, t * 8, (1 - t) * 7) * (0.6 + 0.4 * Math.sin(t * 160)) });
     return s.finish({ loud: 0.18 });
   }],
+  'note-drop': [6, 0.16, (s) => {
+    s.ring(0, sheet(s.some(300, 420), 0.03), { level: 0.42, hard: 0.35 });
+    s.hiss(0, { length: 0.05, low: 420, high: s.some(2200, 3000), level: 0.34, bend: 2.6 });
+    s.crackle(0.004, { length: 0.07, rate: 130, level: 0.22, low: 2000, high: 6400 });
+    return s.finish({ loud: 0.12 });
+  }],
+  'note-glass': [6, 0.34, (s) => {
+    s.ring(0, sheet(s.some(560, 720), 0.016), { level: 0.4, hard: 0.6 });
+    s.ring(0.0008, cup(s.some(1840, 2060), 0.16, 0.5), { level: 0.13, hard: 0.42 });
+    s.hiss(0, { length: 0.018, low: 1200, high: 5200, level: 0.2 });
+    return s.finish({ loud: 0.1 });
+  }],
+  'cork-squeak': [4, 0.44, (s) => {
+    const pace = s.some(150, 190);
+    s.drag(0, { length: 0.36, pace: (t) => mix(pace, pace * 1.9, t * t), grit: 0.12, level: 0.42, modes: [[410, 0.7, 0.012], [980, 1, 0.009], [1720, 0.6, 0.006], [2900, 0.25, 0.003]], shape: (t) => Math.min(1, t * 6) * (0.55 + 0.45 * Math.sin(t * 19)) });
+    s.hiss(0, { length: 0.36, low: 900, high: 3400, level: 0.07, shape: (t) => t });
+    return s.finish({ loud: 0.12 });
+  }],
+  'cork-pop': [4, 0.6, (s) => {
+    const tone = s.some(330, 370);
+    s.thump(0, { from: tone * 1.5, to: tone * 0.86, length: 0.06, level: 0.85 });
+    s.ring(0, [[tone, 1, 0.075], [tone * 2.08, 0.34, 0.04], [tone * 3.3, 0.16, 0.02]], { level: 0.8, hard: 0.5 });
+    s.hiss(0, { length: 0.05, low: 500, high: 4200, level: 0.34, bend: 3 });
+    s.ring(0.004, cup(s.some(1500, 1600), 0.42, 0.44), { level: 0.13, hard: 0.5 });
+    return s.finish({ loud: 0.24, drive: 0.2 });
+  }],
+  'cork-set': [5, 0.24, (s) => {
+    const tone = s.some(236, 280);
+    s.thump(0, { from: 190, to: 104, length: 0.05, level: 0.5 });
+    s.ring(0, wood(tone, { long: 0.8, dull: 0.3 }), { level: 0.6, hard: 0.24 });
+    s.hiss(0, { length: 0.03, low: 260, high: 1500, level: 0.4 });
+    s.ring(0.048 + s.some(0, 0.014), wood(tone * 1.1, { long: 0.6, dull: 0.2 }), { level: 0.16, hard: 0.24 });
+    return s.finish({ loud: 0.18 });
+  }],
+  'glass-tap': [5, 0.9, (s) => {
+    const tone = s.some(1480, 1560);
+    s.ring(0, cup(tone, 0.6, 0.6), { level: 0.55, hard: 0.6 });
+    s.hiss(0, { length: 0.006, low: 2400, high: 9000, level: 0.16 });
+    return s.finish({ loud: 0.12 });
+  }],
+  'glass-set': [5, 0.8, (s) => {
+    s.thump(0, { from: 150, to: 74, length: 0.09, level: 0.62 });
+    s.ring(0, wood(s.some(190, 220), { long: 1.1, dull: 0.3 }), { level: 0.42, hard: 0.24 });
+    s.ring(0.002, cup(s.some(1240, 1320), 0.46, 0.5), { level: 0.2, hard: 0.4 });
+    s.ring(0.05 + s.some(0, 0.012), cup(s.some(1300, 1380), 0.3, 0.4), { level: 0.07, hard: 0.4 });
+    return s.finish({ loud: 0.19 });
+  }],
+  perforation: [5, 0.5, (s) => {
+    const many = 17;
+    for (let i = 0; i < many; i += 1) {
+      const at = 0.01 + (i / many) ** 0.86 * 0.4 + s.some(0, 0.006);
+      s.ring(at, sheet(s.some(760, 1180), 0.008), { level: 0.24 + 0.2 * (i / many), hard: 0.9 });
+      s.hiss(at, { length: 0.011, low: 1900, high: 8200, level: 0.24 });
+    }
+    s.crackle(0, { length: 0.42, rate: 260, level: 0.26, low: 2400, high: 8000 });
+    return s.finish({ loud: 0.15 });
+  }],
   'paper-flap': [5, 0.17, (s) => {
     s.hiss(0, { length: 0.1, low: 240, high: (t) => mix(1100, 2900, t), level: 0.6, shape: (t) => Math.sin(Math.PI * t) ** 1.5 });
     s.ring(0.066, sheet(s.some(380, 500), 0.028), { level: 0.26, hard: 0.5 });
