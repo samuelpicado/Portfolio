@@ -668,7 +668,7 @@ soundButton.addEventListener('click', () => {
 });
 quiet(Boolean(localStorage.getItem(QUIET)));
 const rouse = () => { if (isAwake && scene) sound.wake(); };
-['pointerup', 'touchend', 'keydown'].forEach((name) => window.addEventListener(name, rouse, { once: true, passive: true }));
+['pointerup', 'touchend', 'click', 'keydown'].forEach((name) => window.addEventListener(name, rouse, { capture: true, passive: true }));
 ['wheel', 'touchstart', 'pointerdown'].forEach((name) => window.addEventListener(name, (event) => { if (!event.target.closest?.('.map-go')) land(); }, { passive: true }));
 writeButton.addEventListener('click', () => openEditor());
 document.addEventListener('keydown', (event) => {
