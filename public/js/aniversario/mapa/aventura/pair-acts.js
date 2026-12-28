@@ -90,7 +90,7 @@ const MOVES = {
     if (ride > 0) {
       felt.x = mix(felt.x, here.x + Math.sin(here.turn) * 0.2, ride);
       felt.z = mix(felt.z, here.z + Math.cos(here.turn) * 0.2, ride);
-      felt.y = mix(felt.y, float - 0.1, ride) + hop(ride, 0.4);
+      felt.y = mix(felt.y, float - 0.02, ride) + hop(ride, 0.4);
       felt.turn = here.turn;
       Object.assign(felt, { gait: 1 - ride, sit: ride, roll: rock * ride, row: ride });
     }
@@ -115,7 +115,7 @@ const MOVES = {
       } else {
         const back = smooth(span(p, 0.7, 0.8));
         carry(felt, { x: mix(mix(near.x, land.x, fly), felt.x, back), z: mix(mix(near.z, land.z, fly), felt.z, back), y: mix(mix(near.y + 0.4, land.y, fly) + hop(fly, 2.1), felt.y, back), turn: mixTurn(pivot.turn, land.turn, fly) });
-        Object.assign(felt, { gait: back, pitch: smooth(fly) * TAU, cheer: Math.sin(fly * Math.PI) });
+        Object.assign(felt, { gait: back, pitch: smooth(fly) * TAU, cheer: Math.sin(fly * Math.PI), air: clamp(Math.min(fly * 14, (1 - fly) * 14)) });
       }
       felt.lance = aboard * (1 - smooth(span(p, 0.72, 0.8)));
     }
@@ -130,7 +130,7 @@ const MOVES = {
         const off = smooth(span(p, 0.56, 0.7));
         const own = along(-0.75, 0.34);
         carry(paper, { x: mix(mix(edge.x, far.x, leap), own.x, off), z: mix(mix(edge.z, far.z, leap), own.z, off), y: mix(mix(pivot.y, far.y + 0.41 - tilt * 0.36, leap) + hop(leap, 1.25), own.y, off), turn: mixTurn(pivot.turn, own.turn, off) });
-        Object.assign(paper, { gait: off, cheer: Math.sin(leap * Math.PI) + (leap >= 1 ? 1 - off : 0), squat: Math.sin(span(p, hit, hit + 0.06) * Math.PI) });
+        Object.assign(paper, { gait: off, air: leap < 1 ? clamp(Math.min(leap * 12, (1 - leap) * 12)) : 0, cheer: Math.sin(leap * Math.PI) + (leap >= 1 ? 1 - off : 0), squat: Math.sin(span(p, hit, hit + 0.06) * Math.PI) });
       }
     }
     return tilt;
@@ -150,6 +150,7 @@ const MOVES = {
       own.y = mix(own.y, here.y + radius * 1.9 - 0.02, on) + hop(on, 0.3);
       own.turn = mixTurn(own.turn, here.turn, on);
       own.wide = on;
+      own.air = on < 1 ? Math.sin(on * Math.PI) : 0;
       own.roll = Math.sin(distance * 2.1 + i * 2.2) * 0.1 * on;
     });
     felt.lance = on * 0.6;
