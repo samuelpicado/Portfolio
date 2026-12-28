@@ -4,6 +4,8 @@ import { createWall } from './lobby-wall.js';
 import { createPhotoView } from '../comun/photo-view.js';
 import { inCompany, movesOf, readData, readPhotos, spread } from '../comun/photos.js';
 import { inside, isInside } from '../comun/server.js';
+import { layNotes } from '../frasco/jar-order.js';
+import { idsIn, readStory } from '../frasco/jar-story.js';
 import { readToday } from '../hoy/today.js';
 
 const ART = ['sides', 'front', 'flap', 'creases', 'wax', 'stamped'];
@@ -62,7 +64,7 @@ export function createLobby(screen, sound) {
   const tilt = createTilt();
 
   const doors = [...list.children].map((item) => ({
-    item, name: item.dataset.thing, button: item.firstElementChild, soon: item.hasAttribute('data-soon'),
+    item, name: item.dataset.thing, button: item.firstElementChild,
   }));
   const step = (Math.PI * 2) / doors.length;
 
@@ -431,22 +433,9 @@ export function createLobby(screen, sound) {
   onlyButton.addEventListener('click', () => setPhotos(!photosOnly));
   turns.forEach((button) => button.addEventListener('click', () => go(goal + Number(button.dataset.way) * step)));
 
-  doors.forEach(({ button, soon, item }, i) => {
+  doors.forEach(({ button }, i) => {
     button.addEventListener('focus', () => {
       if (facing !== i && !grip && button.matches(':focus-visible')) go(wayTo(i));
-    });
-    if (!soon) return;
-    const name = button.textContent;
-    let timer = 0;
-    button.addEventListener('click', () => {
-      clearTimeout(timer);
-      item.dataset.told = '';
-      button.textContent = 'Lo estoy preparando';
-      sound.play('pass', 0, 1.4);
-      timer = setTimeout(() => {
-        delete item.dataset.told;
-        button.textContent = name;
-      }, 1700);
     });
   });
 
@@ -491,8 +480,14 @@ export function createLobby(screen, sound) {
     await scene?.change(all, book);
   }
 
+  const readJar = async () => {
+    const story = await readStory();
+    return layNotes(idsIn(story), story);
+  };
+
   async function build() {
     const isEarly = !(await isInside());
+    const jar = (isEarly ? inside.then(readJar) : readJar()).catch(() => undefined);
     const { all, book } = isEarly ? { all: inCompany([]), book: arrange(inCompany([])) } : await read();
     wall.prepare(spread(all));
     if (isEarly) inside.then(read).then((found) => Promise.all([calmed, preparing]).then(() => change(found))).catch(() => {});
@@ -510,6 +505,10 @@ export function createLobby(screen, sound) {
     await breathe();
     const built = await createLobbyScene(canvas, doors.map(({ name }) => name), art, all, book, breathe);
     built.resize(stage.clientWidth || window.innerWidth, stage.clientHeight || window.innerHeight);
+    jar.then((slots) => {
+      if (slots) built.fill(slots);
+    });
+    window.addEventListener('jar:changed', ({ detail }) => built.fill(detail.map((slot) => ({ ...slot, pose: [...slot.pose] }))));
     await built.warm({ ...poseAt(0), rise: 1 });
     scene = built;
     measure();

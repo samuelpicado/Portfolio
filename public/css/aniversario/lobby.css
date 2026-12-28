@@ -221,7 +221,7 @@
 
 .lobby-doors li[data-front] { opacity: 1; }
 
-.lobby-doors :is(a, button),
+.lobby-doors a,
 .lobby-only,
 .lobby-turns button {
   display: inline-flex;
@@ -240,7 +240,7 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-.lobby-doors :is(a, button) {
+.lobby-doors a {
   position: relative;
   isolation: isolate;
   min-width: 9.4rem;
@@ -257,7 +257,7 @@
   transition: filter .2s ease, scale .15s ease-out;
 }
 
-.lobby-doors :is(a, button)::before {
+.lobby-doors a::before {
   content: "";
   position: absolute;
   z-index: -1;
@@ -268,16 +268,7 @@
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 46'%3E%3Cpath d='M54 21.500C54.700 31.500 48.600 38.400 38.500 40.200C33.500 41 31.300 39 34.200 37.300C37.800 35.200 42 35.200 45.700 31C48.500 27.300 48.900 23.700 49.100 19.400C49.200 15.400 53.600 16.500 54 21.500Z' fill='%23fff' opacity='.92'/%3E%3C/svg%3E") right center / auto 100% no-repeat;
 }
 
-.lobby-doors li[data-front] :is(a, button) { pointer-events: auto; }
-
-.lobby-doors [data-told] button {
-  background: #fff5fa;
-  color: var(--plum);
-  text-shadow: none;
-  box-shadow: inset 0 0 0 1.5px #ffb9de, 0 .5rem 1rem -.4rem rgb(126 28 84 / .4);
-}
-
-.lobby-doors [data-told] button::before { opacity: 0; }
+.lobby-doors li[data-front] a { pointer-events: auto; }
 
 .lobby-only,
 .lobby-turns button {
@@ -346,14 +337,14 @@
 .beyond:not([data-ready]) .lobby-turns { display: none; }
 
 @media (hover: hover) {
-  .lobby-doors :is(a, button):hover { filter: brightness(1.07) saturate(1.05); }
+  .lobby-doors a:hover { filter: brightness(1.07) saturate(1.05); }
 
   :is(.lobby-only, .lobby-turns button):hover { color: #c4008a; }
 }
 
-:is(.lobby-doors :is(a, button), .lobby-only, .lobby-turns button):active { scale: .96; }
+:is(.lobby-doors a, .lobby-only, .lobby-turns button):active { scale: .96; }
 
-:is(.lobby-doors :is(a, button), .lobby-only, .lobby-turns button):focus-visible {
+:is(.lobby-doors a, .lobby-only, .lobby-turns button):focus-visible {
   outline: 3px solid var(--plum);
   outline-offset: 3px;
   box-shadow: 0 0 0 3px #fff;
@@ -421,7 +412,7 @@
   opacity: 1;
 }
 
-.beyond[data-flat] .lobby-doors :is(a, button) { pointer-events: auto; }
+.beyond[data-flat] .lobby-doors a { pointer-events: auto; }
 
 .inside[data-photos] .lobby-flat { opacity: 0; }
 

@@ -2,11 +2,11 @@ import * as THREE from '../../../assets/librerias/three.module.min.js';
 import { COVER, createBinding, createRibbon, createTabs, RIBBON } from '../album/album-binding.js';
 import { createLoose, LOOSE, pickLoose } from '../album/album-loose.js';
 import { createBrush } from '../album/album-paint.js';
-import { dice } from '../comun/dice.js';
 import { createEnvelope, createPaper, evenly } from '../carta/letter-envelope.js';
+import { createJar } from '../frasco/jar-model.js';
 import { createFrame } from './lobby-frame.js';
-import { cord, gather, joined, TAU, turned } from './lobby-kit.js';
-import { board, paintCork, paintLabel, paintLines, paintMap, paintNote, paintPrint, paintTwine } from './lobby-paint.js';
+import { gather, joined, TAU, turned } from './lobby-kit.js';
+import { board, paintLines, paintMap } from './lobby-paint.js';
 import { createPad } from './lobby-pad.js';
 import { loadPicture } from '../comun/photos.js';
 
@@ -113,143 +113,6 @@ function createMap(kit) {
       heart.rotation.y = level * Math.sin(time * 3 - i * 0.9) * 0.45;
     });
   };
-  return thing;
-}
-
-function createGlass() {
-  return new THREE.ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    uniforms: { opacity: { value: 1 } },
-    vertexShader: `
-      varying vec3 vNow;
-      varying vec3 vPoint;
-      void main() {
-        vNow = normalMatrix * normal;
-        vPoint = position;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-      }`,
-    fragmentShader: `
-      uniform float opacity;
-      varying vec3 vNow;
-      varying vec3 vPoint;
-      float band(float value, float from, float to, float soft) {
-        return smoothstep(from - soft, from + soft, value) * (1.0 - smoothstep(to - soft, to + soft, value));
-      }
-      void main() {
-        vec3 now = normalize(vNow) * (gl_FrontFacing ? 1.0 : -1.0);
-        float edge = pow(1.0 - clamp(abs(now.z), 0.0, 1.0), 2.6);
-        float pane = band(now.x, -0.74, -0.46, 0.025) * band(now.y, -0.35, 0.82, 0.05) * band(vPoint.y, -0.4, 0.27, 0.02);
-        pane *= 1.0 - 0.75 * band(now.x, -0.62, -0.595, 0.008);
-        pane *= 1.0 - 0.75 * band(vPoint.y, -0.02, 0.0, 0.006);
-        float strip = band(now.x, 0.68, 0.76, 0.02) * band(vPoint.y, -0.36, 0.18, 0.03);
-        float lip = band(vPoint.y, 0.384, 0.414, 0.008) * band(now.x, -0.7, 0.2, 0.2);
-        float shine = pane * 0.92 + strip * 0.6 + lip * 0.8;
-        shine *= gl_FrontFacing ? 1.0 : 0.13;
-        float base = band(vPoint.y, -0.475, -0.452, 0.007);
-        float under = band(vPoint.y, -0.53, -0.49, 0.012);
-        vec3 color = mix(vec3(0.83, 0.93, 1.0), vec3(1.0), clamp(shine + edge * 0.6 + base, 0.0, 1.0));
-        color = mix(color, vec3(0.5, 0.5, 0.74), clamp(edge * edge * 0.4 + under * 0.28, 0.0, 1.0));
-        float alpha = 0.1 + edge * 0.66 + shine * 0.84 + base * 0.34 + under * 0.24;
-        gl_FragColor = vec4(color, clamp(alpha, 0.0, 0.95) * opacity);
-        #include <colorspace_fragment>
-      }`,
-  });
-}
-
-function createJar(kit) {
-  const thing = gather('frasco', [0.8, 1.12]);
-  const { add, root } = thing;
-  const outline = new THREE.CatmullRomCurve3([
-    [0.001, -0.52], [0.25, -0.52], [0.345, -0.49], [0.37, -0.42], [0.37, -0.2], [0.37, 0.02], [0.362, 0.13], [0.325, 0.22],
-    [0.275, 0.28], [0.26, 0.33], [0.262, 0.365], [0.285, 0.378], [0.29, 0.4], [0.28, 0.42], [0.262, 0.425],
-  ].map(([x, y]) => new THREE.Vector3(x, y, 0)), false, 'catmullrom', 0.35).getPoints(90).map(({ x, y }) => [x, y]);
-  const shape = turned(outline, 64, true);
-  const glass = createGlass();
-  const behind = createGlass();
-  behind.side = THREE.BackSide;
-  add(shape, behind, { casts: false, order: 1 });
-
-  const note = createPaper(evenly(2, 0, 1), 2, (at, across) => [
-    across * 0.075, (0.5 - at) * 0.105, Math.abs(across) * 0.03, (across + 1) / 2, 1 - at,
-  ]);
-  const count = 36;
-  const notes = new THREE.InstancedMesh(note, kit.paper({ map: kit.toTexture(paintNote()), side: THREE.DoubleSide }), count);
-  const roll = dice(31);
-  const colors = ['#ffc7dc', '#fff3e0', '#ffe09a', '#cfe9e2', '#d9d0fb', '#ff9fc0'];
-  const heap = Array.from({ length: count }, (_, i) => {
-    const angle = i * 2.4 + roll(-0.3, 0.3);
-    const layer = Math.floor(i / 7);
-    const reach = (layer ? 0.262 : 0.21) * Math.sqrt((i % 7) / 7 + 0.05);
-    notes.setColorAt(i, new THREE.Color(colors[i % colors.length]));
-    return {
-      position: new THREE.Vector3(Math.cos(angle) * reach, -0.42 + layer * 0.1 + roll(-0.02, 0.03), Math.sin(angle) * reach),
-      turn: new THREE.Euler(roll(-0.8, 0.8), roll(-0.9, 0.9), roll(0, TAU)),
-      phase: roll(0, TAU),
-    };
-  });
-  notes.frustumCulled = false;
-  notes.renderOrder = 2;
-  notes.receiveShadow = true;
-  root.add(notes);
-  const label = new THREE.CylinderGeometry(0.374, 0.374, 0.27, 24, 1, true, -0.62, 1.24);
-  add(label, kit.paper({ map: kit.toTexture(paintLabel()) }), { at: [0, -0.13, 0], casts: false, order: 3 });
-  add(shape, glass, { casts: false, order: 4 });
-
-  const lid = new THREE.Object3D();
-  lid.position.y = 0.46;
-  root.add(lid);
-  const bark = kit.toTexture(paintCork());
-  bark.wrapS = THREE.RepeatWrapping;
-  bark.repeat.set(2, 1);
-  const plug = turned([[0.236, -0.085], [0.25, -0.075], [0.268, 0.04], [0.271, 0.054], [0.266, 0.066], [0.252, 0.075], [0, 0.077]], 48, true);
-  add(plug, kit.paper({ map: bark }), { parent: lid, order: 5 });
-  const pull = joined([
-    [turned([[0.03, 0.077], [0.03, 0.086], [0.022, 0.09], [0, 0.09]], 20, true)],
-    [new THREE.TorusGeometry(0.036, 0.0075, 10, 28).rotateY(0.5), [0, 0.122]],
-  ]);
-  add(pull, kit.gold, { parent: lid, order: 5 });
-
-  const rope = kit.toTexture(paintTwine());
-  rope.wrapS = THREE.RepeatWrapping;
-  rope.wrapT = THREE.RepeatWrapping;
-  rope.repeat.set(54, 1);
-  const twine = kit.paper({ map: rope });
-  const coils = [0.314, 0.336].map((y, i) => [new THREE.TorusGeometry(0.271 + i * 0.002, 0.0125, 8, 56).rotateX(Math.PI / 2 + 0.03 * (i ? 1 : -1)), [0, y]]);
-  add(joined(coils), twine, { order: 5, casts: false });
-  const strand = kit.toTexture(paintTwine());
-  strand.wrapS = THREE.RepeatWrapping;
-  strand.repeat.set(16, 1);
-  const loops = kit.paper({ map: strand });
-  const bow = new THREE.Object3D();
-  bow.position.set(0, 0.318, 0.285);
-  root.add(bow);
-  const strands = [-1, 1].flatMap((side) => [
-    [cord([[0, 0, 0], [side * 0.07, 0.052, 0.02], [side * 0.128, 0.022, 0.016], [side * 0.086, -0.022, 0.02]], 0.0105, { closed: true, segments: 44 })],
-    [cord([[0, 0, 0.01], [side * 0.034, -0.05, 0.036], [side * 0.052, -0.1, 0.05], [side * 0.078, -0.142, 0.062]], 0.0105, { segments: 22 })],
-  ]);
-  add(joined(strands), loops, { parent: bow, order: 5, casts: false });
-  const charm = kit.heart(0.105, 0.9);
-  charm.position.set(0, -0.006, 0.03);
-  charm.children[0].renderOrder = 6;
-  bow.add(charm);
-
-  const item = new THREE.Object3D();
-  thing.live = (time, level) => {
-    heap.forEach(({ position, turn, phase }, i) => {
-      const hop = level * Math.max(0, Math.sin(time * 3.2 + phase)) ** 3 * (0.03 + 0.012 * Math.floor(i / 7));
-      item.position.copy(position);
-      item.position.y += hop;
-      item.rotation.set(turn.x + hop * 3, turn.y, turn.z);
-      item.updateMatrix();
-      notes.setMatrixAt(i, item.matrix);
-    });
-    notes.instanceMatrix.needsUpdate = true;
-    lid.position.y = 0.46 + level * (0.05 + 0.02 * Math.sin(time * 3.2));
-    lid.rotation.z = level * 0.09 * Math.sin(time * 2.1);
-    bow.rotation.z = level * 0.1 * Math.sin(time * 2.7);
-  };
-  thing.live(0, 0);
   return thing;
 }
 

@@ -446,18 +446,6 @@ export function paintTwine() {
   return canvas;
 }
 
-export function paintNote() {
-  const [canvas, context] = board(96, 128, '#fff');
-  context.fillStyle = 'rgba(110, 60, 90, .3)';
-  [26, 40, 54, 68].forEach((y, i) => context.fillRect(14, y, [66, 58, 68, 34][i], 3.5));
-  drawHeart(context, 66, 100, 0.26, { fill: 'rgba(214, 24, 108, .8)' });
-  const shade = context.createLinearGradient(0, 0, 96, 0);
-  [[0, 0], [0.47, 0.16], [0.5, 0.36], [0.53, 0.06], [1, 0]].forEach(([at, alpha]) => shade.addColorStop(at, `rgba(90, 40, 70, ${alpha})`));
-  context.fillStyle = shade;
-  context.fillRect(0, 0, 96, 128);
-  return canvas;
-}
-
 export function paintLabel() {
   const [canvas, context] = board(768, 450, '#fff6e6');
   grain(context, 17, 1500, 0.06);

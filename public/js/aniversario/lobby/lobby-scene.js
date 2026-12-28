@@ -5,47 +5,21 @@ import { createLacquer, createSparkleGeometry, heartModel } from '../acceso/hear
 import { paintSparkle } from '../acceso/heart-paint.js';
 import { addRoom, clamp, createStudio, envelopeUnit, smooth, WIDTH as ENVELOPE } from '../carta/letter-envelope.js';
 import { paintShade } from '../carta/letter-paint.js';
+import { jarUnit, TIP } from '../frasco/jar-model.js';
 import { frameUnit } from './lobby-frame.js';
 import { TAU } from './lobby-kit.js';
 import { padUnit } from './lobby-pad.js';
+import { DISTANCE, layOut } from './lobby-plan.js';
 import { paintAir, paintWave, paintWords } from './lobby-paint.js';
 import { createSparks } from './lobby-sparks.js';
 import { createKit, createThing, loadPhotos } from './lobby-things.js';
 
-const DISTANCE = 9;
 const REACH = 1.35;
 const HEART_WIDTH = 3.79;
 const LETTERS = { x: 150, y: 396, width: 940, height: 514 };
 const SPARKS = 22;
 
 const mix = (from, to, part) => from + (to - from) * part;
-
-export function layOut(width, height) {
-  const upright = width / height < 0.85;
-  const room = height < 480 ? height - 36 : height;
-  const k = upright ? Math.min(width / 300, room / 600) : Math.min(room / 380, width / 680);
-  const plan = upright
-    ? { middle: 0.5, heartAt: 0.437, reachX: 128, reachY: 44, rise: 82, size: 126, least: 0.5, growth: 2.2, heart: 222, faint: 0.42 }
-    : { middle: 0.4526, heartAt: 0.437, reachX: 238, reachY: 88, rise: 88, size: 128, least: 0.55, growth: 1, heart: 155, faint: 1 };
-  const top = room * plan.middle;
-  return {
-    upright,
-    width,
-    height,
-    x: width / 2,
-    y: top,
-    heartY: room * plan.heartAt,
-    reachX: plan.reachX * k,
-    reachY: plan.reachY * k,
-    rise: plan.rise * k,
-    growth: plan.growth,
-    size: plan.size * k,
-    least: plan.least,
-    heart: plan.heart * k,
-    faint: plan.faint,
-    name: Math.min(top + (plan.reachY + plan.size * 0.5 + 28) * k, height - 30),
-  };
-}
 
 function castOn(lacquer, count) {
   const casts = Array.from({ length: count }, () => new THREE.Vector4(0, 0, 1, 1));
@@ -262,7 +236,7 @@ export async function createLobbyScene(canvas, names, drawings, photos, album, b
   await breathe();
 
   let plan = layOut(1200, 700);
-  const goals = { carta: { scale: 1, lean: 0.05 }, album: { scale: 1, lean: RESTING }, hoy: { scale: 1, lean: 0 }, juegos: { scale: 1, lean: 0 }, mapa: { scale: 1, lean: 0, tip: -0.62 } };
+  const goals = { carta: { scale: 1, lean: 0.05 }, album: { scale: 1, lean: RESTING }, hoy: { scale: 1, lean: 0 }, juegos: { scale: 1, lean: 0 }, frasco: { scale: 1, lean: 0, tip: TIP }, mapa: { scale: 1, lean: 0, tip: -0.62 } };
   let odd = false;
 
   return {
@@ -290,6 +264,7 @@ export async function createLobbyScene(canvas, names, drawings, photos, album, b
       goals.album.scale = albumUnit(width, height) / plan.size;
       goals.hoy.scale = frameUnit(width, height) / plan.size;
       goals.juegos.scale = padUnit(width, height) / plan.size;
+      goals.frasco.scale = jarUnit(width, height) / plan.size;
       goals.mapa.scale = Math.min(width * (plan.upright ? 0.74 : 0.62), height * 1.3) / plan.size;
     },
 
@@ -420,6 +395,9 @@ export async function createLobbyScene(canvas, names, drawings, photos, album, b
 
     show(now) {
       things.find(({ name }) => name === 'hoy')?.show(now);
+    },
+    fill(slots) {
+      things.find(({ name }) => name === 'frasco')?.fill(slots);
     },
 
     async change(all, book) {
