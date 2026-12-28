@@ -20,6 +20,11 @@ export function setupRooms({ links, screen, film, lobby, inside }) {
   }).finished;
   const wait = (time) => new Promise((resolve) => { setTimeout(resolve, time); });
 
+  const enter = (link) => {
+    new Worker(new URL('./room-ahead.js', import.meta.url)).postMessage(link.href);
+    return lobby.enter(link.dataset.room);
+  };
+
   const readiness = () => Promise.race([
     new Promise((resolve) => { window.addEventListener('room:ready', resolve, { once: true }); }), wait(PATIENCE),
   ]);
@@ -44,7 +49,7 @@ export function setupRooms({ links, screen, film, lobby, inside }) {
       film.cover(true);
       mine.src = direct;
       document.body.append(mine);
-    } else if (link.closest('.beyond') && await lobby.enter(link.dataset.room)) {
+    } else if (link.closest('.beyond') && await enter(link)) {
       if (frame !== mine) return;
       film.cover(true);
       mine.dataset.grown = '';
