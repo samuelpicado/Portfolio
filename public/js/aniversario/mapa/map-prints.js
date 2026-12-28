@@ -20,6 +20,16 @@ export function sizeOf(photo, most = TALL, wide = WIDE) {
   return [tall * ratio, tall];
 }
 
+export function fanOf({ photos }) {
+  const list = photos.length ? photos.slice(0, FANNED.length) : [undefined];
+  return list.map((photo, k) => {
+    const [aside, back, turn, scale] = FANNED[k];
+    const size = photo ? sizeOf(photo, TALL * scale, WIDE * scale) : sizeOf(LEAF, TALL * 0.82);
+    const half = k ? sizeOf(list[0])[0] / 2 : 0;
+    return { photo, size, turn, x: Math.sign(aside) * (half * 0.62 + Math.abs(aside) * 0.6), z: back - 0.42 };
+  });
+}
+
 export function createPrints(kit, plan, stops, { sharp }) {
   const root = new THREE.Group();
   const paper = new THREE.MeshLambertMaterial({ color: '#fffaf5', emissive: '#ffffff', emissiveIntensity: 0.06 });
@@ -63,13 +73,9 @@ export function createPrints(kit, plan, stops, { sharp }) {
   const sets = stops.map((stop, i) => {
     if (stop.kind !== 'moment') return undefined;
     const { x, z } = plan.places[i];
-    const list = stop.photos.length ? stop.photos.slice(0, FANNED.length) : [undefined];
-    return list.map((photo, k) => {
-      const [aside, back, turn, scale] = FANNED[k];
-      const size = photo ? sizeOf(photo, TALL * scale, WIDE * scale) : sizeOf(LEAF, TALL * 0.82);
+    return fanOf(stop).map(({ photo, size, turn, ...spot }) => {
       const own = createPrint(photo, size, photo ? undefined : paintLeaf(stop.day, stop.loose, stop.isSealed));
-      const wide = k ? sizeOf(list[0])[0] / 2 : 0;
-      placeCard(own, x + Math.sign(aside) * (wide * 0.62 + Math.abs(aside) * 0.6), z - 0.42 + back, turn);
+      placeCard(own, x + spot.x, z + spot.z, turn);
       own.turn = turn;
       return own;
     });

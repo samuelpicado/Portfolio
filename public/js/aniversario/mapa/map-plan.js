@@ -2,6 +2,7 @@ import * as THREE from '../../../assets/librerias/three.module.min.js';
 import { dice } from '../comun/dice.js';
 import { chooseActs, POND } from './aventura/pair-acts.js';
 import { sizeIn, WORLDS } from './aventura/worlds.js';
+import { fanOf } from './map-prints.js';
 
 const STEP = 6.3;
 const ROW = 6.8;
@@ -12,6 +13,7 @@ const FOLD = 4.7;
 const DEEP = 0.24;
 const HEART = 0.098;
 const PATCH = 0.56;
+const BROAD = new Set(['tall', 'wide', 'shop', 'hut', 'books', 'pine', 'castle', 'bench', 'bush', 'sharpener', 'toadstool', 'curl']);
 const SPROUTS = [
   [['tuft', 0.56], ['flower', 0.84], ['pebbles', 0.93], ['notions', 1]],
   [['pebbles', 0.36], ['tuft', 0.76], ['flower', 0.86], ['notions', 1]],
@@ -188,6 +190,11 @@ export function planMap(stops, loose, aspect) {
     const back = stop.kind === 'moment' ? 3.2 : 1.7;
     return Math.abs(x - stop.x) < half + more && z > stop.z - back - more && z < stop.z + 1.1 + more;
   });
+  const cards = standing.flatMap((stop, i) => (stop.kind === 'moment' ? fanOf(stops[i]).map((card) => ({ ...card, x: stop.x + card.x, z: stop.z + card.z })) : []));
+  const onCard = (x, z, room) => cards.some(({ x: cx, z: cz, turn, size: [broad, tall] }) => {
+    const [a, b] = [(x - cx) * Math.cos(turn) - (z - cz) * Math.sin(turn), (x - cx) * Math.sin(turn) + (z - cz) * Math.cos(turn)];
+    return Math.hypot(Math.max(0, Math.abs(a) - broad / 2), Math.max(0, -tall - b, b)) < room;
+  });
   const inSight = (x, z, half = 2.6, reach = 6.4) => standing.some((stop) => {
     const front = z - stop.z;
     const more = stop.kind === 'start' ? 1.6 : 0;
@@ -309,7 +316,7 @@ export function planMap(stops, loose, aspect) {
       const { x, z, turn: way } = pathAt(leg + (i + 1) / (photos.length + 1) + roll(-0.06, 0.06));
       const side = ((i + leg + turn) % 2 ? 1 : -1) * roll(0.95, 1.6);
       const [a, b] = [x + Math.cos(way) * side, z - Math.sin(way) * side];
-      if (inFootprint(a, b, 0.2) || toRiver(a, b) < 0.5 || toTrail(a, b) < 0.82 || prints.some((other) => Math.hypot(other.x - a, other.z - b) < 1.35)) continue;
+      if (inFootprint(a, b, 0.2) || toRiver(a, b) < 0.5 || toTrail(a, b) < 0.82 || prints.some((other) => Math.hypot(other.x - a, other.z - b) < 1.35) || onCard(a, b, 0.62)) continue;
       prints.push({ photo, x: a, z: b, lean: roll(-0.4, 0.4), leg });
       return;
     }
@@ -354,7 +361,7 @@ export function planMap(stops, loose, aspect) {
   const sow = dice(5077);
   const sprouts = crossings.map((own) => ({ ...own, kind: 'crossing', size: 1, tint: sow() }));
   const patchAt = (x, z) => Math.sin(x * 0.9 + 1.7) * Math.cos(z * 0.8 - 0.6) + 0.5 * Math.sin(x * 2.3 - z * 1.9);
-  const isTaken = (x, z, room) => items.some((item) => Math.abs(item.x - x) < room && Math.abs(item.z - z) < room) || landmarks.some((mark) => Math.hypot(mark.x - x, mark.z - z) < 1.3) || prints.some((print) => Math.hypot(print.x - x, print.z - z) < 0.8);
+  const isTaken = (x, z, room) => items.some((item) => Math.abs(item.x - x) < room && Math.abs(item.z - z) < room) || landmarks.some((mark) => Math.hypot(mark.x - x, mark.z - z) < 1.3) || prints.some((print) => Math.hypot(print.x - x, print.z - z) < 0.8) || onCard(x, z, 0.12);
   for (let gx = edges.left + 0.4; gx < edges.right - 0.3; gx += PATCH) {
     for (let gz = edges.near - 0.3; gz > edges.far + 0.9; gz -= PATCH) {
       const [x, z, chance, kind, tint, grown] = [gx + sow(-0.26, 0.26), gz + sow(-0.26, 0.26), sow(), sow(), sow(), sow()];
@@ -397,7 +404,10 @@ export function planMap(stops, loose, aspect) {
     aloft.kites.push({ x: a, z: b, y: 0, size: sow(0.8, 1.05), phase: sow(0, 6), tint: sow() });
   }
   const isWalked = (x, z, half) => trail.some((point) => Math.abs(point.x - x) < half + 0.2 && Math.abs(point.z - z) < 0.75) || standing.some((stop) => Math.abs(stop.x - x) < half + 2 && z > stop.z - 0.3 && z < stop.z + 4.4);
-  const isUnder = ({ x, z }) => prints.some((print) => Math.hypot(print.x - x, print.z - z) < 0.92);
+  const isUnder = ({ kind, x, z, size }) => {
+    const room = size * (BROAD.has(kind) ? 0.52 : 0.24);
+    return prints.some((print) => Math.hypot(print.x - x, print.z - z) < 0.68 + room) || onCard(x, z, room);
+  };
 
   return {
     count, columns, places, labels, edges, wide, panels, landAt, pathAt, stitches, rivers, riverAt, bridges, bridgeAt, parks, roads, landmarks, clouds, boats, prints, critters,

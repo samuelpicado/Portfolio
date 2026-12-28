@@ -86,6 +86,11 @@ function leaf(turn, { long, wide, drop, high }) {
   return surface(rows).rotateY(turn);
 }
 
+function gable(points, depth) {
+  const shape = new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x, y)));
+  return new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false }).translate(0, 0, -depth / 2);
+}
+
 const THINGS = {
   lamp: () => [
     [rod(0.09, 0.06, 12, 0.065), '#7c4a78', [0, 0.03, 0]],
@@ -99,20 +104,21 @@ const THINGS = {
   hut: () => [
     ...slats(0.6, 0.62, 6, (x) => [[x, 0.33, 0.25]]),
     ...slats(0.6, 0.62, 6, (x) => [[x, 0.33, -0.25]]),
-    ...[-1, 1].flatMap((side) => slats(0.5, 0.62, 5, (z) => [[side * 0.285, 0.33, z], [0, Math.PI / 2, 0]])),
-    [new THREE.CylinderGeometry(0.29, 0.29, 0.5, 3).rotateX(Math.PI / 2), '#fffaf5', [0, 0.775, 0], [0, 0, 0], [1.2, 0.8, 1]],
+    ...[-1, 1].flatMap((side) => slats(0.5, 0.62, 5, (z) => [[side * 0.278, 0.33, z], [0, Math.PI / 2, 0]])),
+    [gable([[-0.297, 0.62], [0.297, 0.62], [0.297, 0.69], [0, 0.974], [-0.297, 0.69]], 0.516), '#fffaf5'],
     ...[-1, 1].map((side) => [box(0.47, 0.035, 0.64), DYE, [side * 0.175, 0.83, 0], [0, 0, -side * 0.76]]),
+    [rod(0.021, 0.66, 8).rotateX(Math.PI / 2), '#fffaf5', [0, 1.006, 0]],
     [box(0.2, 0.38, 0.03), '#6f4aa0', [0, 0.21, 0.262]],
     [rod(0.1, 0.03, 16).rotateX(Math.PI / 2), '#6f4aa0', [0, 0.4, 0.262]],
     [ball(0.018, 6, 5), '#ffd07c', [0.06, 0.22, 0.285]],
-    [rod(0.055, 0.03, 14).rotateX(Math.PI / 2), '#ffe9b8', [0, 0.72, 0.262], [], 1, { glow: 1 }],
+    [rod(0.055, 0.03, 14).rotateX(Math.PI / 2), '#ffe9b8', [0, 0.765, 0.266], [], 1, { glow: 1 }],
     [box(0.72, 0.03, 0.66), '#d9a673', [0, 0.012, 0.02]],
     [box(0.24, 0.02, 0.1), '#c98b5f', [0, 0.034, 0.33]],
     ...[-1, 1].flatMap((side) => [[box(0.016, 0.4, 0.034), '#fffaf5', [side * 0.108, 0.21, 0.266]], [rod(0.012, 0.13, 6), '#fffaf5', [side * 0.3, 0.09, 0.32]]]),
     [ring(0.055, 0.02, 6, 16), '#ff7d5c', [0.215, 0.36, 0.28]],
     ...[0, 1, 2, 3].map((i) => [box(0.02, 0.045, 0.045), '#fffaf5', [0.215 + Math.cos((i * TAU) / 4 + 0.78) * 0.055, 0.36 + Math.sin((i * TAU) / 4 + 0.78) * 0.055, 0.281], [0, 0, (i * TAU) / 4 + 0.78 + Math.PI / 2]]),
     [rod(0.008, 0.26, 5), '#fffaf5', [0, 1.1, 0.27]],
-    [box(0.13, 0.075, 0.008), '#ffd36b', [0.07, 1.18, 0.27], [0, 0.2, 0.06], 1, { sway: 0.5 }],
+    [box(0.13, 0.075, 0.008), '#ffd36b', [0.064, 1.18, 0.262], [0, 0.2, 0.06], 1, { sway: 0.5 }],
   ],
   parasol: () => [
     [rod(0.02, 1.02, 7), '#fffaf5', [0, 0.5, 0], [0, 0, 0.12]],
