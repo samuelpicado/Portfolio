@@ -86,7 +86,7 @@ export function createMapScene(canvas, sky, { stops, loose, still }) {
   const lens = createLens(renderer);
   const camera = new THREE.PerspectiveCamera(VIEW, 1, 0.3, 160);
   const caster = new THREE.Raycaster();
-  const view = { width: 1, height: 1, isWide: true };
+  const view = { width: 1, height: 1, isWide: true, free: [] };
   const density = { most: Math.min(window.devicePixelRatio || 1, 2), now: 0, slow: 0, count: 0 };
 
   let scene;
@@ -218,6 +218,7 @@ export function createMapScene(canvas, sky, { stops, loose, still }) {
     poses = story.stops.map((stop, i) => {
       const { x, z } = plan.places[i];
       const land = plan.landAt(x);
+      const free = view.free[i] ?? 0.56;
       if (stop.kind === 'start') {
         return {
           target: [x - 0.25, land + 0.5, z - 0.4], pitch: isWide ? 0.4 : 0.42, distance: isWide ? 7.4 : 9.2, center: isWide ? [0.7, 0.62] : [0.5, 0.72],
@@ -225,12 +226,12 @@ export function createMapScene(canvas, sky, { stops, loose, still }) {
       }
       if (stop.kind === 'chapter') {
         return {
-          target: [x, land + 1.6, z - GARLAND.back], pitch: isWide ? 0.17 : 0.2, distance: fit([4.7, 2.3], isWide ? [0.56, 0.42] : [0.9, 0.42]), center: isWide ? [0.5, 0.34] : [0.5, 0.33],
+          target: [x, land + 1.6, z - GARLAND.back], pitch: isWide ? 0.17 : 0.2, distance: fit([4.7, 2.3], isWide ? [0.56, 0.42] : [0.9, clamp(free - 0.2, 0.22, 0.42)]), center: isWide ? [0.5, 0.34] : [0.5, clamp(free - 0.225, 0.2, 0.33)],
         };
       }
       if (stop.kind === 'end') {
         return {
-          target: [plan.heart.x, land + 0.85, plan.heart.z + 0.2], pitch: 0.62, distance: fit([plan.heart.wide + 0.9, 3.4], isWide ? [0.4, 0.72] : [0.84, 0.46]), center: isWide ? [0.68, 0.5] : [0.5, 0.3],
+          target: [plan.heart.x, land + 0.85, plan.heart.z + 0.2], pitch: 0.62, distance: fit([plan.heart.wide + 0.9, 3.4], isWide ? [0.4, 0.72] : [0.84, clamp(free - 0.13, 0.24, 0.46)]), center: isWide ? [0.68, 0.5] : [0.5, clamp((free + 0.06) / 2, 0.18, 0.3)],
         };
       }
       side += 1;
@@ -240,8 +241,8 @@ export function createMapScene(canvas, sky, { stops, loose, still }) {
       return {
         target: [x + (more.length === 1 ? 0.45 : 0), land + size[1] / 2 + 0.05, z - BEHIND - 0.02],
         pitch: isWide ? 0.17 : 0.15,
-        distance: Math.max(5.2, fit([wide, size[1] + 0.35], isWide ? [0.5, 0.64] : [0.9, 0.42])),
-        center: isWide ? [side % 2 ? 0.7 : 0.3, 0.47] : [0.5, 0.31],
+        distance: Math.max(5.2, fit([wide, size[1] + 0.35], isWide ? [0.5, 0.64] : [0.9, clamp(free - 0.14, 0.26, 0.42)])),
+        center: isWide ? [side % 2 ? 0.7 : 0.3, 0.47] : [0.5, clamp(free / 2 + 0.02, 0.22, 0.31)],
       };
     });
 
@@ -456,6 +457,11 @@ export function createMapScene(canvas, sky, { stops, loose, still }) {
       renderer.shadowMap.needsUpdate = true;
     },
 
+    clear(free) {
+      if (free.every((share, i) => Math.abs(share - (view.free[i] ?? 0)) < 0.004)) return;
+      view.free = free;
+      aim();
+    },
     resize() {
       stretch();
       if (wasWide !== view.isWide) finish(build());

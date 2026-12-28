@@ -15,6 +15,9 @@ const LOWERING = 1.5;
 const SHOWN = 3;
 const NEAR = 0.24;
 const LONG = 420;
+const SAFE = 76;
+const LINES = { least: 3, spare: 2 };
+const TALLEST = { wide: 0.52, tall: 0.44 };
 const LEG = [1.95, 1.75];
 const REST = 0.6;
 const TOGETHER = 2.5;
@@ -164,12 +167,29 @@ function push(who, i = duoHere()) {
   setTimeout(() => [0, 1].forEach((each) => release(each, i)), 720);
 }
 
+function taleOf(stop, i) {
+  const tale = make('div', 'map-tale');
+  const text = paragraphs(stop.text, 'map-text');
+  tale.append(text);
+  if (!scene) return { tale };
+  const more = make('button', 'map-more', 'Leer más');
+  more.type = 'button';
+  more.hidden = true;
+  text.id = `tale-${i}`;
+  more.setAttribute('aria-controls', text.id);
+  more.setAttribute('aria-expanded', 'false');
+  more.addEventListener('click', () => unfold(i));
+  tale.append(more);
+  return { tale, text, more };
+}
+
 function cardOf(stop, i) {
   const section = make(stop.kind === 'moment' ? 'article' : 'section', 'map-stop');
   section.dataset.kind = stop.kind;
   const card = make('div', 'map-card');
   section.append(card);
   const buttons = [];
+  let words;
 
   if (stop.kind === 'start') {
     card.append(make('h1', 'map-title', 'Tres años'));
@@ -214,7 +234,10 @@ function cardOf(stop, i) {
     card.append(look);
   } else {
     card.append(make('p', 'map-date', stop.isSealed ? 'La fecha está bajo candado' : sayDay(stop.date, stop.loose)), make('h3', 'map-name', stop.title));
-    if (stop.text) card.append(paragraphs(stop.text, 'map-text'));
+    if (stop.text) {
+      words = taleOf(stop, i);
+      card.append(words.tale);
+    }
     card.toggleAttribute('data-long', stop.text?.length > LONG);
     if (isReady(stop)) {
       const button = make('button', 'map-detail');
@@ -244,7 +267,7 @@ function cardOf(stop, i) {
     section.append(...buttons);
   }
   section.dataset.i = i;
-  return { stop, section, card, buttons, i };
+  return { stop, section, card, buttons, i, words };
 }
 
 const photoView = createPhotoView(document.body, {
@@ -264,21 +287,64 @@ const photoView = createPhotoView(document.body, {
   },
 });
 
+function fold() {
+  if (!scene) return;
+  const height = window.innerHeight;
+  const share = window.innerWidth > height ? TALLEST.wide : TALLEST.tall;
+  const long = stops.filter(({ words }) => words);
+  long.forEach(({ card, words: { more } }) => {
+    card.classList.remove('is-folded', 'is-open');
+    more.hidden = true;
+  });
+  const fits = long.map(({ card, words: { text } }) => {
+    const line = parseFloat(getComputedStyle(text).lineHeight);
+    const room = height * share - (card.offsetHeight - text.offsetHeight);
+    const lines = Math.max(LINES.least, Math.floor(room / line));
+    return { lines, isLong: text.offsetHeight / line > lines + LINES.spare };
+  });
+  long.forEach(({ card, words: { more } }, k) => {
+    const { lines, isLong } = fits[k];
+    card.style.setProperty('--lines', lines);
+    more.hidden = !isLong;
+    if (isLong) card.classList.add(more.getAttribute('aria-expanded') === 'true' ? 'is-open' : 'is-folded');
+  });
+}
+
+function unfold(i) {
+  const { card, words: { more } } = stops[i];
+  const isOpen = more.getAttribute('aria-expanded') === 'false';
+  const before = card.getBoundingClientRect().top;
+  land();
+  more.setAttribute('aria-expanded', String(isOpen));
+  more.textContent = isOpen ? 'Leer menos' : 'Leer más';
+  fold();
+  measure();
+  const { from, rest } = stops[i];
+  const top = Math.max(SAFE, Math.min(before, window.innerHeight - card.offsetHeight - 20));
+  window.scrollTo({ top: isOpen ? from + Math.max(0, rest - top) : spotOf(i), behavior: 'instant' });
+  sound.wake();
+  sound.play('paper', 0.3, 0.32);
+  start();
+  if (reducedMotion.matches) return;
+  const moved = before - card.getBoundingClientRect().top;
+  card.animate({ translate: [`0 ${moved}px`, '0 0'] }, { duration: isOpen ? 340 : 260, easing: 'cubic-bezier(.2, 0, 0, 1)' });
+}
+
 function measure() {
   const height = window.innerHeight;
   const isWide = window.innerWidth > height;
-  const safe = 76;
   stops.forEach((own) => {
     const { stop, section, card } = own;
     const tall = card.offsetHeight;
     let rest;
     if (stop.kind === 'start') rest = isWide ? (height - tall) * 0.46 : height * 0.14;
     else if (stop.kind === 'chapter') rest = isWide ? height * 0.66 : height * 0.56;
-    else if (stop.kind === 'end') rest = isWide ? (height - tall) / 2 : height * 0.54;
+    else if (stop.kind === 'end') rest = isWide ? (height - tall) / 2 : Math.min(height * 0.58, height - tall - 32);
     else rest = isWide ? (height - tall) / 2 : height * 0.56;
-    rest = Math.round(Math.max(safe, rest));
+    rest = Math.round(Math.max(SAFE, rest));
     const pinned = stop.kind === 'end' ? rest : Math.round(Math.min(rest, height - tall - (isWide ? 34 : 20)));
     own.rest = rest;
+    if (own.words?.more?.getAttribute('aria-expanded') !== 'true') own.free = pinned / height;
     card.style.setProperty('--stick', `${pinned}px`);
     const dwell = !scene ? 0 : stop.kind === 'end' ? height * 1.35 : stop.kind === 'start' ? height * 0.12 : height * (reducedMotion.matches ? 0.42 : REST);
     section.style.setProperty('--dwell', `${Math.round(dwell)}px`);
@@ -292,6 +358,7 @@ function measure() {
     own.from = i ? top + gap - own.rest : 0;
     own.to = own.from + own.dwell;
   });
+  scene?.clear(stops.map(({ free }) => free));
 }
 
 function goal() {
@@ -563,6 +630,7 @@ function lay(made) {
     stops[0].card.append(write);
   }
   fillNames();
+  fold();
   measure();
   return arranged;
 }
@@ -692,8 +760,10 @@ window.addEventListener('resize', () => {
   resizing = requestAnimationFrame(() => {
     const now = [window.innerWidth, window.innerHeight];
     if (now[0] === size[0] && now[1] === size[1]) return;
+    const isNew = now[0] !== size[0] || now[0] > now[1];
     size = now;
     const was = progress;
+    if (isNew) fold();
     measure();
     if (scene) scene.resize();
     if (was <= stops.length - 1 && Number.isInteger(Math.round(was * 1000) / 1000)) window.scrollTo({ top: spotOf(Math.round(was)), behavior: 'instant' });
@@ -728,7 +798,10 @@ size = [window.innerWidth, window.innerHeight];
 wholeButton.hidden = !scene;
 soundButton.hidden = !scene;
 writeButton.hidden = !story.isAuthor;
-document.fonts.ready.then(measure);
+document.fonts.ready.then(() => {
+  fold();
+  measure();
+});
 if (scene) {
   await Promise.race([scene.compile().catch(() => {}), wait(4000)]);
   scene.draw({ progress: 0, shown: 1, seconds: 1 / 60, time: 0, raised: 0, speed: 0, look });
