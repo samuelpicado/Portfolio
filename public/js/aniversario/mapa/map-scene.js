@@ -8,7 +8,9 @@ import { createPair } from './aventura/pair.js';
 import { createProps } from './aventura/pair-props.js';
 import { createShows } from './aventura/pair-shows.js';
 import { createPuffs } from './aventura/puffs.js';
+import { createSoil } from './aventura/soil.js';
 import { createTracks } from './aventura/tracks.js';
+import { createPod } from './aventura/whales.js';
 import { createLife } from './aventura/world-life.js';
 import { createLand } from './map-land.js';
 import { planMap } from './map-plan.js';
@@ -18,6 +20,8 @@ import { createThread } from './map-thread.js';
 const VIEW = 32;
 const HALF = Math.tan(THREE.MathUtils.degToRad(VIEW / 2));
 const SLOW = 27;
+const WARM = 4;
+const WARM_EACH = 5;
 const clamp = (value, min = 0, max = 1) => Math.min(max, Math.max(min, value));
 const smooth = (t) => t * t * (3 - 2 * t);
 const mix = (from, to, t) => from + (to - from) * t;
@@ -107,6 +111,42 @@ export function createMapScene(canvas, sky, { stops, loose, still }) {
     });
   }
 
+  function* warm() {
+    const { shows, pod, sun, air } = parts;
+    const [hidden, meshes] = [[], []];
+    shows.root.traverse((own) => {
+      if (!own.visible) hidden.push(own);
+      if (own.isMesh) meshes.push(own);
+    });
+    pod?.shoot();
+    yield;
+    const eye = camera.clone();
+    eye.layers.set(WARM);
+    [sun, air].forEach((own) => own.layers.enable(WARM));
+    renderer.getViewport(frame);
+    for (let i = 0; i < meshes.length; i += WARM_EACH) {
+      const some = meshes.slice(i, i + WARM_EACH).map((mesh) => ({ mesh, count: mesh.count, isCulled: mesh.frustumCulled }));
+      hidden.forEach((own) => { own.visible = true; });
+      some.forEach(({ mesh }) => {
+        mesh.layers.enable(WARM);
+        mesh.frustumCulled = false;
+        if (mesh.isInstancedMesh) mesh.count = Math.max(1, mesh.count);
+      });
+      renderer.setViewport(0, 0, 1, 1);
+      renderer.shadowMap.needsUpdate = true;
+      renderer.render(scene, eye);
+      renderer.setViewport(frame);
+      some.forEach(({ mesh, count, isCulled }) => {
+        mesh.layers.disable(WARM);
+        mesh.frustumCulled = isCulled;
+        if (mesh.isInstancedMesh) mesh.count = count;
+      });
+      hidden.forEach((own) => { own.visible = false; });
+      yield;
+    }
+    renderer.shadowMap.needsUpdate = true;
+  }
+
   function* build() {
     if (scene) dispose(scene);
     scene = new THREE.Scene();
@@ -121,19 +161,21 @@ export function createMapScene(canvas, sky, { stops, loose, still }) {
     sun.shadow.radius = 3.2;
     const air = new THREE.HemisphereLight('#ffffff', '#e9b2c2', Math.PI * 0.5);
     scene.add(sun, sun.target, air);
-    const land = yield* createLand(kit, plan);
+    const puffs = createPuffs();
+    const pod = yield* createPod(plan, { isWide: view.isWide, puffs });
+    yield;
+    const land = yield* createLand(kit, plan, pod);
     yield;
     const thread = createThread(kit, plan);
     const prints = createPrints(kit, plan, story.stops, { sharp: view.height * Math.min(window.devicePixelRatio || 1, 2) > 1250 });
     yield;
-    const puffs = createPuffs();
     const tracks = createTracks(plan);
     const pair = yield* createPair(kit, plan, story.stops, { sizeOf, isWide: view.isWide, puffs, tracks });
     const critters = createCritters(plan, land.crowded);
     const life = createLife(plan, land.crowded, puffs);
     yield;
     const props = createProps(kit, plan);
-    const shows = createShows(kit, plan, story.stops, { isWide: view.isWide, street: land.street });
+    const shows = yield* createShows(kit, plan, story.stops, { isWide: view.isWide, street: land.street, pod });
     const sparks = createSparks(kit, 34);
     const heaven = createSky();
     const dust = createDust();
@@ -143,7 +185,8 @@ export function createMapScene(canvas, sky, { stops, loose, still }) {
     scene.traverse((child) => {
       if (child.isInstancedMesh && child.castShadow) child.customDepthMaterial = shades[Number(Boolean(child.instanceColor))];
     });
-    parts = { heaven, dust, sun, air, land, thread, prints, pair, props, shows, sparks, puffs, tracks, critters, life };
+    if (pod) pod.dig(createSoil(renderer, scene, { ...land.floor, sun, air }), land.floor.clock);
+    parts = { heaven, dust, pod, sun, air, land, thread, prints, pair, props, shows, sparks, puffs, tracks, critters, life };
     let mood = 0;
     const chapters = story.stops.filter(({ kind }) => kind === 'chapter');
     story.stops.forEach((stop) => {
@@ -291,6 +334,7 @@ export function createMapScene(canvas, sky, { stops, loose, still }) {
   }
 
   const corner = new THREE.Vector3();
+  const frame = new THREE.Vector4();
   function rectOf(own) {
     const { face } = own;
     face.updateWorldMatrix(true, false);
@@ -454,6 +498,7 @@ export function createMapScene(canvas, sky, { stops, loose, still }) {
       const isStirred = moved || laid || isShowing || news.moved || travel || (lifted > 0 && lifted < 1);
       if ((isStirred && (!isSmall || frames % 2 === 0)) || frames % 3 === 0) renderer.shadowMap.needsUpdate = true;
       parts.dust.move({ target: pose.target, time: still ? 0 : time, dusk, height: view.height * density.now, level: 1 - lifted });
+      parts.pod?.shoot();
       renderer.render(scene, camera);
       lens.draw({ middle: 1 - pose.center[1], half: mix(mix(0.3, 0.17, travel), 0.34, lifted), most: 1 - lifted * 0.5, dusk });
       if (isReady) resolve(seconds);
@@ -532,6 +577,7 @@ export function createMapScene(canvas, sky, { stops, loose, still }) {
 
     async compile() {
       await renderer.compileAsync(scene, camera);
+      for (const steps = warm(); !steps.next().done;) await new Promise((resolve) => { setTimeout(resolve); });
       const pictures = new Set();
       scene.traverse(({ material }) => [material].flat().filter(Boolean).forEach(({ map, emissiveMap, bumpMap, userData }) => {
         [map, emissiveMap, bumpMap, ...(userData.extra ?? [])].forEach((texture) => { if (texture?.image) pictures.add(texture); });

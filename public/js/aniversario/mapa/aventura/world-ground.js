@@ -8,6 +8,20 @@ const SIZE = 1024;
 const TAU = Math.PI * 2;
 const MASK = 72;
 
+export const CLOUDS = `
+        float chance(vec2 at) { return fract(sin(dot(at, vec2(41.3, 289.1))) * 4375.85); }
+        float rough(vec2 at) {
+          vec2 cell = floor(at);
+          vec2 part = fract(at);
+          part = part * part * (3.0 - 2.0 * part);
+          return mix(mix(chance(cell), chance(cell + vec2(1.0, 0.0)), part.x), mix(chance(cell + vec2(0.0, 1.0)), chance(cell + 1.0), part.x), part.y);
+        }
+        vec3 overcast(vec2 land, float clock) {
+          vec2 drift = land * vec2(0.21, 0.27) + vec2(clock * 0.045, clock * 0.012);
+          float cover = smoothstep(0.52, 0.78, rough(drift) * 0.72 + rough(drift * 2.3 + 7.0) * 0.28);
+          return mix(vec3(1.0), vec3(0.9, 0.885, 0.95), cover);
+        }`;
+
 function wrapped(context, x, y, reach, draw) {
   [-SIZE, 0, SIZE].forEach((a) => [-SIZE, 0, SIZE].forEach((b) => {
     if (x + a < -reach || x + a > SIZE + reach || y + b < -reach || y + b > SIZE + reach) return;
@@ -199,7 +213,7 @@ function zoneMask(plan) {
   return mask;
 }
 
-export function createGround(kit, plan, tile, clock) {
+export function createGround(kit, plan, tile, clock, sky) {
   const { edges, wide } = plan;
   const has = new Set(plan.zones);
   const paint = [paintGround, paintCoast, paintNotebook, paintNight].map((draw, zone) => (has.has(zone) || !zone ? draw() : undefined));
@@ -213,7 +227,7 @@ export function createGround(kit, plan, tile, clock) {
   const mask = zoneMask(plan);
   const uniforms = {
     coast: { value: sheets[1] ?? sheets[0] }, notebook: { value: sheets[2] ?? sheets[0] }, night: { value: sheets[3] ?? sheets[0] },
-    clock, mask: { value: mask }, frame: { value: new THREE.Vector4(edges.left, edges.near, wide, edges.near - edges.far) },
+    clock, sky, mask: { value: mask }, frame: { value: new THREE.Vector4(edges.left, edges.near, wide, edges.near - edges.far) },
   };
   const material = new THREE.MeshLambertMaterial({ map: sheets[0] });
   material.onBeforeCompile = (shader) => {
@@ -226,13 +240,8 @@ export function createGround(kit, plan, tile, clock) {
         uniform sampler2D mask;
         uniform vec4 frame;
         uniform float clock;
-        float chance(vec2 at) { return fract(sin(dot(at, vec2(41.3, 289.1))) * 4375.85); }
-        float rough(vec2 at) {
-          vec2 cell = floor(at);
-          vec2 part = fract(at);
-          part = part * part * (3.0 - 2.0 * part);
-          return mix(mix(chance(cell), chance(cell + vec2(1.0, 0.0)), part.x), mix(chance(cell + vec2(0.0, 1.0)), chance(cell + 1.0), part.x), part.y);
-        }`)
+        uniform float sky;
+        ${CLOUDS}`)
       .replace('#include <map_fragment>', `
         vec2 land = vec2(vMapUv.x, -vMapUv.y) * ${tile.toFixed(1)};
         vec2 spot = vec2((land.x - frame.x) / frame.z, (frame.y - land.y) / frame.w);
@@ -256,9 +265,7 @@ export function createGround(kit, plan, tile, clock) {
         float soft = fwidth(gap) + 0.004;
         float shade = smoothstep(0.62, 0.2, gap) * 0.2;
         own = mix(own * (1.0 - shade), vec3(1.0, 0.985, 0.97), 1.0 - smoothstep(0.17 - soft, 0.17 + soft, gap));
-        vec2 drift = land * vec2(0.21, 0.27) + vec2(clock * 0.045, clock * 0.012);
-        float cover = smoothstep(0.52, 0.78, rough(drift) * 0.72 + rough(drift * 2.3 + 7.0) * 0.28);
-        own *= mix(vec3(1.0), vec3(0.9, 0.885, 0.95), cover);
+        own *= mix(vec3(1.0), overcast(land, clock), sky);
         diffuseColor.rgb *= own;`);
   };
   material.customProgramCacheKey = () => 'mapa-suelo';

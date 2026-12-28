@@ -183,7 +183,7 @@ const HOUSES = {
   },
 };
 
-export function* createLand(kit, plan) {
+export function* createLand(kit, plan, pod) {
   const root = new THREE.Group();
   const { edges, wide, panels, landAt } = plan;
   const deep = edges.near - edges.far;
@@ -191,11 +191,15 @@ export function* createLand(kit, plan) {
   const world = createWorldInk();
   const { uniforms: weather } = world;
 
+  const sky = { value: 1 };
+  const floor = [];
+
   function flat(geometry, material, order) {
     Object.assign(material, { depthTest: false, depthWrite: false });
     const mesh = new THREE.Mesh(geometry, material);
     mesh.renderOrder = order;
     mesh.receiveShadow = true;
+    floor.push(mesh);
     root.add(mesh);
     return mesh;
   }
@@ -215,9 +219,10 @@ export function* createLand(kit, plan) {
   ground.setAttribute('position', new THREE.Float32BufferAttribute(top, 3));
   ground.setAttribute('uv', new THREE.Float32BufferAttribute(grounds, 2));
   ground.computeVertexNormals();
-  const sheet = new THREE.Mesh(ground, createGround(kit, plan, TILE, weather.clock));
+  const sheet = new THREE.Mesh(ground, createGround(kit, plan, TILE, weather.clock, sky));
   sheet.renderOrder = -20;
   sheet.receiveShadow = true;
+  floor.push(sheet);
   root.add(sheet);
 
   const rim = [];
@@ -394,10 +399,11 @@ export function* createLand(kit, plan) {
   root.add(town.root, traffic.root, meadow.root);
 
   const marks = plan.landmarks.map(({ x, z, kind }) => {
-    const { root: own, live } = (SIGHTS[kind] ?? LANDMARKS[kind])(world.material);
+    const isWhale = kind === 'whale';
+    const { root: own, live } = isWhale ? pod.sight({ x, z }) : (SIGHTS[kind] ?? LANDMARKS[kind])(world.material);
     own.position.set(x, landAt(x), z);
     own.scale.setScalar(0.001);
-    own.traverse((child) => {
+    if (!isWhale) own.traverse((child) => {
       child.castShadow = true;
       child.receiveShadow = true;
     });
@@ -515,6 +521,7 @@ export function* createLand(kit, plan) {
     wide,
     deep,
     crowded,
+    floor: { floor, sky, clock: weather.clock },
 
     wake({ x, z, zone }, time) {
       Object.assign(wave, { x, z, since: time });
@@ -621,7 +628,7 @@ export function* createLand(kit, plan) {
         mark.isBusy = Boolean(shake);
         if (!still) mark.spin += seconds * 7 * Math.exp(-Math.max(0, time - mark.poked) * 0.9);
         mark.root.visible = mark.up > 0.01;
-        if (mark.root.visible && mark.live) mark.live(still ? 2 : time + mark.spin);
+        if (mark.root.visible && mark.live) mark.live(still ? 2 : time + mark.spin, { time, since: time - mark.poked, folk, still });
       });
       plan.clouds.forEach((item, i) => {
         const near = Math.hypot(item.x - camera.x, item.y - camera.y, item.z - camera.z);

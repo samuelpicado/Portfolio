@@ -326,52 +326,6 @@ const flat = (radius, y, wobble = 0, many = 44) => {
 };
 
 export const SIGHTS = {
-  whale(ink) {
-    const root = new THREE.Group();
-    root.add(new THREE.Mesh(dressed([[flat(1.42, 0.012, 0.03), '#fff3df'], [flat(1.3, 0.016, 0.03), '#a9dcea'], [flat(0.86, 0.02, 0.05), '#c5ebf3']]), ink));
-    const body = new THREE.Group();
-    const hull = new THREE.SphereGeometry(0.62, 26, 18);
-    const { position } = hull.attributes;
-    for (let i = 0; i < position.count; i += 1) {
-      const x = position.getX(i);
-      const back = Math.max(0, -x / 0.62);
-      const thin = 1 - back ** 1.5 * 0.72;
-      position.setXYZ(i, x * (x < 0 ? 1.5 : 1.12), position.getY(i) * thin * 0.86 + back ** 2 * 0.2, position.getZ(i) * thin * 0.96);
-    }
-    hull.computeVertexNormals();
-    const fluke = (side) => surface([[[0, 0, 0], [0, 0.05, 0]], [[-0.16, 0.05, side * 0.2], [-0.02, 0.06, side * 0.2]], [[-0.36, 0.12, side * 0.42], [-0.3, 0.12, side * 0.44]]]);
-    body.add(new THREE.Mesh(dressed([
-      [hull, '#7fa8e6'],
-      [ball(0.56, 22, 14), '#fff3ee', [0.1, -0.1, 0], [], [1.18, 0.78, 0.99]],
-      ...Array.from({ length: 9 }, (_, i) => [box(0.075, 0.014, 0.014), '#fff3ee', [0.52 - i * 0.13, 0.505 - Math.abs(i - 2.4) ** 2 * 0.0105, 0], [0, i % 2 ? 0.5 : -0.5, 0.08 * (i - 2)]]),
-      ...[-1, 1].flatMap((side) => [
-        [ball(0.052, 12, 9), '#2b1230', [0.52, 0.04, side * 0.41], [], [0.8, 1.1, 0.7]],
-        [ball(0.017, 6, 5), '#ffffff', [0.545, 0.065, side * 0.445]],
-        [ball(0.055, 9, 7), '#ff9db4', [0.42, -0.07, side * 0.475], [], [1, 0.6, 0.3]],
-        [surface([[[0.12, -0.1, side * 0.5], [-0.14, -0.12, side * 0.46]], [[-0.02, -0.16, side * 0.76], [-0.24, -0.16, side * 0.66]], [[-0.24, -0.13, side * 0.88], [-0.27, -0.13, side * 0.86]]]), '#6b94d6'],
-      ]),
-    ]), ink));
-    const tail = new THREE.Group();
-    tail.position.set(-0.9, 0.2, 0);
-    tail.add(new THREE.Mesh(dressed([[fluke(1), '#6b94d6'], [fluke(-1), '#6b94d6'], [ball(0.12, 10, 8), '#7fa8e6', [0.03, 0.01, 0], [], [1.3, 0.8, 0.8]]]), ink));
-    body.add(tail);
-    const spout = new THREE.Mesh(dressed([0, 1, 2, 3, 4].map((i) => {
-      const turn = (i / 5) * TAU;
-      const out = (t) => [Math.cos(turn) * t, Math.sin(turn) * t];
-      return [cord([[0, 0, 0], [out(0.05)[0], 0.3, out(0.05)[1]], [out(0.2)[0], 0.52, out(0.2)[1]], [out(0.36)[0], 0.42, out(0.36)[1]], [out(0.36)[0], 0.3, out(0.36)[1]], [out(0.28)[0], 0.32, out(0.28)[1]]], 0.022, { segments: 26, sides: 5 }), i % 2 ? '#ffffff' : '#7cc6e6'];
-    })), ink);
-    spout.position.set(0.12, 0.5, 0);
-    body.add(spout);
-    root.add(body);
-    return { root, live(time) {
-      const dive = Math.sin(time * 0.55);
-      body.position.y = 0.2 + dive * 0.13;
-      body.rotation.set(Math.sin(time * 0.8) * 0.04, 0.5 + Math.sin(time * 0.17) * 0.25, Math.cos(time * 0.55) * 0.07);
-      tail.rotation.z = Math.sin(time * 1.3) * 0.28;
-      const puff = Math.max(0.001, Math.max(0, Math.sin(time * 0.55 - 0.3)) ** 0.6);
-      spout.scale.set(0.5 + puff * 0.6, puff * (1 + Math.sin(time * 7) * 0.04), 0.5 + puff * 0.6);
-    } };
-  },
   inkwell(ink) {
     const root = new THREE.Group();
     const feather = Array.from({ length: 13 }, (_, i) => {

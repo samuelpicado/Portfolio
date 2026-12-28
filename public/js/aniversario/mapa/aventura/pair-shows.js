@@ -1,9 +1,9 @@
 import * as THREE from '../../../../assets/librerias/three.module.min.js';
 import { crafted } from './craft.js';
 import { cord } from '../../lobby/lobby-kit.js';
-import { clamp, mix, smooth, span } from './pair-acts.js';
+import { clamp, mix, smooth } from './pair-acts.js';
 import { pencil } from './pair-props.js';
-import { createWorldInk, dressed, DYE, SIGHTS, tintsOf } from './world-things.js';
+import { createWorldInk, dressed, DYE, tintsOf } from './world-things.js';
 
 const TAU = Math.PI * 2;
 const LAST = 5.2;
@@ -66,7 +66,7 @@ const skyLantern = () => dressed([
   [new THREE.TorusGeometry(0.152, 0.012, 5, 18), '#c98b4f', [0, 0.005, 0], [Math.PI / 2, 0, 0]],
 ]);
 
-export function createShows(kit, plan, stops, { isWide, street }) {
+export function* createShows(kit, plan, stops, { isWide, street, pod }) {
   const root = new THREE.Group();
   const ink = crafted(new THREE.MeshLambertMaterial({ vertexColors: true }));
   const world = createWorldInk();
@@ -120,55 +120,7 @@ export function createShows(kit, plan, stops, { isWide, street }) {
         mesh.instanceMatrix.needsUpdate = true;
       };
     },
-    (own, seed) => {
-      const half = isWide ? 3.6 : 2.3;
-      const { root: model } = SIGHTS.whale(world.material);
-      const body = model.children[1];
-      const spout = body.children.at(-1);
-      own.add(body);
-      body.scale.setScalar(isWide ? 1.15 : 0.95);
-      const pools = [-1, 1].map((side) => {
-        const mesh = new THREE.Mesh(dressed([[rod(1.24, 0.02, 40), '#ffffff'], [rod(1.14, 0.03, 40), '#8fd0e6'], [rod(0.72, 0.036, 34), '#b5e4f1'], [rod(0.34, 0.042, 26), '#ffffff']]), ink);
-        mesh.receiveShadow = true;
-        mesh.position.set(side * half, 0.03, -3.6);
-        own.add(mesh);
-        return mesh;
-      });
-      const drops = new THREE.InstancedMesh(new THREE.SphereGeometry(0.06, 8, 6), new THREE.MeshLambertMaterial({ color: '#c9eefb', emissive: '#8fd0e6', emissiveIntensity: 0.35 }), 72);
-      drops.frustumCulled = false;
-      own.add(drops);
-      const jumps = isWide ? [[0.4, 2.05, -1, 1.85], [2.35, 3.85, 1, 1.45]] : [[0.4, 2.05, -1, 2.5], [2.35, 3.85, 1, 1.9]];
-      const splashes = jumps.flatMap(([from, to, way]) => [[from + 0.06, way], [to - 0.08, -way]]);
-      return (t) => {
-        const open = smooth(clamp(t / 0.4)) * (1 - smooth(span(t, 4.2, 4.8)));
-        pools.forEach((mesh, i) => {
-          const hit = splashes.reduce((most, [at, way]) => ((way > 0) === (i > 0) && t > at ? Math.max(most, Math.exp((at - t) * 5)) : most), 0);
-          mesh.visible = open > 0.001;
-          mesh.scale.set(open * (1 + hit * 0.16), 1, open * 0.62 * (1 + hit * 0.16));
-        });
-        const now = jumps.find(([from, to]) => t > from && t < to);
-        body.visible = Boolean(now);
-        if (now) {
-          const [from, to, way, high] = now;
-          const u = (t - from) / (to - from);
-          body.position.set(mix(way, -way, u) * half, 4 * u * (1 - u) * (high + 0.85) - 0.85, -3.6);
-          body.rotation.set(Math.sin(u * TAU) * 0.18, way > 0 ? Math.PI : 0, Math.atan2(4 * (1 - 2 * u) * (high + 0.85), half * 2));
-          spout.scale.setScalar(Math.max(0.001, Math.sin(clamp(u * 1.3 - 0.15) * Math.PI)));
-        }
-        for (let i = 0; i < 72; i += 1) {
-          const [at, side] = splashes[i % 4];
-          const since = t - at;
-          const turn = chance(seed + i) * TAU;
-          const push = 0.5 + chance(seed + i * 2.3) * 1.5;
-          const lift = 2.4 + chance(seed + i * 5.7) * 2.4;
-          const y = lift * since - 4.9 * since * since;
-          place.position.set(side * half + Math.cos(turn) * push * since, Math.max(0, y) + 0.05, -3.6 + Math.sin(turn) * push * 0.7 * since);
-          place.rotation.set(0, 0, 0);
-          set(drops, i, since > 0 && y > 0 ? 0.7 + chance(i) * 0.9 : 0);
-        }
-        drops.instanceMatrix.needsUpdate = true;
-      };
-    },
+    (own, seed, i) => pod.show(own, i),
     (own) => {
       const tones = ['#f0436b', '#ff9a4a', '#ffd257', '#6fc7a0', '#5aaae6', '#9b6fd0'];
       const outer = isWide ? 3.3 : 2.7;
@@ -242,16 +194,19 @@ export function createShows(kit, plan, stops, { isWide, street }) {
     root.add(own);
     return { own, pads, zone: plan.zones[i], since: undefined, act: undefined };
   });
+  for (const [i, set] of sets.entries()) {
+    if (!set) continue;
+    const made = MAKERS[set.zone](set.own, i * 17.3 + 5, i);
+    set.act = typeof made === 'function' ? made : yield* made;
+    yield;
+  }
 
   return {
     root,
     zoneOf: (i) => sets[i]?.zone,
 
     start(i, time) {
-      const set = sets[i];
-      if (!set) return;
-      set.act ??= MAKERS[set.zone](set.own, i * 17.3 + 5);
-      set.since = time;
+      if (sets[i]) sets[i].since = time;
     },
 
     move({ progress, time, still, levels }) {
@@ -260,11 +215,12 @@ export function createShows(kit, plan, stops, { isWide, street }) {
       sets.forEach((set, i) => {
         if (!set) return;
         set.pads.forEach((mesh, who) => { mesh.scale.y = 1 - (i === here ? levels[who] : 0) * 0.52; });
-        const t = set.act ? (still ? 60 : time - set.since) : 0;
-        set.own.visible = Boolean(set.act) && Math.abs(progress - i) < 2.2;
+        const isOn = set.since !== undefined;
+        const t = isOn ? (still ? 60 : time - set.since) : 0;
+        set.own.visible = isOn && Math.abs(progress - i) < 2.2;
         if (!set.own.visible) return;
-        set.act(t, still ? 0 : time);
-        moved ||= t < LAST;
+        set.act(t, still ? 0 : time, still);
+        moved ||= t < (set.act.last ?? LAST);
       });
       return moved;
     },

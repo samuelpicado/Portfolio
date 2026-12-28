@@ -23,6 +23,7 @@ const SPROUTS = [
 ];
 const TAU = Math.PI * 2;
 const clamp = (value, min = 0, max = 1) => Math.min(max, Math.max(min, value));
+const mix = (from, to, t) => from + (to - from) * t;
 
 const columnsFor = (count, aspect) => clamp(Math.round(Math.sqrt(count * aspect * 0.95)), 2, 6);
 
@@ -242,11 +243,30 @@ export function planMap(stops, loose, aspect) {
   }
   const toRoad = (x, z) => roads.reduce((near, road) => road.reduce((least, [a, b]) => Math.min(least, Math.hypot(a - x, b - z)), near), Infinity);
 
+  const pools = standing.map((stop, i) => {
+    if (stop.kind !== 'chapter' || zones[i] !== 1) return undefined;
+    const [near, far, want, front, deep] = aspect < 1 ? [1.85, 2.5, 0.92, 2.3, 3.4] : [2.75, 4.3, 1.2, 1.5, 2.5];
+    return [-1, 1].map((side) => {
+      let best;
+      for (let a = near; a <= far; a += 0.15) {
+        for (let back = front; back <= 4.7; back += 0.15) {
+          const [x, z] = [stop.x + side * a, stop.z - back];
+          const isBridged = bridges.some((bridge) => Math.hypot(bridge.x - x, bridge.z - z) < bridge.half + want);
+          const room = Math.min(toTrail(x, z) - 0.36, toRiver(x, z) - 0.12, toRoad(x, z) - 0.42, toEdge(x, z) - 0.5, onCard(x, z, want + 0.1) ? 0 : 9, isBridged ? 0.4 : 9);
+          const score = Math.min(want, room) * 3 - Math.abs(a - mix(near, far, side > 0 ? 0.62 : 0.42)) * 0.3 - Math.abs(back - deep) * 0.22;
+          if (!best || score > best.score) best = { x, z, score, reach: clamp(room, want * 0.74, want) };
+        }
+      }
+      return best;
+    });
+  });
+  const inPool = (x, z, more = 0) => pools.some((pair) => pair?.some((pool) => Math.hypot(pool.x - x, pool.z - z) < pool.reach + more));
+
   const landmarks = [];
   const spots = [];
   for (let x = edges.left + 1.8; x < edges.right - 1.6; x += 0.55) {
     for (let z = edges.far + 2.6; z < edges.near - 2; z += 0.55) {
-      if (inFootprint(x, z, 1) || isClose(x, z, 1) || hides(x, z, 1.7, 5)) continue;
+      if (inFootprint(x, z, 1) || isClose(x, z, 1) || hides(x, z, 1.7, 5) || inPool(x, z, 1.7)) continue;
       const room = Math.min(toTrail(x, z) - 0.2, toRiver(x, z) + 0.2, toEdge(x, z) + 0.4);
       if (room > 1.25) spots.push({ x, z, room: room + roll(0, 0.5) });
     }
@@ -268,7 +288,7 @@ export function planMap(stops, loose, aspect) {
     for (let gz = edges.near - 0.6; gz > edges.far + 1.2; gz -= cell) {
       const [x, z] = [gx + roll(-0.3, 0.3), gz + roll(-0.3, 0.3)];
       const [chance, kind, size, turn, tint] = [roll(), roll(), roll(), roll(-1, 1), roll()];
-      if (inFootprint(x, z) || onLabel(x, z) || landmarks.some((mark) => Math.hypot(mark.x - x, mark.z - z) < 1.75)) continue;
+      if (inFootprint(x, z) || onLabel(x, z) || inPool(x, z, 0.55) || landmarks.some((mark) => Math.hypot(mark.x - x, mark.z - z) < 1.75)) continue;
       const near = toTrail(x, z);
       const world = WORLDS[zoneAt(x, z)];
       const pick = (list) => list[Math.floor(kind * list.length)];
@@ -324,7 +344,7 @@ export function planMap(stops, loose, aspect) {
       const { x, z, turn: way } = pathAt(leg + (i + 1) / (photos.length + 1) + roll(-0.06, 0.06));
       const side = ((i + leg + turn) % 2 ? 1 : -1) * roll(0.95, 1.6);
       const [a, b] = [x + Math.cos(way) * side, z - Math.sin(way) * side];
-      if (inFootprint(a, b, 0.2) || toRiver(a, b) < 0.5 || toTrail(a, b) < 0.82 || prints.some((other) => Math.hypot(other.x - a, other.z - b) < 1.35) || onCard(a, b, 0.62)) continue;
+      if (inFootprint(a, b, 0.2) || inPool(a, b, 0.6) || toRiver(a, b) < 0.5 || toTrail(a, b) < 0.82 || prints.some((other) => Math.hypot(other.x - a, other.z - b) < 1.35) || onCard(a, b, 0.62)) continue;
       prints.push({ photo, x: a, z: b, lean: roll(-0.4, 0.4), leg });
       return;
     }
@@ -333,7 +353,7 @@ export function planMap(stops, loose, aspect) {
   const move = (leg, tries, at) => {
     for (let turn = 0; turn < tries; turn += 1) {
       const [x, z] = at();
-      const isClear = toRiver(x, z) > 0.5 && toEdge(x, z) > 0.6 && !onLabel(x, z) && prints.every((print) => Math.hypot(print.x - x, print.z - z) > 1);
+      const isClear = toRiver(x, z) > 0.5 && !inPool(x, z, 0.5) && toEdge(x, z) > 0.6 && !onLabel(x, z) && prints.every((print) => Math.hypot(print.x - x, print.z - z) > 1);
       if (!isClear || critters.some((other) => Math.hypot(other.x - x, other.z - z) < 0.9)) continue;
       const { folk } = WORLDS[zones[Math.min(zones.length - 1, leg)]];
       critters.push({ x, z, kind: folk[critters.length % folk.length], seed: roll() });
@@ -375,7 +395,7 @@ export function planMap(stops, loose, aspect) {
       const [x, z, chance, kind, tint, grown] = [gx + sow(-0.26, 0.26), gz + sow(-0.26, 0.26), sow(), sow(), sow(), sow()];
       const near = toTrail(x, z);
       const lush = patchAt(x, z) * 0.22 + (inPark(x, z) ? 0.3 : 0.16) + (near < 3.4 ? 0.12 : 0);
-      if (chance > lush || near < 0.5 || toRiver(x, z) < 0.24 || toRoad(x, z) < 0.36 || onLabel(x, z) || inFootprint(x, z, -0.5) || isTaken(x, z, 0.36)) continue;
+      if (chance > lush || near < 0.5 || toRiver(x, z) < 0.24 || toRoad(x, z) < 0.36 || onLabel(x, z) || inFootprint(x, z, -0.5) || inPool(x, z, 0.24) || isTaken(x, z, 0.36)) continue;
       const zone = zoneAt(x, z);
       sprouts.push({ kind: SPROUTS[zone].find(([, most]) => kind <= most)[0], x, z, zone, size: 0.78 + grown * 0.5, turn: tint * 40, tint });
     }
@@ -408,7 +428,7 @@ export function planMap(stops, loose, aspect) {
   for (let turn = 0; yard.length && turn < 160 && aloft.kites.length < 6; turn += 1) {
     const { x, z } = yard[Math.floor(sow(0, yard.length))];
     const [a, b] = [x + sow(-4.2, 4.2), z - sow(1.6, 5)];
-    if (toEdge(a, b) < 0.8 || toRiver(a, b) < 0.3 || toRoad(a, b) < 0.4 || inSight(a + 0.6, b, 1.9, 5.4) || toTrail(a, b) < 1.1 || isTaken(a, b, 0.4) || aloft.kites.some((other) => Math.hypot(other.x - a, other.z - b) < 4.4)) continue;
+    if (toEdge(a, b) < 0.8 || toRiver(a, b) < 0.3 || toRoad(a, b) < 0.4 || inSight(a + 0.6, b, 1.9, 5.4) || toTrail(a, b) < 1.1 || inPool(a, b, 0.6) || isTaken(a, b, 0.4) || aloft.kites.some((other) => Math.hypot(other.x - a, other.z - b) < 4.4)) continue;
     aloft.kites.push({ x: a, z: b, y: 0, size: sow(0.8, 1.05), phase: sow(0, 6), tint: sow() });
   }
   const isWalked = (x, z, half) => trail.some((point) => Math.abs(point.x - x) < half + 0.2 && Math.abs(point.z - z) < 0.75) || standing.some((stop) => Math.abs(stop.x - x) < half + 2 && z > stop.z - 0.3 && z < stop.z + 4.4);
@@ -418,7 +438,7 @@ export function planMap(stops, loose, aspect) {
   };
 
   return {
-    count, columns, places, labels, edges, wide, panels, landAt, pathAt, stitches, seamOf, seamAt, rivers, riverAt, bridges, bridgeAt, parks, roads, landmarks, clouds, boats, prints, critters,
+    count, columns, places, labels, edges, wide, panels, landAt, pathAt, stitches, seamOf, seamAt, rivers, riverAt, bridges, bridgeAt, parks, roads, pools, inPool, landmarks, clouds, boats, prints, critters,
     items: items.filter((item) => !isUnder(item)),
     heart: { x: end.x, z: end.z - 15 * HEART, wide: 32 * HEART },
     aloft, sprouts, crossings, zebras, zoneAt, isWalked,
