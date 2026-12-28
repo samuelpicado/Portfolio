@@ -655,6 +655,7 @@ wholeButton.addEventListener('click', () => {
   lookWhole(!isWhole);
 });
 function quiet(value) {
+  if (!value && navigator.audioSession) navigator.audioSession.type = 'playback';
   sound.mute(value);
   soundButton.setAttribute('aria-pressed', String(value));
 }
