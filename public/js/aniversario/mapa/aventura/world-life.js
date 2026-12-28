@@ -99,7 +99,7 @@ export function createLife(plan, ink, puffs) {
   return {
     root,
     noises: () => noises.splice(0),
-    move({ x, z, time, zone, still, lifted }) {
+    move({ x, z, time, zone, still, lifted, folk }) {
       const near = homes.map((home) => [Math.hypot(home.x - x, home.z - z), home]).filter(([far]) => far < 13).sort(([a], [b]) => a - b).slice(0, HEARTHS);
       tufts.count = near.length * TUFTS;
       tufts.visible = near.length > 0 && lifted < 0.98;
@@ -142,7 +142,7 @@ export function createLife(plan, ink, puffs) {
       }
       swimmers.forEach((own, i) => {
         if (time > own.next) {
-          const close = waters.filter((spot) => Math.hypot(spot.x - x, spot.z - z) < 7.5);
+          const close = waters.filter((spot) => Math.hypot(spot.x - x, spot.z - z) < 7.5 && folk.every((one) => Math.hypot(spot.x - one.x, spot.z - one.z) > 1.7));
           own.turns += 1;
           own.next = time + 2.6 + ((own.turns * 0.618) % 1) * 3;
           if (close.length && lifted < 0.2) {

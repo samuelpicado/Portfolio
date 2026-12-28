@@ -26,7 +26,7 @@ export function createTracks(plan) {
   const root = new THREE.Group();
   const white = new THREE.Color('#ffffff');
   const [ink, place] = [new THREE.Color(), new THREE.Object3D()];
-  const crews = [[sole(), '#d9b3c4'], [outline([[-0.056, -0.05], [0.056, -0.05], [0, 0.075]]), '#cdb9e6']].map(([shape, tone]) => {
+  const crews = [[sole(), '#d9b3c4'], [sole().scale(0.86, 1, 0.88), '#d6b2cd']].map(([shape, tone]) => {
     const material = new THREE.MeshBasicMaterial({ blending: THREE.MultiplyBlending, transparent: true, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 });
     const mesh = new THREE.InstancedMesh(shape, material, MANY);
     mesh.frustumCulled = false;

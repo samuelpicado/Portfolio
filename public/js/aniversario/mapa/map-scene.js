@@ -128,7 +128,7 @@ export function createMapScene(canvas, sky, { stops, loose, still }) {
     yield;
     const puffs = createPuffs();
     const tracks = createTracks(plan);
-    const pair = createPair(kit, plan, story.stops, { sizeOf, isWide: view.isWide, puffs, tracks });
+    const pair = yield* createPair(kit, plan, story.stops, { sizeOf, isWide: view.isWide, puffs, tracks });
     const critters = createCritters(plan, land.crowded);
     const life = createLife(plan, land.crowded, puffs);
     yield;
@@ -440,14 +440,14 @@ export function createMapScene(canvas, sky, { stops, loose, still }) {
       });
       const news = pair.move({ progress, seconds, time, still, speed, look, raised, whole: lifted });
       critters.move({ x, z: z - 1, time, seconds, folk: folkOf(lifted), isPassing: Math.abs(speed) > 0.05, still, lifted });
-      life.move({ x, z: z - 2.4, time, zone: plan.zones[Math.min(plan.zones.length - 1, Math.round(progress))] ?? 0, still, lifted });
+      life.move({ x, z: z - 2.4, time, zone: plan.zones[Math.min(plan.zones.length - 1, Math.round(progress))] ?? 0, still, lifted, folk: folkOf(lifted) });
       if (!still) {
         puffs.move(seconds);
         tracks.move(seconds);
       }
       const laid = props.move({ progress, whole: lifted, tilt: news.tilt, act: news.act, leg: news.leg, p: news.p, time: still ? 0 : time });
       const isShowing = shows.move({ progress, time, still, levels: pair.levels });
-      thread.move({ progress, hold: pair.hold });
+      thread.move({ progress, hold: pair.hold, time: still ? 0 : time });
       prints.move({ progress, whole: lifted, time, still, speed, raised, camera: camera.position, fog: scene.fog });
       sparks.move(seconds);
       frames += 1;

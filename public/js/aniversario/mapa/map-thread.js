@@ -1,5 +1,7 @@
 import * as THREE from '../../../assets/librerias/three.module.min.js';
 import { cord, joined, turned } from '../lobby/lobby-kit.js';
+import { board } from '../lobby/lobby-paint.js';
+import { HOLE, loopOf, TURN } from './aventura/pair-sewing.js';
 import { assemble } from './map-land.js';
 import { paintStrand } from './map-paint.js';
 
@@ -8,7 +10,11 @@ const RISE = 0.075;
 const TAIL = 22;
 const SIDES = 6;
 const LONG = 1.12;
+const GONE = 0.0001;
+const TAU = Math.PI * 2;
 const mix = (from, to, t) => from + (to - from) * t;
+const clamp = (value, min = 0, max = 1) => Math.min(max, Math.max(min, value));
+const smooth = (t) => t * t * (3 - 2 * t);
 
 function createNeedle(kit) {
   const eye = new THREE.TorusGeometry(0.046, 0.017, 10, 24).scale(0.8, 2.1, 1);
@@ -42,6 +48,58 @@ function createSpool(strand) {
   return root;
 }
 
+function paintPucker() {
+  const [canvas, context] = board(192, 256, '#ffffff');
+  const [middle, holes] = [96, [66, 190]];
+  const shade = context.createRadialGradient(middle, 128, 10, middle, 128, 92);
+  shade.addColorStop(0, 'rgba(220, 158, 176, .4)');
+  shade.addColorStop(0.55, 'rgba(234, 186, 200, .2)');
+  shade.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  context.fillStyle = shade;
+  context.fillRect(0, 0, 192, 256);
+  context.lineCap = 'round';
+  holes.forEach((y, side) => {
+    for (let i = 0; i < 13; i += 1) {
+      const turn = (i / 13) * TAU + 0.2 + side;
+      const long = 26 + ((i * 37) % 23) * (Math.abs(Math.cos(turn)) * 0.9 + 0.35);
+      const [x, end] = [middle + Math.cos(turn) * long, y + Math.sin(turn) * long * 0.8];
+      const line = context.createLinearGradient(middle, y, x, end);
+      line.addColorStop(0, 'rgba(150, 72, 104, .62)');
+      line.addColorStop(1, 'rgba(196, 122, 150, 0)');
+      context.strokeStyle = line;
+      context.lineWidth = 5 - (i % 3);
+      context.beginPath();
+      context.moveTo(middle + Math.cos(turn) * 9, y + Math.sin(turn) * 7);
+      context.quadraticCurveTo(middle + Math.cos(turn + 0.22) * long * 0.6, y + Math.sin(turn + 0.22) * long * 0.5, x, end);
+      context.stroke();
+    }
+    const hole = context.createRadialGradient(middle, y, 2, middle, y, 15);
+    hole.addColorStop(0, 'rgba(92, 28, 58, .95)');
+    hole.addColorStop(0.6, 'rgba(120, 48, 80, .8)');
+    hole.addColorStop(1, 'rgba(160, 90, 120, 0)');
+    context.fillStyle = hole;
+    context.beginPath();
+    context.ellipse(middle, y, 15, 12, 0, 0, TAU);
+    context.fill();
+  });
+  return canvas;
+}
+
+function paintBulge() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 128;
+  const context = canvas.getContext('2d');
+  [[50, 46, 48, '255, 255, 255', 0.72], [82, 84, 46, '112, 40, 78', 0.42]].forEach(([x, y, reach, tone, level]) => {
+    const glow = context.createRadialGradient(x, y, 2, x, y, reach);
+    glow.addColorStop(0, `rgba(${tone}, ${level})`);
+    glow.addColorStop(1, `rgba(${tone}, 0)`);
+    context.fillStyle = glow;
+    context.fillRect(0, 0, 128, 128);
+  });
+  return canvas;
+}
+
 export function createThread(kit, plan) {
   const root = new THREE.Group();
   const strand = kit.toTexture(paintStrand());
@@ -51,14 +109,14 @@ export function createThread(kit, plan) {
   twisted.repeat.set(3, 1);
   twisted.needsUpdate = true;
 
-  const loop = cord([[0, -0.03, -0.5], [0, RISE * 0.75, -0.36], [0, RISE, 0], [0, RISE * 0.75, 0.36], [0, -0.03, 0.5]], THICK, { segments: 10, sides: SIDES });
+  const loop = cord([[0, -0.03, -0.5], [0, RISE * 0.55, -0.42], [0, RISE * 0.9, -0.22], [0, RISE, 0], [0, RISE * 0.9, 0.22], [0, RISE * 0.55, 0.42], [0, -0.03, 0.5]], THICK, { segments: 16, sides: SIDES });
   const sewn = new THREE.InstancedMesh(loop, new THREE.MeshLambertMaterial({ map: twisted }), plan.stitches.length);
   sewn.castShadow = true;
   sewn.frustumCulled = false;
   root.add(sewn);
 
   const dash = new THREE.PlaneGeometry(0.055, 1, 1, 1).rotateX(-Math.PI / 2);
-  const ahead = plan.stitches.filter(({ at }) => at < plan.legs - 1 || plan.legs === 1);
+  const ahead = plan.stitches.filter(({ leg }) => leg < plan.legs - 1 || plan.legs === 1);
   const drawn = new THREE.InstancedMesh(dash, new THREE.MeshBasicMaterial({ color: '#e58fb1', depthTest: false, depthWrite: false }), Math.max(1, ahead.length));
   drawn.count = ahead.length;
   drawn.renderOrder = -10;
@@ -78,6 +136,24 @@ export function createThread(kit, plan) {
     place.scale.set(1, 1, lay({ from: { ...stitch.from, y: plan.landAt(stitch.from.x) }, to: { ...stitch.to, y: plan.landAt(stitch.to.x) } }, 0.004) * 0.66);
     place.updateMatrix();
     drawn.setMatrixAt(i, place.matrix);
+  });
+
+  const total = plan.stitches.length;
+  const flat = (wide, long) => new THREE.PlaneGeometry(wide, long).rotateX(-Math.PI / 2);
+  const puckers = new THREE.InstancedMesh(flat(0.27, 0.36), new THREE.MeshBasicMaterial({
+    map: kit.toTexture(paintPucker()), blending: THREE.MultiplyBlending, transparent: true, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+  }), total);
+  const bulges = new THREE.InstancedMesh(flat(0.2, 0.24), new THREE.MeshBasicMaterial({
+    map: kit.toTexture(paintBulge()), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
+  }), TURN);
+  [puckers, bulges].forEach((mesh, i) => {
+    mesh.frustumCulled = false;
+    mesh.renderOrder = 1 + i;
+    root.add(mesh);
+  });
+  const gaps = Array.from({ length: total }, (_, i) => {
+    const { x, y, z, turn } = plan.seamAt(i);
+    return { x, y: y + 0.006, z, turn };
   });
 
   const needle = createNeedle(kit);
@@ -135,43 +211,76 @@ export function createThread(kit, plan) {
     tail.attributes.normal.needsUpdate = true;
   }
 
-  let shown = -1;
+  const dress = (mesh, i, wide, tall = 1, long = wide) => {
+    place.scale.set(Math.max(GONE, wide), Math.max(GONE, tall), Math.max(GONE, long));
+    place.updateMatrix();
+    mesh.setMatrixAt(i, place.matrix);
+  };
+  let shown;
+
+  function stitchUp(own, loopAt) {
+    const near = [own.base - TURN - 1, own.base + TURN + 1];
+    const [low, high] = shown === undefined ? [0, total - 1] : [Math.max(0, Math.min(near[0], shown - TURN - 1)), Math.min(total - 1, Math.max(near[1], shown + TURN + 1))];
+    shown = own.base;
+    for (let i = low; i <= high; i += 1) {
+      const { from: start, to: end } = plan.stitches[i];
+      const isWhole = own.drawn >= i + 1 - HOLE - 1e-4;
+      const long = lay({ from: start, to: isWhole ? end : plan.seamAt(Math.max(i + HOLE, own.drawn)) }, 0);
+      const isOut = own.drawn > i + HOLE + 0.01 && long > 0.004;
+      dress(sewn, i, isOut ? 1 : 0, isOut ? loopAt(i) * Math.min(1, long * 5) : 0, isOut ? long : 0);
+      const { x, y, z, turn } = gaps[i];
+      const pierced = smooth(clamp((own.pierced - i + HOLE) / (HOLE * 2)));
+      const pinch = 1 + 0.32 * Math.max(0, loopAt(i) - 1) / 0.95 * Number(own.drawn > i);
+      place.position.set(x, y, z);
+      place.rotation.set(0, turn, 0);
+      dress(puckers, i, pierced * pinch, 1, pierced);
+    }
+    for (let k = 0; k < TURN; k += 1) {
+      const gap = gaps[own.base + k];
+      const level = gap ? smooth(clamp((own.pierced - own.base - k + HOLE) / HOLE)) * (1 - smooth(clamp((own.back - 0.03 - k * 0.03) / 0.14))) : 0;
+      if (gap) {
+        place.position.set(gap.x, gap.y + 0.004, gap.z);
+        place.rotation.set(0, gap.turn, 0);
+      }
+      dress(bulges, k, level);
+    }
+    [sewn, puckers, bulges].forEach((mesh) => { mesh.instanceMatrix.needsUpdate = true; });
+  }
 
   return {
     root,
 
-    move({ progress, hold }) {
-      const { stitches } = plan;
-      let many = 0;
-      while (many < stitches.length && stitches[many].at <= progress + 1e-4) many += 1;
-      if (many !== shown) {
-        const start = shown < 0 ? 0 : Math.min(shown, many);
-        const end = shown < 0 ? stitches.length : Math.max(shown, many);
-        for (let i = start; i < end; i += 1) {
-          const long = lay(stitches[i], 0);
-          place.scale.set(1, 1, long);
-          if (i >= many) place.scale.setScalar(0.0001);
-          place.updateMatrix();
-          sewn.setMatrixAt(i, place.matrix);
-        }
-        sewn.instanceMatrix.needsUpdate = true;
-        shown = many;
-      }
-      const last = stitches[many - 1];
+    move({ progress, hold, time }) {
+      const { free } = hold;
+      const own = { ...hold.seam };
+      const steady = clamp(own.spot - 0.6, 0, total - HOLE);
+      own.drawn = mix(own.drawn, steady, free);
+      own.pierced = mix(own.pierced, steady, free);
+      stitchUp(own, (i) => mix(loopOf(hold.seam, i), 1, free));
       loose.visible = progress < plan.legs - 0.004;
       needle.position.set(hold.x, hold.y, hold.z);
       needle.rotation.set(hold.lean - Math.PI, hold.turn, 0);
       needle.updateMatrixWorld(true);
       to.set(0, LONG, 0).applyMatrix4(needle.matrixWorld);
-      if (last) from.set(last.to.x, last.to.y, last.to.z);
-      else from.set(spool.position.x + 0.27, spool.position.y + 0.42, spool.position.z + 0.12);
+      if (own.drawn > HOLE) {
+        const { x, y, z } = plan.seamAt(own.drawn);
+        const part = own.drawn - Math.floor(own.drawn);
+        const isUnder = part < HOLE || part > 1 - HOLE;
+        from.set(x, y + (isUnder ? -0.02 : 0.02), z);
+      } else from.set(spool.position.x + 0.27, spool.position.y + 0.42, spool.position.z + 0.12);
       const gap = from.distanceTo(to);
-      one.copy(from).lerp(to, 0.25);
-      one.y += (last ? 0.22 + gap * 0.16 : -0.16) * (1 - hold.level * 0.86);
-      two.copy(from).lerp(to, 0.7);
-      two.y = mix(two.y + 0.16 + gap * 0.24, from.y * 0.7 + to.y * 0.3, hold.level);
+      const slack = hold.slack * gap;
+      const floor = from.y + 0.05;
+      const sway = Math.sin(time * 2.1) * 0.05 * slack;
+      one.copy(from).lerp(to, 0.3);
+      two.copy(from).lerp(to, 0.68);
+      one.y = Math.max(floor, one.y - slack * 0.34);
+      two.y = Math.max(floor, two.y - slack * 0.46);
+      one.x += sway;
+      two.z += sway;
+      one.y = mix(one.y, from.y + (to.y - from.y) * 0.04 + 0.03, hold.level);
+      two.y = mix(two.y, from.y * 0.7 + to.y * 0.3, hold.level);
       drape();
-      return many;
     },
   };
 }

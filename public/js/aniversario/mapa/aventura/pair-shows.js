@@ -14,6 +14,9 @@ const chance = (seed) => {
   return value - Math.floor(value);
 };
 
+const curveOf = (turn, size) => [16 * Math.sin(turn) ** 3 * size, (13 * Math.cos(turn) - 5 * Math.cos(2 * turn) - 2 * Math.cos(3 * turn) - Math.cos(4 * turn)) * size * 0.94];
+const plump = (size) => new THREE.ExtrudeGeometry(new THREE.Shape(Array.from({ length: 48 }, (_, i) => new THREE.Vector2(...curveOf((i / 48) * TAU, size * 0.88)))), { depth: 0.022, bevelEnabled: true, bevelThickness: 0.013, bevelSize: 0.016, bevelSegments: 3 });
+
 const PADS = [
   () => {
     const holes = [[-1, -1], [1, -1], [-1, 1], [1, 1]];
@@ -28,9 +31,14 @@ const PADS = [
   },
   () => [
     [rod(0.5, 0.03, 36), '#c4306c', [0, 0.015, 0]],
-    [rod(0.54, 0.07, 4, 0.5), '#8a78ea', [0, 0.055, 0], [0, Math.PI / 4, 0]],
-    ...[0, 1, 2, 3].map((i) => [rod(0.33, 0.012, 3), i % 2 ? '#cfc4ff' : '#fffaf7', [Math.sin((i * Math.PI) / 2) * 0.17, 0.094, Math.cos((i * Math.PI) / 2) * 0.17], [0, (i * Math.PI) / 2, 0], [0.98, 1, 0.62]]),
-    [rod(0.07, 0.02, 20), '#ff4f9a', [0, 0.104, 0]],
+    [rod(0.43, 0.07, 36, 0.41), '#8a78ea', [0, 0.055, 0]],
+    [new THREE.TorusGeometry(0.385, 0.036, 8, 40), '#b9aaf8', [0, 0.088, 0], [Math.PI / 2, 0, 0]],
+    [plump(0.021), '#ff4f9a', [0, 0.086, 0.012], [-Math.PI / 2, 0, 0]],
+    ...Array.from({ length: 14 }, (_, i) => {
+      const [x, y] = curveOf((i / 14) * TAU, 0.0162);
+      const [nextX, nextY] = curveOf(((i + 0.55) / 14) * TAU, 0.0162);
+      return [cord([[x, 0.121, 0.012 - y], [(x + nextX) / 2, 0.128, 0.012 - (y + nextY) / 2], [nextX, 0.121, 0.012 - nextY]], 0.0065, { segments: 5, sides: 5 }), '#fff3ee'];
+    }),
   ],
 ];
 

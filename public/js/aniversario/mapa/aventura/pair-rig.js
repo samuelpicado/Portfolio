@@ -1,5 +1,5 @@
 import * as THREE from '../../../../assets/librerias/three.module.min.js';
-import { assemble } from '../map-land.js';
+import { tailored } from './pair-tailor.js';
 
 const DOWN = new THREE.Vector3(0, -1, 0);
 const ease = (t) => t * t * (3 - 2 * t);
@@ -23,14 +23,15 @@ export function createRig(ink) {
   };
 
   const dress = (bone, pieces, chain = []) => {
-    parts.push({ bone, chain, shape: Array.isArray(pieces) ? assemble(pieces) : pieces });
+    parts.push({ bone, chain, shape: Array.isArray(pieces) ? tailored(pieces) : pieces });
     return bone;
   };
 
   function sew() {
     root.updateMatrixWorld(true);
     const many = parts.reduce((sum, { shape }) => sum + shape.attributes.position.count, 0);
-    const all = { position: new Float32Array(many * 3), normal: new Float32Array(many * 3), color: new Float32Array(many * 3) };
+    const all = { position: new Float32Array(many * 3), normal: new Float32Array(many * 3), color: new Float32Array(many * 3), weave: new Float32Array(many * 3) };
+    const order = [];
     const owners = new Uint8Array(many * 4);
     const shares = new Uint8Array(many * 4);
     let from = 0;
@@ -50,11 +51,13 @@ export function createRig(ink) {
           left = passed;
         });
       }
+      shape.index.array.forEach((i) => order.push(from + i));
       from += count;
       shape.dispose();
     });
     const geometry = new THREE.BufferGeometry();
     Object.entries(all).forEach(([name, list]) => geometry.setAttribute(name, new THREE.BufferAttribute(list, 3)));
+    geometry.setIndex(order);
     geometry.setAttribute('skinIndex', new THREE.BufferAttribute(owners, 4));
     geometry.setAttribute('skinWeight', new THREE.BufferAttribute(shares, 4, true));
     const skin = new THREE.SkinnedMesh(geometry, ink);
@@ -102,7 +105,7 @@ export function standLeg({ thigh, shin: calf, foot, side }, long, target) {
 const hinge = new THREE.Quaternion();
 const turnBy = (angle, out, side) => hinge.setFromAxisAngle(aim.set(Math.cos(out), 0, Math.sin(out) * side), angle);
 
-export function holdArm({ arm, elbow, wrist, side }, long, target, level, out = 0) {
+export function holdArm({ arm, elbow, side }, long, target, level, out = 0) {
   if (level <= 0) return;
   const { along, aside, stretch, near } = foldLimb(arm.position, target, long, 1.75);
   const lift = Math.atan2(aside, along);
@@ -111,5 +114,37 @@ export function holdArm({ arm, elbow, wrist, side }, long, target, level, out = 
   arm.quaternion.slerp(bend, level);
   elbow.quaternion.slerp(turnBy(-fold, out, side), level);
   arm.scale.y += (stretch - arm.scale.y) * level;
-  wrist.scale.y = 1 / arm.scale.y;
+}
+
+const [fore, side1, side2, middle] = Array.from({ length: 4 }, () => new THREE.Vector3());
+const [frame, back] = [new THREE.Matrix4(), new THREE.Matrix4()];
+const grown = new THREE.Vector3();
+
+export function graspTurn(turn, { side }, from, to, along, inner) {
+  fore.copy(to).sub(from).normalize();
+  fore.addScaledVector(inner, 1.1 * Math.abs(fore.dot(along)) ** 3.4);
+  fore.addScaledVector(along, -fore.dot(along)).normalize();
+  side1.copy(fore).negate();
+  side2.crossVectors(side1, along);
+  turn.setFromRotationMatrix(frame.makeBasis(side2, side1, along));
+  return middle.set(-side * 0.012, -0.03, 0.001).applyQuaternion(turn);
+}
+
+export function setHand({ side, arm, elbow, wrist, knuckle, tips, thumb }, size, flop, grip, level, curl) {
+  arm.updateMatrixWorld(true);
+  const { elements } = elbow.matrixWorld;
+  side1.set(elements[4], elements[5], elements[6]).normalize();
+  fore.set(elements[8], elements[9], elements[10]);
+  fore.addScaledVector(side1, -fore.dot(side1)).normalize();
+  side2.crossVectors(side1, fore);
+  bend.setFromRotationMatrix(frame.makeBasis(side2, side1, fore)).multiply(hinge.setFromEuler(flop));
+  if (level > 0) bend.slerp(grip, level);
+  middle.setFromMatrixPosition(wrist.matrixWorld);
+  frame.compose(middle, bend, grown.setScalar(size));
+  wrist.matrixAutoUpdate = false;
+  wrist.matrix.multiplyMatrices(back.copy(elbow.matrixWorld).invert(), frame);
+  knuckle.rotation.z = -side * curl * 1.28;
+  knuckle.scale.y = 1 + level * 0.6;
+  tips.rotation.z = -side * curl * 1.42;
+  thumb.rotation.set(0, -side * curl * 0.74, 0);
 }

@@ -1,6 +1,7 @@
 import * as THREE from '../../../assets/librerias/three.module.min.js';
 import { dice } from '../comun/dice.js';
 import { chooseActs, POND } from './aventura/pair-acts.js';
+import { HOLE, TURN } from './aventura/pair-sewing.js';
 import { sizeIn, WORLDS } from './aventura/worlds.js';
 import { fanOf } from './map-prints.js';
 
@@ -150,13 +151,20 @@ export function planMap(stops, loose, aspect) {
     return { x, z, y: landAt(x) + bridgeAt(x, z), turn: Math.atan2(to.x - from.x, to.z - from.z) };
   }
 
-  const stitches = legs.flatMap(({ lengths }, leg) => {
-    const many = Math.max(6, Math.round(lengths.at(-1) / STITCH));
-    return Array.from({ length: many }, (_, i) => {
-      const [from, to] = [pathAt(leg + (i + 0.13) / many), pathAt(leg + (i + 0.87) / many)];
-      return { from, to, at: leg + (i + 0.9) / many, leg };
-    });
-  });
+  const seams = legs.reduce((all, { lengths }) => {
+    const many = Math.max(2, Math.round(lengths.at(-1) / STITCH / TURN)) * TURN;
+    return [...all, { first: all.length ? all.at(-1).first + all.at(-1).many : 0, many }];
+  }, []);
+  const seamOf = (progress) => {
+    const at = clamp(progress, 0, legs.length);
+    const leg = Math.min(legs.length - 1, Math.floor(at));
+    return seams[leg].first + (at - leg) * seams[leg].many;
+  };
+  const seamAt = (spot) => {
+    const leg = Math.max(0, seams.findLastIndex(({ first }) => first <= spot));
+    return pathAt(leg + clamp((spot - seams[leg].first) / seams[leg].many));
+  };
+  const stitches = seams.flatMap(({ first, many }, leg) => Array.from({ length: many }, (_, i) => ({ from: seamAt(first + i + HOLE), to: seamAt(first + i + 1 - HOLE), leg })));
 
   const ponds = acts.flatMap((act, leg) => {
     if (act !== 'boat') return [];
@@ -410,17 +418,11 @@ export function planMap(stops, loose, aspect) {
   };
 
   return {
-    count, columns, places, labels, edges, wide, panels, landAt, pathAt, stitches, rivers, riverAt, bridges, bridgeAt, parks, roads, landmarks, clouds, boats, prints, critters,
+    count, columns, places, labels, edges, wide, panels, landAt, pathAt, stitches, seamOf, seamAt, rivers, riverAt, bridges, bridgeAt, parks, roads, landmarks, clouds, boats, prints, critters,
     items: items.filter((item) => !isUnder(item)),
     heart: { x: end.x, z: end.z - 15 * HEART, wide: 32 * HEART },
     aloft, sprouts, crossings, zebras, zoneAt, isWalked,
     legs: legs.length, acts, isDeep, zones, zoneGaps, ponds, travelled,
     long: (leg) => legs[leg].lengths.at(-1),
-    sewing(progress) {
-      const next = stitches.findIndex(({ at }) => at > progress);
-      if (next < 0) return 0;
-      const since = stitches[next - 1]?.at ?? 0;
-      return (progress - since) / (stitches[next].at - since);
-    },
   };
 }
