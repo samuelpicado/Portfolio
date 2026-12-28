@@ -43,16 +43,18 @@ function grainMap(isPaper) {
   const roll = dice(4021);
   const drawn = isPaper ? strokes(700, 7, 0.8, roll) : strokes(3600, 11, 1.1, roll);
   const tall = Float32Array.from({ length: SIDE * SIDE }, (_, i) => drawn[i * 4] + (isPaper ? (roll() - 0.5) * 26 : 0));
-  const heightAt = (x, y) => tall[((y + SIDE) % SIDE) * SIDE + ((x + SIDE) % SIDE)];
-  const slope = (x, y, dx, dy) => [-1, 0, 1].reduce((sum, k) => sum + (heightAt(x + dx + dy * k, y + dy + dx * k) - heightAt(x - dx + dy * k, y - dy + dx * k)) * (k ? 0.25 : 0.5), 0);
+  const heightAt = (x, y) => tall[(y & (SIDE - 1)) * SIDE + (x & (SIDE - 1))];
+  const rise = (x, y, dx, dy, k) => heightAt(x + dx + dy * k, y + dy + dx * k) - heightAt(x - dx + dy * k, y - dy + dx * k);
+  const slope = (x, y, dx, dy) => rise(x, y, dx, dy, -1) * 0.25 + rise(x, y, dx, dy, 0) * 0.5 + rise(x, y, dx, dy, 1) * 0.25;
   const streaks = Array.from({ length: SIDE }, () => roll());
   const all = new Uint8Array(SIDE * SIDE * 4);
   for (let y = 0; y < SIDE; y += 1) {
+    const b = (y / SIDE) * TAU;
+    const [sway, wave] = [9 * Math.sin(b), Math.sin(b * 3) * 0.6];
     for (let x = 0; x < SIDE; x += 1) {
       const i = (y * SIDE + x) * 4;
-      const [a, b] = [(x / SIDE) * TAU, (y / SIDE) * TAU];
-      const bent = x + 9 * Math.sin(b) + 4 * Math.sin(b * 2 + a);
-      const ring = 0.5 + 0.5 * Math.sin((bent / SIDE) * TAU * 9 + Math.sin(b * 3) * 0.6);
+      const bent = x + sway + 4 * Math.sin(b * 2 + (x / SIDE) * TAU);
+      const ring = 0.5 + 0.5 * Math.sin((bent / SIDE) * TAU * 9 + wave);
       const streak = streaks[((Math.round(bent) % SIDE) + SIDE) % SIDE];
       all[i] = Math.min(255, Math.max(0, tall[y * SIDE + x]));
       all[i + 1] = 255 * Math.min(1, 0.16 + ring ** 2.4 * 0.52 + streak * 0.3);

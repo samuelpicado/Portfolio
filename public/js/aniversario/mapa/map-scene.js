@@ -200,10 +200,17 @@ export function createMapScene(canvas, sky, { stops, loose, still }) {
 
   const finish = (steps) => { while (!steps.next().done); };
 
+  const turns = new MessageChannel();
+  turns.port1.start();
+  const breathe = () => new Promise((resolve) => {
+    turns.port1.addEventListener('message', resolve, { once: true });
+    turns.port2.postMessage(0);
+  });
+
   async function spread(steps) {
     for (let since = performance.now(); !steps.next().done;) {
       if (performance.now() - since < SLICE) continue;
-      await new Promise((resolve) => { setTimeout(resolve); });
+      await breathe();
       since = performance.now();
     }
   }
@@ -594,15 +601,17 @@ export function createMapScene(canvas, sky, { stops, loose, still }) {
 
     async compile() {
       await renderer.compileAsync(scene, camera);
-      for (const steps = warm(); !steps.next().done;) await new Promise((resolve) => { setTimeout(resolve); });
+      await spread(warm());
       const pictures = new Set();
       scene.traverse(({ material }) => [material].flat().filter(Boolean).forEach(({ map, emissiveMap, bumpMap, userData }) => {
         [map, emissiveMap, bumpMap, ...(userData.extra ?? [])].forEach((texture) => { if (texture?.image) pictures.add(texture); });
       }));
-      for (const texture of pictures) {
-        renderer.initTexture(texture);
-        await new Promise((resolve) => { setTimeout(resolve); });
-      }
+      await spread(function* upload() {
+        for (const texture of pictures) {
+          renderer.initTexture(texture);
+          yield;
+        }
+      }());
     },
   };
 }

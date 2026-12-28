@@ -218,17 +218,25 @@ export function* planMap(stops, loose, aspect) {
   const sparse = trail.filter((_, i) => i % 2 === 0 || i === trail.length - 1);
   const zoneGaps = (x, z) => {
     const gaps = [9801, 9801, 9801, 9801];
-    sparse.forEach((point) => {
-      const far = (point.x - x) ** 2 + (point.z - z) ** 2;
+    for (const point of sparse) {
+      const [wide, deep] = [point.x - x, point.z - z];
+      const far = wide * wide + deep * deep;
       if (far < gaps[point.zone]) gaps[point.zone] = far;
-    });
+    }
     return gaps.map(Math.sqrt);
   };
   const zoneAt = (x, z) => {
     const gaps = zoneGaps(x, z);
     return gaps.indexOf(Math.min(...gaps));
   };
-  const toTrail = (x, z) => trail.reduce((near, point) => Math.min(near, Math.hypot(point.x - x, point.z - z)), Infinity);
+  const toTrail = (x, z) => {
+    let near = Infinity;
+    for (const point of trail) {
+      const [wide, deep] = [point.x - x, point.z - z];
+      near = Math.min(near, wide * wide + deep * deep);
+    }
+    return Math.sqrt(near);
+  };
   const toRiver = (x, z) => rivers.reduce((near, river) => Math.min(near, Math.abs(z - riverAt(river, x)) - river.half), ponds.flat().reduce((near, spot) => Math.min(near, Math.hypot(spot.x - x, spot.z - z) - spot.half), Infinity));
   const standing = places.map(({ x, z }, i) => ({ x, z, kind: stops[i].kind }));
   const inFootprint = (x, z, more = 0) => standing.some((stop) => {
@@ -267,10 +275,13 @@ export function* planMap(stops, loose, aspect) {
     return front < 8.4 && aside < 0.62 * (8.4 - front) + size;
   });
   const onLabel = (x, z) => labels.some((label, i) => stops[i].place && Math.abs(x - label.x) < 1.9 && z > label.z - 0.76 && z < label.z + 0.9);
-  const hides = (x, z, half, reach) => trail.some((point) => {
-    const front = z - point.z;
-    return front > 0.2 && front < reach && Math.abs(x - point.x) < half;
-  });
+  const hides = (x, z, half, reach) => {
+    for (const point of trail) {
+      const front = z - point.z;
+      if (front > 0.2 && front < reach && Math.abs(x - point.x) < half) return true;
+    }
+    return false;
+  };
   const toEdge = (x, z) => Math.min(x - edges.left, edges.right - x, z - edges.far, edges.near - z);
 
   const parks = [];
@@ -388,7 +399,13 @@ export function* planMap(stops, loose, aspect) {
       if (ends[1]) quays.push({ x: points.at(-1)[0], z: points.at(-1)[1], r: QUAY.r });
     });
   });
-  const toRoad = (x, z) => roads.reduce((near, road) => road.reduce((least, [a, b]) => Math.min(least, Math.hypot(a - x, b - z)), near), Infinity);
+  const toRoad = (x, z) => {
+    let near = Infinity;
+    for (const road of roads) {
+      for (const [a, b] of road) near = Math.min(near, (a - x) * (a - x) + (b - z) * (b - z));
+    }
+    return Math.sqrt(near);
+  };
 
   yield;
   const rests = restsOf(stops, { places, pads }, ({ photos }) => (photos.length ? sizeOf(photos[0])[0] / 2 : 0.85), isWide);
@@ -743,13 +760,19 @@ export function* planMap(stops, loose, aspect) {
   }
   yield;
   const zebras = [];
-  const besideRoad = (x, z) => roads.reduce((near, road) => road.reduce((least, [a, b], i) => {
-    if (!i) return least;
-    const [[c, d]] = [road[i - 1]];
-    const [wide, deep] = [a - c, b - d];
-    const part = clamp(((x - c) * wide + (z - d) * deep) / (wide * wide + deep * deep || 1));
-    return Math.min(least, Math.hypot(x - c - wide * part, z - d - deep * part));
-  }, near), 9);
+  const besideRoad = (x, z) => {
+    let near = 81;
+    for (const road of roads) {
+      for (let i = 1; i < road.length; i += 1) {
+        const [[c, d], [a, b]] = [road[i - 1], road[i]];
+        const [wide, deep] = [a - c, b - d];
+        const part = clamp(((x - c) * wide + (z - d) * deep) / (wide * wide + deep * deep || 1));
+        const [aside, along] = [x - c - wide * part, z - d - deep * part];
+        near = Math.min(near, aside * aside + along * along);
+      }
+    }
+    return Math.sqrt(near);
+  };
   const bumps = legs.slice(0, -1).flatMap(({ points }, leg) => points.flatMap((point, i) => {
     const { x: a, z: b } = points[i + 1] ?? point;
     return [0, 0.5].map((part) => ({ x: mix(point.x, a, part), z: mix(point.z, b, part), at: leg + (i + part) / (points.length - 1) }));
@@ -761,8 +784,8 @@ export function* planMap(stops, loose, aspect) {
   yield;
   legs.slice(0, -1).forEach(({ points }) => roads.forEach((road) => road.slice(1).forEach(([x, z], i) => {
     const [a, b] = road[i];
-    const far = points.reduce((near, point) => Math.min(near, Math.hypot(point.x - (a + x) / 2, point.z - (b + z) / 2)), 9);
-    if (far < 0.2 && toRiver(x, z) > 0.7 && zebras.every((other) => Math.hypot(other.x - x, other.z - z) > 1.6)) zebras.push({ x: (a + x) / 2, z: (b + z) / 2, turn: Math.atan2(x - a, z - b) });
+    const [middle, depth] = [(a + x) / 2, (b + z) / 2];
+    if (points.some((point) => (point.x - middle) ** 2 + (point.z - depth) ** 2 < 0.04) && toRiver(x, z) > 0.7 && zebras.every((other) => Math.hypot(other.x - x, other.z - z) > 1.6)) zebras.push({ x: (a + x) / 2, z: (b + z) / 2, turn: Math.atan2(x - a, z - b) });
   })));
 
   yield;

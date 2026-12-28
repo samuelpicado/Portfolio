@@ -1,5 +1,5 @@
 import * as THREE from '../../../../assets/librerias/three.module.min.js';
-import { seated } from './pair-tailor.js';
+import { moved, seated } from './pair-tailor.js';
 
 const TAU = Math.PI * 2;
 const [along, across, out] = Array.from({ length: 3 }, () => new THREE.Vector3());
@@ -26,7 +26,7 @@ export function stitch(from, to, normal, { thick = 0.006, color = '#ffffff', lea
   out.crossVectors(across, along);
   seat.makeBasis(across, along, out).setPosition((from[0] + to[0]) / 2, (from[1] + to[1]) / 2, (from[2] + to[2]) / 2);
   const shape = isLight ? tack(thick, long) : new THREE.CapsuleGeometry(thick, Math.max(0.001, long - thick), 1, sides).scale(1, 1, 0.75);
-  return [shape.applyMatrix4(seat), color];
+  return [moved(shape, seat), color];
 }
 
 export function seam(path, many, { fill = 0.58, from = 0, to = 1, ...look } = {}) {
@@ -59,6 +59,6 @@ export function placed(pieces, [x, y, z], [a = 0, b = 0, c = 0] = []) {
     if (Array.isArray(scale)) own.scale.set(...scale);
     else own.scale.setScalar(scale);
     own.updateMatrix();
-    return [seated(shape, own.matrix).applyMatrix4(whole), color, [], [], 1, cloth];
+    return [moved(seated(shape, own.matrix), whole), color, [], [], 1, cloth];
   });
 }

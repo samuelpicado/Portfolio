@@ -200,10 +200,11 @@ function zoneMask(plan) {
   for (let row = 0; row < MASK; row += 1) {
     for (let column = 0; column < MASK; column += 1) {
       const gaps = zoneGaps(edges.left + (wide * (column + 0.5)) / MASK, edges.near - (deep * (row + 0.5)) / MASK);
-      gaps.forEach((gap, zone) => {
-        const others = Math.min(...gaps.filter((_, k) => k !== zone));
-        bytes[(row * MASK + column) * 4 + zone] = Math.max(0, Math.min(255, 127.5 + (others - gap) * 60));
-      });
+      for (let zone = 0; zone < gaps.length; zone += 1) {
+        let others = Infinity;
+        for (let k = 0; k < gaps.length; k += 1) if (k !== zone && gaps[k] < others) others = gaps[k];
+        bytes[(row * MASK + column) * 4 + zone] = Math.max(0, Math.min(255, 127.5 + (others - gaps[zone]) * 60));
+      }
     }
   }
   const mask = new THREE.DataTexture(bytes, MASK, MASK);

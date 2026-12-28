@@ -8,6 +8,7 @@ import { createGround } from './aventura/world-ground.js';
 import { createCrowd, gather } from './aventura/crowd.js';
 import { LANDMARKS } from './aventura/landmarks.js';
 import { createMeadow } from './aventura/meadow.js';
+import { moveSpots, turnSides } from './aventura/pair-tailor.js';
 import { rod } from './aventura/shapes.js';
 import { createTown } from './aventura/town.js';
 import { createTraffic } from './aventura/traffic.js';
@@ -27,39 +28,38 @@ const clamp = (value, min = 0, max = 1) => Math.min(max, Math.max(min, value));
 
 const seat = new THREE.Object3D();
 export function assemble(pieces) {
-  const parts = { position: [], normal: [], color: [] };
+  const sizes = pieces.map(([{ index, attributes: { position } }]) => (index ?? position).count);
+  const many = sizes.reduce((sum, count) => sum + count, 0);
+  const [spots, sides, tones] = Array.from({ length: 3 }, () => new Float32Array(many * 3));
   const ink = new THREE.Color();
-  pieces.forEach(([source, color, [x = 0, y = 0, z = 0] = [], [a = 0, b = 0, c = 0] = [], scale = 1]) => {
+  let from = 0;
+  pieces.forEach(([source, color, [x = 0, y = 0, z = 0] = [], [a = 0, b = 0, c = 0] = [], scale = 1], k) => {
     seat.position.set(x, y, z);
     seat.rotation.set(a, b, c);
     if (Array.isArray(scale)) seat.scale.set(...scale);
     else seat.scale.setScalar(scale);
     seat.updateMatrix();
-    const copy = (source.index ? source.toNonIndexed() : source.clone()).applyMatrix4(seat.matrix);
-    const { position, normal } = copy.attributes;
-    parts.position.push(position.array);
-    parts.normal.push(normal.array);
-    const own = copy.attributes.color?.array;
-    ink.set(color);
-    const tones = new Float32Array(position.count * 3);
-    for (let i = 0; i < tones.length; i += 3) {
-      tones[i] = ink.r * (own?.[i] ?? 1);
-      tones[i + 1] = ink.g * (own?.[i + 1] ?? 1);
-      tones[i + 2] = ink.b * (own?.[i + 2] ?? 1);
+    const { index, attributes } = source;
+    const [places, normals, own] = [attributes.position.array, attributes.normal.array, attributes.color?.array];
+    const { r, g, b: blue } = ink.set(color);
+    const until = from + sizes[k] * 3;
+    for (let i = 0, at = from; at < until; i += 1, at += 3) {
+      const spot = (index ? index.array[i] : i) * 3;
+      for (let n = 0; n < 3; n += 1) {
+        spots[at + n] = places[spot + n];
+        sides[at + n] = normals[spot + n];
+      }
+      tones[at] = r * (own?.[spot] ?? 1);
+      tones[at + 1] = g * (own?.[spot + 1] ?? 1);
+      tones[at + 2] = blue * (own?.[spot + 2] ?? 1);
     }
-    parts.color.push(tones);
+    moveSpots(spots, seat.matrix, from, until);
+    turnSides(sides, seat.matrix, from, until);
+    from = until;
   });
   seat.scale.setScalar(1);
   const geometry = new THREE.BufferGeometry();
-  Object.entries(parts).forEach(([name, arrays]) => {
-    const all = new Float32Array(arrays.reduce((sum, { length }) => sum + length, 0));
-    let from = 0;
-    arrays.forEach((array) => {
-      all.set(array, from);
-      from += array.length;
-    });
-    geometry.setAttribute(name, new THREE.BufferAttribute(all, 3));
-  });
+  Object.entries({ position: spots, normal: sides, color: tones }).forEach(([name, list]) => geometry.setAttribute(name, new THREE.BufferAttribute(list, 3)));
   return geometry;
 }
 

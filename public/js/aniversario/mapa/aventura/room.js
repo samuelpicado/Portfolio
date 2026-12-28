@@ -63,24 +63,31 @@ const BODIES = {
   spools: [[0.12, 0.2, 2.2, 1.04, 0, 0, 1.5], [0.74, 0.14, 1.58, 0.98, 0, 1.5, 3.64]],
 };
 
+const isNear = (a, b, far) => (a.x - b.x) * (a.x - b.x) + (a.z - b.z) * (a.z - b.z) < far * far;
 const spread = ({ hx, hz, r, cos, sin }, x, z) => Math.abs(x * cos - z * sin) * hx + Math.abs(x * sin + z * cos) * hz + r;
 
 export const edgeOf = (list, x, z) => Math.max(...list.map((one) => one.x * x + one.z * z + spread(one, x, z)));
 
 export function gapOf(a, b) {
-  const [dx, dz] = [b.x - a.x, b.z - a.z];
-  const far = Math.hypot(dx, dz);
+  const dx = b.x - a.x;
+  const dz = b.z - a.z;
+  const far = Math.sqrt(dx * dx + dz * dz);
   if (far > a.reach + b.reach + 0.4) return far - a.reach - b.reach;
   let most = far > 1e-6 && !(a.hx || a.hz || b.hx || b.hz) ? far - a.r - b.r : -Infinity;
-  [a, b].forEach((own) => {
+  const along = (x, z) => { most = Math.max(most, Math.abs(dx * x + dz * z) - spread(a, x, z) - spread(b, x, z)); };
+  const face = (own, other) => {
     if (!own.hx && !own.hz) return;
-    const other = own === a ? b : a;
-    [[own.cos, -own.sin], [own.sin, own.cos]].forEach(([x, z]) => { most = Math.max(most, Math.abs(dx * x + dz * z) - spread(a, x, z) - spread(b, x, z)); });
+    along(own.cos, -own.sin);
+    along(own.sin, own.cos);
     if (other.hx || other.hz) return;
-    const [u, v] = [other.x - own.x, other.z - own.z];
-    const [p, q] = [Math.max(0, Math.abs(u * own.cos - v * own.sin) - own.hx), Math.max(0, Math.abs(u * own.sin + v * own.cos) - own.hz)];
-    if (p || q) most = Math.max(most, Math.hypot(p, q) - own.r - other.r);
-  });
+    const u = other.x - own.x;
+    const v = other.z - own.z;
+    const p = Math.max(0, Math.abs(u * own.cos - v * own.sin) - own.hx);
+    const q = Math.max(0, Math.abs(u * own.sin + v * own.cos) - own.hz);
+    if (p || q) most = Math.max(most, Math.sqrt(p * p + q * q) - own.r - other.r);
+  };
+  face(a, b);
+  face(b, a);
   return most;
 }
 
@@ -116,14 +123,15 @@ export function bodyOf(kind, { x, y = 0, z, turn = 0, size = 1 }, own, what = 't
 export function createRoom() {
   const cells = new Map();
   const around = ({ x, z, reach }, more, see) => {
-    const [a, b, c, d] = [x - reach - more, x + reach + more, z - reach - more, z + reach + more].map((value) => Math.floor(value / CELL));
-    for (let i = a; i <= b; i += 1) {
-      for (let k = c; k <= d; k += 1) if (see(i * 4096 + k)) return true;
+    const wide = reach + more;
+    const [right, near] = [Math.floor((x + wide) / CELL), Math.floor((z + wide) / CELL)];
+    for (let i = Math.floor((x - wide) / CELL); i <= right; i += 1) {
+      for (let k = Math.floor((z - wide) / CELL); k <= near; k += 1) if (see(i * 4096 + k)) return true;
     }
     return false;
   };
   const hits = (one, { gap = 0.03, skip } = {}) => around(one, gap, (key) => cells.get(key)?.some((other) => (
-    other.low < one.high && other.high > one.low && !skip?.(other) && Math.hypot(other.x - one.x, other.z - one.z) < other.reach + one.reach + gap && gapOf(one, other) < gap
+    other.low < one.high && other.high > one.low && !skip?.(other) && isNear(one, other, other.reach + one.reach + gap) && gapOf(one, other) < gap
   )));
 
   return {

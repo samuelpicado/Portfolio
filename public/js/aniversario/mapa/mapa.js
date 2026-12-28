@@ -798,7 +798,7 @@ size = [window.innerWidth, window.innerHeight];
 wholeButton.hidden = !scene;
 soundButton.hidden = !scene;
 writeButton.hidden = !story.isAuthor;
-document.fonts.ready.then(() => {
+if (document.fonts.status !== 'loaded') document.fonts.ready.then(() => {
   fold();
   measure();
 });
