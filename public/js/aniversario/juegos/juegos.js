@@ -1,10 +1,11 @@
 import { createHeartSound } from '../../corazon/heart-sound.js';
 import { fetchPicture, Trouble, writeCredit } from './rompecabezas/catalog.js';
 import { paintLid } from './base/game-boxes.js';
-import { choosePairs, createCards, hasMoment } from './tableros/game-cards.js';
+import { choosePairs, createCards, hasMoment, layCards, winnerOf } from './tableros/game-cards.js';
 import { createCheer } from './base/game-cheer.js';
 import { createLink } from './base/far-link.js';
-import { createFour } from './tableros/game-four.js';
+import { createScript } from './base/far-script.js';
+import { createFour, emptyCells } from './tableros/game-four.js';
 import { createPuzzle } from './rompecabezas/game-puzzle.js';
 import { createScore } from './base/game-score.js';
 import { createTilt } from '../comun/heart-tilt.js';
@@ -26,6 +27,8 @@ const LARGE = 300;
 const SLOW = 1100;
 const PATIENCE = 1500;
 const ARRIVING = 480;
+const CALM = 30000;
+const STUMBLES = 3;
 const HEART = '<svg viewBox="-46 -44 92 84" aria-hidden="true"><path d="M0 34C-28 13-40-1-40-16C-40-29-31-37-20-37C-11-37-4-32 0-24C4-32 11-37 20-37C31-37 40-29 40-16C40-1 28 13 0 34Z"/></svg>';
 const CROSS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg>';
 
@@ -35,11 +38,13 @@ const WHO = (versus, team, solo = 'Tú contra la web.') => ({
 const LEVEL = {
   name: 'level', says: 'Cómo juega la web', isFor: ({ mode }) => mode !== 'versus', options: [['easy', 'Distraída'], ['normal', 'Atenta'], ['hard', 'Sin piedad']],
 };
+const BOTH = ['versus', 'team'];
 const PLACE = {
-  name: 'place', says: 'Dónde', isFor: ({ mode }) => mode === 'versus' && tables.now.isReady, options: [
+  name: 'place', says: 'Dónde', isFor: ({ mode }) => tables.now.isReady && (GAMES[chosen].farModes ?? ['versus']).includes(mode), options: [
     ['here', 'En esta pantalla', 'Los dos en el mismo teléfono o computadora.'], ['far', 'En dos pantallas', 'Cada quien en la suya, con su usuario. Al otro le llega la invitación aquí en la web.'],
   ],
 };
+const DUELS = ['chess', 'draughts', 'reversi', 'mancala'];
 const TOGETHER = 'Los dos contra la web: se turnan para mover las mismas piezas.';
 
 const GAMES = {
@@ -76,13 +81,18 @@ const GAMES = {
         ['team', 'En equipo', 'Uno destapa la primera y el otro busca la pareja.'],
         ['solo', 'Solo yo', 'Encuéntralas todas en los menos intentos posibles.'],
       ] },
+      PLACE,
       { name: 'kind', says: 'Qué se empareja', options: [
         ['same', 'Fotos iguales', 'Las dos cartas llevan la misma foto.'],
         ['moment', 'Foto y momento', 'Una carta lleva la foto y la otra, qué día fue.'],
       ] },
       { name: 'count', says: 'Parejas', options: [['6', '6'], ['8', '8'], ['10', '10']] },
     ],
-    defaults: { mode: 'versus', kind: 'same', count: '8' },
+    defaults: { mode: 'versus', place: 'here', kind: 'same', count: '8' },
+    farModes: BOTH,
+    deal: ({ kind, count }, first) => ({
+      cards: layCards(choosePairs(inCompany(photos), Number(count), kind === 'moment'), kind), player: first, pairs: [0, 0], tries: 0,
+    }),
   },
   four: {
     name: 'Cuatro en línea',
@@ -90,8 +100,12 @@ const GAMES = {
     lines: ['Cuatro', 'en línea'],
     note: '42 fichas y una foto escondida',
     start: 'Poner el tablero',
-    fields: [WHO('Gana quien junta cuatro fichas seguidas.', 'Los dos contra la web: se turnan y sus fichas suman.'), LEVEL],
-    defaults: { mode: 'versus', level: 'normal' },
+    fields: [WHO('Gana quien junta cuatro fichas seguidas.', 'Los dos contra la web: se turnan y sus fichas suman.'), PLACE, LEVEL],
+    defaults: { mode: 'versus', place: 'here', level: 'normal' },
+    farModes: BOTH,
+    deal: (settings, first) => ({
+      cells: emptyCells(), turn: 0, first, photo: keyOf(surprise(1)[0]),
+    }),
   },
   chess: {
     name: 'Ajedrez',
@@ -139,8 +153,8 @@ const GAMES = {
     note: '63 casillas con sus fotos',
     start: 'Empezar el camino',
     is3D: true,
-    fields: [WHO('Con retos, fotos y dos besos para librarse de los castigos.', '', 'Tú contra la web, sin retos.')],
-    defaults: { mode: 'versus' },
+    fields: [WHO('Con retos, fotos y dos besos para librarse de los castigos.', '', 'Tú contra la web, sin retos.'), PLACE],
+    defaults: { mode: 'versus', place: 'here' },
     help: ['Gana quien llega primero al corazón, con el número exacto. Si te pasas, rebotas.', 'En un corazón, un puente o los dados saltas al siguiente y tiras otra vez.', 'En las casillas con foto se recuerda ese día. En las de reto, si lo cumples avanzas dos.', 'El hotel, el pozo, la cárcel, el laberinto y el corazón roto te atrasan, menos si das un beso.'],
   },
   parchis: {
@@ -151,10 +165,12 @@ const GAMES = {
     is3D: true,
     fields: [
       WHO('Cada quien lleva un color.', 'Rosa y plata contra dos colores de la web. Ganan cuando los dos terminan, y quien acaba primero ayuda al otro.'),
+      PLACE,
       { name: 'each', says: 'Fichas', options: [['2', '2, rápido'], ['4', '4, completo']] },
       LEVEL,
     ],
-    defaults: { mode: 'versus', each: '4', level: 'normal' },
+    defaults: { mode: 'versus', place: 'here', each: '4', level: 'normal' },
+    farModes: BOTH,
     help: ['Con un 5 sacas una ficha de casa. Con un 6 repites, y si ya sacaste todas vale 7.', 'Si caes donde hay una ficha del otro te la comes y cuentas 20. En las casillas con corazón nadie come, salvo quien sale de casa si ya había dos fichas.', 'Dos fichas iguales juntas son una barrera: nadie pasa.', 'Al meter una ficha en la meta cuentas 10. Con tres seises seguidos, la última que moviste vuelve a casa, si no estaba ya en el pasillo.'],
   },
   domino: {
@@ -164,11 +180,13 @@ const GAMES = {
     start: 'Revolver las fichas',
     is3D: true,
     fields: [
-      WHO('Cada quien ve solo sus fichas: se pasan el turno.', 'Los dos contra la web: juegan la misma mano, una ficha cada uno.'),
+      WHO('Cada quien ve solo sus fichas.', 'Los dos contra la web: juegan la misma mano, una ficha cada uno.'),
+      PLACE,
       { name: 'goal', says: 'Hasta', options: [['0', 'Una mano'], ['50', '50 puntos'], ['100', '100 puntos']] },
       LEVEL,
     ],
-    defaults: { mode: 'versus', goal: '0', level: 'normal' },
+    defaults: { mode: 'versus', place: 'here', goal: '0', level: 'normal' },
+    farModes: BOTH,
     help: ['Pon una ficha que tenga el mismo número que una de las dos puntas.', 'Si ninguna va, robas del pozo hasta que salga una. Sin pozo, pasas.', 'Gana la mano quien se queda sin fichas y suma los puntos que le quedaron al otro.', 'Si nadie puede seguir, el juego se cierra y gana quien tenga menos puntos en la mano.'],
   },
   fleet: {
@@ -207,10 +225,12 @@ const GAMES = {
     is3D: true,
     fields: [
       WHO('Los dos juegan contra la banca. Gana quien termine con más fichas.', 'Apuestan de las mismas fichas: a ver cuántas le quitan a la web.', 'Tú contra la banca, que es la web.'),
+      PLACE,
       { name: 'rounds', says: 'Rondas', options: [['5', '5'], ['10', '10'], ['15', '15']] },
       { name: 'tips', says: 'Consejos', options: [['off', 'Sin consejos'], ['on', 'Con consejos', 'En cada turno, la mesa dice qué jugada conviene más.']] },
     ],
-    defaults: { mode: 'versus', rounds: '10', tips: 'off' },
+    defaults: { mode: 'versus', place: 'here', rounds: '10', tips: 'off' },
+    farModes: BOTH,
     help: ['Le ganas a la web si te acercas más que ella a 21 sin pasarte.', 'Las figuras valen 10 y el as vale 1 u 11, lo que más convenga.', 'Toca tus fichas para apostar. Luego pides cartas hasta que decidas quedarte.', 'Doblar duplica la apuesta y te da una sola carta más.', 'Con dos cartas del mismo valor puedes separarlas y jugar dos manos, una vez por ronda.', 'Un as y una carta de 10 son blackjack: paga 3 a 2 y le gana a cualquier otro 21.', 'Si la web muestra un as, el seguro cuesta media apuesta y paga 2 a 1 si tiene blackjack.', 'La web pide hasta llegar a 17 y ahí se queda. Si empatan, recuperas tu apuesta.'],
   },
   monopoly: {
@@ -297,7 +317,9 @@ let pad;
 let frame = 0;
 let last = 0;
 let starter = 0;
+let clashes = [];
 let link;
+let script;
 let isSure = false;
 const boxes = {};
 const coats = {};
@@ -454,14 +476,16 @@ function showDuel({
   else duel.removeAttribute('aria-label');
 }
 
-function showTurn({ mode, player, isSecond, pairs, tries, found, total }) {
+function showTurn({
+  mode, player, isSecond, pairs, tries, found, total, note, away,
+}) {
   if (mode === 'solo') {
     showDuel();
     count.textContent = `${found} de ${total}, ${many(tries, 'intento', 'intentos')}`;
     return;
   }
-  showDuel({ values: mode === 'versus' ? pairs : undefined, active: player });
-  count.textContent = mode === 'team' ? `${score.names[player]} ${isSecond ? 'busca la pareja' : 'destapa una'}` : '';
+  showDuel({ values: mode === 'versus' ? pairs : undefined, active: player, away });
+  count.textContent = note ?? (mode === 'team' ? `${score.names[player]} ${isSecond ? 'busca la pareja' : 'destapa una'}` : '');
   if (!isSecond) says.textContent = `Le toca a ${score.names[player]}.`;
 }
 
@@ -527,8 +551,9 @@ function runClock(value) {
 }
 
 function hangUp() {
+  script?.flush();
   link?.close();
-  link = undefined;
+  [link, script] = [undefined, undefined];
 }
 
 function stopAll() {
@@ -567,6 +592,7 @@ function tellFar(game) {
   const found = tables.find(game);
   if (!found || (found.over && found.seen.includes(tables.now.name))) return '';
   if (found.over) return 'Terminó';
+  if (found.turn === null) return 'A medias';
   return found.seats[found.turn] === tables.now.name ? 'Te toca' : `Le toca a ${rivalOf(found)}`;
 }
 function markKept() {
@@ -1120,13 +1146,12 @@ async function playCards(settings, kept) {
   running += 1;
   const own = running;
   const { mode, kind } = settings;
-  const pairs = kept ? [...new Set(kept.cards.map(([key]) => key))].map((key) => findPhoto(key, photos))
+  const past = link ? script.kept : kept;
+  const pairs = past ? await photosFor([...new Set(past.cards.map(([key]) => key))])
     : choosePairs(inCompany(photos), Number(settings.count), kind === 'moment');
+  if (own !== running) return;
   if (!pairs.every(Boolean)) {
-    keep('cards');
-    offerKept();
-    markKept();
-    tellTrouble('Una foto de esa partida ya no está en el álbum. Empieza una nueva.');
+    tellLost('cards');
     return;
   }
   const isFirst = stage === 'setup';
@@ -1136,22 +1161,25 @@ async function playCards(settings, kept) {
   if (own !== running) return;
   const first = mode === 'solo' ? 0 : starter;
   begin('cards', settings, kept);
-  const result = await cards.play({ photos: pairs, mode, kind, from: center(), first, kept, keep: (state) => keep('cards', state) });
-  if (own !== running || !result) return;
-  const replay = () => playCards(settings);
+  const result = await untilBroken(cards.play({
+    photos: pairs, mode, kind, from: center(), first, kept: past, tools: script?.tools, keep: script?.tools.keep ?? ((state) => keep('cards', state)),
+  }));
+  if (own !== running || !result || isBroken(result)) return;
+  const replay = () => (link ? rematch() : playCards(settings));
   if (mode === 'versus') {
-    const [one, other] = result.pairs;
-    const winner = one === other ? undefined : Number(other > one);
-    if (winner !== undefined) score.win('cards', winner);
+    const winner = winnerOf(result.pairs);
+    countWin('cards', mode, winner, kept);
     finish({
       title: winner === undefined ? 'Empate' : `Gana ${score.names[winner]}`,
-      text: winner === undefined ? `${many(one, 'pareja', 'parejas')} cada quien. Se decide con un beso.` : `${many(result.pairs[winner], 'pareja', 'parejas')} contra ${result.pairs[1 - winner]}.`,
+      text: winner === undefined ? `${many(result.pairs[0], 'pareja', 'parejas')} cada quien. Se decide con un beso.` : `${many(result.pairs[winner], 'pareja', 'parejas')} contra ${result.pairs[1 - winner]}.`,
       main: 'Revancha', look: 'Ver las fotos', onAgain: replay,
     });
+    waitRematch();
     showDuel({ values: score.wins });
     celebrate(winner);
     return;
   }
+  countWin('cards', mode, undefined, kept);
   const { isNew, before } = score.isBest(`cards-${mode}-${kind}-${result.total}`, result.tries);
   const told = isNew ? 'Es la mejor marca.' : before ? `La mejor marca es ${before}.` : '';
   finish({
@@ -1159,9 +1187,26 @@ async function playCards(settings, kept) {
     text: `${result.total} parejas en ${result.tries} intentos. ${told}`.trim(),
     main: 'Otra vez', look: 'Ver las fotos', onAgain: replay,
   });
+  waitRematch();
   if (mode === 'solo') showDuel();
   else showDuel({ values: score.wins });
   celebrate();
+}
+
+async function photosFor(keys) {
+  const find = () => keys.map((key) => findPhoto(key, photos));
+  if (find().every(Boolean)) return find();
+  photos = await readPhotos(data.fotos).catch(() => photos);
+  return find();
+}
+function tellLost(game) {
+  const isFar = Boolean(link);
+  if (isFar) hangUp();
+  else keep(game);
+  if (stage !== 'setup') backToSetup();
+  offerKept();
+  markKept();
+  tellTrouble(`Una foto de esa partida ya no está en el álbum. ${isFar ? 'Quítenla y empiecen' : 'Empieza'} una nueva.`);
 }
 
 function winnerTitle(mode, winner) {
@@ -1175,30 +1220,34 @@ async function playFour(settings, kept) {
   running += 1;
   const own = running;
   const { mode, level } = settings;
-  const photo = (kept && findPhoto(kept.photo, photos)) ?? surprise(1)[0];
+  const past = link ? script.kept : kept;
+  const photo = (past && (await photosFor([past.photo]))[0]) ?? surprise(1)[0];
+  if (own !== running) return;
   const ready = loadPicture(photo.source);
   const picture = stage === 'setup' ? await openBox(ready) : await ready;
   if (own !== running || !picture) return;
-  const first = kept?.first ?? starter;
+  const first = past?.first ?? starter;
+  const store = script?.tools.keep ?? ((state) => keep('four', state));
   begin('four', settings, kept);
-  const result = await four.play({
-    picture, mode, level, first, kept, keep: (state) => keep('four', state && { ...state, photo: keyOf(photo) }),
-  });
-  if (own !== running || !result) return;
+  const result = await untilBroken(four.play({
+    picture, mode, level, first, kept: past, tools: script?.tools, keep: (state) => store(state && { ...state, photo: past?.photo ?? keyOf(photo) }),
+  }));
+  if (own !== running || !result || isBroken(result)) return;
   const { winner, count: discs, box } = result;
   const isWon = winner === 0 || (winner === 1 && mode === 'versus');
   const day = readDay(photo.date)?.toLocaleDateString('es', { day: 'numeric', month: 'long', year: 'numeric' });
   const hidden = photo.title ? `La foto escondida: ${photo.title}${day ? `, ${day}` : ''}.` : day ? `La foto escondida es del ${day}.` : '';
-  if (mode === 'versus' && isWon) score.win('four', winner);
+  countWin('four', mode, winner, kept);
   const figure = memory(photo, picture);
   finish({
     title: winnerTitle(mode, winner),
     text: [winner === undefined ? 'El tablero se llenó sin cuatro seguidas.' : `Cuatro seguidas con ${discs} fichas.`, hidden].filter(Boolean).join(' '),
     main: 'Revancha',
     look: photo.text && !photo.isSample ? 'Leer la historia' : 'Ver la foto',
-    onAgain: () => playFour(settings),
+    onAgain: () => (link ? rematch() : playFour(settings)),
     figures: [figure],
   });
+  waitRematch();
   if (mode === 'solo') showDuel();
   else showDuel({ values: score.wins });
   const print = figure.firstElementChild;
@@ -1226,19 +1275,12 @@ async function playTable(settings, kept) {
   const work = Promise.all([table.prepare(game), Promise.race([Promise.all(faces.map((photo) => loadPicture(photo.medium).catch(() => null))), wait(2500).then(() => [])])]);
   const [, pictures] = (stage === 'setup' ? await openBox(work) : await work) ?? [];
   if (own !== running || !pictures) return;
-  const first = starter;
+  const first = link ? kept.first : starter;
   begin(game, settings, kept);
-  const result = await table.play(game, { mode, level, first, settings, kept, link, data, photos: spread(inCompany(photos)).filter(({ video }) => !video), pictures: pictures.filter(Boolean) });
-  if (own !== running || !result) return;
-  if (result.isGone) {
-    backToSetup(result.by === tables.now.name ? 'Quitaste esta partida desde otro dispositivo.' : 'Esta partida ya no está: se quitó desde la otra pantalla.');
-    offerKept();
-    return;
-  }
-  if (result.match) {
-    playFar(result.match);
-    return;
-  }
+  const result = await untilBroken(table.play(game, {
+    mode, level, first, settings, kept: script ? script.kept : kept, link, tools: script?.tools, data, photos: spread(inCompany(photos)).filter(({ video }) => !video), pictures: pictures.filter(Boolean),
+  }));
+  if (own !== running || !result || isBroken(result)) return;
   if (!link) keep(game);
   const {
     winner, at, title, mark, markOf,
@@ -1257,8 +1299,7 @@ async function playTable(settings, kept) {
     else if (before) text += ` ${isAlone ? 'Tu' : 'Su'} mejor tiempo es ${clock(before)}.`;
   }
   const isWon = winner === 0 || (winner === 1 && mode === 'versus');
-  if (link) countFar(game, kept.id, winner);
-  else if (mode === 'versus' && isWon) score.win(game, winner);
+  countWin(game, mode, winner, kept);
   finish({
     title: title ?? winnerTitle(mode, winner),
     text,
@@ -1266,10 +1307,7 @@ async function playTable(settings, kept) {
     look: 'Ver el tablero',
     onAgain: () => (link ? rematch() : playTable(settings)),
   });
-  if (link) {
-    link.follow(offerRematch);
-    offerRematch();
-  }
+  waitRematch();
   if (mode === 'solo') showDuel();
   else showDuel({ values: score.wins });
   if (!isWon && winner !== undefined) {
@@ -1283,6 +1321,37 @@ async function playTable(settings, kept) {
   if (winner === undefined) cheer({ ...from, wide: 160, count: 18, force: 1.2, coat: 'chrome' });
 }
 
+const untilBroken = (playing) => (script ? Promise.race([playing, script.failure]) : playing);
+function isBroken({
+  isGone, isStale, isClash, by, match,
+}) {
+  if (isGone) {
+    backToSetup(by === tables.now.name ? 'Quitaste esta partida desde otro dispositivo.' : 'Esta partida ya no está: se quitó desde la otra pantalla.');
+    offerKept();
+  } else if (isStale) comeBack(chosen, isClash);
+  else if (match) playFar(match);
+  return Boolean(isGone || isStale || match);
+}
+async function comeBack(game, isClash) {
+  const own = running;
+  const now = Date.now();
+  if (isClash) clashes = [...clashes, now].filter((at) => at > now - CALM);
+  if (isClash && clashes.length > STUMBLES) {
+    backToSetup('Las dos pantallas no se ponen de acuerdo. Vuelvan a cargar la página en las dos y sigan donde iban.');
+    return;
+  }
+  const { match } = await tables.order('join', { game }).catch(() => link);
+  if (own !== running) return;
+  if (match) playFar(match);
+  else isBroken({ isGone: true });
+}
+
+function countWin(game, mode, winner, match) {
+  const isVersus = mode === 'versus';
+  script?.finish(winner);
+  if (link) countFar(game, match.id, isVersus && winner < 2 ? winner : undefined);
+  else if (isVersus && winner < 2) score.win(game, winner);
+}
 function countFar(game, id, winner = null) {
   finished = id;
   [...link.match.results.filter((some) => some.id !== id), { id, winner }].forEach((some) => {
@@ -1296,18 +1365,30 @@ function countFar(game, id, winner = null) {
 function playFar(match) {
   hangUp();
   link = createLink(match);
-  return playTable(match.settings, match);
+  if ('base' in match) {
+    script = createScript(link, {
+      names: score.names, showTurn: chosen === 'cards' ? showTurn : showSideTurn, say: (text) => { says.textContent = text; }, sound, mode: match.settings.mode,
+    });
+  }
+  return (PLAYS[match.game] ?? playTable)(match.settings, match);
 }
 
+async function dealFar(game, settings, first) {
+  const { deal, isOpen } = GAMES[game];
+  if (!DUELS.includes(game)) return { turn: isOpen ? null : first, state: deal?.(settings, first) };
+  const { rules } = await table.prepare(game);
+  const state = rules.begin({ first });
+  return {
+    state, turns: 0, played: [], turn: rules.seatOf?.(state, state.side) ?? state.side,
+  };
+}
 async function startFar(settings, { first, replaces }) {
   const [own, game] = [running, chosen];
   startButton.disabled = true;
   againButton.disabled = true;
   try {
-    const { rules } = await table.prepare(game);
-    const state = rules.begin({ first });
     const { match } = await tables.order('start', {
-      game, first, replaces, settings, state, seats: seatPeople(tables.now.people, score.names), turns: 0, played: [], turn: rules.seatOf?.(state, state.side) ?? state.side,
+      game, first, replaces, settings, seats: seatPeople(tables.now.people, score.names), ...await dealFar(game, settings, first),
     });
     if (own !== running || chosen !== game) return;
     tables.learn(game, match);
@@ -1334,6 +1415,11 @@ function askFar(settings) {
 }
 
 let finished;
+function waitRematch() {
+  if (!link) return;
+  link.follow(offerRematch);
+  offerRematch();
+}
 function offerRematch() {
   if (stage !== 'ending' || link.match.id === finished) return;
   find('.ending-text').textContent = `${rivalOf(link.match)} quiere la revancha.`;
@@ -1346,7 +1432,7 @@ function rematch() {
 }
 
 async function enterFar(game) {
-  if (!GAMES[game]?.is3D || (link && chosen === game)) return;
+  if (!GAMES[game]?.fields.includes(PLACE) || (link && chosen === game)) return;
   if (dialog.open) dialog.close();
   if (view.isOpen) view.close();
   catalog?.close();
@@ -1383,7 +1469,7 @@ setup.addEventListener('submit', (event) => {
   const { photo, ...lasting } = settings;
   tellTrouble('');
   score.choose(chosen, lasting);
-  if (settings.mode === 'versus' && settings.place === 'far' && tables.now.isReady) askFar(lasting);
+  if (settings.place === 'far' && PLACE.isFor(settings)) askFar(lasting);
   else (PLAYS[chosen] ?? playTable)(settings);
 });
 resumeButton.addEventListener('click', async () => {
@@ -1631,7 +1717,7 @@ const [pictures] = await Promise.all([
   ...['400 24px "Archivo Black"', '600 24px Bricolage', 'italic 400 24px "Instrument Serif"'].map((face) => document.fonts.load(face)),
 ]);
 await buildBoxes(pictures);
-if (!photos.some(hasMoment)) GAMES.cards.fields.splice(1, 1);
+if (!photos.some(hasMoment)) GAMES.cards.fields = GAMES.cards.fields.filter(({ name }) => name !== 'kind');
 if (holder) games.classList.toggle('is-grown', 'grown' in holder.dataset);
 draw(performance.now());
 games.classList.add('is-ready');

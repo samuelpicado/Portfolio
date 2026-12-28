@@ -144,11 +144,12 @@ export default {
   },
 
   async play({
-    stage, hands, sound, pictures, mode, level, settings, names, setBar, press, say, showTurn, showCard, keep,
+    stage, hands, sound, pictures, mode, level, settings, names, setBar, press, say, showTurn, showCard, keep, seat, decide, random, expect,
   }, kept) {
     const { isUpright, wide, tall } = zonesOf(stage.view.width, stage.view.height);
     const goal = Number(settings.goal ?? 0);
-    let state = kept?.state ?? begin();
+    let state = kept?.state ?? begin({ random });
+    const isPassed = mode === 'versus' && seat === undefined;
     let turns = kept?.turns ?? 0;
     const whoOf = (side) => (mode === 'versus' ? side : side ? WEB : mode === 'team' ? turns % 2 : 0);
     const phrase = (side, one, you, all) => {
@@ -169,8 +170,8 @@ export default {
     const rails = lines.map((y) => stage.add(rail, stage.coats.gold, { at: [0, y + 0.5, 0.18] }));
     const pileTag = stage.tag('', [0, 0, 0.6], 'is-pit');
 
-    let front = mode === 'versus' ? state.side : 0;
-    let isOpen = mode !== 'versus';
+    let front = mode === 'versus' ? seat ?? state.side : 0;
+    let isOpen = !isPassed;
     let isShown = false;
 
     function chainPlaces(chain, handRows) {
@@ -290,7 +291,7 @@ export default {
       await arrange({ duration: 320, delayOf: (tile, { kind, at }) => (kind === 'front' ? (at[0] + wide / 2) * 12 : 0), arcOf: (tile, { kind }) => (kind === 'front' ? 0.7 : 0) });
     }
 
-    async function pickTile(list) {
+    async function pickTile(list, share) {
       const { side } = state;
       const hand = state.hands[side];
       const able = new Set(list.map(({ i }) => i));
@@ -306,6 +307,7 @@ export default {
         const spot = place.scale === now[0]?.scale || !now.length ? place : (move.end ? now.at(-1) : now[0]);
         return [`${move.i}/${move.end}`, { id: move.end, x: spot.at[0], y: spot.at[1], z: 0.02, r: 1.1, label: state.chain.length ? `Poner junto al ${move.end ? right : left}` : 'Poner en el centro' }];
       }));
+      hands.heed(({ from: lifted = null }) => share({ lifted }));
       const { from, to } = await hands.move({
         sources,
         targetsOf: (i) => [0, 1].map((end) => targets[`${i}/${end}`]).filter(Boolean),
@@ -314,7 +316,22 @@ export default {
         marksFor: (option, goals) => (option ? goals.map(({ x, y }) => ({ x, y, z: 0.45, kind: 'goal', size: 1.7 })) : []),
         auto: (goals) => (goals.length === 1 ? goals[0] : undefined),
       });
+      hands.heed();
       return { i: from, end: to };
+    }
+    function watchTile({ lifted }) {
+      const { side } = state;
+      handPlaces(side).forEach((place, i) => {
+        const [x, y, z] = place.at;
+        pose(keyOf(state.hands[side][i]), i === lifted ? { ...place, at: [x, y - 0.42, z + 0.4] } : place, { duration: 180 });
+      });
+    }
+    function endOf(next) {
+      const over = verdict(next);
+      if (!over) return undefined;
+      const points = next.points.map((sum, side) => sum + (side === over.winner ? over.won : 0));
+      if (goal && Math.max(...points) < goal) return undefined;
+      return { winner: goal ? Number(points[1] > points[0]) : over.winner };
     }
 
     async function put(move) {
@@ -338,7 +355,7 @@ export default {
         sound.play('pick');
         await arrange({ duration: isHidden ? 300 : 360, arcOf: (some) => (some === own ? 1.5 : 0) });
         sound.play('clack', 0.35);
-        keep({ state, turns });
+        if (seat === undefined) keep({ state, turns });
       }
       return taken;
     }
@@ -377,7 +394,7 @@ export default {
       showTurn({ mode, who, note: line });
       say([who === WEB ? 'Le toca a la web.' : mode === 'solo' ? 'Te toca.' : `Le toca a ${names[who]}.`, line].filter(Boolean).join(' '));
       note = '';
-      if (mode === 'versus' && (front !== side || !isOpen)) {
+      if (isPassed && (front !== side || !isOpen)) {
         if (front !== side) {
           if (isOpen) {
             isOpen = false;
@@ -399,10 +416,17 @@ export default {
       if (!list.length && state.pile.length) {
         if (who === WEB) await stage.wait(stage.isStill ? 200 : 600);
         else {
-          setBar({ text: 'Ninguna ficha va', buttons: [{ id: 'draw', label: 'Robar del pozo', isMain: true }] });
-          await Promise.race([hands.pick([{ id: 'draw', x: isUpright ? -wide / 2 + 2 : wide / 2 - 2.35, y: isUpright ? tall / 2 - 2.62 : tall / 2 - 3.4, r: 2, label: 'Robar del pozo' }]), press('draw')]);
-          hands.end();
-          setBar();
+          await decide(who, 'draw', async () => {
+            setBar({ text: 'Ninguna ficha va', buttons: [{ id: 'draw', label: 'Robar del pozo', isMain: true }] });
+            await Promise.race([hands.pick([{ id: 'draw', x: isUpright ? -wide / 2 + 2 : wide / 2 - 2.35, y: isUpright ? tall / 2 - 2.62 : tall / 2 - 3.4, r: 2, label: 'Robar del pozo' }]), press('draw')]);
+            hands.end();
+            setBar();
+            return true;
+          });
+          let ahead = state;
+          while (!moves(ahead).length && ahead.pile.length) ahead = draw(ahead);
+          const isStuck = !moves(ahead).length;
+          expect(isStuck ? 1 - who : who, isStuck && endOf(pass(ahead)));
         }
         const taken = await drawUntil(side);
         note = `${phrase(side, 'robó', 'robaste', 'robaron')} ${taken === 1 ? 'una ficha' : `${taken} fichas`}`;
@@ -419,11 +443,12 @@ export default {
         let move;
         if (who === WEB) {
           await stage.wait(stage.isStill ? 200 : 700);
-          move = choose(state, list, level);
+          move = choose(state, list, level, random);
         } else {
           if (note) showTurn({ mode, who, note });
           note = '';
-          move = await pickTile(list);
+          move = await decide(who, 'tile', (share) => pickTile(list, share), { watch: watchTile });
+          expect(1 - who, endOf(play(state, move)));
         }
         await put(move);
       }
@@ -438,14 +463,14 @@ export default {
         const winner = goal ? Number(points[1] > points[0]) : over.winner;
         return { winner, text: goal ? `${text} En total, ${points[winner]} puntos contra ${points[1 - winner]}.` : text, at: [0, -tall / 2 + 1.5, 0.5] };
       }
-      const next = begin({ points, first: over.winner ?? 1 - side });
+      const next = begin({ random, points, first: over.winner ?? 1 - side });
       keep({ state: next, turns });
       const title = over.winner === undefined ? 'Nadie suma' : mode === 'versus' ? `Mano para ${names[over.winner]}` : over.winner ? 'Mano para la web' : mode === 'team' ? 'Mano para ustedes' : 'Mano para ti';
       await showCard({ title, text, note: `Van ${points[0]} a ${points[1]}. Gana quien llegue a ${goal}.`, buttons: [['on', 'Siguiente mano']] });
       state = next;
       isShown = false;
-      isOpen = mode !== 'versus';
-      if (mode === 'versus') front = state.side;
+      isOpen = !isPassed;
+      if (isPassed) front = state.side;
       note = '';
       await deal();
     }

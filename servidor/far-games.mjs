@@ -1,9 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import { accounts } from './accounts.mjs';
+import {
+  close, isSeat, openScript, SCRIPT_ORDERS, toMore, weigh, witness,
+} from './far-script.mjs';
 import { findStore, LASTS, swap } from './far-store.mjs';
 import { Refusal } from './refusal.mjs';
 
-const GAMES = ['chess', 'draughts', 'reversi', 'mancala'];
+const DUELS = ['chess', 'draughts', 'reversi', 'mancala'];
+const SCRIPTS = ['parchis', 'path', 'domino', 'fleet', 'tower', 'twentyone', 'monopoly', 'culprit', 'cards', 'four', 'puzzle'];
+const GAMES = [...DUELS, ...SCRIPTS];
 const LIST = 'aniversario:mesas';
 const BEAT = 20000;
 const NEAR = 50;
@@ -11,26 +16,25 @@ const OPEN = 285000;
 const RETRY = 2000;
 const TRIES = 4;
 const UNDOS = 12;
-const RESULTS = 12;
 const HEAVIEST = 6e4;
 const LIGHTEST = 400;
+const HEAVIEST_TOUCH = 1600;
 
 const keyOf = (game) => `aniversario:mesa:${game}`;
 const chairOf = (game, name) => `aniversario:cerca:${game}:${encodeURIComponent(name)}`;
-const isSeat = (seat) => seat === 0 || seat === 1;
 const isStep = (step) => Number.isSafeInteger(step) && step >= 0;
-const weigh = (value) => JSON.stringify(value ?? null).length;
 const isSame = (one, other) => JSON.stringify(one) === JSON.stringify(other);
 
 const peopleOf = () => accounts().map(({ name }) => name).slice(0, 2);
 const isReady = () => peopleOf().length === 2 && Boolean(findStore());
 
 const canUndo = ({ past, over }) => [0, 1].map((seat) => !over && past.some(({ turn }) => turn === seat));
-const toPage = ({ past, ...match }) => ({ ...match, canUndo: canUndo({ past, over: match.over }) });
+const isDuel = (game) => DUELS.includes(game);
+const toPage = ({ past, keys, ...match }) => (isDuel(match.game) ? { ...match, canUndo: canUndo({ past, over: match.over }) } : match);
 const toBrief = ({
-  id, game, version, step, seats, turn, at, over, seen, last, asking,
+  id, game, version, step, seats, turn, at, over, seen, last, asking, isMet,
 }) => ({
-  id, game, version, step, seats, turn, at, over, seen, kind: last.kind, by: last.by, asking,
+  id, game, version, step, seats, turn, at, over, seen, kind: last.kind, by: last.by, asking, isMet,
 });
 
 function readPosition({
@@ -43,12 +47,16 @@ function readPosition({
 }
 
 const ORDERS = {
-  start(match, name, { seats, settings, first, replaces, ...rest }) {
+  start(match, name, {
+    game, seats, settings, first, replaces, ...rest
+  }) {
     if (match && !match.over && match.id !== replaces) return match;
     const people = peopleOf();
     if (!Array.isArray(seats) || seats.length !== 2 || !people.every((some) => seats.includes(some)) || !isSeat(first) || weigh(settings) > LIGHTEST) throw new Refusal(400, 'No se entiende quiénes juegan.');
+    const by = seats.indexOf(name);
     return {
-      ...readPosition(rest), id: randomUUID(), seats, settings, first, step: 0, past: [], over: null, asking: null, seen: [], results: match?.results ?? [], last: { kind: 'start', by: seats.indexOf(name) },
+      ...(isDuel(game) ? { ...readPosition(rest), past: [], asking: null } : openScript(rest, by)),
+      id: randomUUID(), seats, settings, first, step: 0, over: null, seen: [], results: match?.results ?? [], last: { kind: 'start', by },
     };
   },
 
@@ -56,7 +64,6 @@ const ORDERS = {
     const by = match.seats.indexOf(name);
     if (match.step === step + 1 && match.last.by === by && isSame(match.last.move, move)) return match;
     if (match.step !== step || match.over || match.turn !== by) return undefined;
-    if (over && over.winner !== null && !isSeat(over.winner)) throw new Refusal(400, 'La jugada no llegó bien.');
     const {
       state, turns, played, turn,
     } = match;
@@ -67,8 +74,7 @@ const ORDERS = {
       past: [...match.past, {
         state, turns, played, turn,
       }].slice(-UNDOS),
-      over: over ? { winner: over.winner } : null,
-      results: over ? [...match.results, { id: match.id, winner: over.winner }].slice(-RESULTS) : match.results,
+      ...close(match, over),
       asking: null,
       last: { kind: 'move', by, move },
     };
@@ -91,14 +97,11 @@ const ORDERS = {
     };
   },
 
-  seen(match, name) {
-    if (!match.over || match.seen.includes(name)) return match;
-    const seen = [...match.seen, name];
-    return seen.length < match.seats.length ? { ...match, seen } : null;
-  },
-
+  seen: witness,
   drop: () => null,
 };
+const SHARED = ['start', 'seen', 'drop'];
+const ordersOf = (game) => (isDuel(game) ? ORDERS : { ...SCRIPT_ORDERS, ...Object.fromEntries(SHARED.map((type) => [type, ORDERS[type]])) });
 
 async function change(name, { type, game, id, ...body }) {
   const store = findStore();
@@ -107,16 +110,16 @@ async function change(name, { type, game, id, ...body }) {
     const [before] = await store.run(['GET', key]);
     const match = before ? JSON.parse(before) : null;
     if (type !== 'start' && match?.id !== id) return { match: match && toPage(match), isLate: true };
-    const next = ORDERS[type](match, name, body);
-    if (next === undefined || next === match) return { match: match && toPage(match), isLate: next === undefined };
-    if (next) Object.assign(next, { game, at: Date.now(), version: Math.max(Date.now(), (match?.version ?? 0) + 1) });
+    const made = ordersOf(game)[type](match, name, { game, ...body });
+    if (made === undefined || made === match) return { match: match && toPage(match), isLate: made === undefined };
+    const { said, ...next } = made ? { ...made, game, at: Date.now(), version: Math.max(Date.now(), (match?.version ?? 0) + 1) } : {};
     const [isDone] = await store.run(swap({
-      key, list: LIST, field: game, before, after: next && JSON.stringify(next), brief: next && JSON.stringify(toBrief(next)),
+      key, list: LIST, field: game, before, after: made && JSON.stringify(next), brief: made && JSON.stringify(toBrief(next)),
     }));
     if (isDone) {
-      const page = next && toPage(next);
-      await store.run(['PUBLISH', key, JSON.stringify(next ? { match: page } : { gone: match.id, by: name, isOver: Boolean(match.over) })]);
-      return { match: page };
+      const answer = !made ? { match: null } : said ? { more: toMore(match, { ...next, said }) } : { match: toPage(next) };
+      await store.run(['PUBLISH', key, JSON.stringify(made ? answer : { gone: match.id, by: name, isOver: Boolean(match.over) })]);
+      return answer;
     }
   }
   throw new Refusal(503, 'La mesa está ocupada. Vuelve a intentarlo.');
@@ -130,7 +133,7 @@ async function join(name, { game }) {
 }
 
 async function feel(name, { game, id, touch }) {
-  if (weigh(touch) > LIGHTEST) throw new Refusal(400, 'Eso no cabe.');
+  if (weigh(touch) > HEAVIEST_TOUCH) throw new Refusal(400, 'Eso no cabe.');
   await findStore().run(['PUBLISH', keyOf(game), JSON.stringify({ touch, id, by: name })]);
   return {};
 }
@@ -142,7 +145,7 @@ export async function order(name, body) {
   if (!GAMES.includes(game) || (step !== undefined && !isStep(step))) throw new Refusal(400, 'No se entiende qué partida es.');
   if (type === 'feel') return feel(name, body);
   if (type === 'join') return join(name, body);
-  if (!Object.hasOwn(ORDERS, type)) throw new Refusal(400, 'No se entiende qué hacer.');
+  if (!Object.hasOwn(ordersOf(game), type)) throw new Refusal(400, 'No se entiende qué hacer.');
   return change(name, body);
 }
 
@@ -177,6 +180,15 @@ export function listen(request, name, game) {
     sent = match?.version ?? sent;
     say('match', match);
   };
+  const sayMore = (more) => {
+    if (more.version <= sent) return;
+    if (more.from !== sent) {
+      pulse();
+      return;
+    }
+    sent = more.version;
+    say('more', more);
+  };
   const sayNear = (value) => {
     if (value === isNear) return;
     isNear = value;
@@ -200,6 +212,7 @@ export function listen(request, name, game) {
   function hear(text) {
     const said = JSON.parse(text);
     if (said.match) sayMatch(said.match);
+    else if (said.more) sayMore(said.more);
     else if (said.gone) say('gone', said);
     else if (said.touch && said.by !== name) say('touch', said);
     else if (said.near === other) sayNear(said.isNear);

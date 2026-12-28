@@ -1,3 +1,5 @@
+import { ALONE } from '../base/far-script.js';
+import { shuffled } from '../base/shuffle.js';
 import { createMoving } from '../../comun/moving.js';
 import { keyOf, movesOf, readDay } from '../../comun/photos.js';
 
@@ -10,26 +12,19 @@ const REST = { same: 1000, moment: 1700 };
 const pause = (time) => new Promise((resolve) => { setTimeout(resolve, time); });
 const HEART = '<svg viewBox="-46 -44 92 84" aria-hidden="true"><path d="M0 34C-28 13-40-1-40-16C-40-29-31-37-20-37C-11-37-4-32 0-24C4-32 11-37 20-37C31-37 40-29 40-16C40-1 28 13 0 34Z"/></svg>';
 
-function shuffle(list) {
-  for (let i = list.length - 1; i > 0; i -= 1) {
-    const k = Math.floor(Math.random() * (i + 1));
-    [list[i], list[k]] = [list[k], list[i]];
-  }
-  return list;
-}
-
 const inWords = (photo, options) => readDay(photo.date)?.toLocaleDateString('es', options);
 const momentOf = (photo) => {
   const day = inWords(photo, { day: 'numeric', month: 'long', year: 'numeric' });
   return photo.title ? { title: photo.title, when: inWords(photo, { month: 'short', year: 'numeric' }) ?? '' } : { title: day, when: '' };
 };
+export const winnerOf = ([one, other]) => (one === other ? undefined : Number(other > one));
 export const hasMoment = (photo) => Boolean(photo.title || readDay(photo.date));
 
 export function choosePairs(photos, count, isMoment) {
   const chosen = [];
   const days = new Set();
   const words = new Set();
-  const list = shuffle(photos.filter((photo) => !isMoment || hasMoment(photo)));
+  const list = shuffled(photos.filter((photo) => !isMoment || hasMoment(photo)), Math.random);
   for (const isStrict of [true, false]) {
     for (const photo of list) {
       if (chosen.length === count) return chosen;
@@ -43,8 +38,11 @@ export function choosePairs(photos, count, isMoment) {
   }
   return chosen;
 }
+export const layCards = (photos, kind) => shuffled(photos.flatMap((photo) => [[keyOf(photo), 0], [keyOf(photo), Number(kind === 'moment')]]), Math.random);
 
-export function createCards(table, { sound, reducedMotion, cheer, showTurn, say, openPhoto }) {
+export function createCards(table, {
+  sound, reducedMotion, cheer, showTurn, say, openPhoto,
+}) {
   const felt = table.querySelector('.cards-felt');
   const moving = createMoving();
   let game;
@@ -123,45 +121,29 @@ export function createCards(table, { sound, reducedMotion, cheer, showTurn, say,
 
   async function meet([one, other]) {
     const own = game;
-    const by = own.player;
-    own.found += 1;
-    own.pairs[by] += 1;
     [one, other].forEach((card) => {
-      card.isFound = true;
-      card.dataset.by = own.mode === 'versus' ? by : 0;
+      card.dataset.by = card.by;
       if (!reducedMotion.matches) {
         card.animate({ scale: [1, 1.1, 1] }, { duration: 460, easing: 'cubic-bezier(.3, 0, .2, 1)' });
       }
-      cheer({ ...middleOf(card), count: 9, force: 0.55, coat: own.mode === 'versus' && by ? 'chrome' : 'pink' });
+      cheer({ ...middleOf(card), count: 9, force: 0.55, coat: card.by ? 'chrome' : 'pink' });
     });
     sound.play('landing');
     navigator.vibrate?.([10, 60, 14]);
     const alive = [one, other].find((card) => !card.isWords && movesOf(card.photo));
     if (alive && !reducedMotion.matches) moving.start(alive.querySelector('.card-face'), movesOf(alive.photo), false);
     tell(`Pareja: ${one.photo.title || 'encontrada'}.`);
-    if (own.found < own.total) {
-      save();
-      return;
-    }
-    own.isOn = false;
-    own.keep();
-    await pause(reducedMotion.matches ? 300 : 1100);
-    if (game !== own) return;
-    table.toggleAttribute('data-done', true);
-    felt.querySelectorAll('.card').forEach((card) => { card.disabled = false; });
-    own.resolve({ pairs: own.pairs, tries: own.tries, time: performance.now() - own.since, total: own.total });
   }
 
-  function save(player = game.player) {
+  function save() {
     game.keep({
-      cards: [...felt.children].map(({ photo, isWords, isFound, dataset }) => [keyOf(photo), Number(isWords), ...(isFound ? [Number(dataset.by)] : [])]),
-      player, pairs: game.pairs, tries: game.tries,
+      cards: [...felt.children].map(({ photo, isWords, by }) => [keyOf(photo), Number(isWords), ...(by === undefined ? [] : [by])]),
+      player: game.player, pairs: game.pairs, tries: game.tries,
     });
   }
 
   async function miss(cards) {
     const own = game;
-    save(own.mode === 'versus' ? 1 - own.player : own.player);
     let hurry;
     own.hurry = new Promise((resolve) => { hurry = resolve; });
     own.hasten = hurry;
@@ -171,49 +153,69 @@ export function createCards(table, { sound, reducedMotion, cheer, showTurn, say,
     await Promise.race([pause(REST[own.kind]), own.hurry]);
     own.hasten = undefined;
     if (game !== own) return;
-    if (own.mode === 'versus') own.player = 1 - own.player;
     tell(own.mode === 'versus' ? 'No es pareja.' : 'No es pareja. Otra vez.');
     await Promise.all(cards.map((card) => turn(card, false)));
   }
 
   function tell(before = '') {
-    const { mode, player, up, tries, found, total } = game;
+    const {
+      mode, player, up, tries, found, total, tools,
+    } = game;
     const next = mode === 'team' ? (player + up.length) % 2 : player;
-    showTurn({ mode, player: next, isSecond: up.length === 1, pairs: [...game.pairs], tries, found, total });
+    const isSecond = up.length === 1;
+    const now = {
+      mode, player: next, isSecond, pairs: [...game.pairs], tries, found, total,
+    };
+    if (tools) tools.showTurn({ ...now, who: next, note: mode === 'versus' ? '' : isSecond ? 'Busca la pareja' : 'Destapa una' });
+    else showTurn(now);
     say(before);
   }
 
-  async function pick(card) {
-    if (!game?.isOn) {
-      if (table.hasAttribute('data-done')) openPhoto(card);
+  function pick(card) {
+    if (table.hasAttribute('data-done')) {
+      openPhoto(card);
       return;
     }
-    const own = game;
-    if (own.hasten) {
-      own.hasten();
+    if (game?.hasten) {
+      game.hasten();
       return;
     }
-    if (own.isBusy || card.isUp) return;
-    own.up.push(card);
-    const turning = turn(card, true);
-    if (own.up.length === 1) {
-      tell();
-      return;
-    }
-    own.isBusy = true;
+    if (!game?.choose || card.isUp) return;
+    const { choose } = game;
+    game.choose = undefined;
+    choose(card.place);
+  }
+  const askCard = () => new Promise((resolve) => { game.choose = resolve; });
+
+  async function playPair(own) {
+    const { mode, player } = own;
+    const { decide, expect } = own.tools ?? ALONE;
+    const seeker = mode === 'team' ? 1 - player : player;
+    const one = felt.children[await decide(player, 'first', askCard)];
+    if (game !== own) return;
+    expect(seeker);
+    own.up = [one];
+    turn(one, true);
+    tell();
+    const other = felt.children[await decide(seeker, 'second', askCard)];
+    if (game !== own) return;
+    const pair = [one, other];
+    const isPair = one.photo === other.photo;
     own.tries += 1;
-    const pair = own.up;
-    await turning;
+    if (isPair) {
+      own.found += 1;
+      own.pairs[player] += 1;
+      pair.forEach((card) => { card.by = mode === 'versus' ? player : 0; });
+    }
+    if (mode === 'team' || (mode === 'versus' && !isPair)) own.player = 1 - player;
+    const isLast = own.found === own.total;
+    expect(own.player, isLast && { winner: winnerOf(own.pairs) });
+    if (isLast) own.keep();
+    else save();
+    await turn(other, true);
     if (game !== own) return;
     own.up = [];
-    if (pair[0].photo === pair[1].photo) {
-      if (own.mode === 'team') own.player = 1 - own.player;
-      await meet(pair);
-    } else {
-      if (own.mode === 'team') own.player = 1 - own.player;
-      await miss(pair);
-    }
-    own.isBusy = false;
+    await (isPair ? meet : miss)(pair);
   }
 
   felt.addEventListener('click', (event) => {
@@ -246,20 +248,20 @@ export function createCards(table, { sound, reducedMotion, cheer, showTurn, say,
 
   return {
     get cards() { return [...felt.children].filter(({ isWords }) => !isWords); },
-    async play({ photos, mode, kind, from, first = 0, kept, keep }) {
+    async play({
+      photos, mode, kind, from, first = 0, kept, keep, tools,
+    }) {
       this.stop();
       table.removeAttribute('data-done');
       const own = {
-        mode, kind, keep, total: photos.length, player: kept?.player ?? first, up: [], pairs: [...kept?.pairs ?? [0, 0]], tries: kept?.tries ?? 0, found: 0, isOn: false, isBusy: false, since: 0,
+        mode, kind, keep, tools, total: photos.length, player: kept?.player ?? first, up: [], pairs: [...kept?.pairs ?? [0, 0]], tries: kept?.tries ?? 0, found: 0,
       };
       game = own;
-      const done = new Promise((resolve) => { own.resolve = resolve; });
-      const places = kept ? kept.cards.map(([key, isWords, by]) => [photos.find((photo) => keyOf(photo) === key), Boolean(isWords), by])
-        : shuffle(photos.flatMap((photo) => [[photo, false], [photo, kind === 'moment']]));
-      const cards = places.map(([photo, isWords, by], place) => {
-        const card = make(photo, isWords, place);
+      const stopped = new Promise((resolve) => { own.stop = resolve; });
+      const cards = (kept?.cards ?? layCards(photos, kind)).map(([key, isWords, by], place) => {
+        const card = make(photos.find((photo) => keyOf(photo) === key), Boolean(isWords), place);
         if (by === undefined) return card;
-        Object.assign(card, { isUp: true, isFound: true });
+        Object.assign(card, { isUp: true, by });
         card.dataset.by = by;
         card.dataset.up = '';
         name(card);
@@ -270,10 +272,14 @@ export function createCards(table, { sound, reducedMotion, cheer, showTurn, say,
       shape(cards.length);
       tell();
       await deal(cards, from);
-      if (game !== own) return done;
-      own.isOn = true;
-      own.since = performance.now();
-      return done;
+      const playOut = async () => {
+        while (game === own && own.found < own.total) await playPair(own);
+        await pause(reducedMotion.matches ? 300 : 1100);
+      };
+      await Promise.race([stopped, playOut()]);
+      if (game !== own) return null;
+      table.toggleAttribute('data-done', true);
+      return { pairs: own.pairs, tries: own.tries, total: own.total };
     },
     stop() {
       if (!game) return;
@@ -281,7 +287,7 @@ export function createCards(table, { sound, reducedMotion, cheer, showTurn, say,
       const old = game;
       game = undefined;
       old.hasten?.();
-      old.resolve(null);
+      old.stop();
     },
     clear: () => felt.replaceChildren(),
   };

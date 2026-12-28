@@ -1,7 +1,9 @@
 import { seatPeople, tables } from '../comun/far-tables.js';
 import { readData } from '../comun/photos.js';
 
-const GAMES = { chess: 'ajedrez', draughts: 'damas', reversi: 'reversi', mancala: 'mancala' };
+const GAMES = {
+  chess: 'ajedrez', draughts: 'damas', reversi: 'reversi', mancala: 'mancala', parchis: 'parchís', path: 'Nuestro camino', domino: 'dominó', fleet: 'batalla naval', tower: 'jenga', twentyone: '21', monopoly: 'Monopoly', culprit: 'Descubre al asesino', cards: 'memorama', four: 'cuatro en línea', puzzle: 'rompecabezas',
+};
 const LASTS = 14000;
 const ENTERING = { duration: 340, easing: 'cubic-bezier(.2, 0, 0, 1)', fill: 'backwards' };
 const LEAVING = { duration: 150, easing: 'ease-out', fill: 'forwards' };
@@ -18,7 +20,7 @@ export async function setupInvitation({
   const noteOf = ({ id, step, over }) => `${id}/${over ? 'fin' : step}`;
   function describe(table) {
     const {
-      id, game, seats, turn, step, over, seen, by,
+      id, game, seats, turn, step, over, seen, by, isMet = step > 1,
     } = table;
     const seat = seats.indexOf(tables.now.name);
     const name = seatPeople(tables.now.people, names).map((_, i) => names[i] ?? seats[i])[1 - seat];
@@ -26,7 +28,7 @@ export async function setupInvitation({
     if (place.hidden || !play || seat < 0 || game === tables.playing || tables.hasNote(noteOf(table))) return undefined;
     if (over) return seen.includes(seats[seat]) ? undefined : { title: `Terminó la partida de ${play}`, text: `Mira cómo quedó con ${name}`, go: 'Ver' };
     if (by === seat) return undefined;
-    if (step < 2 && !tables.hasNote(id)) return { title: `${name} te invita a jugar`, text: `${play[0].toUpperCase()}${play.slice(1)}, en dos pantallas`, go: 'Jugar', isInvite: true };
+    if (!isMet && !tables.hasNote(id)) return { title: `${name} te invita a jugar`, text: `${play[0].toUpperCase()}${play.slice(1)}, en dos pantallas`, go: 'Jugar', isInvite: true };
     return turn === seat ? { title: `Te toca en ${play}`, text: `${name} ya movió`, go: 'Ir a la mesa' } : undefined;
   }
 

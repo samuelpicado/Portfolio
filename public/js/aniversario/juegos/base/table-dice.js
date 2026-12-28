@@ -128,7 +128,4 @@ export function createDie(stage, { size = 1, coat = 'ivory', sound }) {
   };
 }
 
-export const throwDie = () => {
-  const [value] = crypto.getRandomValues(new Uint32Array(1));
-  return (value % 6) + 1;
-};
+export const throwDie = (random) => 1 + Math.floor(random() * 6);

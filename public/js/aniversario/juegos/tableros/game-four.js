@@ -1,5 +1,6 @@
 import { castShadow } from '../rompecabezas/puzzle-cut.js';
 import { COLUMNS, FOOT, LEGS, paintBar, paintBase, paintDisc, paintPanel, POST, RIM, ROWS, WHO } from './four-paint.js';
+import { ALONE } from '../base/far-script.js';
 import { inkDensity } from '../../comun/sharpness.js';
 
 const WEB = 2;
@@ -29,7 +30,11 @@ export function findLine(cells, column, row, sideOf) {
   return undefined;
 }
 
-export function createFour(table, { sound, reducedMotion, cheer, names, showTurn, say }) {
+export const emptyCells = () => Array(COLUMNS * ROWS).fill(-1);
+
+export function createFour(table, {
+  sound, reducedMotion, cheer, names, showTurn: showSide, say,
+}) {
   const canvas = table.querySelector('.four-canvas');
   const group = table.querySelector('.four-columns');
   const context = canvas.getContext('2d');
@@ -288,10 +293,10 @@ export function createFour(table, { sound, reducedMotion, cheer, names, showTurn
 
   const freeNear = (column) => [0, -1, 1, -2, 2, -3, 3, -4, 4, -5, 5, -6, 6].map((far) => column + far).find((some) => some >= 0 && some < COLUMNS && heightOf(some) < ROWS);
 
-  function askHuman(who) {
-    hold(who, freeNear(game.column));
+  function askHuman(share) {
     table.toggleAttribute('data-open', true);
     return new Promise((resolve) => {
+      game.share = share;
       game.choose = (column) => {
         if (heightOf(column) >= ROWS) {
           sound.play('locked');
@@ -308,28 +313,39 @@ export function createFour(table, { sound, reducedMotion, cheer, names, showTurn
   function askWeb() {
     asked += 1;
     const id = asked;
-    const anyone = () => freeNear(3);
+    const spare = freeNear(3);
     return new Promise((resolve) => {
       try {
         mind ??= new Worker(new URL('./four-mind.js', import.meta.url));
         mind.onmessage = ({ data }) => { if (data.id === id) resolve(data.column); };
-        mind.onerror = () => resolve(anyone());
+        mind.onerror = () => resolve(spare);
         mind.postMessage({ id, level: game.level, cells: game.cells.map((who) => (who < 0 ? -1 : who === WEB ? 0 : 1)) });
       } catch {
-        resolve(anyone());
+        resolve(spare);
       }
-      setTimeout(() => resolve(anyone()), 4000);
+      setTimeout(resolve, 4000, spare);
     });
   }
 
   async function turnOfWeb() {
     const own = game;
     hold(WEB, freeNear(3));
-    const [column] = await Promise.all([askWeb(), wait(reducedMotion.matches ? 200 : THINKING)]);
+    const [column] = await Promise.all([own.decide(WEB, 'column', askWeb), wait(reducedMotion.matches ? 200 : THINKING)]);
     if (game !== own) return column;
     hold(WEB, column);
     await wait(reducedMotion.matches ? 0 : 300);
     return column;
+  }
+  function turnOfPerson(who) {
+    hold(who, freeNear(game.column));
+    return game.decide(who, 'column', askHuman, { watch: ({ column }) => { if (heightOf(column) < ROWS) hold(who, column); } });
+  }
+  function endWith(own, who, column) {
+    const cells = [...own.cells];
+    const row = own.heights[column];
+    cells[at(column, row)] = who;
+    const line = findLine(cells, column, row, sideOf);
+    return line || cells.every((some) => some >= 0) ? { winner: line && sideOf(who) } : undefined;
   }
 
   async function open(own) {
@@ -348,6 +364,7 @@ export function createFour(table, { sound, reducedMotion, cheer, names, showTurn
     if (!game?.choose || heightOf(column) >= ROWS) return;
     game.column = column;
     hold(game.hand.who, column);
+    game.share({ column });
   };
   let press;
   group.addEventListener('pointerdown', (event) => {
@@ -393,10 +410,13 @@ export function createFour(table, { sound, reducedMotion, cheer, names, showTurn
 
   return {
     buttons,
-    async play({ picture, mode, level, first, kept, keep }) {
+    async play({
+      picture, mode, level, first, kept, keep, tools = { ...ALONE, showTurn: showSide },
+    }) {
       this.stop();
+      const { seat, decide, expect, showTurn } = tools;
       const own = {
-        picture, mode, level, cells: kept ? [...kept.cells] : Array(COLUMNS * ROWS).fill(-1), heights: Array(COLUMNS).fill(0), column: 3,
+        picture, mode, level, decide, cells: kept ? [...kept.cells] : emptyCells(), heights: Array(COLUMNS).fill(0), column: 3,
         hand: { who: 0, x: 3, toX: 3, size: 0, toSize: 0 }, glow: 0, bar: 0, light: 0, beat: 0,
       };
       game = own;
@@ -415,17 +435,19 @@ export function createFour(table, { sound, reducedMotion, cheer, names, showTurn
       let who;
       let isFull = false;
       for (let turn = kept?.turn ?? 0; !own.line && !isFull; turn += 1) {
+        if (turn || seat !== undefined) keep({ cells: [...own.cells], turn, first });
         who = order[turn % order.length];
         showTurn({ mode, who });
-        say(mode === 'solo' && who !== WEB ? 'Te toca.' : `Le toca a ${nameOf(who)}.`);
-        const column = await (who === WEB ? turnOfWeb() : askHuman(who));
+        say((mode === 'solo' && who !== WEB) || who === seat ? 'Te toca.' : `Le toca a ${nameOf(who)}.`);
+        const column = await (who === WEB ? turnOfWeb() : turnOfPerson(who));
         if (game !== own) return null;
+        expect(order[(turn + 1) % order.length], endWith(own, who, column));
         await drop(who, column);
         if (game !== own) return null;
         own.line = findLine(own.cells, column, heightOf(column) - 1, sideOf);
         isFull = own.cells.every((some) => some >= 0);
-        keep(own.line || isFull ? undefined : { cells: own.cells, turn: turn + 1, first });
       }
+      keep();
       showTurn({ mode });
       if (own.line) {
         own.line.forEach(([column, row]) => { discs.find((disc) => disc.column === column && disc.row === row).isLucky = true; });

@@ -1,5 +1,5 @@
 import { createPhysics } from './block-physics.js';
-import { DARES } from './path-dares.js';
+import { daresOf } from './path-dares.js';
 import {
   ables, begin, choose, FLOORS, freeSeats, frictionOf, HALF, HIGH, PACE, poseOf, put, restOf, take,
 } from './rules-tower.js';
@@ -57,9 +57,9 @@ function play(ctx, kept) {
   let count = past?.count ?? 0;
   let asked = past?.asked ?? 0;
   const faces = past?.faces ?? shuffled(BLOCKS);
-  const order = past?.order ?? shuffled(DARES.length);
   const isDaring = settings.kind === 'dares' && mode !== 'solo';
-  const dares = Array.isArray(data.retos) && data.retos.length ? data.retos.map(String) : DARES;
+  const dares = daresOf(data, ctx.isFar);
+  const order = past?.order ?? shuffled(dares.length);
   const isDare = (block) => isDaring && hidesDare(faces[block]);
 
   if (past) grip.forEach((_, i) => { if (i < BLOCKS) physics.add(past.at.slice(i * 3, i * 3 + 3), past.spin.slice(i * 4, i * 4 + 4), past.grip[i]); });

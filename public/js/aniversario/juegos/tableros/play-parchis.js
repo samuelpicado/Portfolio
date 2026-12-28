@@ -140,7 +140,7 @@ export default {
   pieces: () => trayPieces(TRAY),
 
   async play({
-    stage, hands, sound, pictures, mode, level, first, settings, names, setBar, press, say, showTurn, keep,
+    stage, hands, sound, pictures, mode, level, first, settings, names, setBar, press, say, showTurn, keep, decide, random, expect,
   }, kept) {
     const seats = mode === 'team' ? [0, 1, 2, 3] : [0, 2];
     const coatOf = mode === 'team' ? ['rose', 'gold', 'chrome', 'violet'] : ['rose', '', mode === 'versus' ? 'chrome' : 'gold', ''];
@@ -223,7 +223,7 @@ export default {
       if (count === 7) return 'El seis vale siete';
       return `${who === WEB ? 'La web sacó' : mode === 'solo' ? 'Sacaste' : 'Sacó'} ${count}`;
     };
-    async function use(count, isRoll, who, why) {
+    async function use(count, isRoll, who, why, isAgain) {
       const list = moves(state, count, isRoll);
       if (!list.length) {
         const text = isRoll ? `${rolled(who, count)}: ${mode === 'solo' && who !== WEB ? 'no puedes mover' : 'no puede mover'}` : `Ninguna ficha puede contar ${count}`;
@@ -238,7 +238,7 @@ export default {
       let [move] = list;
       if (who === WEB) {
         await stage.wait(stage.isStill ? 200 : 380);
-        move = choose(state, list, { level, isMate: (other) => isMate(state.seat, other) });
+        move = choose(state, list, { level, random, isMate: (other) => isMate(state.seat, other) });
       } else if (list.length > 1) {
         const { seat } = state;
         const options = list.map((some) => {
@@ -252,9 +252,10 @@ export default {
         ]);
         glow();
         const stop = stage.isStill ? () => {} : stage.live((passed, time) => options.forEach(({ id }) => { pieces[seat][id].position.z = Math.abs(Math.sin(time * 4.2)) * 0.22; }));
-        const id = await hands.pick(options, { onHover: glow });
+        const id = await decide(who, 'piece', () => hands.pick(options, { onHover: glow }));
         stop();
         move = list.find((some) => some.piece === id);
+        expect(isAgain || move.taken.length || move.to === GOAL ? who : 1 - who);
       } else await stage.wait(stage.isStill ? 150 : 260);
       await travel(move);
     }
@@ -270,13 +271,17 @@ export default {
       stage.mark([]);
       if (who === WEB) await stage.wait(stage.isStill ? 200 : 420);
       else {
-        setBar({ buttons: [{ id: 'roll', label: 'Tirar el dado', isMain: true }] });
-        const { x, y } = die.die.position;
-        await Promise.race([hands.pick([{ id: 'roll', x, y, r: 1.5, label: 'Tirar el dado' }]), press('roll')]);
-        hands.end();
-        setBar();
+        await decide(who, 'roll', async () => {
+          setBar({ buttons: [{ id: 'roll', label: 'Tirar el dado', isMain: true }] });
+          const { x, y } = die.die.position;
+          await Promise.race([hands.pick([{ id: 'roll', x, y, r: 1.5, label: 'Tirar el dado' }]), press('roll')]);
+          hands.end();
+          setBar();
+          return true;
+        });
       }
-      const value = throwDie();
+      const value = throwDie(random);
+      if (who !== WEB) expect((value === 6 && state.sixes < 2) || moves(state, worthOf(state, value), true).length > 1 ? who : 1 - who);
       const from = spin(seat, [3.2, -7]);
       await die.roll(value, { from, to: [(Math.random() - 0.5) * 0.7, (Math.random() - 0.5) * 0.7], high: 4.4 });
       state = { ...state, sixes: value === 6 ? state.sixes + 1 : 0 };
@@ -298,7 +303,7 @@ export default {
       while (queue.length) {
         const [count, isRoll, why] = queue.shift();
         state = helped(state);
-        await use(count, isRoll, who, why);
+        await use(count, isRoll, who, why, value === 6);
         queue.push(...state.owed.map((owed) => [owed, false, owed === 20 ? 'Por comer' : 'Por llegar a la meta']));
         state = { ...state, owed: [] };
         const team = seats.filter((some) => some === seat || isMate(some, seat));

@@ -109,8 +109,8 @@ function peril(state, seat, step, isMate) {
   return Math.min(1, sum);
 }
 
-export function choose(state, list, { level, isMate = () => false }) {
-  if (level === 'easy' && Math.random() < 0.55) return list[Math.floor(Math.random() * list.length)];
+export function choose(state, list, { level, random, isMate = () => false }) {
+  if (level === 'easy' && random() < 0.55) return list[Math.floor(random() * list.length)];
   const { seat } = state;
   const worth = (move) => {
     const next = play(state, move);
@@ -129,7 +129,7 @@ export function choose(state, list, { level, isMate = () => false }) {
     if (square && isSafe(square)) sum += 5;
     if (square && isWall(next, square)) sum += 6;
     if (move.from && move.from <= LANE && isWall(state, squareOf(seat, move.from))) sum -= 5;
-    return sum + Math.random() * 0.5;
+    return sum + random() * 0.5;
   };
   return list.map((move) => [worth(move), move]).sort(([one], [other]) => other - one)[0][1];
 }

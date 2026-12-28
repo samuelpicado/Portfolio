@@ -568,6 +568,10 @@ export function createStage(canvas, tagsPlace, { reducedMotion }) {
       tags = tags.filter((some) => some !== tag);
     },
   };
+  document.addEventListener('visibilitychange', () => {
+    last = 0;
+    if (!document.hidden) stir();
+  });
   canvas.addEventListener('webglcontextrestored', () => {
     [[around, surround], [kit.gold.envMap, createShowroom]].forEach(([lost, create]) => {
       renderer.properties.get(lost).__webglTexture = renderer.properties.get(create(renderer)).__webglTexture;

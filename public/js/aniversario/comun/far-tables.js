@@ -67,12 +67,12 @@ function createTables() {
       if (!match) learn({ ...now, games: others });
       else {
         const {
-          id, version, step, seats, turn, at, over, seen, last, asking,
+          id, version, step, seats, turn, at, over, seen, last, asking, isMet,
         } = match;
         learn({
           ...now,
           games: [...others, {
-            id, game, version, step, seats, turn, at, over, seen, kind: last.kind, by: last.by, asking,
+            id, game, version, step, seats, turn, at, over, seen, kind: last.kind, by: last.by, asking, isMet,
           }],
         });
       }

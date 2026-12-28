@@ -26,14 +26,16 @@ const flatFor = (some) => some.map(kindOf);
 
 async function play(ctx, kept) {
   const {
-    stage, hands, sound, cheer, names, pictures, mode, first, settings, ask, setBar, press, say, showTurn, keep,
+    stage, hands, sound, cheer, names, pictures, mode, first, settings, ask, setBar, press, say, showTurn, keep, seat: own, decide, random, expect,
   } = ctx;
   const { width, height } = stage.view;
   const layout = layoutOf(width, height, seatsIn(mode));
   const big = layout.card;
   const hasTips = settings.tips === 'on';
-  let state = kept?.state ?? begin({ mode, first, rounds: Number(settings.rounds) });
-  if (state.phase === 'done' && !verdict(state)) state = apply(state, { kind: 'next' }).state;
+  let state = kept?.state ?? begin({
+    mode, first, rounds: Number(settings.rounds), random,
+  });
+  if (own === undefined && state.phase === 'done' && !verdict(state)) state = apply(state, { kind: 'next' }, random).state;
   const lastBets = kept?.lastBets ?? [0, 0];
   const pace = stage.isStill ? 0.45 : 1;
   const pause = (time) => stage.wait(time * pace);
@@ -464,7 +466,10 @@ const seat = mode === 'team' ? layout.shared : layout.seats[i];
   };
 
   async function run(move) {
-    const { state: next, events } = apply(state, move);
+    const { state: next, events } = apply(state, move, random);
+    if (move.kind === 'stand') sound.play('clack', 0.4);
+    if (move.kind === 'bet') lastBets[state.side] = move.amount;
+    expect(callerOf(next), verdict(next));
     keep({ state: next, lastBets });
     const deals = events.filter(({ kind }) => kind === 'card').map(({ card }) => card);
     for (const card of deals.slice(0, 2)) faceOf(card);
@@ -487,7 +492,8 @@ const seat = mode === 'team' ? layout.shared : layout.seats[i];
     state = next;
   }
 
-  async function askBet() {
+  const callerOf = ({ phase, side, first: opener }) => (phase === 'done' && mode !== 'solo' ? 1 - opener : side);
+  async function takeBet() {
     const { side } = state;
     const purse = purses[purseOf(state, side)];
     const { least, most } = limitsOf(state);
@@ -515,53 +521,61 @@ const seat = mode === 'team' ? layout.shared : layout.seats[i];
       stackBet(side, 0);
       tidy(purse);
     };
+    const reach = (goal) => {
+      while (amount > goal && pile.length) takeBack([pile.at(-1)]);
+      if (amount < goal) put(goal - amount);
+    };
     if (bank <= least) put(bank);
     const seat = layout.seats[side];
-    for (;;) {
-      const options = VALUES.map((value, kind) => ({ value, kind, many: purse.stacks[kind].length }))
-        .filter(({ value, many }) => many && amount + value <= most)
-        .map(({ value, kind, many }) => ({
-          id: `+${value}`, x: bankAt(purse, kind, 0)[0], y: purse.seat.bank[1], z: many * CHIP.high, r: 0.33, label: `Apostar ${value} más`, kind,
-        }));
-      if (amount && bank > least) options.push({ id: '-', x: seat.bets[0][0], y: seat.bets[0][1], z: pile.length * CHIP.high, r: 0.42, label: 'Quitar la última ficha' });
-      const again = Math.min(lastBets[side], most);
-      const buttons = [{ id: 'go', label: amount >= least ? `Apostar ${amount}` : `Mínimo ${least}`, isMain: true, isOff: amount < least }];
-      if (amount && bank > least) buttons.push({ id: 'none', label: 'Quitar todo' });
-      else if (!amount && again >= least) buttons.push({ id: 'same', label: `Repetir ${again}` });
-      setBar({ buttons });
-      const choice = await Promise.race([
-        options.length ? hands.pick(options, {
-          focus: last,
-          onHover(option) {
-            purse.stacks.forEach((stack, kind) => {
-              const top = stack.at(-1);
-              const isUp = option?.kind === kind;
-              if (!top || Boolean(top.isUp) === isUp) return;
-              top.isUp = isUp;
-              const [x, y, z] = bankAt(purse, kind, stack.length - 1);
-              chips.send(top, [x, y, z + (isUp ? 0.12 : 0)], { duration: 120, arc: 0 });
-            });
-          },
-        }) : new Promise(() => {}),
-        press('go', 'none', 'same'),
-      ]);
-      last = choice;
-      if (choice === 'go') break;
-      if (choice === 'none') takeBack([...pile]);
-      else if (choice === 'same') put(again);
-      else if (choice === '-') takeBack([pile.at(-1)]);
-      else put(Number(choice.slice(1)));
-      say(`Apuesta: ${amount}.`);
+    async function askBet(share) {
+      for (;;) {
+        const options = VALUES.map((value, kind) => ({ value, kind, many: purse.stacks[kind].length }))
+          .filter(({ value, many }) => many && amount + value <= most)
+          .map(({ value, kind, many }) => ({
+            id: `+${value}`, x: bankAt(purse, kind, 0)[0], y: purse.seat.bank[1], z: many * CHIP.high, r: 0.33, label: `Apostar ${value} más`, kind,
+          }));
+        if (amount && bank > least) options.push({ id: '-', x: seat.bets[0][0], y: seat.bets[0][1], z: pile.length * CHIP.high, r: 0.42, label: 'Quitar la última ficha' });
+        const again = Math.min(lastBets[side], most);
+        const buttons = [{ id: 'go', label: amount >= least ? `Apostar ${amount}` : `Mínimo ${least}`, isMain: true, isOff: amount < least }];
+        if (amount && bank > least) buttons.push({ id: 'none', label: 'Quitar todo' });
+        else if (!amount && again >= least) buttons.push({ id: 'same', label: `Repetir ${again}` });
+        setBar({ buttons });
+        const choice = await Promise.race([
+          options.length ? hands.pick(options, {
+            focus: last,
+            onHover(option) {
+              purse.stacks.forEach((stack, kind) => {
+                const top = stack.at(-1);
+                const isUp = option?.kind === kind;
+                if (!top || Boolean(top.isUp) === isUp) return;
+                top.isUp = isUp;
+                const [x, y, z] = bankAt(purse, kind, stack.length - 1);
+                chips.send(top, [x, y, z + (isUp ? 0.12 : 0)], { duration: 120, arc: 0 });
+              });
+            },
+          }) : new Promise(() => {}),
+          press('go', 'none', 'same'),
+        ]);
+        last = choice;
+        if (choice === 'go') break;
+        if (choice === 'none') takeBack([...pile]);
+        else if (choice === 'same') put(again);
+        else if (choice === '-') takeBack([pile.at(-1)]);
+        else put(Number(choice.slice(1)));
+        share({ bet: amount });
+        say(`Apuesta: ${amount}.`);
+      }
+      hands.end();
+      setBar();
+      return amount;
     }
-    hands.end();
-    setBar();
+    reach(await decide(side, 'bet', askBet, { watch: ({ bet }) => reach(bet) }));
     if (pile.length > 8) {
       const less = flatFor(fewest(amount));
       const old = pile.splice(0);
       less.forEach((kind, k) => pile.push(chips.make(kind, betAt(side, 0, k))));
       old.forEach(chips.drop);
     }
-    lastBets[side] = amount;
     table[side].push({ cards: [] });
     return { kind: 'bet', amount };
   }
@@ -570,30 +584,35 @@ const seat = mode === 'team' ? layout.shared : layout.seats[i];
     const { side } = state;
     const price = Math.floor(activeOf(state).bet / 2);
     light(side, 0);
-    const choice = await ask('', [['no', 'Sin seguro'], ['yes', `Seguro por ${price}`]]);
-    setBar();
-    return { kind: 'insure', isTaken: choice === 'yes' };
+    const isTaken = await decide(side, 'insure', async () => {
+      const choice = await ask('', [['no', 'Sin seguro'], ['yes', `Seguro por ${price}`]]);
+      setBar();
+      return choice === 'yes';
+    });
+    return { kind: 'insure', isTaken };
   }
 
   async function askAct() {
     const { side, at } = state;
     light(side, at);
     const [x, y] = shoe.mouth.at;
-    const fromShoe = hands.pick([{ id: 'hit', x, y, z: 0.4, r: 0.7, label: 'Pedir carta' }]);
-    const choice = await Promise.race([fromShoe, ask('', able(state).map((id) => [id, ACTS[id]]))]);
-    hands.end();
-    setBar();
-    if (choice === 'stand') sound.play('clack', 0.4);
-    return { kind: choice };
+    const kind = await decide(side, 'act', async () => {
+      const fromShoe = hands.pick([{ id: 'hit', x, y, z: 0.4, r: 0.7, label: 'Pedir carta' }]);
+      const choice = await Promise.race([fromShoe, ask('', able(state).map((id) => [id, ACTS[id]]))]);
+      hands.end();
+      setBar();
+      return choice;
+    });
+    return { kind };
   }
 
   const noteOf = () => {
-    if (state.phase === 'bet') return `Ronda ${state.round} de ${state.rounds}: toca tus fichas`;
+    if (state.phase === 'bet') return `Ronda ${state.round} de ${state.rounds}: ${own === undefined || state.side === own ? 'toca tus fichas' : 'pone su apuesta'}`;
     if (state.phase === 'insure') return hasTips ? TIPS.no : 'La web muestra un as. ¿Seguro?';
     if (hasTips) return TIPS[advise(state)];
     const hand = activeOf(state);
     const isPair = state.seats[state.side].hands.length > 1;
-    return `${isYou ? 'Tienes' : 'Tiene'} ${wordsOf(hand.cards)}${isPair ? ` en la ${state.at ? 'segunda' : 'primera'} mano` : ''}`;
+    return `${isYou || state.side === own ? 'Tienes' : 'Tiene'} ${wordsOf(hand.cards)}${isPair ? ` en la ${state.at ? 'segunda' : 'primera'} mano` : ''}`;
   };
 
   function tellEnd({ winner, isBroke }) {
@@ -632,8 +651,12 @@ const seat = mode === 'team' ? layout.shared : layout.seats[i];
     keep({ state, lastBets });
     if (phase === 'done') {
       warm(8);
-      await ask('', [['next', 'Siguiente ronda']]);
-      setBar();
+      if (own !== undefined) showTurn({ mode, isBig: true, who: callerOf(state), note: `Ronda ${state.round} de ${state.rounds}` });
+      await decide(callerOf(state), 'next', async () => {
+        await ask('', [['next', 'Siguiente ronda']]);
+        setBar();
+        return true;
+      });
       await run({ kind: 'next' });
       continue;
     }
@@ -641,7 +664,7 @@ const seat = mode === 'team' ? layout.shared : layout.seats[i];
     showTurn({ mode, isBig: true, who: side, note });
     say(`${isYou ? 'Te toca.' : `Le toca a ${names[side]}.`} ${note}.`);
     if (phase === 'bet') warm(8);
-    const move = await (phase === 'bet' ? askBet() : phase === 'insure' ? askSafe() : askAct());
+    const move = await (phase === 'bet' ? takeBet() : phase === 'insure' ? askSafe() : askAct());
     warming += 1;
     light();
     await run(move);

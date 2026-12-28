@@ -1,18 +1,12 @@
+import { shuffled } from '../base/shuffle.js';
+
 export const HAND = 7;
-const shuffled = (list) => {
-  const all = [...list];
-  for (let i = all.length - 1; i > 0; i -= 1) {
-    const k = Math.floor(Math.random() * (i + 1));
-    [all[i], all[k]] = [all[k], all[i]];
-  }
-  return all;
-};
 export const DOTS = (tile) => tile[0] + tile[1];
 const isDouble = ([one, other]) => one === other;
 const rank = (tile) => (isDouble(tile) ? 100 + tile[0] : DOTS(tile) + tile[1] / 10);
 
-export function begin({ points = [0, 0], first } = {}) {
-  const set = shuffled(Array.from({ length: 7 }, (_, one) => Array.from({ length: one + 1 }, (_ignored, other) => [other, one])).flat());
+export function begin({ random, points = [0, 0], first }) {
+  const set = shuffled(Array.from({ length: 7 }, (_, one) => Array.from({ length: one + 1 }, (_ignored, other) => [other, one])).flat(), random);
   const hands = [set.slice(0, HAND), set.slice(HAND, HAND * 2)];
   const best = hands.map((hand) => Math.max(...hand.map(rank)));
   return {
@@ -64,8 +58,8 @@ export function verdict(state) {
   return { why: 'shut', winner, won: sums[1 - winner], sums };
 }
 
-export function choose(state, list, level) {
-  if (level === 'easy' && Math.random() < 0.6) return list[Math.floor(Math.random() * list.length)];
+export function choose(state, list, level, random) {
+  if (level === 'easy' && random() < 0.6) return list[Math.floor(random() * list.length)];
   const hand = state.hands[state.side];
   const seen = Array(7).fill(0);
   [...hand, ...state.chain.map(({ tile }) => tile)].forEach(([one, other]) => {
@@ -88,7 +82,7 @@ export function choose(state, list, level) {
       const variety = new Set(mine.flat()).size;
       sum += variety * 0.7;
     }
-    return sum + Math.random() * 0.4;
+    return sum + random() * 0.4;
   };
   return list.map((move) => [worth(move), move]).sort(([one], [other]) => other - one)[0][1];
 }

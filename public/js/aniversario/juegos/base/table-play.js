@@ -1,4 +1,5 @@
 import { playFar } from './far-duel.js';
+import { ALONE } from './far-script.js';
 import { createHands } from './table-hands.js';
 import { createStage } from './table-stage.js';
 
@@ -100,6 +101,14 @@ export function createTable(section, {
     card.hidden = true;
     card.replaceChildren();
     return id;
+  }
+
+  async function shareCard({ seat, decide }, who, label, card, theirs) {
+    if (seat === undefined || who === seat) return decide(who, label, () => showCard(card));
+    showCard({ ...card, buttons: [['close', 'Cerrar']], ...theirs });
+    const value = await stage.bound(decide(who, label));
+    shut();
+    return value;
   }
 
   const waiting = new Map();
@@ -251,7 +260,7 @@ export function createTable(section, {
       return game;
     },
     async play(name, {
-      mode, level, first, pictures, kept, settings, data, photos, link,
+      mode, level, first, pictures, kept, settings, data, photos, link, tools,
     }) {
       halt();
       const { default: game } = await GAMES[name]();
@@ -259,9 +268,10 @@ export function createTable(section, {
       const coatsOf = mode === 'versus' ? ['rose', 'chrome'] : ['rose', 'gold'];
       const namesOf = mode === 'versus' ? names : [mode === 'team' ? 'Ustedes' : 'Tú', 'La web'];
       const ctx = {
-        stage, hands, sound, cheer, coatsOf, namesOf, names, pictures, isUpright, ask, setBar, press, say, showCard, hideCard: () => shut(), photos, showTurn, mode, level, first, settings, data, reducedMotion, setSide, spotOf, ponder: (state) => ponder(name, game.rules, state, level), keep: (state) => keep(name, state), link,
+        stage, hands, sound, cheer, coatsOf, namesOf, names, pictures, isUpright, ask, setBar, press, say, showCard, hideCard: () => shut(), photos, showTurn, mode, level, first, settings, data, reducedMotion, setSide, spotOf, ponder: (state) => ponder(name, game.rules, state, level), keep: (state) => keep(name, state), link, ...ALONE, ...tools,
       };
-      const running = link ? playFar(game, ctx, { press }) : game.play ? game.play(ctx, kept) : duel(name, game, ctx, kept);
+      ctx.shareCard = (...some) => shareCard(ctx, ...some);
+      const running = game.play ? game.play(ctx, kept) : link ? playFar(game, ctx, { press }) : duel(name, game, ctx, kept);
       if (!game.isLate) await stage.compile();
       return running;
     },
@@ -279,7 +289,7 @@ export function createTable(section, {
       const isUpright = lay(game, mode, settings);
       const now = stage.session;
       const ctx = {
-        stage, hands: new Proxy({}, { get: () => never }), sound: { play: nothing, wake: nothing }, cheer: nothing, coatsOf: ['rose', mode === 'versus' ? 'chrome' : 'gold'], namesOf: names, names, pictures, isUpright, ask: never, setBar: nothing, press: never, say: nothing, showCard: never, hideCard: nothing, photos, showTurn: nothing, mode, level, first: 0, settings, data, reducedMotion, isRehearsal: true, setSide: nothing, spotOf, ponder: (state) => ponder(name, game.rules, state, level), keep: nothing,
+        stage, hands: new Proxy({}, { get: () => never }), sound: { play: nothing, wake: nothing }, cheer: nothing, coatsOf: ['rose', mode === 'versus' ? 'chrome' : 'gold'], namesOf: names, names, pictures, isUpright, ask: never, setBar: nothing, press: never, say: nothing, showCard: never, hideCard: nothing, photos, showTurn: nothing, mode, level, first: 0, settings, data, reducedMotion, isRehearsal: true, setSide: nothing, spotOf, ponder: (state) => ponder(name, game.rules, state, level), keep: nothing, ...ALONE, shareCard: never,
       };
       try {
         if (game.play) game.play(ctx).catch(console.warn);

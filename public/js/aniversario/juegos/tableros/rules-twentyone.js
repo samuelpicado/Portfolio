@@ -1,3 +1,5 @@
+import { shuffled } from '../base/shuffle.js';
+
 export const START = 100;
 const LEAST = 5;
 export const VALUES = [1, 5, 25, 100];
@@ -20,14 +22,7 @@ export function countOf(cards) {
 }
 export const isNatural = ({ cards, isSplit }) => cards.length === 2 && !isSplit && countOf(cards).total === GOAL;
 
-function newShoe(random = Math.random) {
-  const shoe = Array.from({ length: DECKS * 52 }, (_, i) => i % 52);
-  for (let i = shoe.length - 1; i > 0; i -= 1) {
-    const k = Math.floor(random() * (i + 1));
-    [shoe[i], shoe[k]] = [shoe[k], shoe[i]];
-  }
-  return shoe;
-}
+const newShoe = (random) => shuffled(Array.from({ length: DECKS * 52 }, (_, i) => i % 52), random);
 
 export function fewest(amount) {
   const chips = [];

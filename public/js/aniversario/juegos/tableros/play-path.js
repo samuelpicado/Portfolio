@@ -1,9 +1,10 @@
 import { loadPicture, readDay } from '../../comun/photos.js';
-import { DARES } from './path-dares.js';
+import { daresOf } from './path-dares.js';
 import { buildProps, propPieces } from './path-props.js';
 import {
   begin, effect, END, kindOf, spiral, walk,
 } from './rules-path.js';
+import { shuffled } from '../base/shuffle.js';
 import { FINE } from '../../comun/sharpness.js';
 import { createDie, throwDie } from '../base/table-dice.js';
 import {
@@ -126,13 +127,13 @@ export default {
   },
 
   async play({
-    stage, hands, sound, mode, names, first, photos, data, setBar, press, say, showTurn, showCard, keep, coatsOf, isUpright, reducedMotion,
+    stage, hands, sound, mode, names, first, photos, data, setBar, press, say, showTurn, showCard, shareCard, keep, coatsOf, isUpright, reducedMotion, seat, isFar, decide, random, expect,
   }, kept) {
     const [wide, tall] = sidesOf(isUpright);
     const isAside = stage.view.width / stage.view.height > 1.7;
     const places = spiral(wide, tall);
-    let state = kept?.state ?? { ...begin({ first }), dares: [...DARES.keys()].sort(() => Math.random() - 0.5), shift: Math.floor(Math.random() * 100) };
-    const dares = Array.isArray(data.retos) && data.retos.length ? data.retos.map(String) : DARES;
+    const dares = daresOf(data, isFar);
+    let state = kept?.state ?? { ...begin({ first }), dares: shuffled(dares.keys(), random), shift: Math.floor(random() * 100) };
     const nameOf = (side) => (mode === 'solo' ? ['Tú', 'La web'][side] : names[side]);
     const whoOf = (side) => (mode === 'solo' && side ? WEB : side);
     const plain = places.map((_, i) => i + 1).filter((cell) => kindOf(cell) === 'plain' && (mode === 'solo' || !DARE_CELLS.includes(cell)));
@@ -220,31 +221,36 @@ export default {
         return false;
       }
       const left = mode === 'versus' ? state.kisses[side] : 0;
-      const choice = await showCard({
+      if (isFar && side !== seat) tell(side, `Cayó en ${PLACES[kind]}`);
+      const choice = await decide(side, 'trouble', () => showCard({
         title, text, buttons: [[main, main], ...(left ? [['kiss', 'Librarse con un beso']] : [])],
         note: left ? `A ${nameOf(side)} le ${left === 1 ? 'queda 1 beso' : `quedan ${left} besos`} para librarse.` : '',
-      });
+      }));
+      expect(nextOf(side));
       if (choice !== 'kiss') return false;
       state = { ...state, kisses: state.kisses.map((count, i) => count - Number(i === side)) };
       sound.play('beat');
       return true;
     }
 
-    async function moment(photo) {
+    const nextOf = (side) => (state.held[1 - side] ? side : 1 - side);
+    async function moment(side, photo) {
       const picture = await stage.bound(loadPicture(photo.medium).catch(() => undefined));
       const day = readDay(photo.date)?.toLocaleDateString('es', { day: 'numeric', month: 'long', year: 'numeric' });
-      await showCard({
+      await shareCard(side, 'moment', {
         picture, title: photo.title || day || 'Una parada en el camino', text: [photo.title && day && `${day}.`, !photo.isSample && photo.text].filter(Boolean).join(' '), buttons: [['on', 'Seguir']],
       });
+      expect(nextOf(side));
     }
 
     async function dare(side) {
       const [index, ...rest] = state.dares;
       state = { ...state, dares: [...rest, index] };
       const text = dares[index % dares.length].replaceAll('{otro}', names[1 - side]).replaceAll('{yo}', names[side]);
-      const choice = await showCard({
+      const choice = await shareCard(side, 'dare', {
         title: `Reto para ${names[side]}`, text, note: 'Si lo cumples, avanzas dos casillas.', buttons: [['done', 'Cumplido'], ['skip', 'Mejor no']],
-      });
+      }, { note: 'Si lo cumple, avanza dos casillas.' });
+      expect(choice === 'done' ? side : nextOf(side));
       return choice === 'done';
     }
 
@@ -267,7 +273,7 @@ export default {
         return false;
       }
       if (isCalm || whoOf(side) === WEB) return false;
-      if (photoOf[cell]) await moment(photoOf[cell]);
+      if (photoOf[cell]) await moment(side, photoOf[cell]);
       else if (await dare(side)) {
         await go(side, walk(cell, 2));
         return land(side, true);
@@ -292,12 +298,17 @@ export default {
       say(isAgain ? 'Tira otra vez.' : who === WEB ? 'Le toca a la web.' : mode === 'solo' ? 'Te toca tirar.' : `Le toca a ${names[who]}.`);
       if (who === WEB) await stage.wait(reducedMotion.matches ? 200 : 700);
       else {
-        setBar({ buttons: [{ id: 'roll', label: 'Tirar el dado', isMain: true }] });
-        await Promise.race([hands.pick([{ id: 'roll', x: rest[0], y: rest[1], z: rest[2], r: 0.9, label: 'Tirar el dado' }]), press('roll')]);
-        hands.end();
-        setBar();
+        await decide(who, 'roll', async () => {
+          setBar({ buttons: [{ id: 'roll', label: 'Tirar el dado', isMain: true }] });
+          await Promise.race([hands.pick([{ id: 'roll', x: rest[0], y: rest[1], z: rest[2], r: 0.9, label: 'Tirar el dado' }]), press('roll')]);
+          hands.end();
+          setBar();
+          return true;
+        });
       }
-      const value = throwDie();
+      const value = throwDie(random);
+      const goal = walk(state.at[side], value).at(-1);
+      expect(side, [goal, effect(goal).to].includes(END) && { winner: side });
       await die.roll(value, { from: isAside ? [rest[0] + 1.4, rest[1] - 2.6] : [rest[0] - 3, rest[1] - 0.6], to: [rest[0] + (Math.random() - 0.5) * 0.3, rest[1] + (Math.random() - 0.5) * 0.2], z: rest[2], high: 2 });
       state = { ...state, rolls: state.rolls.map((count, i) => count + Number(i === side)) };
       const steps = walk(state.at[side], value);

@@ -10,16 +10,28 @@ const PATIENCE = 3000;
 const LEAVING = 3500;
 const GAP = 110;
 const LAST_TRIES = 5;
+const LOSING = ['move', 'add', 'patch'];
 const wait = (time) => new Promise((resolve) => { setTimeout(resolve, time); });
+
+function patched(state, set) {
+  const next = new Map(Object.entries(state ?? {}));
+  Object.entries(set).forEach(([name, value]) => {
+    next.delete(name);
+    if (value !== null) next.set(name, value);
+  });
+  return Object.fromEntries(next);
+}
 
 export function createLink(first) {
   const { game, id } = first;
   const seat = first.seats.indexOf(tables.now.name);
+  const isScript = 'base' in first;
   const news = [];
   let match = first;
   let { step } = first;
   let follower = () => {};
   let onTouch = () => {};
+  let onPatch = () => {};
   let tell;
   let stream;
   let fails = 0;
@@ -28,7 +40,7 @@ export function createLink(first) {
   let [quiet, opening, dozing, leaving, doubting, peeking] = [0, 0, 0, 0, 0, 0];
   let isClosed = false;
   let isNear;
-  let hasCome = first.last.by === 1 - seat;
+  let hasCome = first.last.by === 1 - seat || Boolean(first.isMet);
   let isLater = false;
   let trouble = '';
   let line = Promise.resolve();
@@ -67,10 +79,27 @@ export function createLink(first) {
     tables.learn(game, now);
     if (now.last.by === 1 - seat) [hasCome, isLater] = [true, false];
     if (isOther) push({ match: now, isOther });
-    else if (isForced || now.step > step) {
+    else if (isForced || (!isScript && now.step > step)) {
       step = now.step;
       push({ match: now, isForced });
     }
+    onPatch(now.state);
+    changed();
+  }
+  function hearMore({
+    from, event, top, set, key, by, ...more
+  }) {
+    if (more.id !== match.id || more.version <= match.version) return;
+    if (from !== match.version) {
+      peek();
+      return;
+    }
+    match = { ...match, ...more, ...top };
+    if (event) match.log = [...match.log.filter((some) => some.step >= match.base), event];
+    if (set) match.state = patched(match.state, set);
+    tables.learn(game, match);
+    if (match.last.by === 1 - seat) [hasCome, isLater] = [true, false];
+    if (set && !isClosed) onPatch(match.state, { set, key, by });
     changed();
   }
 
@@ -88,7 +117,12 @@ export function createLink(first) {
     changed();
   }
 
-  async function peek() {
+  let peeked;
+  function peek() {
+    peeked ??= lookAgain().finally(() => { peeked = undefined; });
+    return peeked;
+  }
+  async function lookAgain() {
     try {
       const { match: now, isNear: isHere } = await tables.order('join', { game });
       if (isClosed) return;
@@ -135,6 +169,7 @@ export function createLink(first) {
       setTrouble('');
     });
     on('match', (now) => hear(now));
+    on('more', hearMore);
     on('near', (some) => setNear(some.isNear));
     on('beat', () => {});
     on('gone', ({ gone, by, isOver }) => {
@@ -147,7 +182,7 @@ export function createLink(first) {
       if (said.touch.isLater) {
         isLater = true;
         changed();
-      } else if (said.touch.step === step) onTouch(said.touch);
+      } else if (isScript || said.touch.step === step) onTouch(said.touch);
     });
     mine.addEventListener('error', () => { if (stream === mine) again(); });
   }
@@ -176,13 +211,15 @@ export function createLink(first) {
   window.addEventListener('online', open);
   window.addEventListener('offline', again);
 
-  async function deliver(type, body, mine = round) {
+  async function deliver(type, body, mine = round, isCalm = false) {
     for (let i = 0; mine === round && (!isClosed || i < LAST_TRIES); i += 1) {
       try {
-        const { match: now, isLate } = await tables.order(type, { game, id, ...body }, true);
+        const { match: now, more, isLate } = await tables.order(type, { game, id, ...body }, true);
         setTrouble('');
-        if (isLate && type === 'move') round += 1;
-        if (!isClosed) hear(now, isLate);
+        const isLost = isLate && !isCalm;
+        if (isLost && LOSING.includes(type)) round += 1;
+        if (more) hearMore(more);
+        else if (!isClosed) hear(now, isLost);
         else if (now) tables.learn(game, now);
         return;
       } catch (problem) {
@@ -207,7 +244,7 @@ export function createLink(first) {
     get hasCome() { return hasCome; },
     get isLater() { return isLater; },
     get trouble() { return trouble; },
-    follow(listener, touched = () => {}) { [follower, onTouch] = [listener, touched]; },
+    follow(listener, touched = () => {}, patch = () => {}) { [follower, onTouch, onPatch] = [listener, touched, patch]; },
     news: () => new Promise((resolve) => {
       if (news.length) resolve();
       else tell = resolve;
@@ -218,7 +255,11 @@ export function createLink(first) {
       step += 1;
       line = line.then(() => deliver('move', { step: from, ...body }, mine));
     },
-    async touch(value) {
+    send(type, body, { isCalm } = {}) {
+      const mine = round;
+      line = line.then(() => deliver(type, body, mine, isCalm));
+    },
+    async touch(value, gap = GAP) {
       if (!isNear) return;
       touch = { step, ...value };
       if (touching) return;
@@ -226,7 +267,7 @@ export function createLink(first) {
       while (touch && !isClosed) {
         const now = touch;
         touch = undefined;
-        await Promise.all([tables.order('feel', { game, id, touch: now }).catch(() => {}), wait(GAP)]);
+        await Promise.all([tables.order('feel', { game, id, touch: now }).catch(() => {}), wait(gap)]);
       }
       touching = false;
     },

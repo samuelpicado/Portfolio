@@ -70,7 +70,7 @@ function layoutOf(width, height, count) {
 
 async function play(ctx, kept) {
   const {
-    stage, hands, sound, mode, names: people, pictures, data, first, level, settings, setBar, press, ask, say, showTurn, showCard, hideCard, keep,
+    stage, hands, sound, mode, names: people, pictures, data, first, level, settings, setBar, press, ask, say, showTurn, showCard, hideCard, keep, random,
   } = ctx;
   const count = countOf(mode, settings);
   const layout = layoutOf(stage.view.width, stage.view.height, count);
@@ -602,7 +602,7 @@ async function play(ctx, kept) {
     hands.end();
     onHover();
     setBar();
-    if (choice === 'roll') return { kind: 'roll', dice: [throwDie(), throwDie()] };
+    if (choice === 'roll') return { kind: 'roll', dice: [throwDie(random), throwDie(random)] };
     if (choice === 'estate') await openEstate(side);
     else if (choice === 'deal') return openDeal(side);
     else if (typeof choice === 'number') await showLot(choice, side);
@@ -684,7 +684,7 @@ async function play(ctx, kept) {
     if (phase === 'buy') tell(side, `Llega a ${names[state.wants]}`);
     if (phase === 'debt') tell(side, 'Junta dinero para pagar');
     await pause({ roll: 750, buy: 850, end: 420, auction: 450, debt: 500 }[phase]);
-    return move.kind === 'roll' ? { ...move, dice: [throwDie(), throwDie()] } : move;
+    return move.kind === 'roll' ? { ...move, dice: [throwDie(random), throwDie(random)] } : move;
   }
 
   function tellEnd({ winner, isBroke, wealth }) {
