@@ -11,6 +11,13 @@ const STITCH = 0.42;
 const FOLD = 4.7;
 const DEEP = 0.24;
 const HEART = 0.098;
+const PATCH = 0.56;
+const SPROUTS = [
+  [['tuft', 0.56], ['flower', 0.84], ['pebbles', 0.93], ['notions', 1]],
+  [['pebbles', 0.36], ['tuft', 0.76], ['flower', 0.86], ['notions', 1]],
+  [['scrap', 0.4], ['notions', 0.84], ['flower', 1]],
+  [['mushroom', 0.3], ['tuft', 0.7], ['flower', 0.92], ['notions', 1]],
+];
 const TAU = Math.PI * 2;
 const clamp = (value, min = 0, max = 1) => Math.min(max, Math.max(min, value));
 
@@ -328,13 +335,75 @@ export function planMap(stops, loose, aspect) {
     const { x, z } = places[leg];
     move(leg, 12, () => [x + ((leg % 2) * 2 - 1) * roll(0.5, 1.9), z + roll(0.62, 1.25)]);
   }
+  const crossings = [];
+  roads.forEach((road) => rivers.forEach((river) => road.slice(1).forEach(([x, z], i) => {
+    const [a, b] = road[i];
+    const [before, after] = [b - riverAt(river, a), z - riverAt(river, x)];
+    if (before * after > 0) return;
+    const part = before / (before - after || 1);
+    const [cx, cz] = [a + (x - a) * part, b + (z - b) * part];
+    if (toTrail(cx, cz) > 1.35) crossings.push({ x: cx, z: cz, turn: Math.atan2(x - a, z - b), zone: zoneAt(cx, cz) });
+  })));
+  const zebras = [];
+  legs.slice(0, -1).forEach(({ points }) => roads.forEach((road) => road.slice(1).forEach(([x, z], i) => {
+    const [a, b] = road[i];
+    const far = points.reduce((near, point) => Math.min(near, Math.hypot(point.x - (a + x) / 2, point.z - (b + z) / 2)), 9);
+    if (far < 0.2 && toRiver(x, z) > 0.7 && zebras.every((other) => Math.hypot(other.x - x, other.z - z) > 1.6)) zebras.push({ x: (a + x) / 2, z: (b + z) / 2, turn: Math.atan2(x - a, z - b) });
+  })));
+
+  const sow = dice(5077);
+  const sprouts = crossings.map((own) => ({ ...own, kind: 'crossing', size: 1, tint: sow() }));
+  const patchAt = (x, z) => Math.sin(x * 0.9 + 1.7) * Math.cos(z * 0.8 - 0.6) + 0.5 * Math.sin(x * 2.3 - z * 1.9);
+  const isTaken = (x, z, room) => items.some((item) => Math.abs(item.x - x) < room && Math.abs(item.z - z) < room) || landmarks.some((mark) => Math.hypot(mark.x - x, mark.z - z) < 1.3) || prints.some((print) => Math.hypot(print.x - x, print.z - z) < 0.8);
+  for (let gx = edges.left + 0.4; gx < edges.right - 0.3; gx += PATCH) {
+    for (let gz = edges.near - 0.3; gz > edges.far + 0.9; gz -= PATCH) {
+      const [x, z, chance, kind, tint, grown] = [gx + sow(-0.26, 0.26), gz + sow(-0.26, 0.26), sow(), sow(), sow(), sow()];
+      const near = toTrail(x, z);
+      const lush = patchAt(x, z) * 0.22 + (inPark(x, z) ? 0.3 : 0.16) + (near < 3.4 ? 0.12 : 0);
+      if (chance > lush || near < 0.5 || toRiver(x, z) < 0.24 || toRoad(x, z) < 0.36 || onLabel(x, z) || inFootprint(x, z, -0.5) || isTaken(x, z, 0.36)) continue;
+      const zone = zoneAt(x, z);
+      sprouts.push({ kind: SPROUTS[zone].find(([, most]) => kind <= most)[0], x, z, zone, size: 0.78 + grown * 0.5, turn: tint * 40, tint });
+    }
+  }
+  const isFront = (x, z) => standing.some((stop) => Math.abs(stop.x - x) < 2.5 && z > stop.z - 0.2 && z < stop.z + 5);
+  rivers.forEach((river) => {
+    for (let x = edges.left + 0.5; x < edges.right - 0.4; x += 0.62) {
+      const [chance, tint, grown, shift] = [sow(), sow(), sow(), sow(-0.2, 0.2)];
+      const side = chance < 0.5 ? 1 : -1;
+      const at = x + shift;
+      const isBusy = (z, room) => toTrail(at, z) < room || toRoad(at, z) < 0.55 || bridges.some((bridge) => Math.abs(bridge.x - at) < 1.4);
+      const [bank, float] = [riverAt(river, at) + side * (river.half + 0.17), riverAt(river, at) - side * (river.half - 0.24)];
+      if (chance % 0.5 < 0.1 + Math.max(0, patchAt(at, bank)) * 0.17 && !isBusy(bank, 0.8) && !isTaken(at, bank, 0.3) && !isFront(at, bank)) sprouts.push({ kind: 'reed', x: at, z: bank, zone: zoneAt(at, bank), size: 0.62 + grown * 0.36, turn: tint * 9, tint });
+      else if (chance % 0.5 < 0.32) sprouts.push({ kind: 'pebbles', x: at, z: bank, zone: zoneAt(at, bank), size: 1 + grown * 0.7, turn: tint * 9, tint });
+      if (grown < 0.36 && !isBusy(float, 0.8)) sprouts.push({ kind: 'lily', x: at + 0.2, z: float, zone: zoneAt(at, float), size: 0.8 + tint * 0.4, turn: tint * 30, tint });
+    }
+  });
+  ponds.forEach((pond) => pond.forEach(({ x, z, half }, i) => {
+    if (i % 3 !== 1 || i < 4 || i > 28) return;
+    const [side, tint, grown] = [sow() < 0.5 ? 1 : -1, sow(), sow()];
+    const [a, b] = [pond[i + 1].x - x, pond[i + 1].z - z];
+    const long = Math.hypot(a, b) || 1;
+    const [px, pz] = [x + (b / long) * side * (half + 0.2), z - (a / long) * side * (half + 0.2)];
+    if (toTrail(px, pz) < 0.75 || toRiver(px, pz) < 0.05 || isTaken(px, pz, 0.3)) return;
+    sprouts.push({ kind: grown < 0.45 && !isFront(px, pz) ? 'reed' : 'pebbles', x: px, z: pz, zone: zoneAt(px, pz), size: 0.66 + grown * 0.36, turn: tint * 9, tint });
+  }));
+
+  aloft.kites = [];
+  const yard = trail.filter((point) => point.zone < 2);
+  for (let turn = 0; yard.length && turn < 160 && aloft.kites.length < 6; turn += 1) {
+    const { x, z } = yard[Math.floor(sow(0, yard.length))];
+    const [a, b] = [x + sow(-4.2, 4.2), z - sow(1.6, 5)];
+    if (toEdge(a, b) < 0.8 || toRiver(a, b) < 0.3 || toRoad(a, b) < 0.4 || inSight(a + 0.6, b, 1.9, 5.4) || toTrail(a, b) < 1.1 || isTaken(a, b, 0.4) || aloft.kites.some((other) => Math.hypot(other.x - a, other.z - b) < 4.4)) continue;
+    aloft.kites.push({ x: a, z: b, y: 0, size: sow(0.8, 1.05), phase: sow(0, 6), tint: sow() });
+  }
+  const isWalked = (x, z, half) => trail.some((point) => Math.abs(point.x - x) < half + 0.2 && Math.abs(point.z - z) < 0.75) || standing.some((stop) => Math.abs(stop.x - x) < half + 2 && z > stop.z - 0.3 && z < stop.z + 4.4);
   const isUnder = ({ x, z }) => prints.some((print) => Math.hypot(print.x - x, print.z - z) < 0.92);
 
   return {
     count, columns, places, labels, edges, wide, panels, landAt, pathAt, stitches, rivers, riverAt, bridges, bridgeAt, parks, roads, landmarks, clouds, boats, prints, critters,
     items: items.filter((item) => !isUnder(item)),
     heart: { x: end.x, z: end.z - 15 * HEART, wide: 32 * HEART },
-    aloft,
+    aloft, sprouts, crossings, zebras, zoneAt, isWalked,
     legs: legs.length, acts, isDeep, zones, zoneGaps, ponds, travelled,
     long: (leg) => legs[leg].lengths.at(-1),
     sewing(progress) {

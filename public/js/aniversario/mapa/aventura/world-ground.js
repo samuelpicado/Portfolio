@@ -199,7 +199,7 @@ function zoneMask(plan) {
   return mask;
 }
 
-export function createGround(kit, plan, tile) {
+export function createGround(kit, plan, tile, clock) {
   const { edges, wide } = plan;
   const has = new Set(plan.zones);
   const paint = [paintGround, paintCoast, paintNotebook, paintNight].map((draw, zone) => (has.has(zone) || !zone ? draw() : undefined));
@@ -213,7 +213,7 @@ export function createGround(kit, plan, tile) {
   const mask = zoneMask(plan);
   const uniforms = {
     coast: { value: sheets[1] ?? sheets[0] }, notebook: { value: sheets[2] ?? sheets[0] }, night: { value: sheets[3] ?? sheets[0] },
-    mask: { value: mask }, frame: { value: new THREE.Vector4(edges.left, edges.near, wide, edges.near - edges.far) },
+    clock, mask: { value: mask }, frame: { value: new THREE.Vector4(edges.left, edges.near, wide, edges.near - edges.far) },
   };
   const material = new THREE.MeshLambertMaterial({ map: sheets[0] });
   material.onBeforeCompile = (shader) => {
@@ -225,6 +225,7 @@ export function createGround(kit, plan, tile) {
         uniform sampler2D night;
         uniform sampler2D mask;
         uniform vec4 frame;
+        uniform float clock;
         float chance(vec2 at) { return fract(sin(dot(at, vec2(41.3, 289.1))) * 4375.85); }
         float rough(vec2 at) {
           vec2 cell = floor(at);
@@ -255,6 +256,9 @@ export function createGround(kit, plan, tile) {
         float soft = fwidth(gap) + 0.004;
         float shade = smoothstep(0.62, 0.2, gap) * 0.2;
         own = mix(own * (1.0 - shade), vec3(1.0, 0.985, 0.97), 1.0 - smoothstep(0.17 - soft, 0.17 + soft, gap));
+        vec2 drift = land * vec2(0.21, 0.27) + vec2(clock * 0.045, clock * 0.012);
+        float cover = smoothstep(0.52, 0.78, rough(drift) * 0.72 + rough(drift * 2.3 + 7.0) * 0.28);
+        own *= mix(vec3(1.0), vec3(0.9, 0.885, 0.95), cover);
         diffuseColor.rgb *= own;`);
   };
   material.customProgramCacheKey = () => 'mapa-suelo';

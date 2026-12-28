@@ -1,49 +1,21 @@
 import * as THREE from '../../../../assets/librerias/three.module.min.js';
 import { crafted } from './craft.js';
-import { cord, rounded, slab } from '../../lobby/lobby-kit.js';
+import { cord } from '../../lobby/lobby-kit.js';
 import { assemble } from '../map-land.js';
 import { pencil } from './pair-props.js';
+import { ball, blade, block, box, lathe, ring, rod, star, surface, TAU } from './shapes.js';
 
-const TAU = Math.PI * 2;
 export const DYE = null;
-const box = (x, y, z) => new THREE.BoxGeometry(x, y, z);
-const rod = (radius, height, sides = 10, top = radius) => new THREE.CylinderGeometry(top, radius, height, sides);
-const block = (x, y, z, soft) => slab(rounded(x, y, soft), z - 0.05, 0.025, { segments: 2, curve: 4 });
-const ball = (radius, wide = 12, tall = 9) => new THREE.SphereGeometry(radius, wide, tall);
-const ring = (radius, thick, sides = 6, many = 22, arc = TAU) => new THREE.TorusGeometry(radius, thick, sides, many, arc);
-const lathe = (points, sides = 18, from = 0, long = TAU) => new THREE.LatheGeometry(points.map(([x, y]) => new THREE.Vector2(Math.max(0.0005, x), y)), sides, from, long);
 const tint = (color) => new THREE.Color(color);
-
-function surface(rows) {
-  const spots = [];
-  rows.slice(1).forEach((row, i) => row.slice(1).forEach((_, k) => {
-    const [a, b, c, d] = [rows[i][k], rows[i][k + 1], row[k], row[k + 1]];
-    spots.push(...a, ...b, ...d, ...a, ...d, ...c, ...a, ...d, ...b, ...a, ...c, ...d);
-  }));
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(spots, 3));
-  geometry.computeVertexNormals();
-  return geometry;
-}
-
-function star(points, outer, inner, depth) {
-  const shape = new THREE.Shape();
-  for (let i = 0; i <= points * 2; i += 1) {
-    const reach = i % 2 ? inner : outer;
-    const turn = (i / (points * 2)) * TAU;
-    shape[i ? 'lineTo' : 'moveTo'](Math.sin(turn) * reach, Math.cos(turn) * reach);
-  }
-  return new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelThickness: depth * 0.4, bevelSize: outer * 0.07, bevelSegments: 2 });
-}
 
 export function dressed(pieces) {
   const geometry = assemble(pieces.map(([shape, color, ...rest]) => [shape, color ?? '#ffffff', ...rest]));
   const traits = new Float32Array(geometry.attributes.position.count * 3);
   let at = 0;
-  pieces.forEach(([shape, color, , , , { glow = 0, sway = 0 } = {}]) => {
+  pieces.forEach(([shape, color, , , , { glow = 0, sway = 0, isDyed = color === DYE } = {}]) => {
     const many = shape.index ? shape.index.count : shape.attributes.position.count;
     for (let i = 0; i < many; i += 1) {
-      traits[at] = color === DYE ? 1 : 0;
+      traits[at] = isDyed ? 1 : 0;
       traits[at + 1] = glow;
       traits[at + 2] = sway;
       at += 3;
@@ -53,12 +25,29 @@ export function dressed(pieces) {
   return geometry;
 }
 
-export function createWorldInk(uniforms = { glow: { value: 0 }, clock: { value: 0 } }) {
+const ROOTED = `
+        vec3 rooted = instanceMatrix[3].xyz;
+        float farOff = distance(rooted.xz, focus.xy) + fract(rooted.x * 7.31 + rooted.z * 3.17) * 1.8;
+        transformed *= 1.0 - smoothstep(focus.z - 2.6, focus.z, farOff);
+        float bobbing = max(0.0, -trait.z);
+        transformed.y += sin(clock * 1.3 + phase * 3.0) * 0.012 * bobbing;
+        for (int i = 0; i < 2; i += 1) {
+          vec2 away = rooted.xz - folk[i].xy;
+          float close = max(0.0, 1.0 - length(away) / 0.72) * folk[i].z * max(0.0, trait.z);
+          vec3 push = vec3(away.x, -0.22, away.y) * close * 3.4;
+          transformed += (push * mat3(instanceMatrix)) / dot(instanceMatrix[0].xyz, instanceMatrix[0].xyz) * position.y;
+        }`;
+
+export const createWeather = () => ({
+  glow: { value: 0 }, clock: { value: 0 }, focus: { value: new THREE.Vector3(0, 0, 0) }, folk: { value: [new THREE.Vector3(), new THREE.Vector3()] },
+});
+
+export function createWorldInk(uniforms = createWeather(), { isRooted = false } = {}) {
   const material = new THREE.MeshLambertMaterial({ vertexColors: true });
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec3 trait;\nvarying float vGlow;\nuniform float clock;')
+      .replace('#include <common>', `#include <common>\nattribute vec3 trait;\nvarying float vGlow;\nuniform float clock;${isRooted ? '\nuniform vec3 focus;\nuniform vec3 folk[2];' : ''}`)
       .replace('#include <color_vertex>', `
         vColor = vec3(color);
         #ifdef USE_INSTANCING_COLOR
@@ -71,13 +60,14 @@ export function createWorldInk(uniforms = { glow: { value: 0 }, clock: { value: 
         #ifdef USE_INSTANCING
           phase = instanceMatrix[3][0] * 0.9 + instanceMatrix[3][2] * 0.6;
         #endif
-        transformed.x += sin(clock * 1.4 + phase) * trait.z * position.y * position.y * 0.06;
-        transformed.z += cos(clock * 1.1 + phase) * trait.z * position.y * position.y * 0.035;`);
+        float swaying = max(0.0, trait.z) * position.y * position.y;
+        transformed.x += sin(clock * 1.4 + phase) * swaying * 0.06;
+        transformed.z += cos(clock * 1.1 + phase) * swaying * 0.035;${isRooted ? ROOTED : ''}`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying float vGlow;\nuniform float glow;')
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vColor.rgb * vGlow * glow;');
   };
-  material.customProgramCacheKey = () => 'mapa-mundo';
+  material.customProgramCacheKey = () => (isRooted ? 'mapa-pradera' : 'mapa-mundo');
   return { material: crafted(material), uniforms };
 }
 
@@ -237,8 +227,63 @@ const THINGS = {
     [lathe([[0.01, 0], [0.085, 0.08], [0.06, 0.2], [0.004, 0.34]], 10), '#ffd36b', [0, 0.52, 0], [], 1, { glow: 1.8 }],
     [rod(0.42, 0.05, 20), '#e8b75d', [0, 0.02, 0]],
   ],
+  mailbox: () => [
+    [rod(0.022, 0.5, 7), '#c98b5f', [0, 0.25, 0]],
+    [box(0.2, 0.13, 0.26), DYE, [0, 0.55, 0]],
+    [rod(0.1, 0.26, 16).rotateX(Math.PI / 2), DYE, [0, 0.615, 0]],
+    [rod(0.084, 0.012, 16).rotateX(Math.PI / 2), '#fffaf5', [0, 0.61, 0.13]],
+    [box(0.168, 0.12, 0.012), '#fffaf5', [0, 0.555, 0.13]],
+    [box(0.11, 0.014, 0.016), '#7c4a78', [0, 0.6, 0.134]],
+    [box(0.012, 0.13, 0.02), '#ffd07c', [0.108, 0.68, -0.03]],
+    [box(0.012, 0.045, 0.07), '#ffd07c', [0.108, 0.73, 0]],
+    [box(0.14, 0.09, 0.008), '#fffdf8', [0.01, 0.63, 0.16], [0.5, 0, 0.12]],
+    [star(5, 0.018, 0.009, 0.004), '#e8357f', [0.01, 0.645, 0.172], [0.5, 0, 0.12]],
+    ...[0, 1.7, 3.2, 4.6].map((turn, i) => [blade(turn, { high: 0.13 + (i % 2) * 0.04, wide: 0.014, lean: 0.05, from: [Math.sin(turn) * 0.04, Math.cos(turn) * 0.04] }), '#8cc48c', [], [], 1, { sway: 2 }]),
+  ],
+  bench: () => [
+    ...[0, 1, 2].map((i) => [box(0.74, 0.024, 0.07), DYE, [0, 0.235, -0.085 + i * 0.085]]),
+    ...[0, 1].map((i) => [box(0.74, 0.066, 0.022), DYE, [0, 0.36 + i * 0.1, -0.16 - i * 0.026], [-0.25, 0, 0]]),
+    ...[-1, 1].flatMap((side) => [
+      [rod(0.075, 0.03, 16).rotateZ(Math.PI / 2), '#e8b75d', [side * 0.3, 0.075, 0.08]], [rod(0.075, 0.03, 16).rotateZ(Math.PI / 2), '#e8b75d', [side * 0.3, 0.075, -0.13]],
+      [box(0.026, 0.15, 0.26), '#7c4a78', [side * 0.3, 0.155, -0.02]], [box(0.026, 0.28, 0.026), '#7c4a78', [side * 0.3, 0.36, -0.185], [-0.25, 0, 0]], [box(0.034, 0.024, 0.24), '#7c4a78', [side * 0.35, 0.34, -0.03]],
+    ]),
+    [ball(0.075, 12, 8), '#ff9cc0', [0.23, 0.3, -0.05], [0.4, 0, 0.3], [1, 0.92, 0.6]],
+    [cord([[0.23, 0.36, -0.03], [0.3, 0.27, 0.05], [0.26, 0.255, 0.1], [0.34, 0.2, 0.15], [0.38, 0.02, 0.17], [0.5, 0.012, 0.2]], 0.007, { segments: 18, sides: 4 }), '#ff9cc0'],
+  ],
+  castle: () => [
+    [rod(0.36, 0.16, 20, 0.31), '#f1cd8c', [0, 0.08, 0]],
+    [rod(0.17, 0.34, 16, 0.14), '#f6d79b', [0, 0.32, 0]],
+    ...Array.from({ length: 6 }, (_, i) => [box(0.05, 0.05, 0.05), '#f6d79b', [Math.sin((i / 6) * TAU) * 0.12, 0.51, Math.cos((i / 6) * TAU) * 0.12], [0, (i / 6) * TAU, 0]]),
+    ...[[-0.25, 0.1], [0.25, 0.06], [0.02, -0.25]].flatMap(([x, z]) => [[rod(0.09, 0.2, 12, 0.075), '#f6d79b', [x, 0.24, z]], [rod(0.095, 0.13, 12, 0.006), '#e9bd78', [x, 0.4, z]]]),
+    [rod(0.06, 0.02, 14).rotateX(Math.PI / 2), '#a8733f', [0, 0.25, 0.17]],
+    [box(0.12, 0.09, 0.02), '#a8733f', [0, 0.2, 0.17]],
+    [rod(0.006, 0.26, 5), '#fffaf5', [0, 0.62, 0]],
+    [box(0.12, 0.07, 0.006), DYE, [0.064, 0.7, 0], [], 1, { sway: 2 }],
+    ...[0.5, 1.4, 2.6, 3.7, 5.3].map((turn, i) => [ball(0.028, 7, 5), i % 2 ? '#ffb0c4' : '#fff3ee', [Math.sin(turn) * 0.34, 0.14, Math.cos(turn) * 0.34], [], [1, 0.8, 1]]),
+  ],
+  sharpener: () => [
+    [block(0.52, 0.34, 0.36, 0.05), DYE, [0, 0.18, 0]],
+    [box(0.3, 0.026, 0.25), '#c9ced9', [0.03, 0.355, 0.01], [0, 0.32, 0.05]],
+    [rod(0.032, 0.02, 14), '#e8b75d', [0.03, 0.376, 0.01]],
+    [box(0.044, 0.008, 0.009), '#a86c38', [0.03, 0.389, 0.01], [0, 0.7, 0]],
+    [rod(0.085, 0.02, 18).rotateZ(Math.PI / 2), '#43204a', [-0.262, 0.19, 0]],
+    [ring(0.09, 0.012, 5, 20).rotateY(Math.PI / 2), '#fffaf5', [-0.266, 0.19, 0]],
+    ...[-1, 1].flatMap((side) => [-0.1, 0, 0.1].map((x) => [box(0.02, 0.2, 0.012), '#fffaf5', [x, 0.18, side * 0.182]])),
+    [cord([[0.2, 0.4, 0.06], [0.32, 0.46, 0.12], [0.42, 0.34, 0.2], [0.34, 0.2, 0.28], [0.44, 0.08, 0.32], [0.58, 0.04, 0.26]], 0.03, { segments: 22, sides: 4 }).scale(1, 1, 1), '#f8d9ae'],
+  ],
+  toadstool: () => [[0, 0, 1, 0], [0.24, 0.12, 0.6, 1.4], [-0.2, 0.16, 0.44, 3.1]].flatMap(([x, z, size, turn]) => [
+    [lathe([[0.09, 0], [0.07, 0.16], [0.062, 0.4], [0.1, 0.52]].map(([a, b]) => [a * size, b * size]), 12), '#fff0e2', [x, 0, z]],
+    [lathe([[0.02, 0.44], [0.24, 0.42], [0.3, 0.45], [0.27, 0.58], [0.16, 0.7], [0.002, 0.75]].map(([a, b]) => [a * size, b * size]), 18), DYE, [x, 0, z], [0, turn, 0], 1, { glow: 0.55 }],
+    [ring(0.295 * size, 0.014 * size, 4, 20), '#fff0e2', [x, 0.45 * size, z], [Math.PI / 2, 0, 0], 1, { glow: 0.4 }],
+    ...[[0.4, 0.2], [1.7, 0.16], [2.9, 0.21], [4.1, 0.15], [5.3, 0.2]].map(([way, reach]) => [ball(0.036 * size, 7, 5), '#fff3ee', [x + Math.sin(way + turn) * reach * size, (0.64 - (reach - 0.15) * 1.2) * size, z + Math.cos(way + turn) * reach * size], [], 1, { glow: 0.9 }]),
+  ]),
 };
 const TINTS = {
+  mailbox: ['#e8357f', '#4d9fd8', '#9b6fd0', '#ff7d5c'],
+  bench: ['#c98b5f', '#6fc7b2', '#f7a24f'],
+  castle: ['#e8357f', '#4d9fd8', '#9b6fd0'],
+  sharpener: ['#4d9fd8', '#ff7d5c', '#6fc7b2', '#ffb84d'],
+  toadstool: ['#ff7fa8', '#b48cff', '#ff9f5c', '#7fd6d0'],
   lamp: ['#e8357f', '#9b6fd0', '#6fc7b2'],
   hut: ['#e8357f', '#4d9fd8', '#ffb84d', '#6fc7b2', '#9b6fd0'],
   parasol: ['#ff6f9f', '#4d9fd8', '#ffb84d', '#6fc7b2'],
@@ -447,3 +492,18 @@ export const dart = () => dressed([
   [surface([[[0, 0.02, 0.5], [0, 0.02, 0.5]], [[0.34, 0.08, -0.3], [0.03, 0.02, -0.3]]]), DYE], [surface([[[0, 0.02, 0.5], [0, 0.02, 0.5]], [[-0.34, 0.08, -0.3], [-0.03, 0.02, -0.3]]]), DYE],
   [surface([[[0, 0.02, 0.5], [0, 0.02, 0.5]], [[0, 0.02, -0.3], [0, -0.12, -0.3]]]), '#fff3ee'],
 ]);
+export const kite = () => {
+  const [x, y] = [0.62, 2.55];
+  const [top, side, foot] = [[x, y + 0.34], [0.26, y + 0.06], [x - 0.06, y - 0.42]];
+  const face = (a, b, c) => surface([[[...a, 0], [...a, 0]], [[...b, 0.02], [...c, 0.02]]]);
+  const middle = [x, y + 0.06];
+  return dressed([
+    [face(top, [x - side[0], side[1]], middle), DYE], [face(top, middle, [x + side[0], side[1]]), '#fffaf5'],
+    [face(foot, [x - side[0], side[1]], middle), '#fffaf5'], [face(foot, middle, [x + side[0], side[1]]), DYE],
+    [box(0.52, 0.014, 0.014), '#c98b5f', [x, side[1], 0.02]], [box(0.014, 0.76, 0.014), '#c98b5f', [x - 0.03, y - 0.04, 0.02], [0, 0, -0.08]],
+    [cord([[0, 0.06, 0], [0.3, 1.1, 0], [x - 0.02, y - 0.02, 0.03]], 0.006, { segments: 14, sides: 3 }), '#fffaf5'],
+    [cord([[...foot, 0], [x - 0.2, y - 0.62, 0.04], [x - 0.12, y - 0.86, 0], [x - 0.34, y - 1.08, 0.05]], 0.008, { segments: 16, sides: 3 }), '#ffd07c'],
+    ...[[x - 0.17, y - 0.58], [x - 0.13, y - 0.82], [x - 0.33, y - 1.06]].flatMap(([a, b], i) => [-1, 1].map((k) => [box(0.09, 0.06, 0.01), ['#ff7fae', '#8fdccb', '#ffd36b'][i], [a + k * 0.05, b, 0.03], [0, 0, k * 0.5 + 0.3]])),
+    [rod(0.05, 0.02, 12), '#c98b4f', [0, 0.012, 0]], [rod(0.034, 0.07, 12), DYE, [0, 0.05, 0]], [rod(0.05, 0.02, 12), '#c98b4f', [0, 0.092, 0]],
+  ]);
+};

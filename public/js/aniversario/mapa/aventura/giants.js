@@ -4,6 +4,28 @@ import { assemble } from '../map-land.js';
 import { crafted } from './craft.js';
 import { dressed } from './world-things.js';
 
+function wound(at, steps, thick, wide) {
+  const [spots, faces] = [[], []];
+  const corners = [[1, 1, 1, -1], [1, -1, -1, -1], [-1, -1, -1, 1], [-1, 1, 1, 1]];
+  corners.forEach(([a, b, c, d], side) => {
+    for (let i = 0; i <= steps; i += 1) {
+      const [turn, reach] = at(i / steps);
+      [[a, b], [c, d]].forEach(([up, along]) => {
+        const far = reach + (up * thick) / 2;
+        spots.push(Math.cos(turn) * far, Math.sin(turn) * far, (along * wide) / 2);
+      });
+      if (i === steps) continue;
+      const own = (side * (steps + 1) + i) * 2;
+      faces.push(own, own + 1, own + 2, own + 1, own + 3, own + 2);
+    }
+  });
+  const shape = new THREE.BufferGeometry();
+  shape.setAttribute('position', new THREE.Float32BufferAttribute(spots, 3));
+  shape.setIndex(faces);
+  shape.computeVertexNormals();
+  return shape;
+}
+
 const TAU = Math.PI * 2;
 const GAP = 5.4;
 const PLANK = 3.1;
@@ -76,11 +98,12 @@ const GIANTS = {
     }).concat([[rod(0.13, 0.26, 20).rotateX(Math.PI / 2), GOLD, [0, 2.14, 0]], [box(0.17, 0.035, 0.02), '#a86c38', [0, 2.14, 0.135], [0, 0, 0.5]]]);
   },
   tape: () => {
-    const coil = Array.from({ length: 90 }, (_, i) => {
-      const turn = (i / 90) * TAU * 5;
-      const reach = 0.42 + (i / 90) * 0.92;
-      return [box((reach * TAU * 5) / 90 * 1.12, 0.05, 0.62), i % 9 ? '#ffd36b' : '#fff3dc', [Math.cos(turn) * reach, 1.36 + Math.sin(turn) * reach, 0], [0, 0, turn + Math.PI / 2]];
-    });
+    const reachAt = (t) => 0.42 + t * 0.92;
+    const coil = [[wound((t) => [t * TAU * 5, reachAt(t)], 210, 0.05, 0.62).translate(0, 1.36, 0), '#ffd36b'], ...Array.from({ length: 62 }, (_, i) => {
+      const t = 0.42 + (i / 62) * 0.58;
+      const [turn, reach] = [t * TAU * 5, reachAt(t) + 0.026];
+      return [box(0.02, 0.012, i % 5 ? 0.14 : 0.28), i % 5 ? '#7a4a2c' : '#e8357f', [Math.cos(turn) * reach, 1.36 + Math.sin(turn) * reach, i % 5 ? 0.23 : 0.16], [0, 0, turn + Math.PI / 2]];
+    })];
     const strip = Array.from({ length: 26 }, (_, i) => [box(0.17, 0.045, 0.62), '#ffd36b', [1.2 + i * 0.165, 0.05 + Math.max(0, Math.sin(i * 0.42 - 0.6)) * 0.3, 0], [0, 0, Math.cos(i * 0.42 - 0.6) * 0.42 * (Math.sin(i * 0.42 - 0.6) > 0 ? 1 : 0.12)]]);
     const ticks = Array.from({ length: 26 }, (_, i) => [box(0.028, 0.02, i % 5 ? 0.16 : 0.32), '#7a4a2c', [1.2 + i * 0.165, 0.082 + Math.max(0, Math.sin(i * 0.42 - 0.6)) * 0.3, i % 5 ? 0.22 : 0.14]]);
     return [...coil, ...strip, ...ticks, [box(0.09, 0.1, 0.66), STEEL, [5.5, 0.06, 0]]];

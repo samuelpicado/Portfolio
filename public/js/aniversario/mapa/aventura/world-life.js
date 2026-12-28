@@ -10,6 +10,7 @@ const TUFTS = 4;
 const SCRAPS = 30;
 const LEAP = 1.15;
 const AREA = [15, 13];
+const CHIMNEYS = { wide: [0.215, 1, 0.04], tall: [0.15, 1.18, -0.08] };
 const TONES = [['#ff9dba', '#ffd0de', '#ffb84d'], ['#ffffff', '#cfeef8', '#ffe3ab'], ['#fff3dc', '#8fdccb', '#ffb84d'], ['#c7b4ff', '#ffd36b', '#ff9fc9']];
 
 export function breezy(material, clock) {
@@ -58,9 +59,9 @@ export function createLife(plan, ink, puffs) {
     mesh.setMatrixAt(i, place.matrix);
   };
 
-  const homes = plan.items.filter(({ kind }) => kind === 'wide').map(({ x, z, turn, size, tint }) => {
-    const [a, b] = [0.215 * size, 0.04 * size];
-    return { x: x + Math.cos(turn) * a + Math.sin(turn) * b, z: z - Math.sin(turn) * a + Math.cos(turn) * b, y: plan.landAt(x) + 0.96 * size, seed: tint * 9 };
+  const homes = plan.items.filter(({ kind }) => CHIMNEYS[kind]).map(({ kind, x, z, turn, size, tint }) => {
+    const [a, high, b] = CHIMNEYS[kind].map((value) => value * size);
+    return { x: x + Math.cos(turn) * a + Math.sin(turn) * b, z: z - Math.sin(turn) * a + Math.cos(turn) * b, y: plan.landAt(x) + high, seed: tint * 9 };
   });
   const wool = [[0.076, 0, 0, 0], [0.052, 0.06, 0.012, 0.01], [0.05, -0.056, 0.02, 0.014], [0.046, 0.005, 0.056, -0.012]].map(([size, ...at]) => [new THREE.IcosahedronGeometry(size, 1), '#fffaf6', at]);
   const tufts = crowd(assemble(wool), crafted(new THREE.MeshLambertMaterial({ vertexColors: true, emissive: '#ffffff', emissiveIntensity: 0.16 }), { size: 0.7, depth: 0.5 }), HEARTHS * TUFTS);

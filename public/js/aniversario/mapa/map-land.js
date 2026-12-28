@@ -5,7 +5,13 @@ import { createGiants } from './aventura/giants.js';
 import { slab } from '../lobby/lobby-kit.js';
 import { board } from '../lobby/lobby-paint.js';
 import { createGround } from './aventura/world-ground.js';
-import { buildThing, createWorldInk, dart, gull, hangingStar, isWorldThing, SIGHTS, tintsOf } from './aventura/world-things.js';
+import { createCrowd, gather } from './aventura/crowd.js';
+import { LANDMARKS } from './aventura/landmarks.js';
+import { createMeadow } from './aventura/meadow.js';
+import { rod } from './aventura/shapes.js';
+import { createTown } from './aventura/town.js';
+import { createTraffic } from './aventura/traffic.js';
+import { buildThing, createWorldInk, dart, gull, hangingStar, isWorldThing, kite, SIGHTS, tintsOf } from './aventura/world-things.js';
 import { WORLDS } from './aventura/worlds.js';
 import { paintHouse, paintWater } from './map-paint.js';
 
@@ -14,9 +20,9 @@ const TILE = 8;
 const REACH = 16.5;
 const SHAKE = 1.5;
 const BRUSH = 1.05;
-const HARD = new Set(['tall', 'wide', 'shop', 'hut', 'books', 'bucket', 'eraser', 'shell', 'starfish', 'clip']);
-const LIGHTS = new Set(['lamp', 'lantern', 'candle']);
-const TALL = { bush: 0.55, shell: 0.3, starfish: 0.2, bucket: 0.45, eraser: 0.35, clip: 0.5, pin: 0.5, candle: 0.5, pencil: 1.6, crayon: 1.3, palm: 1.4, lantern: 1.4 };
+const HARD = new Set(['tall', 'wide', 'shop', 'hut', 'books', 'bucket', 'eraser', 'shell', 'starfish', 'clip', 'mailbox', 'bench', 'castle', 'sharpener']);
+const LIGHTS = new Set(['lamp', 'lantern', 'candle', 'toadstool']);
+const TALL = { bush: 0.55, shell: 0.3, starfish: 0.2, bucket: 0.45, eraser: 0.35, clip: 0.5, pin: 0.5, candle: 0.5, pencil: 1.6, crayon: 1.3, palm: 1.4, lantern: 1.4, mailbox: 0.75, bench: 0.5, castle: 0.75, sharpener: 0.45, toadstool: 0.75 };
 const clamp = (value, min = 0, max = 1) => Math.min(max, Math.max(min, value));
 
 const seat = new THREE.Object3D();
@@ -89,12 +95,20 @@ const TREES = {
   ball: () => assemble([
     [trunk, '#a06a55', [0, 0.2, 0]],
     [pleated(arc(0.4, 0.76, -Math.PI / 2, Math.PI / 2, 7), 12, 0.88), '#ffffff'],
+    [pleated(arc(0.17, 0.44, -Math.PI / 2, Math.PI / 2, 5), 8, 0.88), '#ffffff', [0.27, 0, 0.12]],
+    [new THREE.CylinderGeometry(0.018, 0.026, 0.26, 5), '#a06a55', [0.13, 0.32, 0.06], [0.2, 0, -0.9]],
+    ...Array.from({ length: 11 }, (_, i) => {
+      const [turn, up] = [i * 2.4, 1 - (i + 0.5) * (1.7 / 11)];
+      return [berry(), '#ffffff', [Math.sin(turn) * Math.cos(up) * 0.385, 0.76 + Math.sin(up) * 0.385, Math.cos(turn) * Math.cos(up) * 0.385], [], 0.82];
+    }),
   ]),
   pine: () => assemble([
     [trunk, '#a06a55', [0, 0.16, 0]],
     [pleated([[0.42, 0.26], [0.001, 0.86]], 9, 0.8), '#ffffff'],
     [pleated([[0.33, 0.56], [0.001, 1.1]], 9, 0.8), '#ffffff'],
     [pleated([[0.23, 0.84], [0.001, 1.34]], 9, 0.8), '#ffffff'],
+    ...[[0.4, 0.27, 9], [0.315, 0.57, 7], [0.22, 0.85, 5]].flatMap(([reach, y, many]) => Array.from({ length: many }, (_, i) => [berry(), '#ffffff', [Math.sin((i / many) * Math.PI * 2 + y) * reach, y, Math.cos((i / many) * Math.PI * 2 + y) * reach], [], 0.56])),
+    [berry(), '#ffffff', [0, 1.36, 0], [0.4, 0, 0.6], 1.15],
   ]),
   bush: () => assemble([
     [pleated(arc(0.5, 0.1, -0.2, Math.PI / 2, 5), 10, 0.86), '#ffffff'],
@@ -169,112 +183,13 @@ const HOUSES = {
   },
 };
 
-const box = (x, y, z) => new THREE.BoxGeometry(x, y, z);
-const rod = (radius, height, sides = 8, top = radius) => new THREE.CylinderGeometry(top, radius, height, sides);
-const MARKS = {
-  wheel(ink) {
-    const root = new THREE.Group();
-    const legs = [-1, 1].flatMap((side) => [-1, 1].map((way) => [rod(0.032, 2.02), '#ffffff', [way * 0.42, 0.94, side * 0.2], [0, 0, way * 0.43]]));
-    root.add(new THREE.Mesh(assemble([...legs, [rod(0.06, 0.56), '#e8357f', [0, 1.82, 0], [Math.PI / 2, 0, 0]], [box(1.5, 0.09, 0.8), '#f7bccb', [0, 0.045, 0]]]), ink));
-    const wheel = new THREE.Mesh(assemble([
-      ...[-0.11, 0.11].map((z) => [new THREE.TorusGeometry(1.18, 0.028, 6, 40), '#e8357f', [0, 0, z]]),
-      ...[-0.11, 0.11].map((z) => [new THREE.TorusGeometry(0.62, 0.016, 6, 30), '#ffffff', [0, 0, z]]),
-      ...Array.from({ length: 6 }, (_, i) => [rod(0.015, 2.36, 5), '#ffd9e9', [0, 0, i % 2 ? 0.11 : -0.11], [0, 0, (i / 6) * Math.PI]]),
-    ]), ink);
-    wheel.position.y = 1.82;
-    const cabin = assemble([[box(0.25, 0.17, 0.2), '#ffffff', [0, -0.17, 0]], [rod(0.17, 0.09, 8, 0.02), '#f7a24f', [0, 0, 0]], [box(0.2, 0.05, 0.16), '#ffd9e9', [0, -0.235, 0]]]);
-    const cabins = Array.from({ length: 10 }, (_, i) => {
-      const mesh = new THREE.Mesh(cabin, ink);
-      wheel.add(mesh);
-      return [mesh, (i / 10) * TAU];
-    });
-    root.add(wheel);
-    return { root, live(time) {
-      wheel.rotation.z = time * 0.14;
-      cabins.forEach(([mesh, turn]) => {
-        mesh.position.set(Math.cos(turn) * 1.18, Math.sin(turn) * 1.18, 0);
-        mesh.rotation.z = -wheel.rotation.z;
-      });
-    } };
-  },
-  mill(ink) {
-    const root = new THREE.Group();
-    root.add(new THREE.Mesh(assemble([
-      [rod(0.46, 1.5, 8, 0.3), '#fff4ee', [0, 0.75, 0]],
-      [rod(0.4, 0.42, 8, 0.02), '#e8357f', [0, 1.7, 0]],
-      [box(0.2, 0.36, 0.05), '#6f4aa0', [0, 0.18, 0.43]],
-      [box(0.13, 0.17, 0.05), '#7c4a78', [0, 0.9, 0.37]],
-      [rod(0.035, 0.24), '#c98b3f', [0, 1.5, 0.42], [Math.PI / 2, 0, 0]],
-    ]), ink));
-    const sails = new THREE.Mesh(assemble(Array.from({ length: 4 }, (_, i) => {
-      const turn = (i / 4) * TAU;
-      const at = (along, aside) => [Math.cos(turn) * along - Math.sin(turn) * aside, Math.sin(turn) * along + Math.cos(turn) * aside, 0];
-      return [[box(0.98, 0.03, 0.03), '#c98b3f', at(0.49, 0), [0, 0, turn]], [box(0.7, 0.2, 0.012), '#ffd9e9', at(0.6, 0.11), [0, 0, turn]]];
-    }).flat()), ink);
-    sails.position.set(0, 1.5, 0.55);
-    root.add(sails);
-    return { root, live(time) { sails.rotation.z = -time * 0.42; } };
-  },
-  lighthouse(ink) {
-    const root = new THREE.Group();
-    const steps = 6;
-    const wide = (i) => 0.4 - i * 0.028;
-    root.add(new THREE.Mesh(assemble([
-      ...Array.from({ length: steps }, (_, i) => [rod(wide(i), 0.3, 18, wide(i + 1)), i % 2 ? '#ffffff' : '#e8357f', [0, 0.15 + i * 0.3, 0]]),
-      [rod(0.34, 0.06, 18), '#6b3a63', [0, 1.83, 0]],
-      [rod(0.17, 0.28, 10), '#ffe6a3', [0, 2, 0]],
-      [rod(0.26, 0.2, 10, 0.02), '#e8357f', [0, 2.23, 0]],
-      [new THREE.SphereGeometry(0.04, 8, 6), '#f7c35a', [0, 2.36, 0]],
-      [box(0.18, 0.3, 0.05), '#6f4aa0', [0, 0.15, 0.39]],
-    ]), ink));
-    return { root };
-  },
-  balloon(ink) {
-    const root = new THREE.Group();
-    const float = new THREE.Group();
-    const gores = Array.from({ length: 12 }, (_, i) => {
-      const part = new THREE.LatheGeometry([...arc(0.72, 0, -Math.PI / 2 + 0.42, Math.PI / 2, 12)].map(([x, y]) => new THREE.Vector2(Math.max(0.001, x), y)), 2, (i / 12) * TAU, TAU / 12);
-      return [part, i % 2 ? '#fff3ee' : ['#e8357f', '#f7a24f', '#9b6fd0'][Math.floor(i / 2) % 3]];
-    });
-    float.add(new THREE.Mesh(assemble([
-      ...gores,
-      [rod(0.2, 0.16, 12, 0.3), '#c4306c', [0, -0.71, 0]],
-      ...[-1, 1].flatMap((x) => [-1, 1].map((z) => [rod(0.008, 0.36, 4), '#8d5a4a', [x * 0.12, -0.95, z * 0.12]])),
-      [box(0.3, 0.2, 0.3), '#c98b4f', [0, -1.18, 0]],
-      [box(0.34, 0.04, 0.34), '#a86c38', [0, -1.08, 0]],
-    ]), ink));
-    root.add(float);
-    return { root, live(time) {
-      float.position.y = 2.5 + Math.sin(time * 0.7) * 0.09;
-      float.rotation.z = Math.sin(time * 0.5) * 0.03;
-    } };
-  },
-  clock(ink) {
-    const root = new THREE.Group();
-    const pitch = rod(0.44, 0.52, 4, 0.01).rotateY(Math.PI / 4);
-    root.add(new THREE.Mesh(assemble([
-      [box(0.66, 0.16, 0.66), '#f3b0c6', [0, 0.08, 0]],
-      [box(0.5, 1.5, 0.5), '#fff4ee', [0, 0.86, 0]],
-      [box(0.58, 0.07, 0.58), '#f7a24f', [0, 1.62, 0]],
-      [box(0.5, 0.42, 0.5), '#ffe7ef', [0, 1.84, 0]],
-      [pitch, '#9b6fd0', [0, 2.31, 0]],
-      [rod(0.17, 0.02, 24), '#ffffff', [0, 1.84, 0.255], [Math.PI / 2, 0, 0]],
-      [new THREE.TorusGeometry(0.17, 0.018, 6, 26), '#c4306c', [0, 1.84, 0.262]],
-      [box(0.02, 0.12, 0.012), '#431a3d', [0, 1.88, 0.272]],
-      [box(0.09, 0.02, 0.012), '#431a3d', [0.035, 1.84, 0.272]],
-      [box(0.16, 0.34, 0.03), '#6f4aa0', [0, 0.33, 0.255]],
-      ...[0.8, 1.2].map((y) => [box(0.12, 0.2, 0.02), '#7c4a78', [0, y, 0.255]]),
-    ]), ink));
-    return { root };
-  },
-};
-
-export function createLand(kit, plan) {
+export function* createLand(kit, plan) {
   const root = new THREE.Group();
   const { edges, wide, panels, landAt } = plan;
   const deep = edges.near - edges.far;
   const middle = [(edges.left + edges.right) / 2, (edges.near + edges.far) / 2];
-  const ink = crafted(new THREE.MeshLambertMaterial({ vertexColors: true }));
+  const world = createWorldInk();
+  const { uniforms: weather } = world;
 
   function flat(geometry, material, order) {
     Object.assign(material, { depthTest: false, depthWrite: false });
@@ -300,7 +215,7 @@ export function createLand(kit, plan) {
   ground.setAttribute('position', new THREE.Float32BufferAttribute(top, 3));
   ground.setAttribute('uv', new THREE.Float32BufferAttribute(grounds, 2));
   ground.computeVertexNormals();
-  const sheet = new THREE.Mesh(ground, createGround(kit, plan, TILE));
+  const sheet = new THREE.Mesh(ground, createGround(kit, plan, TILE, weather.clock));
   sheet.renderOrder = -20;
   sheet.receiveShadow = true;
   root.add(sheet);
@@ -341,7 +256,9 @@ export function createLand(kit, plan) {
   };
   const colored = (color, options) => crafted(new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide, ...options }), { size: 1.1, rim: 0, isPaper: true });
 
-  creases.forEach((x, i) => flat(strip([[x, edges.near], [x, edges.far]], () => 0.022, () => [0, 0]), colored(i % 2 ? '#ffffff' : '#edb9c9'), -18));
+  const drawn = (options) => crafted(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, ...options }), { size: 1.1, rim: 0, isPaper: true });
+  const plain = () => [0, 0];
+  if (creases.length) flat(assemble(creases.map((x, i) => [strip([[x, edges.near], [x, edges.far]], () => 0.022, plain), i % 2 ? '#ffffff' : '#edb9c9'])), drawn(), -18);
 
   const blob = ({ x, z, radius, phase }, grow) => {
     const points = Array.from({ length: 41 }, (_, i) => {
@@ -372,22 +289,57 @@ export function createLand(kit, plan) {
   const water = kit.toTexture(paintWater());
   water.wrapS = THREE.RepeatWrapping;
   water.wrapT = THREE.RepeatWrapping;
+  const wet = () => {
+    const material = new THREE.MeshLambertMaterial({ map: water, side: THREE.DoubleSide });
+    material.onBeforeCompile = (shader) => {
+      shader.uniforms.clock = weather.clock;
+      shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBank;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBank = vec3(uv.y, position.xz);');
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vBank;\nuniform float clock;')
+        .replace('#include <map_fragment>', `#include <map_fragment>
+          float shore = min(vBank.x, 1.0 - vBank.x);
+          float lap = sin(vBank.y * 5.3 + vBank.z * 3.1 + clock * 0.9) * 0.014 + sin(vBank.y * 12.7 - clock * 1.3) * 0.007;
+          float soft = fwidth(shore) + 0.004;
+          float deep = smoothstep(0.1, 0.42, shore);
+          diffuseColor.rgb *= mix(vec3(1.09, 1.07, 1.03), vec3(0.87, 0.94, 0.99), deep);
+          float foam = 1.0 - smoothstep(0.045 + lap - soft, 0.045 + lap + soft, shore);
+          float wake = 0.115 + lap * 1.6 + 0.018 * sin(clock * 0.8);
+          foam = max(foam, (1.0 - smoothstep(0.007, 0.007 + soft, abs(shore - wake))) * 0.7 * step(0.0, sin(vBank.y * 9.0 + clock * 0.4)));
+          vec2 gleam = vBank.yz * 3.4 + vec2(clock * 0.21, 0.0);
+          float spark = pow(max(0.0, sin(gleam.x * 2.1) * sin(gleam.y * 2.7 + sin(gleam.x))), 24.0) * (0.5 + 0.5 * sin(clock * 2.6 + gleam.x * 5.0));
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0, 0.995, 0.985), clamp(foam * 0.92 + spark * 0.8 * deep, 0.0, 1.0));`);
+    };
+    material.customProgramCacheKey = () => 'mapa-agua';
+    return material;
+  };
   plan.rivers.forEach((river) => {
     const across = [...new Set([...Array.from({ length: 81 }, (_, i) => edges.left + (wide * i) / 80), ...creases])].sort((a, b) => a - b);
     const line = across.map((x) => [x, plan.riverAt(river, x)]);
     flat(strip(line, () => river.half + 0.13, () => [0, 0]), colored('#f8dcc0'), -14);
-    flat(strip(line, () => river.half, (i, side) => [across[i] / 5.6, (side + 1) / 2]), new THREE.MeshLambertMaterial({ map: water, side: THREE.DoubleSide }), -13);
+    flat(strip(line, () => river.half, (i, side) => [across[i] / 5.6, (side + 1) / 2]), wet(), -13);
   });
   plan.ponds.forEach((pond) => {
     const line = pond.map(({ x, z }) => [x, z]);
     const sums = pond.reduce((all, { x, z }, i) => [...all, i ? all[i - 1] + Math.hypot(x - pond[i - 1].x, z - pond[i - 1].z) : 0], []);
     flat(strip(line, (i) => pond[i].half + 0.15, () => [0, 0]), colored('#fff3df'), -14);
-    flat(strip(line, (i) => pond[i].half, (i, side) => [sums[i] / 5.6, (side + 1) / 2]), new THREE.MeshLambertMaterial({ map: water, side: THREE.DoubleSide }), -10.5);
+    flat(strip(line, (i) => pond[i].half, (i, side) => [sums[i] / 5.6, (side + 1) / 2]), wet(), -10.5);
   });
-  plan.roads.forEach((road) => flat(strip(road, () => 0.25, () => [0, 0]), colored('#f0b4c8'), -12));
-  plan.roads.forEach((road) => flat(strip(road, () => 0.2, () => [0, 0]), colored('#fffaf7'), -11));
+  if (plan.roads.length) {
+    flat(assemble(plan.roads.map((road) => [strip(road, () => 0.25, plain), '#f0b4c8'])), drawn(), -12);
+    flat(assemble(plan.roads.map((road) => [strip(road, () => 0.2, plain), '#fffaf7'])), drawn(), -11);
+    const isClear = (x, z) => plan.zebras.every((zebra) => Math.hypot(zebra.x - x, zebra.z - z) > 0.42);
+    const dashes = plan.roads.flatMap((road) => road.slice(1).flatMap(([x, z], i) => {
+      const [a, b] = road[i];
+      const many = Math.max(1, Math.round(Math.hypot(x - a, z - b) / 0.34));
+      return Array.from({ length: many }, (_, k) => [(k + 0.24) / many, (k + 0.76) / many].map((t) => [a + (x - a) * t, b + (z - b) * t]));
+    })).filter(([[x, z]]) => isClear(x, z));
+    const bars = plan.zebras.flatMap(({ x, z, turn }) => [-0.135, -0.045, 0.045, 0.135].map((aside) => [-0.2, 0.2].map((along) => [
+      x + Math.cos(turn) * aside + Math.sin(turn) * along, z - Math.sin(turn) * aside + Math.cos(turn) * along,
+    ])));
+    flat(assemble([...dashes.map((line) => [strip(line, () => 0.012, plain), '#ef9dbb']), ...bars.map((line) => [strip(line, () => 0.026, plain), '#e8357f'])]), drawn(), -10);
+  }
 
-  const solid = (geometry, material = ink, parent = root) => {
+  const solid = (geometry, material, parent = root) => {
     const mesh = new THREE.Mesh(geometry, material);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
@@ -395,11 +347,11 @@ export function createLand(kit, plan) {
     return mesh;
   };
 
-  const world = createWorldInk();
-  const crowded = createWorldInk(world.uniforms).material;
-  const leafy = crafted(breezy(new THREE.MeshLambertMaterial({ vertexColors: true }), world.uniforms.clock));
+  const crowded = createWorldInk(weather).material;
+  const leafy = crafted(breezy(new THREE.MeshLambertMaterial({ vertexColors: true }), weather.clock));
   const giants = createGiants(plan, world.material);
   root.add(giants.root);
+  yield;
   const lamps = [];
   const kinds = {};
   plan.items.forEach((item) => { (kinds[item.kind] ??= []).push(item); });
@@ -413,26 +365,36 @@ export function createLand(kit, plan) {
     })();
     return facades[kind];
   };
-  const groves = Object.entries(kinds).map(([kind, list]) => {
+  const groves = [];
+  for (const [kind, list] of Object.entries(kinds)) {
     const isWorld = isWorldThing(kind);
     const material = isWorld ? crowded : HOUSES[kind] ? facadeOf(kind) : leafy;
-    const mesh = new THREE.InstancedMesh(isWorld ? buildThing(kind) : (HOUSES[kind] ?? TREES[kind])(), material, list.length);
+    const mesh = createCrowd(isWorld ? buildThing(kind) : (HOUSES[kind] ?? TREES[kind])(), material, list.length);
     const tones = isWorld ? tintsOf(kind) : HOUSES[kind] ? WALLS : LEAVES;
-    list.forEach((item, i) => mesh.setColorAt(i, new THREE.Color(tones[Math.floor(item.tint * tones.length)])));
     mesh.castShadow = kind !== 'bush';
     mesh.receiveShadow = isWorld || Boolean(HOUSES[kind]);
-    mesh.frustumCulled = false;
     root.add(mesh);
-    return {
+    groves.push({
+      kind,
       mesh,
+      layers: [[mesh, 'tone']],
       list: list.map((item) => ({
-        ...item, y: landAt(item.x), up: 0, speed: 0, hop: 0, poked: -9, bend: 0, isBusy: false, isSoft: !HARD.has(kind), color: `#${new THREE.Color(tones[Math.floor(item.tint * tones.length)]).getHexString()}`,
+        ...item, tone: new THREE.Color(tones[Math.floor(item.tint * tones.length)]), matrix: new THREE.Matrix4(), slot: -1, isShown: false, isFresh: false, y: landAt(item.x), up: 0, speed: 0, hop: 0, poked: -9, bend: 0, isBusy: false, isSoft: !HARD.has(kind), color: `#${new THREE.Color(tones[Math.floor(item.tint * tones.length)]).getHexString()}`,
       })),
-    };
-  });
+    });
+    if (groves.length % 7 === 0) yield;
+  }
+  yield;
+
+  const town = createTown(plan, crowded, groves.filter(({ kind }) => HOUSES[kind]));
+  const traffic = createTraffic(plan, crowded);
+  yield;
+  const meadow = createMeadow(plan, weather);
+  yield;
+  root.add(town.root, traffic.root, meadow.root);
 
   const marks = plan.landmarks.map(({ x, z, kind }) => {
-    const { root: own, live } = SIGHTS[kind]?.(world.material) ?? MARKS[kind](ink);
+    const { root: own, live } = (SIGHTS[kind] ?? LANDMARKS[kind])(world.material);
     own.position.set(x, landAt(x), z);
     own.scale.setScalar(0.001);
     own.traverse((child) => {
@@ -456,8 +418,8 @@ export function createLand(kit, plan) {
   clouds.frustumCulled = false;
   root.add(clouds);
 
-  const { stars, gulls, darts } = plan.aloft;
-  const [hung, flock, squad] = [[stars, hangingStar, 'lantern'], [gulls, gull, 'lantern'], [darts, dart, 'pencil']].map(([list, shape, dye]) => {
+  const { stars, gulls, darts, kites } = plan.aloft;
+  const [hung, flock, squad, soaring] = [[stars, hangingStar, 'lantern'], [gulls, gull, 'lantern'], [darts, dart, 'pencil'], [kites, kite, 'pencil']].map(([list, shape, dye]) => {
     if (!list.length) return undefined;
     const mesh = new THREE.InstancedMesh(shape(), crowded, list.length);
     const tones = tintsOf(dye);
@@ -510,7 +472,7 @@ export function createLand(kit, plan) {
     return true;
   };
 
-  const beams = plan.items.filter(({ kind }) => kind === 'lamp' || kind === 'lantern' || kind === 'candle');
+  const beams = plan.items.filter(({ kind }) => LIGHTS.has(kind));
   const halo = (() => {
     if (!beams.length) return undefined;
     const [canvas, context] = board(128, 128, '#000000');
@@ -528,7 +490,7 @@ export function createLand(kit, plan) {
       const [a, b] = [x + Math.cos(turn) * reach, z - Math.sin(turn) * reach];
       spot.position.set(a, landAt(a) + 0.02, b);
       spot.rotation.set(0, 0, Math.atan((landAt(a + 0.1) - landAt(a - 0.1)) / 0.2));
-      spot.scale.setScalar(kind === 'candle' ? 0.9 + size : 2.3 * size + 0.5);
+      spot.scale.setScalar(kind === 'candle' || kind === 'toadstool' ? 0.9 + size : 2.3 * size + 0.5);
       spot.updateMatrix();
       mesh.setMatrixAt(i, spot.matrix);
     });
@@ -548,7 +510,7 @@ export function createLand(kit, plan) {
 
   return {
     root,
-    noises: () => noises.splice(0),
+    noises: () => [...noises.splice(0), ...traffic.noises()],
     middle,
     wide,
     deep,
@@ -567,6 +529,7 @@ export function createLand(kit, plan) {
         ...marks.filter(({ up }) => up > 0.6).map((own) => ({ own, what: 'mark', name: own.kind, x: own.x, y: landAt(own.x), z: own.z, tall: 2.3, color: '#ffe3a6' })),
         ...plan.clouds.map((own) => ({ own, what: 'cloud', name: 'cloud', x: own.x, y: landAt(own.x) + own.y - 0.2 * own.size, z: own.z, tall: 0.95 * own.size, color: '#bfe6f4' })),
         ...giants.things(),
+        ...traffic.things(),
       ];
     },
 
@@ -604,9 +567,9 @@ export function createLand(kit, plan) {
         return isMoving;
       };
       let moved = isFirst;
-      groves.forEach(({ mesh, list }) => {
+      groves.forEach(({ layers, list }) => {
         let changed = false;
-        list.forEach((item, i) => {
+        list.forEach((item) => {
           const hop = hopOf(item);
           const shake = shakeOf(item);
           let [bend, dx, dz] = [0, 0, 0];
@@ -636,12 +599,17 @@ export function createLand(kit, plan) {
           const broad = item.size * Math.min(1, item.up * 1.8) * (1 - shake * 0.09);
           place.scale.set(broad, item.size * up, broad);
           place.updateMatrix();
-          mesh.setMatrixAt(i, place.matrix);
+          item.matrix.copy(place.matrix);
+          item.isShown = item.up > 0.001;
+          item.isFresh = true;
           changed = true;
         });
-        if (changed) mesh.instanceMatrix.needsUpdate = true;
+        if (changed) gather(list, layers);
         moved ||= changed;
       });
+      if (moved) town.move(lifted);
+      meadow.move({ x, z, lifted, folk });
+      moved = traffic.move({ x, z, time, seconds, still, lifted, folk }) || moved;
       marks.forEach((mark) => {
         const shake = shakeOf(mark);
         if (advance(mark) || shake || mark.isBusy) {
@@ -687,6 +655,18 @@ export function createLand(kit, plan) {
         });
         hung.instanceMatrix.needsUpdate = true;
       }
+      if (soaring) {
+        kites.forEach((item, i) => {
+          const beat = still ? 0 : time + item.phase * 3;
+          place.position.set(item.x, landAt(item.x), item.z);
+          place.rotation.set(Math.sin(beat * 0.6) * 0.05 + Math.sin(beat * 2.3) * 0.012, Math.sin(beat * 0.31) * 0.34, Math.sin(beat * 0.8) * 0.09 + Math.sin(beat * 2.9) * 0.018);
+          const isBehind = Math.max(lifted, clamp((z - item.z + 0.2) / 1.4));
+          place.scale.setScalar(Math.max(0.0001, item.size * isBehind * seen({ ...item, y: 2.4 }, REACH + reach + 2)));
+          place.updateMatrix();
+          soaring.setMatrixAt(i, place.matrix);
+        });
+        soaring.instanceMatrix.needsUpdate = true;
+      }
       [[flock, gulls, 0.26], [squad, darts, 0.42]].forEach(([mesh, list, bank]) => {
         if (!mesh) return;
         list.forEach((item, i) => {
@@ -701,8 +681,8 @@ export function createLand(kit, plan) {
         mesh.instanceMatrix.needsUpdate = true;
       });
       const glow = Math.max(dusk, lit * 0.8);
-      world.uniforms.glow.value = 0.12 + glow * 0.68;
-      world.uniforms.clock.value = still ? 0 : time;
+      weather.glow.value = 0.12 + glow * 0.68;
+      weather.clock.value = still ? 0 : time;
       lamps.forEach((material) => { material.emissiveIntensity = glow * 0.95; });
       if (halo) {
         halo.visible = glow > 0.02;

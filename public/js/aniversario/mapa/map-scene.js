@@ -121,7 +121,7 @@ export function createMapScene(canvas, sky, { stops, loose, still }) {
     sun.shadow.radius = 3.2;
     const air = new THREE.HemisphereLight('#ffffff', '#e9b2c2', Math.PI * 0.5);
     scene.add(sun, sun.target, air);
-    const land = createLand(kit, plan);
+    const land = yield* createLand(kit, plan);
     yield;
     const thread = createThread(kit, plan);
     const prints = createPrints(kit, plan, story.stops, { sharp: view.height * Math.min(window.devicePixelRatio || 1, 2) > 1250 });
