@@ -1015,6 +1015,12 @@
   }
 }
 
+@media (min-width: 48rem) and (max-width: 63.99rem) {
+  .games:has(.duel:not([hidden])) .puzzle-tools { margin-inline-end: 8.5rem; }
+
+  [data-game="puzzle"] .games-head:has(.duel:not([hidden])) .games-count { max-inline-size: calc(100vw - 36rem); }
+}
+
 .puzzle-mate {
   position: absolute;
   z-index: 1;
@@ -1859,7 +1865,10 @@
 
   .games-head:has(.duel:not([hidden])) { inset-inline-end: 6.6rem; }
 
-  .games-head:has(.duel:not([hidden])) .games-count { inline-size: calc(100vw - 2rem); }
+  .games-head:has(.duel:not([hidden])) .games-count {
+    inline-size: calc(100vw - 2rem);
+    flex: none;
+  }
 
   .duel {
     flex: none;
@@ -1934,6 +1943,8 @@
   }
 
   .games:has(.duel:not([hidden])) .table-puzzle { inset-block-start: calc(var(--top) + 1.7rem); }
+
+  [data-game="puzzle"] .games-head:has(.duel:not([hidden])) .games-count { font-size: .95rem; }
 
   .table-puzzle .puzzle-canvas {
     position: static;

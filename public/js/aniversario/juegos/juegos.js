@@ -1123,6 +1123,16 @@ async function playPair({ mode }, match) {
   }
   const picture = await unpack(photo);
   if (own !== running || !picture) return;
+  const total = begun.columns * begun.rows;
+  const { over } = link.match;
+  if (over && mode === 'race') {
+    showRace(photo, picture, match, over);
+    return;
+  }
+  if (over) {
+    showPairMade({ size: begun.size, count: total, time: begun.spent }, photo, picture, match);
+    return;
+  }
   if (mode === 'race') {
     raceFar(photo, picture, match);
     return;
@@ -1130,15 +1140,19 @@ async function playPair({ mode }, match) {
   go('playing');
   tools.showTurn({ who: tools.seat, note: '', isBig: true });
   const playing = puzzle.play({
-    photo, picture, count: begun.size, from: center(), far: { ...tools }, larger: largerOf(photo, begun.columns * begun.rows),
+    photo, picture, count: begun.size, from: center(), far: { ...tools }, larger: largerOf(photo, total),
   });
   places.puzzle.querySelector('canvas').focus({ preventScroll: true });
   const result = await untilBroken(playing);
   if (own !== running || !result || isBroken(result)) return;
-  countWin('puzzle', mode, undefined, match);
+  showPairMade(result, photo, picture, match);
+}
+function showPairMade(result, photo, picture, match) {
+  countWin('puzzle', 'calm', undefined, match);
   const figure = showMade(result, photo, picture, rematch);
   waitRematch();
-  await cheerFor(figure.firstElementChild, result.box);
+  showDuel();
+  cheerFor(figure.firstElementChild, result.box);
 }
 
 async function meet({ shared, seat, friend }, total) {
@@ -1225,14 +1239,17 @@ async function raceFar(photo, picture, match) {
   if (own !== running || !result || isBroken(result)) return;
   if (!shared.isEnded) await Promise.race([script.failure, new Promise((resolve) => { shared.follow({ changed: () => { if (shared.isEnded) resolve(); } }); })]);
   if (own !== running) return;
-  const { winner = seat } = shared;
-  const { time = result.time } = shared.read()[`b${winner}`] ?? {};
-  const missing = Math.max(1, total - doneOf(1 - winner));
+  showRace(photo, picture, match, { winner: shared.winner ?? seat }, result.box);
+}
+function showRace(photo, picture, match, { winner }, box) {
+  const now = script.tools.shared.read();
+  const total = now.columns * now.rows;
+  const missing = Math.max(1, total - (now[`b${1 - winner}`]?.done ?? 0));
   countWin('puzzle', 'versus', winner, match);
   const figure = memory(photo, picture);
   finish({
     title: `Gana ${score.names[winner]}`,
-    text: [`${total} piezas en ${clock(time)}.`, `A ${score.names[1 - winner]} le ${missing === 1 ? 'faltaba una' : `faltaban ${missing}`}.`].join(' '),
+    text: [`${total} piezas en ${clock(now[`b${winner}`]?.time ?? 0)}.`, `A ${score.names[1 - winner]} le ${missing === 1 ? 'faltaba una' : `faltaban ${missing}`}.`].join(' '),
     main: 'Revancha',
     look: photo.text && !photo.isSample ? 'Leer la historia' : 'Ver la foto',
     onAgain: rematch,
@@ -1241,7 +1258,7 @@ async function raceFar(photo, picture, match) {
   });
   waitRematch();
   showDuel({ values: score.wins });
-  await cheerFor(figure.firstElementChild, result.box);
+  cheerFor(figure.firstElementChild, box);
 }
 
 async function cheerFor(print, box) {
