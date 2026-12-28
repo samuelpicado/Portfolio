@@ -87,6 +87,8 @@ function paragraphs(text, name) {
   return block;
 }
 
+const calledOf = (who) => data.nombres?.[1 - who] ?? ['Izquierda', 'Derecha'][who];
+
 function duoOf(i) {
   const [call] = WORLDS[scene.zoneOf(i)];
   const box = make('div', 'map-duo');
@@ -95,11 +97,11 @@ function duoOf(i) {
   hint.id = `duo-${i}`;
   hint.setAttribute('role', 'status');
   box.setAttribute('aria-labelledby', hint.id);
-  const buttons = [['Dedal', 'A'], ['Pliego', 'L']].map(([name, key], who) => {
+  const buttons = ['A', 'L'].map((key, who) => {
     const button = make('button', 'map-press');
     button.type = 'button';
     button.dataset.who = who;
-    button.append(make('span', '', name), make('kbd', '', key));
+    button.append(make('span', '', calledOf(who)), make('kbd', '', key));
     button.lastElementChild.setAttribute('aria-hidden', 'true');
     button.addEventListener('pointerdown', (event) => {
       if (event.button) return;
@@ -438,23 +440,21 @@ function placeButtons() {
   });
 }
 
-const friends = [['Dedal', 'felt'], ['Pliego', 'paper']].map(([name, kind], who) => {
+const friends = [0, 1].map((who) => {
   const button = make('button', 'map-friend');
   Object.assign(button, { type: 'button', hidden: true });
-  button.setAttribute('aria-label', `Saludar a ${name}`);
-  button.dataset.kind = kind;
   button.addEventListener('click', () => (duoHere() < 0 ? greet(who) : push(who)));
   map.append(button);
   return button;
 });
+const MEETS = { five: 'chocan las manos', hug: 'se abrazan' };
 function greet(who) {
   if (!scene || isWhole || friends[who].hidden) return;
   sound.wake();
   const said = scene.call(who, clock);
-  if (said === 'five') {
-    setTimeout(() => worldSound.five(), 1050);
-    news.textContent = 'Dedal y Pliego chocan las manos.';
-  }
+  if (said === 'five') setTimeout(() => worldSound.five(), 1050);
+  if (said === 'hug') setTimeout(() => worldSound.hug(), 900);
+  if (MEETS[said]) news.textContent = `${data.nombres ? `${calledOf(0)} y ${calledOf(1)}` : 'Los dos'} ${MEETS[said]}.`;
   start();
 }
 function placePair() {
@@ -719,6 +719,7 @@ await requireInside();
 ]);
 story = told;
 const arranged = arrange();
+friends.forEach((button, who) => button.setAttribute('aria-label', data.nombres ? `Saludar a ${calledOf(who)}` : ['Saludar al muñeco de la izquierda', 'Saludar al muñeco de la derecha'][who]));
 await build(arranged);
 await wait(0);
 lay(arranged);

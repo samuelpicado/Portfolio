@@ -19,8 +19,8 @@ const VOWELS = {
   a: [[880, 7], [1380, 9], [2900, 9]], o: [[540, 6], [980, 8], [2600, 9]], u: [[420, 5], [860, 6], [2400, 9]], e: [[560, 7], [1950, 10], [2850, 9]], i: [[380, 5], [2350, 9], [3200, 9]], m: [[430, 3], [1150, 4], [2200, 6]],
 };
 const WHO = {
-  dedal: { tone: 172, size: 1.12, breath: 0.05, buzz: 0, wobble: 0.012 },
-  pliego: { tone: 372, size: 1.34, breath: 0.1, buzz: 0.75, wobble: 0.018 },
+  el: { tone: 158, size: 1.08, breath: 0.07, buzz: 0, wobble: 0.011 },
+  ella: { tone: 292, size: 1.24, breath: 0.1, buzz: 0, wobble: 0.016 },
 };
 function say(s, who, at, length, notes, vowels, { level = 1, shape, breath } = {}) {
   const own = WHO[who];
@@ -41,8 +41,6 @@ function say(s, who, at, length, notes, vowels, { level = 1, shape, breath } = {
       return one.map(([tone, q], k) => [mix(tone, two[k][0], spot - i) * own.size, q]);
     },
   });
-  if (who === 'dedal') s.ring(at + 0.01, cup(1720 * lift, 0.16, 0.5), { level: level * 0.02, hard: 0.5 });
-  else s.crackle(at, { length, rate: 60, level: level * 0.05, low: 2200, high: 7000 });
 }
 const talk = (takes, seconds, play) => [takes, seconds, (s, k) => { play(s, k); return s.finish({ loud: 0.16, peak: 0.8, floor: 110 }); }];
 const pair = (name, takes, seconds, play) => Object.fromEntries(Object.keys(WHO).map((who) => [`${who}-${name}`, talk(takes, seconds, (s, k) => play(s, who, k))]));
@@ -104,12 +102,6 @@ const RECIPES = {
     s.hiss(0.02, { length: 0.18, low: 900, high: 3000, level: 0.1, rise: 0.3 });
     [[0.035, 0.09], [0.098, 0.05], [0.14, 0.025]].forEach(([at, level]) => s.ring(at + s.some(0, 0.01), cup(s.some(1650, 1760), 0.24), { level, hard: 0.7 }));
     return s.finish({ loud: 0.24, drive: 0.3 });
-  }],
-  'land-paper': [4, 0.42, (s) => {
-    s.ring(0, sheet(s.some(270, 330), 0.07), { level: 0.6, hard: 0.4 });
-    s.hiss(0, { length: 0.1, low: 700, high: 4600, level: 0.3, bend: 3 });
-    s.crackle(0.004, { length: 0.26, rate: 210, level: 0.5, low: 1700, high: 7200, spread: (t) => (1 - t) ** 1.8 });
-    return s.finish({ loud: 0.17 });
   }],
   'paper-tick': [6, 0.13, (s) => {
     s.ring(0, sheet(s.some(640, 820), 0.02), { level: 0.4, hard: 0.8 });
@@ -519,7 +511,13 @@ const RECIPES = {
   ...pair('uy', 4, 0.4, (s, who) => say(s, who, 0, 0.3, [10, 7, 3], ['u', 'i'])),
   ...pair('risa', 4, 0.86, (s, who, k) => {
     const many = 4 + (k % 2);
-    for (let i = 0; i < many; i += 1) say(s, who, i * 0.135 + s.some(0, 0.012), 0.115, [9 - i * 1.2, 5 - i * 1.2], [who === 'dedal' ? 'a' : 'i', who === 'dedal' ? 'o' : 'e'], { level: 1 - i * 0.13, shape: (t) => Math.min(1, t / 0.1) * (1 - t) ** 0.8, breath: 0.18 });
+    for (let i = 0; i < many; i += 1) say(s, who, i * 0.135 + s.some(0, 0.012), 0.115, [9 - i * 1.2, 5 - i * 1.2], [who === 'el' ? 'a' : 'i', who === 'el' ? 'o' : 'e'], { level: 1 - i * 0.13, shape: (t) => Math.min(1, t / 0.1) * (1 - t) ** 0.8, breath: 0.18 });
+  }),
+  ...pair('mua', 3, 0.42, (s, who) => {
+    say(s, who, 0, 0.13, [3, 6], ['m', 'u'], { level: 0.7, breath: 0.12 });
+    s.hiss(0.13, { length: 0.05, low: 1700, high: 4600, q: 3, level: 0.5, rise: 0.1 });
+    s.thump(0.135, { from: 520, to: 1100, length: 0.03, level: 0.3 });
+    say(s, who, 0.19, 0.16, [8, 5], ['a', 'a'], { level: 0.55, breath: 0.3 });
   }),
   ...pair('susurro', 4, 0.9, (s, who) => {
     for (let i = 0; i < 5; i += 1) say(s, who, i * 0.15 + s.some(0, 0.03), 0.12, [2, 1], [['e', 'i', 'a', 'o', 'u'][i], 'e'], { level: 0.5, breath: 0.9 });
@@ -529,8 +527,8 @@ const RECIPES = {
   }),
   ...pair('bostezo', 2, 1.5, (s, who) => say(s, who, 0, 1.35, [0, 7, 8, 2, -5], ['u', 'a', 'a', 'o', 'm'], { breath: 0.3, shape: (t) => Math.sin(Math.PI * t ** 0.8) ** 1.2 })),
   ...pair('ronquido', 3, 1.5, (s, who) => {
-    if (who === 'dedal') s.drag(0, { length: 0.8, pace: (t) => 34 + t * 10, grit: 0.2, level: 0.5, modes: [[210, 1, 0.024], [480, 0.7, 0.016], [1250, 0.24, 0.008]], shape: (t) => Math.sin(Math.PI * t) ** 1.3 });
-    s.hiss(who === 'dedal' ? 0.86 : 0.1, { length: 0.55, low: who === 'dedal' ? 500 : 1500, high: who === 'dedal' ? 1700 : 3600, q: 2, level: 0.26, shape: (t) => Math.sin(Math.PI * t) ** 1.4 });
+    if (who === 'el') s.drag(0, { length: 0.8, pace: (t) => 34 + t * 10, grit: 0.2, level: 0.5, modes: [[210, 1, 0.024], [480, 0.7, 0.016], [1250, 0.24, 0.008]], shape: (t) => Math.sin(Math.PI * t) ** 1.3 });
+    s.hiss(who === 'el' ? 0.86 : 0.1, { length: 0.55, low: who === 'el' ? 500 : 1500, high: who === 'el' ? 1700 : 3600, q: 2, level: 0.26, shape: (t) => Math.sin(Math.PI * t) ** 1.4 });
   }),
   ...pair('mareo', 3, 0.95, (s, who) => say(s, who, 0, 0.85, [4, -1, 4, -3, 1, -6], ['u', 'o', 'u', 'o', 'u'])),
 };
@@ -640,7 +638,7 @@ function paint(name, k) {
   return loop;
 }
 
-const isDark = (name) => LOOPS[name] || /^(dedal|pliego)-/.test(name);
+const isDark = (name) => LOOPS[name] || /^(el|ella)-/.test(name);
 export function render(name, k = 0) {
   const tape = paint(name, k);
   return isDark(name) ? { tape: halve(tape), rate: RATE / 2 } : { tape, rate: RATE };

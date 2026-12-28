@@ -2,7 +2,7 @@ import { tines } from '../../../corazon/foley/scores.js';
 
 const GROUNDS = ['felt', 'sand', 'paper', 'night'];
 const AIRS = [['barrio', 0.11], ['costa', 0.13], ['papel', 0.12], ['noche', 0.12]];
-const NAMES = ['dedal', 'pliego'];
+const NAMES = ['el', 'ella'];
 const VOICE = 0.5;
 const TINE = 659.25;
 const SPARK = 1318.5;
@@ -56,7 +56,7 @@ const THINGS = {
   clock: () => [tine(0, 0.6), tine(2, 0.5, 0.34), tine(0, 0.36, 0.68)],
   mill: () => [['wood-creak', { level: 0.6 }], ['paper-flap', { level: 0.6, late: 0.16 }], ['paper-flap', { level: 0.5, late: 0.36 }], ['paper-flap', { level: 0.36, late: 0.6 }]],
   balloon: () => [['cloth', { level: 0.9, rate: 0.8 }], ['blow', { level: 0.36, late: 0.08, rate: 0.8 }]],
-  whale: () => [['dedal-oh', { level: 0.62, rate: 0.46, loose: 0.4 }], ['splash', { level: 0.42, late: 0.36 }]],
+  whale: () => [['el-oh', { level: 0.62, rate: 0.46, loose: 0.4 }], ['splash', { level: 0.42, late: 0.36 }]],
   lighthouse: () => [['wood-knock', { level: 0.6, rate: 0.64 }], tine(2, 0.46, 0.05), tine(7, 0.24, 0.3)],
   inkwell: () => [['thimble', { level: 0.6, rate: 0.66 }], ['drop', { level: 0.6, late: 0.14, rate: 0.6 }]],
   library: () => [['paper-turn', { level: 0.8 }], ['paper-turn', { level: 0.4, late: 0.3, rate: 1.2 }]],
@@ -81,8 +81,8 @@ const WAKES = [
     ...[0, 1, 2, 3, 4].map((i) => ['button', { level: 0.3, late: 1.3 + i * 0.16, rate: 0.8 + i * 0.06, pan: i * 0.3 - 0.6 }]),
   ],
   () => [
-    ['splash', { level: 0.75, late: 0.44, pan: -0.5 }], ['dedal-oh', { level: 0.75, late: 0.9, rate: 0.42, loose: 0.2 }], ['blow', { level: 0.7, late: 1.0, rate: 1.1 }],
-    ['splash', { level: 1, late: 1.95, pan: 0.5 }], ['splash', { level: 0.7, late: 2.4, pan: 0.5 }], ['dedal-oh', { level: 0.5, late: 2.8, rate: 0.5, loose: 0.2 }], ['splash', { level: 0.9, late: 3.75, pan: -0.5 }],
+    ['splash', { level: 0.75, late: 0.44, pan: -0.5 }], ['el-oh', { level: 0.75, late: 0.9, rate: 0.42, loose: 0.2 }], ['blow', { level: 0.7, late: 1.0, rate: 1.1 }],
+    ['splash', { level: 1, late: 1.95, pan: 0.5 }], ['splash', { level: 0.7, late: 2.4, pan: 0.5 }], ['el-oh', { level: 0.5, late: 2.8, rate: 0.5, loose: 0.2 }], ['splash', { level: 0.9, late: 3.75, pan: -0.5 }],
     ...rain().map(([name, own]) => [name, { ...own, late: own.late * 2.4 + 2.2 }]),
   ],
   () => [
@@ -101,9 +101,9 @@ const ACCENTS = [
   [5, 12, () => [tine(Math.floor(some(3, 9)), 0.08, 0, some(-0.8, 0.8))]],
 ];
 
-const SOLES = GROUNDS.flatMap((ground) => [`step-${ground}`, `tip-${ground}`]);
-const FIRST = [...SOLES, 'land-felt', 'land-paper', 'paper-flap', 'paper-crumple', 'stitch', 'yarn', 'thimble', 'snap', 'leaf', 'puff', 'wood-clack', 'wood-creak', 'twang', 'line', 'oar', 'needle', 'barrio'];
-const VOICES = ['hola', 'risa', 'oh', 'ah', 'uy', 'duda', 'susurro', 'canto', 'mareo', 'bostezo', 'ronquido'].flatMap((name) => NAMES.map((who) => `${who}-${name}`));
+const SOLES = GROUNDS.map((ground) => `step-${ground}`);
+const FIRST = [...SOLES, 'land-felt', 'paper-flap', 'paper-crumple', 'stitch', 'yarn', 'thimble', 'snap', 'leaf', 'puff', 'wood-clack', 'wood-creak', 'twang', 'line', 'oar', 'needle', 'barrio'];
+const VOICES = ['hola', 'risa', 'oh', 'ah', 'uy', 'duda', 'susurro', 'mua', 'canto', 'mareo', 'bostezo', 'ronquido'].flatMap((name) => NAMES.map((who) => `${who}-${name}`));
 const REST = ['skitter', 'claws', 'tape', 'pins', 'tulle', 'bead', 'scissors', 'latch', 'rattle', 'wood-low', 'scrape', 'bird', 'rodar', 'cordel', 'vuelo', 'arroyo', 'costa', 'papel', 'noche'];
 
 export function createWorldSound(sound) {
@@ -120,12 +120,12 @@ export function createWorldSound(sound) {
     step({ who, force, zone, isOn }, { near, pan, time, haste }) {
       if (!may(`step${who}`, 0.12, time)) return;
       const level = (who ? 0.4 : 0.5) * near * force * (1 - clamp(haste - 0.5) * 0.35);
-      sound.foley(isOn ? [['wood-knock', { level: level * 0.5, rate: who ? 1.3 : 0.92, pan }], [who ? 'tip-paper' : 'step-felt', { level: level * 0.7, pan }]] : [[`${who ? 'tip' : 'step'}-${GROUNDS[zone]}`, { level, pan }]], 0.18);
+      sound.foley(isOn ? [['wood-knock', { level: level * 0.5, rate: who ? 1.16 : 0.92, pan }], ['step-felt', { level: level * 0.7, rate: who ? 1.2 : 1, pan }]] : [[`step-${GROUNDS[zone]}`, { level, rate: who ? 1.2 : 1, pan }]], 0.18);
     },
     land({ who, force, zone }, { near, pan, time }) {
       if (!may(`land${who}`, 0.2, time)) return;
       const level = clamp(force / 4, 0.3, 1) * near;
-      sound.foley([[who ? 'land-paper' : 'land-felt', { level: level * 0.8, pan }], [`${who ? 'tip' : 'step'}-${GROUNDS[zone]}`, { level: level * 0.6, pan, late: 0.012 }]]);
+      sound.foley([['land-felt', { level: level * 0.8, rate: who ? 1.16 : 1, pan }], [`step-${GROUNDS[zone]}`, { level: level * 0.6, rate: who ? 1.2 : 1, pan, late: 0.012 }]]);
     },
     say({ who, name, level = 1 }, { near, pan, time }) {
       if (may(`voz${who}`, 0.5, time)) sound.foley([[`${NAMES[who]}-${name}`, { level: level * VOICE * near, pan, loose: 0.6 }]], 0.2);
@@ -168,9 +168,13 @@ export function createWorldSound(sound) {
     press() { sound.foley([['snap', { level: 0.95 }], ['stamp', { level: 0.7 }]]); },
     five() {
       sound.foley([
-        ['stamp', { level: 0.9, rate: 1.24 }], ['paper-flap', { level: 0.9 }], ['thimble', { level: 0.34, late: 0.02 }], tine(4, 0.4, 0.02), tine(7, 0.36, 0.09), tine(9, 0.26, 0.17),
-        ['dedal-risa', { level: 0.5, late: 0.34, pan: -0.2 }], ['pliego-risa', { level: 0.44, late: 0.46, pan: 0.2 }],
+        ['stamp', { level: 0.9, rate: 1.24 }], ['cloth', { level: 0.6 }], tine(4, 0.4, 0.02), tine(7, 0.36, 0.09), tine(9, 0.26, 0.17),
+        ['el-risa', { level: 0.5, late: 0.34, pan: -0.2 }], ['ella-risa', { level: 0.44, late: 0.46, pan: 0.2 }],
       ], 0.3);
+    },
+
+    hug() {
+      sound.foley([['cloth', { level: 0.5, rate: 0.86 }], tine(0, 0.3, 0.1, -0.2), tine(2, 0.28, 0.3), tine(4, 0.26, 0.5, 0.1), tine(7, 0.24, 0.74, 0.2), tine(9, 0.16, 1.1)], 0.3);
     },
 
     move({ noises, time, zones, act, p, speed, level }) {
