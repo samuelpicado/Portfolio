@@ -1,6 +1,6 @@
 import { casePieces, openCase } from './monopoly-case.js';
 import { CARDS, CELLS, GROUPS } from './monopoly-cells.js';
-import { answer, decide, offerName, propose } from './monopoly-mind.js';
+import { answer, offerName, propose, think } from './monopoly-mind.js';
 import { NOTES } from './monopoly-paint.js';
 import {
   angleOf, BIG, buildBoard, fewest, handy, pieces, placeOf, shrunkAt, spotOf, THICK, WIDE,
@@ -70,7 +70,7 @@ function layoutOf(width, height, count) {
 
 async function play(ctx, kept) {
   const {
-    stage, hands, sound, mode, names: people, pictures, data, first, level, settings, setBar, press, ask, say, showTurn, showCard, hideCard, keep, random,
+    stage, hands, sound, mode, names: people, pictures, data, first, level, settings, setBar, press, ask, say, showTurn, showCard, hideCard, keep, seat, decide, random, expect,
   } = ctx;
   const count = countOf(mode, settings);
   const layout = layoutOf(stage.view.width, stage.view.height, count);
@@ -80,7 +80,7 @@ async function play(ctx, kept) {
   const names = CELLS.map(({ name }, cell) => String(custom[streets.indexOf(cell)] || name));
   const rounds = Number(settings.rounds);
   let state = kept?.state ?? begin({
-    count, humans: mode === 'versus' ? 2 : 1, first, limit: rounds, gifts: GIFTS[rounds] ?? 0, isAuctioned: settings.auction !== 'no',
+    random, count, humans: mode === 'versus' ? 2 : 1, first, limit: rounds, gifts: GIFTS[rounds] ?? 0, isAuctioned: settings.auction !== 'no',
   });
   let refused = kept?.refused ?? [];
   let patience = kept?.patience ?? 0;
@@ -94,9 +94,12 @@ async function play(ctx, kept) {
 
   const isWeb = (side) => (mode === 'versus' ? side === WEB : side === 1);
   const whoOf = (side) => (isWeb(side) ? WEB : mode === 'team' ? state.turns[0] % 2 : side);
-  const callOf = (side) => (side === BANK ? 'el banco' : isWeb(side) ? 'la web' : mode === 'versus' ? people[side] : mode === 'team' ? 'ustedes' : 'ti');
-  const titleOf = (side) => (isWeb(side) ? 'La web' : mode === 'versus' ? people[side] : mode === 'team' ? 'Ustedes' : 'Tú');
-  const form = (side) => (isWeb(side) || mode === 'versus' ? 0 : mode === 'team' ? 2 : 1);
+  let own = mode === 'solo' ? 0 : seat;
+  const isFriend = (side) => mode === 'versus' && side !== own;
+  const callOf = (side) => (side === BANK ? 'el banco' : isWeb(side) ? 'la web' : isFriend(side) ? people[side] : mode === 'team' ? 'ustedes' : 'ti');
+  const titleOf = (side) => (isWeb(side) ? 'La web' : isFriend(side) ? people[side] : mode === 'team' ? 'Ustedes' : 'Tú');
+  const form = (side) => (isWeb(side) || isFriend(side) ? 0 : mode === 'team' ? 2 : 1);
+  const isAway = (side) => isWeb(side) || (seat !== undefined && whoOf(side) !== seat);
   const says = (side, ...forms) => forms[form(side)];
   const givesOf = (side) => `${titleOf(side)} ${says(side, 'da', 'das', 'dan')}`;
   const tell = (side, note, title) => {
@@ -325,7 +328,7 @@ async function play(ctx, kept) {
       stage.stir();
     });
     await showCard({
-      title: deck === 'luck' ? 'Suerte' : 'Buzón', text, note: isWeb(side) ? 'Le salió a la web.' : '', buttons: [['on', 'Seguir']], lasts: isWeb(side) ? 4200 : 0,
+      title: deck === 'luck' ? 'Suerte' : 'Buzón', text, note: isAway(side) ? `Le salió a ${isWeb(side) ? 'la web' : people[whoOf(side)]}.` : '', buttons: [['on', 'Seguir']], lasts: isAway(side) ? 4200 : 0,
     });
     top.visible = true;
     top.position.set(...home);
@@ -393,38 +396,38 @@ async function play(ctx, kept) {
       await pause(350);
     },
     async fold({ side, isPoor }) {
-      if (!isWeb(side)) return;
+      if (!isAway(side)) return;
       tell(side, isPoor ? 'No le alcanza y se retira' : 'Se retira de la subasta');
       await pause(700);
     },
     async bid({ side, amount }) {
       sound.play('clack', 0.6);
-      if (!isWeb(side)) return;
+      if (!isAway(side)) return;
       tell(side, `Ofrece ${money(amount)}`);
       await pause(800);
     },
     async build({ side, cell, count: many }) {
       seen.houses[cell] = many;
-      if (isWeb(side)) tell(side, `Construye ${many === HOTEL ? 'un hotel' : 'una casa'} en ${names[cell]}`);
+      if (isAway(side)) tell(side, `Construye ${many === HOTEL ? 'un hotel' : 'una casa'} en ${names[cell]}`);
       await raise(cell);
-      if (isWeb(side)) await pause(350);
+      if (isAway(side)) await pause(350);
     },
     async sell({ side, cell, count: many }) {
       seen.houses[cell] = many;
-      if (isWeb(side)) tell(side, `Vende construcciones en ${names[cell]}`);
+      if (isAway(side)) tell(side, `Vende construcciones en ${names[cell]}`);
       sound.play('pick');
       await raise(cell);
-      if (isWeb(side)) await pause(300);
+      if (isAway(side)) await pause(300);
     },
     async pawn({ side, cell }) {
       seen.pawned[cell] = true;
-      if (isWeb(side)) tell(side, `Hipoteca ${names[cell]}`);
+      if (isAway(side)) tell(side, `Hipoteca ${names[cell]}`);
       sound.play('flip', false);
       await arrange();
     },
     async redeem({ side, cell }) {
       seen.pawned[cell] = false;
-      if (isWeb(side)) tell(side, `Levanta la hipoteca de ${names[cell]}`);
+      if (isAway(side)) tell(side, `Levanta la hipoteca de ${names[cell]}`);
       sound.play('flip', true);
       await arrange();
     },
@@ -470,6 +473,8 @@ async function play(ctx, kept) {
     patience += 1;
     const who = whoOf(side);
     state = next;
+    const over = verdict(state);
+    expect(whoOf(deciderOf(state)), state.phase === 'over' && over);
     save();
     if (move.kind === 'roll') {
       await toss(move.dice);
@@ -499,57 +504,64 @@ async function play(ctx, kept) {
     const side = state.owner[cell];
     if (side === BANK) return '';
     const houses = state.houses[cell];
-    return `, de ${titleOf(side)}${state.pawned[cell] ? ', hipotecada' : houses === HOTEL ? ', con hotel' : houses ? `, con ${houses} ${houses === 1 ? 'casa' : 'casas'}` : ''}`;
+    return `, de ${callOf(side)}${state.pawned[cell] ? ', hipotecada' : houses === HOTEL ? ', con hotel' : houses ? `, con ${houses} ${houses === 1 ? 'casa' : 'casas'}` : ''}`;
   };
   const lotSpots = () => LOTS.map((cell) => {
     const [x, y] = placeOf(cell);
     return { id: cell, x, y, z: 0, r: 0.5, label: `${names[cell]}${ownerWords(cell)}` };
   });
 
-  async function showLot(cell, side) {
-    for (;;) {
-      const owner = state.owner[cell];
-      const card = deedOf(state, cell, names, owner === BANK ? '' : titleOf(owner));
-      let chosen;
-      const acts = owner === side ? actionsOf(state, side, cell, (move) => {
-        chosen = move;
-        hideCard();
-      }) : [];
-      if (acts.length) {
-        const row = document.createElement('div');
-        row.className = 'estate-acts';
-        row.append(...acts);
-        card.append(row);
-      }
-      await showCard({ body: card, says: `${names[cell]}${ownerWords(cell)}`, note: owner === BANK ? `Está libre. Cuesta ${money(CELLS[cell].price)}.` : '', buttons: [['close', 'Cerrar']] });
-      if (!chosen) return;
-      await run(chosen);
-      if (state.phase === 'debt') return;
-    }
+  let sheet;
+  function openLot(cell, side) {
+    return {
+      async ask() {
+        const owner = state.owner[cell];
+        const card = deedOf(state, cell, names, owner === BANK ? '' : callOf(owner));
+        let chosen;
+        const acts = owner === side ? actionsOf(state, side, cell, (move) => {
+          chosen = move;
+          hideCard();
+        }) : [];
+        if (acts.length) {
+          const row = document.createElement('div');
+          row.className = 'estate-acts';
+          row.append(...acts);
+          card.append(row);
+        }
+        await showCard({ body: card, says: `${names[cell]}${ownerWords(cell)}`, note: owner === BANK ? `Está libre. Cuesta ${money(CELLS[cell].price)}.` : '', buttons: [['close', 'Cerrar']] });
+        return chosen;
+      },
+    };
   }
 
-  async function openEstate(side) {
+  function openEstate(side) {
     const body = document.createElement('div');
-    let isBusy = false;
-    const fillIn = () => body.replaceChildren(estateOf(state, side, names, async (move) => {
-      if (isBusy) return;
-      isBusy = true;
-      const top = body.firstElementChild?.scrollTop ?? 0;
-      await run(move);
-      isBusy = false;
-      fillIn();
-      body.firstElementChild.scrollTop = top;
-      tellCash();
-    }));
     const purse = document.createElement('p');
     purse.className = 'board-note';
-    const tellCash = () => { purse.textContent = `${says(side, 'Tiene', 'Tienes', 'Tienen')} ${money(state.cash[side])}.`; };
-    fillIn();
-    tellCash();
+    let choose;
+    const fillIn = () => {
+      const top = body.firstElementChild?.scrollTop ?? 0;
+      body.replaceChildren(estateOf(state, side, names, (move) => choose?.(move)));
+      body.firstElementChild.scrollTop = top;
+      purse.textContent = `${says(side, 'Tiene', 'Tienes', 'Tienen')} ${money(state.cash[side])}.`;
+    };
     const whole = document.createElement('div');
     whole.className = 'estate-sheet';
     whole.append(purse, body);
-    await showCard({ title: mode === 'versus' ? `Las calles de ${titleOf(side)}` : says(side, 'Sus calles', 'Tus calles', 'Sus calles'), body: whole, buttons: [['close', 'Listo']] });
+    let closed;
+    return {
+      ask() {
+        fillIn();
+        closed ??= showCard({ title: says(side, `Las calles de ${titleOf(side)}`, 'Tus calles', 'Sus calles'), body: whole, buttons: [['close', 'Listo']] }).then(() => undefined);
+        const chosen = new Promise((resolve) => {
+          choose = (move) => {
+            choose = undefined;
+            resolve(move);
+          };
+        });
+        return Promise.race([closed, chosen]);
+      },
+    };
   }
 
   async function answerOf(trade) {
@@ -559,17 +571,28 @@ async function play(ctx, kept) {
       if (reply.isOk) return trade;
       showTurn({ mode, isBig: true, who: WEB, title: 'La web no acepta', note: reply.asked ? 'Pero tiene otra idea' : 'Pide algo mejor' });
       if (!reply.asked) {
-        await showCard({ title: 'La web no acepta', text: 'Prueba con otra calle o con más dinero.', buttons: [['on', 'Entendido']] });
+        if (isAway(from)) await pause(1400);
+        else await showCard({ title: 'La web no acepta', text: 'Prueba con otra calle o con más dinero.', buttons: [['on', 'Entendido']] });
         return undefined;
       }
-      const choice = await showCard({ title: 'La web aceptaría esto', body: dealWords(state, reply.asked, { names, givesOf }), buttons: [['yes', 'Hacer el trato'], ['no', 'No']] });
-      return choice === 'yes' ? reply.asked : undefined;
+      const isDone = await decide(whoOf(from), 'counter', async () => await showCard({ title: 'La web aceptaría esto', body: dealWords(state, reply.asked, { names, givesOf }), buttons: [['yes', 'Hacer el trato'], ['no', 'No']] }) === 'yes');
+      return isDone ? reply.asked : undefined;
     }
-    showTurn({ mode, isBig: true, who: whoOf(to), title: mode === 'versus' ? `Decide ${titleOf(to)}` : says(to, 'Decide', 'Tú decides', 'Ustedes deciden'), note: `Trato de ${callOf(from)}` });
-    const choice = await showCard({
-      title: `${titleOf(from)} ${says(from, 'propone', 'propones', 'proponen')} un trato`, body: dealWords(state, trade, { names, givesOf }), note: mode === 'versus' ? `${titleOf(to)}, ¿aceptas?` : '', buttons: [['yes', 'Aceptar'], ['no', 'No, gracias']],
+    showTurn({ mode, isBig: true, who: whoOf(to), title: says(to, `Decide ${titleOf(to)}`, 'Tú decides', 'Ustedes deciden'), note: `Trato de ${callOf(from)}` });
+    const isDone = await decide(whoOf(to), 'answer', async () => {
+      sound.play('paper', 0.3, 0.5);
+      return await showCard({
+        title: `${titleOf(from)} ${says(from, 'propone', 'propones', 'proponen')} un trato`, body: dealWords(state, trade, { names, givesOf }), note: isFriend(to) ? `${titleOf(to)}, ¿aceptas?` : '', buttons: [['yes', 'Aceptar'], ['no', 'No, gracias']],
+      }) === 'yes';
     });
-    return choice === 'yes' ? trade : undefined;
+    if (isDone) return trade;
+    expect(whoOf(deciderOf(state)));
+    if (seat !== undefined && !isWeb(from)) {
+      showTurn({ mode, isBig: true, who: whoOf(to), title: `${titleOf(to)} no ${says(to, 'acepta', 'aceptas', 'aceptan')}`, note: 'No hay trato' });
+      sound.play('clack', 0.3);
+      await pause(1300);
+    }
+    return undefined;
   }
 
   async function openDeal(from) {
@@ -581,16 +604,28 @@ async function play(ctx, kept) {
       if (button) button.disabled = !isFair(state, trade);
     });
     const choice = await showCard({ title: 'Proponer un trato', body: editor, buttons: [['send', 'Proponer', { isOff: true }], ['close', 'Cancelar']] });
-    if (choice !== 'send') return undefined;
-    return answerOf(trade);
+    return choice === 'send' ? { kind: 'offer', trade } : undefined;
   }
 
-  async function askTurn(side) {
+  function noteOf(side) {
     const { phase } = state;
+    if (phase === 'buy') return [says(side, `Llega a ${names[state.wants]}`, `Llegas a ${names[state.wants]}`, `Llegan a ${names[state.wants]}`)];
+    if (phase === 'auction') {
+      const { amount, leader } = state.bid;
+      return [amount ? `${says(leader, `Gana ${callOf(leader)}`, 'Ganas', 'Ganan')} con ${money(amount)}` : 'Subasta: ofrece o pasa', says(side, `Ofrece ${titleOf(side)}`, 'Tu oferta', 'Su oferta')];
+    }
+    if (phase === 'debt') {
+      const [{ amount, to }] = state.debts;
+      return [`${says(side, 'Debe', 'Debes', 'Deben')} ${money(amount)} a ${callOf(to)}`.replace('a el banco', 'al banco')];
+    }
     const isHeld = phase === 'roll' && state.held[side] > 0;
     const isAgain = phase === 'roll' && state.doubles > 0;
-    const notes = phase === 'end' ? says(side, 'Puede construir antes de seguir', 'Puedes construir antes de seguir', 'Pueden construir antes de seguir') : isHeld ? `En la cárcel, intento ${state.held[side]} de 3` : isAgain ? says(side, 'Sacó dobles: tira otra vez', 'Sacaste dobles: tira otra vez', 'Sacaron dobles: tiren otra vez') : state.limit ? `Turno ${state.turns[side] + 1} de ${state.limit}` : says(side, 'Tira los dados', 'Tira los dados', 'Tiren los dados');
-    tell(side, notes);
+    return [phase === 'end' ? says(side, 'Puede construir antes de seguir', 'Puedes construir antes de seguir', 'Pueden construir antes de seguir') : isHeld ? `En la cárcel, intento ${state.held[side]} de 3` : isAgain ? says(side, 'Sacó dobles: tira otra vez', 'Sacaste dobles: tira otra vez', 'Sacaron dobles: tiren otra vez') : state.limit ? `Turno ${state.turns[side] + 1} de ${state.limit}` : says(side, 'Tira los dados', 'Tira los dados', 'Tiren los dados')];
+  }
+
+  async function askTurn(side, share) {
+    const { phase } = state;
+    const isHeld = phase === 'roll' && state.held[side] > 0;
     const buttons = phase === 'end' ? [{ id: 'end', label: 'Terminar turno', isMain: true }] : [{ id: 'roll', label: 'Tirar', isMain: true }];
     if (isHeld && state.passes[side].length) buttons.push({ id: 'pass', label: 'Usar carta' });
     else if (isHeld && state.cash[side] >= BAIL) buttons.push({ id: 'bail', label: `Pagar ${money(BAIL)}` });
@@ -602,10 +637,16 @@ async function play(ctx, kept) {
     hands.end();
     onHover();
     setBar();
-    if (choice === 'roll') return { kind: 'roll', dice: [throwDie(random), throwDie(random)] };
-    if (choice === 'estate') await openEstate(side);
-    else if (choice === 'deal') return openDeal(side);
-    else if (typeof choice === 'number') await showLot(choice, side);
+    if (choice === 'deal') {
+      share({ doing: choice });
+      const offer = await openDeal(side);
+      share({ doing: '' });
+      return offer;
+    }
+    if (choice === 'estate') {
+      share({ doing: choice });
+      sheet = openEstate(side);
+    } else if (typeof choice === 'number') sheet = openLot(choice, side);
     else return { kind: choice };
     return undefined;
   }
@@ -614,35 +655,32 @@ async function play(ctx, kept) {
     const { wants } = state;
     const { price } = CELLS[wants];
     const cash = state.cash[side];
-    tell(side, says(side, `Llega a ${names[wants]}`, `Llegas a ${names[wants]}`, `Llegan a ${names[wants]}`));
     const buttons = [['buy', `Comprar por ${money(price)}`, { isOff: cash < price }]];
     if (cash < price && reachOf(state, side) >= price) buttons.push(['raise', 'Conseguir dinero']);
     buttons.push(['refuse', state.isAuctioned ? 'Subastar' : 'Dejarla libre']);
     const choice = await showCard({ body: deedOf(state, wants, names), says: names[wants], note: `${says(side, 'Tiene', 'Tienes', 'Tienen')} ${money(cash)}.`, buttons });
     if (choice !== 'raise') return { kind: choice };
-    await openEstate(side);
+    sheet = openEstate(side);
     return undefined;
   }
 
   async function askBid(side) {
     const { cell, amount, leader } = state.bid;
     const isAlone = state.bid.inside.filter(Boolean).length === 1;
-    tell(side, amount ? `Gana ${callOf(leader)} con ${money(amount)}` : 'Subasta: ofrece o pasa', mode === 'versus' ? `Ofrece ${titleOf(side)}` : says(side, '', 'Tu oferta', 'Su oferta'));
     const list = bidsOf(state, side);
     const choice = await showCard({
       isQuiet: true,
       body: lotHead(cell, names, amount ? `${titleOf(leader)} ${says(leader, 'ofrece', 'ofreces', 'ofrecen')} ${money(amount)}` : `Se subasta. Normalmente cuesta ${money(CELLS[cell].price)}`),
       says: names[cell],
-      note: `${mode === 'versus' ? `${titleOf(side)} tiene` : says(side, '', 'Tienes', 'Tienen')} ${money(state.cash[side])}.${isAlone ? ' Nadie más la quiere.' : ''}`,
+      note: `${says(side, `${titleOf(side)} tiene`, 'Tienes', 'Tienen')} ${money(state.cash[side])}.${isAlone ? ' Nadie más la quiere.' : ''}`,
       buttons: [...list.map((value) => [`+${value}`, money(value)]), ['fold', 'Pasar']],
     });
     return choice === 'fold' ? { kind: 'fold' } : { kind: 'bid', amount: Number(choice.slice(1)) };
   }
 
   async function askDebt(side) {
-    const [{ amount, to }] = state.debts;
+    const [{ amount }] = state.debts;
     const isLost = reachOf(state, side) < amount;
-    tell(side, `${says(side, 'Debe', 'Debes', 'Deben')} ${money(amount)} a ${callOf(to)}`.replace('a el banco', 'al banco'));
     let chosen;
     const body = document.createElement('div');
     body.className = 'estate-sheet';
@@ -662,7 +700,55 @@ async function play(ctx, kept) {
     return choice === 'deal' ? openDeal(side) : undefined;
   }
 
-  const askMove = (side) => ({ buy: askBuy, auction: askBid, debt: askDebt }[state.phase] ?? askTurn)(side);
+  const isIdle = (side) => state.phase === 'end' && !lotsOf(state, side).some((cell) => {
+    const can = able(state, side, cell);
+    return can.build || can.redeem;
+  });
+  async function askMove(side, share) {
+    for (;;) {
+      const isOpen = Boolean(sheet);
+      const move = await (isOpen ? sheet.ask() : ({ buy: askBuy, auction: askBid, debt: askDebt }[state.phase] ?? askTurn)(side, share));
+      if (move) return move;
+      if (!isOpen) continue;
+      sheet = undefined;
+      share({ doing: '' });
+      if (isIdle(side)) return { kind: 'end' };
+    }
+  }
+  function closeSheet() {
+    if (sheet) hideCard();
+    sheet = undefined;
+  }
+  function lookAround() {
+    let isOn = true;
+    const look = async () => {
+      while (isOn) {
+        const cell = await hands.pick(lotSpots(), { onHover });
+        onHover();
+        await openLot(cell).ask();
+      }
+    };
+    look();
+    return () => {
+      isOn = false;
+      hands.end();
+      onHover();
+      hideCard();
+    };
+  }
+  async function moveOf(side) {
+    const who = whoOf(side);
+    const [note, title] = noteOf(side);
+    if (!sheet) tell(side, note, title);
+    if (!isAway(side)) return decide(who, 'move', (share) => askMove(side, share));
+    const watch = ({ doing }) => showTurn({
+      mode, isBig: true, who, title, note: { estate: 'Revisa sus calles', deal: 'Prepara un trato' }[doing] ?? note,
+    });
+    const stopLooking = lookAround();
+    const move = await stage.bound(decide(who, 'move', undefined, { watch }));
+    stopLooking();
+    return move;
+  }
 
   async function webMove(side) {
     const { phase } = state;
@@ -680,21 +766,22 @@ async function play(ctx, kept) {
         save();
       }
     }
-    const move = decide(state, side, level);
+    const move = think(state, side, level, random);
     if (phase === 'buy') tell(side, `Llega a ${names[state.wants]}`);
     if (phase === 'debt') tell(side, 'Junta dinero para pagar');
     await pause({ roll: 750, buy: 850, end: 420, auction: 450, debt: 500 }[phase]);
-    return move.kind === 'roll' ? { ...move, dice: [throwDie(random), throwDie(random)] } : move;
+    return move;
   }
 
   function tellEnd({ winner, isBroke, wealth }) {
+    if (mode === 'versus') own = undefined;
     const at = [...placeOf(winner === undefined ? 0 : state.at[winner]), 0.4];
     const turns = Math.max(...state.turns);
     if (winner === undefined) return { winner, at: [0, 0, 0.4], text: `Terminaron iguales, con ${money(wealth[0])} cada quien.` };
     const loser = state.out.findIndex(Boolean);
-    const own = `${titleOf(winner)} ${says(winner, 'terminó', 'terminaste', 'terminaron')} con ${money(wealth[winner])} entre dinero y calles`;
+    const best = `${titleOf(winner)} ${says(winner, 'terminó', 'terminaste', 'terminaron')} con ${money(wealth[winner])} entre dinero y calles`;
     const others = wealth.map((value, side) => (side === winner || state.out[side] ? '' : ` ${titleOf(side)}, con ${money(value)}.`)).join('');
-    const text = isBroke ? `${titleOf(loser)} ${says(loser, 'quebró', 'quebraste', 'quebraron')} en ${turns} ${turns === 1 ? 'turno' : 'turnos'}. ${own}.${others}` : `${own}.${others}`;
+    const text = isBroke ? `${titleOf(loser)} ${says(loser, 'quebró', 'quebraste', 'quebraron')} en ${turns} ${turns === 1 ? 'turno' : 'turnos'}. ${best}.${others}` : `${best}.${others}`;
     return { winner: mode === 'versus' ? winner : Number(winner !== 0), at, text, ...(mode === 'versus' && isWeb(winner) && { title: 'Ganó la web' }), ...(mode !== 'versus' && !winner && state.limit && { mark: wealth[0], markOf: state.limit }) };
   }
 
@@ -721,8 +808,9 @@ async function play(ctx, kept) {
         const starts = isWeb(state.side) ? 'Empieza la web' : says(state.side, `Empieza ${titleOf(state.side)}`, 'Empiezas tú', 'Empiezan ustedes');
         showTurn({ mode, isBig: true, who: whoOf(state.side), title: 'Todo listo', note: starts });
         say(`Todo listo. ${starts}.`);
-        if (await ask('', [['start', 'Empezar'], ['back', 'Deshacer']]) === 'start') break;
+        const choice = await decide(whoOf(humans.at(-1)), 'start', () => ask('', [['start', 'Empezar'], ['back', 'Deshacer']]));
         setBar();
+        if (choice === 'start') break;
         await undo();
         continue;
       }
@@ -731,15 +819,25 @@ async function play(ctx, kept) {
       if (isWeb(side)) {
         setBar();
         const left = showcase.free();
-        name = left[Math.floor(Math.random() * left.length)];
+        name = left[Math.floor(random() * left.length)];
         tell(side, `Se queda con ${FIGURES[name].called}`);
         await pause(700);
       } else {
         tell(side, says(side, 'Toca tu figura favorita', 'Toca la que más te guste', 'Una para los dos'), says(side, `Elige ${titleOf(side)}`, 'Elige tu figura', 'Elijan su figura'));
-        setBar({ buttons: turn ? [{ id: 'back', label: 'Deshacer' }] : [] });
-        name = await Promise.race([hands.pick(showcase.options(), { onHover: (option) => showcase.rise(option?.id) }), press('back')]);
-        hands.end();
+        name = await decide(whoOf(side), 'figure', async (share) => {
+          setBar({ buttons: turn && seat === undefined ? [{ id: 'back', label: 'Deshacer' }] : [] });
+          const choice = await Promise.race([hands.pick(showcase.options(), {
+            onHover(option) {
+              showcase.rise(option?.id);
+              share({ figure: option?.id ?? null });
+            },
+          }), press('back')]);
+          hands.end();
+          return choice;
+        }, { watch: ({ figure }) => showcase.rise(figure ?? undefined) });
         showcase.rise();
+        const next = order[turn + 1];
+        expect(whoOf(next === undefined || isWeb(next) ? humans.at(-1) : next));
         if (name === 'back') {
           await undo();
           continue;
@@ -762,6 +860,7 @@ async function play(ctx, kept) {
   restore();
   stage.render();
   if (!kept) await chooseFigures();
+  if (seat !== undefined) save();
   for (;;) {
     if (state.phase === 'over') {
       keep();
@@ -772,13 +871,18 @@ async function play(ctx, kept) {
       return tellEnd(verdict(state));
     }
     const side = deciderOf(state);
-    const isIdle = state.phase === 'end' && !lotsOf(state, side).some((cell) => { const can = able(state, side, cell); return can.build || can.redeem; });
     let move;
     if (isWeb(side)) move = await webMove(side);
-    else if (isIdle) {
+    else if (isIdle(side) && (seat !== undefined || !sheet)) {
       await pause(600);
+      closeSheet();
       move = { kind: 'end' };
-    } else move = await askMove(side);
+    } else move = await moveOf(side);
+    if (move.kind === 'offer') {
+      expect(whoOf(isWeb(move.trade.to) ? move.trade.from : move.trade.to));
+      move = await answerOf(move.trade);
+    }
+    if (move?.kind === 'roll') move = { ...move, dice: [throwDie(random), throwDie(random)] };
     if (move) await run(move);
   }
 }

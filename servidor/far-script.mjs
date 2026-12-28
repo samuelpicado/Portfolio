@@ -69,7 +69,7 @@ export const SCRIPT_ORDERS = {
     if (match.keys.includes(key)) return match;
     if (match.over || (!isFree && match.step !== step)) return undefined;
     const event = {
-      step: match.step, by, key, label, value,
+      step: match.step, by, key, label, value, ...(isFree && { isFree: true }),
     };
     const shorter = trim(match, top);
     const next = { ...advance(match, by, { key, turn, over }), ...shorter };

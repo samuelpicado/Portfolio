@@ -104,16 +104,17 @@ export default {
   pieces: (stage) => [...trayPieces(TRAY), ...heartPieces, ...shipPieces(stage)],
 
   async play({
-    stage, hands, sound, pictures, mode, level, first, settings, names, coatsOf, setBar, press, say, showTurn, showCard, keep,
+    stage, hands, sound, pictures, mode, level, first, settings, names, coatsOf, setBar, press, say, showTurn, showCard, keep, seat: mine, friend, decide, random, expect,
   }, kept) {
     const isUpright = isTall(stage.view.width, stage.view.height);
     const isRepeated = settings.again !== 'no';
     const isVersus = mode === 'versus';
     const isStill = stage.isStill;
+    const isSeen = (sea) => (isVersus ? sea === mine : !sea);
     let state = kept?.state ?? begin({ first });
     let turns = kept?.turns ?? 0;
     const whoOf = (side) => (isVersus ? side : side ? WEB : mode === 'team' ? turns % 2 : 0);
-    const seaName = (sea) => (isVersus ? `Mar de ${names[sea]}` : sea ? 'Mar de la web' : mode === 'team' ? 'Su mar' : 'Tu mar');
+    const seaName = (sea) => (isVersus && sea === mine ? 'Tu mar' : isVersus ? `Mar de ${names[sea]}` : sea ? 'Mar de la web' : mode === 'team' ? 'Su mar' : 'Tu mar');
 
     const clock = { value: 4 };
     const water = buildWater(stage, clock);
@@ -351,21 +352,24 @@ export default {
       stage.stir();
     }
 
-    async function hideFleet(sea) {
-      const who = isVersus ? names[sea] : '';
-      let ships = scatterFleet();
-      if (seas[1 - sea].root.visible) hide(1 - sea);
+    function showSea(sea) {
+      hide(1 - sea);
       seat(sea, { at: [0, isUpright ? 1.4 : 0], scale: 1 }, 0);
       seas[sea].tag.set(seaName(sea));
-      if (isVersus) {
-        await showCard({ title: `${who} esconde su flota`, text: 'Arrastra cada barco adonde quieras y tócalo para girarlo.', note: `${names[1 - sea]}, no mires.`, buttons: [['go', 'Esconder mis barcos']] });
+    }
+    async function hideFleet(sea, share = () => {}) {
+      let ships = scatterFleet(Math.random);
+      showSea(sea);
+      if (isVersus && mine === undefined) {
+        await showCard({ title: `${names[sea]} esconde su flota`, text: 'Arrastra cada barco adonde quieras y tócalo para girarlo.', note: `${names[1 - sea]}, no mires.`, buttons: [['go', 'Esconder mis barcos']] });
         showTurn({ mode, who: sea });
-      } else showTurn({ mode, who: 0, note: mode === 'team' ? 'Escondan su flota' : 'Esconde tu flota' });
+      } else if (mine === undefined) showTurn({ mode, who: 0, note: mode === 'team' ? 'Escondan su flota' : 'Esconde tu flota' });
       const mat = stage.keep(new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.4, depthWrite: false }));
       const print = stage.add(new THREE.PlaneGeometry(1, 1), mat, { parent: seas[sea].root, at: [0, 0, 0.022], casts: false, gets: false, order: 2 });
       print.visible = false;
       const all = () => Promise.all(ships.map((ship, own) => moor(sea, own, ship)));
       ships.forEach((ship, own) => moor(sea, own, ship, true));
+      share({ ships });
       let held;
       const read = () => ({
         spots: ships.flatMap((ship, own) => cellsOf(ship, FLEET[own]).map((cell) => {
@@ -380,6 +384,7 @@ export default {
       const place = (own, next) => {
         if (!isFree(ships, own, next)) return false;
         ships = ships.map((ship, i) => (i === own ? next : ship));
+        share({ ships });
         moor(sea, own, next);
         sound.play('place', 0.6);
         return true;
@@ -403,6 +408,7 @@ export default {
           return;
         }
         ships = ships.map((some, i) => (i === own ? best : some));
+        share({ ships });
         sound.play('pick');
         moor(sea, own, best);
       }
@@ -468,7 +474,8 @@ export default {
       for (;;) {
         const id = await press('ready', 'mix');
         if (id === 'ready') break;
-        ships = scatterFleet();
+        ships = scatterFleet(Math.random);
+        share({ ships });
         sound.play('shake');
         await all();
         hands.refresh();
@@ -476,24 +483,54 @@ export default {
       hands.end();
       setBar();
       stage.release(print);
-      state = { ...state, fleets: state.fleets.map((fleet, i) => (i === sea ? ships : fleet)) };
       await all();
-      if (isVersus) await dive(sea);
+      if (isVersus && !isSeen(sea)) await dive(sea);
+      return ships;
+    }
+    async function hideApart() {
+      let [isDone, isReady] = [false, false];
+      const tellHiding = () => {
+        const wait = isReady ? `${friend} ya está` : '';
+        if (isDone) showTurn({ mode, who: 1 - mine, note: 'Esconde su flota' });
+        else showTurn({ mode, who: mine, note: ['Esconde tu flota', wait].filter(Boolean).join('. ') });
+      };
+      tellHiding();
+      const theirs = decide(1 - mine, 'fleet', undefined, { isFree: true }).then((ships) => {
+        isReady = true;
+        if (!isDone) {
+          sound.play('fit', 0.7);
+          tellHiding();
+        }
+        return ships;
+      });
+      const own = await decide(mine, 'fleet', () => hideFleet(mine), { isFree: true });
+      own.forEach((place, i) => moor(mine, i, place, true));
+      isDone = true;
+      if (!isReady) tellHiding();
+      const other = await theirs;
+      return mine ? [other, own] : [own, other];
+    }
+    async function hideTogether() {
+      showTurn({ mode, who: first, note: first === mine ? 'Esconde la flota de los dos' : 'Esconde la flota de los dos y tú lo ves' });
+      const watch = ({ ships }) => ships.forEach((place, own) => moor(0, own, place));
+      const fleet = await decide(first, 'fleet', (share) => hideFleet(0, share), { watch });
+      watch({ ships: fleet });
+      return fleet;
     }
 
     if (!state.fleets[0]) {
-      seat(0, { at: [0, isUpright ? 1.4 : 0], scale: 1 }, 0);
-      hide(1);
+      showSea(isVersus ? mine ?? 0 : 0);
       stage.render();
-      await hideFleet(0);
-      if (isVersus) await hideFleet(1);
-      else state = { ...state, fleets: [state.fleets[0], scatterFleet()] };
+      let fleets;
+      if (!isVersus) fleets = [await (mine === undefined ? hideFleet(0) : hideTogether()), scatterFleet(random)];
+      else fleets = mine === undefined ? [await hideFleet(0), await hideFleet(1)] : await hideApart();
+      state = { ...state, fleets };
     } else {
       [0, 1].forEach((sea) => {
         const sunk = sunkOf(state, sea);
         state.fleets[sea].forEach((place, own) => {
           if (sunk.includes(own)) surface(sea, own, true);
-          else if (!isVersus && !sea) moor(sea, own, place, true);
+          else if (isSeen(sea)) moor(sea, own, place, true);
         });
         state.shots[sea].forEach((cell) => pin(sea, cell, shipAt(state.fleets[sea], cell) >= 0));
       });
@@ -526,11 +563,11 @@ export default {
       }
       seas.forEach(({ tag }, i) => tag.element.toggleAttribute('data-target', i === sea));
       showTurn({ mode, who, note });
-      say([note && `${note}.`, who === WEB ? 'Dispara la web.' : mode === 'solo' ? 'Te toca disparar.' : `Dispara ${names[who]}.`].filter(Boolean).join(' '));
+      say([note && `${note}.`, who === WEB ? 'Dispara la web.' : mode === 'solo' || who === mine ? 'Te toca disparar.' : `Dispara ${names[who]}.`].filter(Boolean).join(' '));
       let cell;
       if (who === WEB) {
         await stage.wait(isStill ? 250 : 520);
-        cell = choose(state, level);
+        cell = choose(state, level, random);
         sight(sea, cell);
         await stage.wait(isStill ? 250 : 420);
       } else {
@@ -538,7 +575,14 @@ export default {
           const [x, y] = worldOf(sea, spotOf(some));
           return { id: some, x, y, r: 0.5 * homes[sea].scale, label: nameOf(some) };
         });
-        cell = await hands.pick(options, { onHover: (option) => sight(sea, option?.id) });
+        cell = await decide(who, 'shot', (share) => hands.pick(options, {
+          onHover(option) {
+            sight(sea, option?.id);
+            share({ cell: option?.id ?? null });
+          },
+        }), { watch: ({ cell: some }) => sight(sea, some ?? undefined) });
+        const { next, isOver } = fire(state, cell, isRepeated);
+        expect(isVersus ? next.side : (turns + 1) % 2, isOver && { winner: side });
       }
       sight(sea);
       if (!side) turns += 1;

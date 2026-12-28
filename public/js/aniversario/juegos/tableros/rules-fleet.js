@@ -13,11 +13,11 @@ export const isFree = (ships, own, place) => {
   return Boolean(cells) && !ships.some((ship, i) => i !== own && ship && cellsOf(ship, FLEET[i]).some((cell) => cells.includes(cell)));
 };
 
-export function scatterFleet() {
+export function scatterFleet(random) {
   const ships = [];
   FLEET.forEach((size, own) => {
     let place;
-    do place = { at: Math.floor(Math.random() * SIDE * SIDE), isUpright: Math.random() < 0.5 };
+    do place = { at: Math.floor(random() * SIDE * SIDE), isUpright: random() < 0.5 };
     while (!isFree(ships, own, place));
     ships.push(place);
   });
@@ -66,11 +66,11 @@ export function heatOf(state) {
   return heat;
 }
 
-export function choose(state, level) {
+export function choose(state, level, random) {
   const list = open(state);
-  const any = (some) => some[Math.floor(Math.random() * some.length)];
+  const any = (some) => some[Math.floor(random() * some.length)];
   const { wounds } = seen(state);
-  if (level === 'easy' && Math.random() < (wounds.length ? 0.45 : 0.9)) return any(list);
+  if (level === 'easy' && random() < (wounds.length ? 0.45 : 0.9)) return any(list);
   const heat = heatOf(state);
   if (level !== 'hard' && !wounds.length) {
     const least = Math.max(...list.map((cell) => heat[cell])) * 0.35;

@@ -132,7 +132,7 @@ export function propose(state, side, level, refused = []) {
   const [best] = offers.sort((one, other) => other.score - one.score);
   return best?.trade;
 }
-export function decide(state, side, level) {
+export function think(state, side, level, random) {
   const way = WAYS[level] ?? WAYS.normal;
   const { phase, cash } = state;
   if (phase === 'debt') return raise(state, side);
@@ -151,7 +151,7 @@ export function decide(state, side, level) {
     const isKey = worthOf(state, side, wants) > price * 1.5;
     const left = cash[side] - price;
     const isFine = left >= (isKey ? 0 : way.spare * 0.6);
-    const isLazy = !isKey && Math.random() < way.lazy;
+    const isLazy = !isKey && random() < way.lazy;
     return { kind: isFine && !isLazy ? 'buy' : 'refuse' };
   }
   const better = improve(state, side, way);

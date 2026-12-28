@@ -1,3 +1,4 @@
+import { shuffled } from '../base/shuffle.js';
 import { CARDS, CELLS, GROUPS } from './monopoly-cells.js';
 
 export const BANK = -1;
@@ -10,14 +11,6 @@ const [HOUSES, HOTELS] = [32, 12];
 const TRIES = 3;
 const LEAST = 10;
 
-const shuffled = (list) => {
-  const all = [...list];
-  for (let i = all.length - 1; i > 0; i -= 1) {
-    const k = Math.floor(Math.random() * (i + 1));
-    [all[i], all[k]] = [all[k], all[i]];
-  }
-  return all;
-};
 const sum = (list) => list.reduce((total, value) => total + value, 0);
 
 export const isLot = (cell) => Boolean(CELLS[cell]?.price);
@@ -34,12 +27,14 @@ const isBuilt = (state, cell) => matesOf(cell).some((mate) => state.houses[mate]
 const housesLeft = ({ houses }) => HOUSES - sum(houses.filter((count) => count < HOTEL));
 const hotelsLeft = ({ houses }) => HOTELS - houses.filter((count) => count === HOTEL).length;
 
-export function begin({ count = 2, humans = 2, first = 0, limit = 0, gifts = 0, isAuctioned = true } = {}) {
+export function begin({
+  random, count = 2, humans = 2, first = 0, limit = 0, gifts = 0, isAuctioned = true,
+}) {
   const each = (value) => Array.from({ length: count }, () => value);
   const state = {
-    humans, limit, isAuctioned, cash: each(START), at: each(0), held: each(0), turns: each(0), out: each(false), passes: each(0).map(() => []), owner: CELLS.map(() => BANK), houses: CELLS.map(() => 0), pawned: CELLS.map(() => false), decks: { luck: shuffled(CARDS.luck.keys()), mail: shuffled(CARDS.mail.keys()) }, side: first, doubles: 0, dice: [1, 1], mood: 'roll', phase: 'roll', debts: [], lots: [], steps: 0,
+    humans, limit, isAuctioned, cash: each(START), at: each(0), held: each(0), turns: each(0), out: each(false), passes: each(0).map(() => []), owner: CELLS.map(() => BANK), houses: CELLS.map(() => 0), pawned: CELLS.map(() => false), decks: { luck: shuffled(CARDS.luck.keys(), random), mail: shuffled(CARDS.mail.keys(), random) }, side: first, doubles: 0, dice: [1, 1], mood: 'roll', phase: 'roll', debts: [], lots: [], steps: 0,
   };
-  shuffled(LOTS).slice(0, gifts * count).forEach((cell, i) => {
+  shuffled(LOTS, random).slice(0, gifts * count).forEach((cell, i) => {
     state.owner[cell] = i % count;
     state.cash[i % count] -= CELLS[cell].price;
   });

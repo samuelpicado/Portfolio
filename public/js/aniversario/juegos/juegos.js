@@ -196,11 +196,14 @@ const GAMES = {
     start: 'Esconder los barcos',
     is3D: true,
     fields: [
-      WHO('Cada quien esconde su flota mientras el otro mira para otro lado.', 'Los dos contra la web: comparten la flota y disparan por turnos.'),
+      WHO('Cada quien esconde su flota y la del otro no se ve.', 'Los dos contra la web: comparten la flota y disparan por turnos.'),
+      PLACE,
       { name: 'again', says: 'Al acertar', options: [['yes', 'Otro tiro'], ['no', 'Cambia el turno']] },
       LEVEL,
     ],
-    defaults: { mode: 'versus', again: 'yes', level: 'normal' },
+    defaults: { mode: 'versus', place: 'here', again: 'yes', level: 'normal' },
+    farModes: BOTH,
+    isOpen: ({ mode }) => mode === 'versus',
     help: ['Arrastra tus barcos para esconderlos y tócalos para girarlos.', 'Para disparar, toca una casilla del mar del otro. Si mantienes el dedo puedes afinar la puntería.', 'Un aro blanco es agua y un corazón es un barco tocado. El barco se ve cuando se hunde.', 'Gana quien hunde los cinco barcos.'],
   },
   tower: {
@@ -241,6 +244,7 @@ const GAMES = {
     is3D: true,
     fields: [
       WHO('Cada quien con su dinero y sus calles.', 'Los dos contra la web, con el mismo dinero: se turnan para tirar.'),
+      PLACE,
       { name: 'guest', says: 'La web', isFor: ({ mode }) => mode === 'versus', options: [['no', 'Solo mira'], ['yes', 'Juega también']] },
       { name: 'rounds', says: 'Duración', options: [
         ['15', '15 turnos', 'Gana quien tenga más dinero y calles. Cada quien empieza con tres calles ya compradas.'],
@@ -250,7 +254,8 @@ const GAMES = {
       { name: 'auction', says: 'Si nadie la compra al llegar', options: [['yes', 'Se subasta'], ['no', 'Queda libre']] },
       { ...LEVEL, isFor: ({ mode, guest }) => mode !== 'versus' || guest === 'yes' },
     ],
-    defaults: { mode: 'versus', guest: 'no', rounds: '30', auction: 'yes', level: 'normal' },
+    farModes: BOTH,
+    defaults: { mode: 'versus', place: 'here', guest: 'no', rounds: '30', auction: 'yes', level: 'normal' },
     help: ['Antes de empezar, cada quien toca la figura con la que quiere jugar. La web toma una de las que quedan.', 'Tira los dados y avanza. Si caes en una calle libre, puedes comprarla. Si es de otro, le pagas renta.', 'Toca cualquier calle del tablero para ver su renta y de quién es.', 'Con todas las calles de un color la renta se duplica y puedes construir, siempre parejo: hasta cuatro casas y luego un hotel.', 'En «Trato» puedes cambiar calles y dinero, en tu turno.', 'Si no te alcanza para pagar, vende casas o hipoteca calles. Una calle hipotecada da la mitad de su precio y no cobra renta; levantarla cuesta un 10 % más.', 'Con dobles tiras otra vez, pero con tres dobles seguidos vas a la cárcel.', 'De la cárcel se sale con dobles, pagando $50 o con una carta. Al tercer intento se paga.', 'Pierde quien no puede pagar. Al pasar por la Salida se cobran $200.'],
   },
   culprit: {
@@ -1375,7 +1380,7 @@ function playFar(match) {
 
 async function dealFar(game, settings, first) {
   const { deal, isOpen } = GAMES[game];
-  if (!DUELS.includes(game)) return { turn: isOpen ? null : first, state: deal?.(settings, first) };
+  if (!DUELS.includes(game)) return { turn: isOpen?.(settings) ? null : first, state: deal?.(settings, first) };
   const { rules } = await table.prepare(game);
   const state = rules.begin({ first });
   return {

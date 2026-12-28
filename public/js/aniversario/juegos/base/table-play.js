@@ -98,8 +98,10 @@ export function createTable(section, {
     const waiting = lasts && setTimeout(shut, lasts);
     const id = await Promise.race([press(...buttons.map(([some]) => some)), closed]);
     clearTimeout(waiting);
-    card.hidden = true;
-    card.replaceChildren();
+    if (paper.parentElement === card) {
+      card.hidden = true;
+      card.replaceChildren();
+    }
     return id;
   }
 
