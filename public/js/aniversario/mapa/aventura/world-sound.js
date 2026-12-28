@@ -3,6 +3,7 @@ import { tines } from '../../../corazon/foley/scores.js';
 const GROUNDS = ['felt', 'sand', 'paper', 'night'];
 const AIRS = [['barrio', 0.11], ['costa', 0.13], ['papel', 0.12], ['noche', 0.12]];
 const NAMES = ['el', 'ella'];
+const PITCHED = ['tine', 'spark'];
 const VOICE = 0.5;
 const TINE = 659.25;
 const SPARK = 1318.5;
@@ -187,13 +188,13 @@ export function createWorldSound(sound) {
       sound.foley([['cloth', { level: 0.5, rate: 0.86 }], tine(0, 0.3, 0.1, -0.2), tine(2, 0.28, 0.3), tine(4, 0.26, 0.5, 0.1), tine(7, 0.24, 0.74, 0.2), tine(9, 0.16, 1.1)], 0.3);
     },
 
-    move({ noises, time, zones, act, p, speed, level }) {
+    move({ noises, time, zones, act, p, speed, level, music }) {
       const haste = Math.abs(speed);
       noises.forEach(({ kind, near = 1, pan = 0, ...own }) => { if (level > 0.3 && near > 0.03) HEARD[kind](own, { near, pan, time, haste }); });
       const [one, other, part] = zones;
       AIRS.forEach(([name, loud], i) => {
         const share = (i === one ? 1 - part : 0) + (i === other ? part : 0);
-        sound.hold(name, loud * Math.sin(share * Math.PI * 0.5) * level);
+        sound.hold(name, loud * Math.sin(share * Math.PI * 0.5) * level * (1 - music * 0.5));
       });
       const pace = clamp(haste * 2.2);
       const inside = (from, to) => clamp((p - from) / 0.03) * clamp((to - p) / 0.03);
@@ -206,7 +207,8 @@ export function createWorldSound(sound) {
       if (time > next) {
         const [least, most, make] = ACCENTS[part > 0.5 ? other : one];
         next = time + some(least, most);
-        sound.foley(make(), 0.5);
+        const list = make().filter(([name]) => !music || !PITCHED.includes(name));
+        if (list.length) sound.foley(list, 0.5);
       }
     },
   };

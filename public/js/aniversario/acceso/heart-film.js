@@ -1,5 +1,5 @@
 import { paintDepth } from './heart-depth.js';
-import { createSong } from './heart-song.js';
+import { createSong } from '../comun/heart-song.js';
 import { fileOf, isInside } from '../comun/server.js';
 
 const GREETING = 1300;

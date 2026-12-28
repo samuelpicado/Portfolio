@@ -6,6 +6,7 @@ import { readData, readPhotos } from '../comun/photos.js';
 import { requireInside } from '../comun/server.js';
 import { createWorldSound } from './aventura/world-sound.js';
 import { icon, isReady, KINDS } from './detalles/kinds.js';
+import { createMapSong } from './map-song.js';
 import { arrangeStory, readStory, sayDay, stampOf } from './map-story.js';
 
 const FOLLOW = 5.4;
@@ -27,6 +28,7 @@ const WORLDS = [
   ['Pulsen los dos a la vez para pintar un arcoíris.', 'El arcoíris se queda aquí.'],
   ['Pulsen los dos a la vez para soltar los farolillos.', 'Los farolillos ya están arriba.'],
 ];
+const SUNG = 2;
 const QUIET = 'mapa-callado';
 
 const map = document.querySelector('.map');
@@ -57,6 +59,8 @@ let photos = [];
 let story;
 let told;
 let scene;
+let song;
+let sungFrom = Infinity;
 let stops = [];
 let progress = 0;
 let shown = 1;
@@ -586,8 +590,9 @@ function tick(time) {
     if (!still) scene.burst();
   }
   scene.dress(progress, isWhole || shown > 0.4);
+  if (isAwake) song?.follow(progress, sungFrom);
   clock = time / 1000;
-  worldSound.move({ ...scene.draw({ progress, shown, seconds, time: clock, raised, speed, look, isReady: isAwake }), time: clock, speed, level: isAwake && !isWhole ? 1 - shown * 0.7 : 0.25 * Number(isAwake) });
+  worldSound.move({ ...scene.draw({ progress, shown, seconds, time: clock, raised, speed, look, isReady: isAwake }), time: clock, speed, level: isAwake && !isWhole ? 1 - shown * 0.7 : 0.25 * Number(isAwake), music: song?.level ?? 0 });
   placePair();
   placeButtons();
   fadeCards();
@@ -618,6 +623,8 @@ function lay(made) {
   const arranged = made ?? arrange();
   if (scene && !made) scene.tell(arranged);
   stops = arranged.stops.map(cardOf);
+  sungFrom = stops.findIndex(({ stop }) => stop.kind === 'chapter' && stop.year === SUNG);
+  if (sungFrom < 0) sungFrom = Infinity;
   way.replaceChildren(...stops.map(({ section }) => section));
   stops.filter(({ stop }) => stop.kind === 'moment').forEach(({ section }, i) => { section.dataset.side = i % 2 ? 'right' : 'left'; });
   arrived = 0;
@@ -659,7 +666,7 @@ async function build(arranged) {
         delete map.dataset.whole;
       }
       wholeButton.hidden = true;
-      soundButton.hidden = true;
+      soundButton.hidden = !song;
       lay();
     });
   } catch (problem) {
@@ -725,6 +732,7 @@ wholeButton.addEventListener('click', () => {
 function quiet(value) {
   if (!value && navigator.audioSession) navigator.audioSession.type = 'playback';
   sound.mute(value);
+  song?.mute(value);
   soundButton.setAttribute('aria-pressed', String(value));
 }
 soundButton.addEventListener('click', () => {
@@ -736,7 +744,11 @@ soundButton.addEventListener('click', () => {
   sound.play('pass', 4, 1);
 });
 quiet(Boolean(localStorage.getItem(QUIET)));
-const rouse = () => { if (isAwake && scene) sound.wake(); };
+const rouse = () => {
+  if (!isAwake) return;
+  if (scene) sound.wake();
+  song?.wake();
+};
 ['pointerup', 'touchend', 'click', 'keydown'].forEach((name) => window.addEventListener(name, rouse, { capture: true, passive: true }));
 ['wheel', 'touchstart', 'pointerdown'].forEach((name) => window.addEventListener(name, (event) => { if (!event.target.closest?.('.map-go')) land(); }, { passive: true }));
 writeButton.addEventListener('click', () => openEditor());
@@ -752,6 +764,8 @@ document.addEventListener('keydown', (event) => {
 });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) start(); });
 document.addEventListener('close', (event) => { if (event.target.matches?.('dialog')) start(); }, true);
+
+window.addEventListener('scroll', () => { if (!scene && isAwake) song?.follow(goal(), sungFrom); }, { passive: true });
 
 let resizing = 0;
 let size = [0, 0];
@@ -774,6 +788,7 @@ window.addEventListener('resize', () => {
 window.tidyRoom = async () => {
   if (photoView.isOpen) await photoView.close();
   isAwake = false;
+  song?.leave();
   map.classList.remove('is-awake');
   start();
   await wait(700);
@@ -789,6 +804,10 @@ await requireInside();
   }),
 ]);
 story = told;
+if (data.cancionMapa) {
+  song = createMapSong(data.cancionMapa);
+  song.mute(soundButton.getAttribute('aria-pressed') === 'true');
+}
 const arranged = arrange();
 friends.forEach((button, who) => button.setAttribute('aria-label', data.nombres ? `Saludar a ${calledOf(who)}` : ['Saludar al muñeco de la izquierda', 'Saludar al muñeco de la derecha'][who]));
 await build(arranged);
@@ -796,7 +815,7 @@ await wait(0);
 lay(arranged);
 size = [window.innerWidth, window.innerHeight];
 wholeButton.hidden = !scene;
-soundButton.hidden = !scene;
+soundButton.hidden = !scene && !song;
 writeButton.hidden = !story.isAuthor;
 if (document.fonts.status !== 'loaded') document.fonts.ready.then(() => {
   fold();

@@ -99,7 +99,7 @@ export function createSong(onHush) {
       source.loopStart = song.loop.desde;
       source.loopEnd = song.loop.desde + song.loop.dura;
       source.connect(level);
-      source.start();
+      source.start(0, song.loop.entra ?? 0);
     }
     fade(muted ? 0 : VOLUME, seconds, isFresh ? 0 : undefined);
     isFresh = false;
@@ -128,10 +128,10 @@ export function createSong(onHush) {
     doze(120);
   }
 
-  function approach(seen) {
+  function approach(seen, lag = 0.04) {
     if (seen === near) return;
     near = seen;
-    distance?.gain.setTargetAtTime(nearness(near), context.currentTime, 0.04);
+    distance?.gain.setTargetAtTime(nearness(near), context.currentTime, lag);
   }
 
   function mute(value) {
