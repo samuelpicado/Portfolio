@@ -6,7 +6,7 @@ const TURNED = [0, 0, Math.SQRT1_2, Math.SQRT1_2];
 const LOOSE = 0.55;
 
 export const poseOf = (floor, seat) => ({ at: floor % 2 ? [seat, 0, HIGH * (floor + 0.5)] : [0, seat, HIGH * (floor + 0.5)], turn: floor % 2 ? TURNED : [0, 0, 0, 1] });
-export const frictionOf = () => (Math.random() < LOOSE ? 0.08 + Math.random() * 0.08 : 0.3 + Math.random() * 0.2);
+export const frictionOf = (random) => (random() < LOOSE ? 0.08 + random() * 0.08 : 0.3 + random() * 0.2);
 export function begin() {
   let block = -1;
   return Array.from({ length: FLOORS }, () => SEATS.map(() => {

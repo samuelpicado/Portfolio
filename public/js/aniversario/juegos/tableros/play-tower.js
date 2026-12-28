@@ -3,8 +3,12 @@ import { daresOf } from './path-dares.js';
 import {
   ables, begin, choose, FLOORS, freeSeats, frictionOf, HALF, HIGH, PACE, poseOf, put, restOf, take,
 } from './rules-tower.js';
-import { THREE } from '../base/table-set.js';
+import {
+  hasMoved, listOf, pack, unpack,
+} from './tower-frames.js';
 import { blockOf, hidesDare, paintTimber, setTable, TABLE, towerPieces } from './tower-props.js';
+import { shuffled } from '../base/shuffle.js';
+import { THREE } from '../base/table-set.js';
 
 const WEB = 2;
 const BLOCKS = FLOORS * 3;
@@ -23,15 +27,10 @@ const LOWEST = 1.43;
 const HIGHEST = 0.62;
 const SIDES = ['izquierda', 'centro', 'derecha'];
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
-const round = (value) => Math.round(value * 1e4) / 1e4;
-const shuffled = (many) => {
-  const list = [...Array(many).keys()];
-  for (let i = many - 1; i > 0; i -= 1) {
-    const k = Math.floor(Math.random() * (i + 1));
-    [list[i], list[k]] = [list[k], list[i]];
-  }
-  return list;
-};
+const FRAME = 90;
+const POINTING = 220;
+const GLIDE = 0.12;
+const nothing = () => {};
 
 function overlap(axes, at, one, other) {
   const [dx, dy] = [at[other * 3] - at[one * 3], at[other * 3 + 1] - at[one * 3 + 1]];
@@ -44,29 +43,29 @@ function overlap(axes, at, one, other) {
 
 function play(ctx, kept) {
   const {
-    stage, hands, sound, names, mode, level, settings, data, pictures, showTurn, showCard, say, keep,
+    stage, hands, sound, names, mode, level, settings, data, pictures, showTurn, showCard, hideCard, say, keep, seat: mine, isFar, decide, random, expect,
   } = ctx;
   const { view, world } = stage;
   const physics = createPhysics(HALF, { most: BLOCKS, radius: TABLE - 0.1 });
   const {
-    at, spin, axes, isOn, grip,
+    at, spin, axes, speed, whirl, isOn, grip,
   } = physics;
   const past = kept?.state;
   let floors = past?.floors ?? begin();
   let side = past?.side ?? ctx.first;
   let count = past?.count ?? 0;
   let asked = past?.asked ?? 0;
-  const faces = past?.faces ?? shuffled(BLOCKS);
+  const faces = past?.faces ?? shuffled(Array(BLOCKS).keys(), random);
   const isDaring = settings.kind === 'dares' && mode !== 'solo';
   const dares = daresOf(data, ctx.isFar);
-  const order = past?.order ?? shuffled(dares.length);
+  const order = past?.order ?? shuffled(dares.keys(), random);
   const isDare = (block) => isDaring && hidesDare(faces[block]);
 
   if (past) grip.forEach((_, i) => { if (i < BLOCKS) physics.add(past.at.slice(i * 3, i * 3 + 3), past.spin.slice(i * 4, i * 4 + 4), past.grip[i]); });
   else {
     floors.forEach((floor, k) => floor.forEach((block, i) => {
       const pose = poseOf(k, i - 1);
-      physics.add([pose.at[0] + (Math.random() - 0.5) * 0.03, pose.at[1] + (Math.random() - 0.5) * 0.03, pose.at[2]], pose.turn, frictionOf());
+      physics.add([pose.at[0] + (random() - 0.5) * 0.03, pose.at[1] + (random() - 0.5) * 0.03, pose.at[2]], pose.turn, frictionOf(random));
     }));
   }
 
@@ -102,7 +101,12 @@ function play(ctx, kept) {
   let isOver = false;
   let crash;
   let tellCrash;
-  let onStep = () => {};
+  let onStep = nothing;
+  let glide;
+  let isWatching = false;
+  let feel = nothing;
+  let seen = {};
+  let sentAt = 0;
   const tellTurn = (some) => showTurn({ mode, isBig: true, ...some });
   const isInHand = () => current >= 0 && !isOn[current];
   const topOf = () => floors.length * HIGH;
@@ -143,18 +147,57 @@ function play(ctx, kept) {
     sound.play('timber', clamp(hardest.force / 9, 0.14, 1.1));
   }
 
+  const poseNow = () => ({ at: listOf(at, BLOCKS * 3), spin: listOf(spin, BLOCKS * 4) });
+  const crashNow = () => ({ ...poseNow(), speed: listOf(speed, BLOCKS * 3), whirl: listOf(whirl, BLOCKS * 3) });
+  function shift(list, lasts = GLIDE) {
+    blocks.forEach((mesh, i) => {
+      if (!isOn[i]) return;
+      before.at.set(mesh.position.toArray(), i * 3);
+      before.spin.set(mesh.quaternion.toArray(), i * 4);
+    });
+    list.forEach((some) => { if (isOn[some.block]) physics.put(some.block, some.at, some.spin); });
+    glide = { spent: 0, lasts };
+    wake();
+  }
+  const adopt = (pose, lasts) => shift(blocks.map((_, i) => ({ block: i, at: pose.at.slice(i * 3, i * 3 + 3), spin: pose.spin.slice(i * 4, i * 4 + 4) })), lasts);
+
+  function begunAt() {
+    return { id: Math.random().toString(36).slice(2, 7), at: at.slice(), spin: spin.slice(), moved: new Set() };
+  }
+  function show(more = {}) {
+    if (!isFar || feel === nothing) return;
+    Object.assign(seen.words, more);
+    for (let i = 0; i < BLOCKS; i += 1) if (isOn[i] && !seen.moved.has(i) && hasMoved(physics, seen, i)) seen.moved.add(i);
+    sentAt = performance.now();
+    feel({ id: seen.id, ...seen.words, frame: pack(physics, [...seen.moved].filter((i) => isOn[i])) }, physics.isAsleep ? POINTING : undefined);
+  }
+  function streamNow() {
+    if (feel !== nothing && !physics.isAsleep && performance.now() - sentAt > FRAME) show();
+  }
+
   const dropOf = (block, floor) => HIGH * (floor + 0.5) - at[block * 3 + 2];
   const fallen = () => floors.flatMap((floor, k) => floor.filter((block) => block >= 0 && block !== current && isOn[block] && dropOf(block, k) > FALLEN));
   function check() {
     if (isOver || !fallen().length) return;
     isOver = true;
     physics.drop();
-    onStep = () => {};
+    onStep = nothing;
     tellCrash('crash');
   }
 
   function run(passed) {
-    time = Math.min(time + passed, STEP * clamp(Math.floor(BUDGET / cost), 1, 3) + 0.001);
+    const isGliding = Boolean(glide);
+    if (glide) {
+      glide.spent += passed;
+      draw(Math.min(1, glide.spent / glide.lasts));
+      if (glide.spent >= glide.lasts) {
+        glide = undefined;
+        before.at.set(at);
+        before.spin.set(spin);
+      }
+    }
+    const isStill = isGliding || isWatching;
+    time = isStill ? 0 : Math.min(time + passed, STEP * clamp(Math.floor(BUDGET / cost), 1, 3) + 0.001);
     while (time >= STEP) {
       const since = performance.now();
       time -= STEP;
@@ -167,7 +210,8 @@ function play(ctx, kept) {
         onStep();
       }
     }
-    draw(physics.isAsleep ? 1 : time / STEP);
+    if (!isStill) draw(physics.isAsleep ? 1 : time / STEP);
+    streamNow();
     if (!isSettled()) {
       const part = stage.isStill ? 1 : 1 - Math.exp(-passed * 13);
       Object.keys(goal).forEach((key) => { look[key] += (goal[key] - look[key]) * part; });
@@ -176,7 +220,7 @@ function play(ctx, kept) {
         aim();
         hands.refresh();
       } else aim();
-    } else if (physics.isAsleep) {
+    } else if (!glide && (isWatching || physics.isAsleep)) {
       stopLive();
       isRunning = false;
     }
@@ -193,6 +237,7 @@ function play(ctx, kept) {
     if (glowing !== undefined) blocks[glowing].material = timber;
     glowing = block;
     if (block !== undefined) blocks[block].material = lit;
+    show({ glow: block ?? -1 });
     stage.stir();
   }
 
@@ -303,7 +348,7 @@ function play(ctx, kept) {
       let grab;
       let from;
       const tell = (block) => {
-        onStep = () => {};
+        onStep = nothing;
         physics.drop();
         glow();
         hands.end();
@@ -357,7 +402,7 @@ function play(ctx, kept) {
         onStep = () => {
           steps += 1;
           if (steps < 16) return;
-          onStep = () => {};
+          onStep = nothing;
           physics.drop();
           const isLoose = Math.hypot(at[block * 3] - home[0], at[block * 3 + 1] - home[1]) > 0.07;
           sound.play(isLoose ? 'scrape' : 'timber', isLoose ? 0.9 : 0.24);
@@ -449,7 +494,7 @@ function play(ctx, kept) {
         const hold = physics.hold(block, { fastest: PACE[level] });
         let steps = 0;
         const watch = watchPull(home, () => {
-          onStep = () => {};
+          onStep = nothing;
           physics.drop();
           glow();
           resolve(block);
@@ -465,7 +510,7 @@ function play(ctx, kept) {
           if (tries < 3 && (isStuck || (level !== 'easy' && gone < 0.9 && sway(homes) > 0.2))) {
             tries += 1;
             refused.add(block);
-            onStep = () => {};
+            onStep = nothing;
             physics.drop();
             homes.set(at);
             glow();
@@ -498,6 +543,7 @@ function play(ctx, kept) {
   }
 
   function lift(block) {
+    current = block;
     isOn[block] = 0;
     physics.wake();
     wake();
@@ -511,15 +557,20 @@ function play(ctx, kept) {
     return freeSeats(floors).map((seat) => ({ ...seat, rest: restOf(floors, at, spin, seat) }));
   }
 
-  async function lower(block, { level: floor, seat }, isRough) {
-    const rest = restOf(floors, at, spin, { level: floor, seat });
+  function placeIn({ level: floor, seat, rest }, isRough) {
     const loose = isRough ? 0.09 : 0.03;
-    const spot = [rest.at[0] + (Math.random() - 0.5) * loose, rest.at[1] + (Math.random() - 0.5) * loose, rest.at[2] + 0.025];
     turner.set(...rest.turn).multiply(upright.setFromAxisAngle(new THREE.Vector3(0, 0, 1), (Math.random() - 0.5) * loose));
-    await fly(block, spot, turner.toArray(), { duration: 330 });
-    physics.put(block, spot, turner.toArray());
+    return {
+      level: floor, seat, spot: [rest.at[0] + (Math.random() - 0.5) * loose, rest.at[1] + (Math.random() - 0.5) * loose, rest.at[2] + 0.025], turn: turner.toArray(),
+    };
+  }
+  async function lower(block, {
+    level: floor, seat, spot, turn,
+  }) {
+    await fly(block, spot, turn, { duration: 330 });
+    physics.put(block, spot, turn);
     before.at.set(spot, block * 3);
-    before.spin.set(turner.toArray(), block * 4);
+    before.spin.set(turn, block * 4);
     isOn[block] = 1;
     floors = put(floors, block, { level: floor, seat });
     current = -1;
@@ -530,27 +581,39 @@ function play(ctx, kept) {
     wake();
   }
 
-  function placeByHand(block) {
+  function offer(block) {
     const seats = restsNow();
-    let aimed = seats.length === 3 ? 1 : 0;
-    const back = { ...goal };
-    Object.assign(goal, { tilt: Math.min(goal.tilt, 0.98), zoom: Math.max(goal.zoom, 1.9), mid: 1 });
-    wake();
-    const point = (i) => {
-      const isNew = aimed !== i;
-      aimed = i;
-      ghosts.forEach((ghost, k) => { ghost.material = ghostly[Number(k === i)]; });
-      if (isNew) sound.play('pick');
-      fly(block, above(seats[i].rest), seats[i].rest.turn, { duration: isNew ? 170 : 460, arc: isNew ? 0 : 0.8 });
+    const some = {
+      seats,
+      aimed: seats.length === 3 ? 1 : 0,
+      point(i) {
+        const isNew = some.aimed !== i;
+        if (!seats[i]) return;
+        some.aimed = i;
+        ghosts.forEach((ghost, k) => { ghost.material = ghostly[Number(k === i)]; });
+        if (isNew) sound.play('pick');
+        fly(block, above(seats[i].rest), seats[i].rest.turn, { duration: isNew ? 170 : 460, arc: isNew ? 0 : 0.8 });
+        show({ aim: i });
+      },
     };
     ghosts.forEach((ghost, i) => {
       ghost.visible = i < seats.length;
       if (!ghost.visible) return;
       ghost.position.set(...seats[i].rest.at);
       ghost.quaternion.set(...seats[i].rest.turn);
+      ghost.material = ghostly[Number(i === some.aimed)];
     });
-    ghosts.forEach((ghost, k) => { ghost.material = ghostly[Number(k === aimed)]; });
-    fly(block, above(seats[aimed].rest), seats[aimed].rest.turn, { duration: 520, arc: 1 });
+    fly(block, above(seats[some.aimed].rest), seats[some.aimed].rest.turn, { duration: 520, arc: 1 });
+    return some;
+  }
+  const hideGhosts = () => ghosts.forEach((ghost) => { ghost.visible = false; });
+
+  function placeByHand(block) {
+    const offered = offer(block);
+    const { seats, point } = offered;
+    const back = { ...goal };
+    Object.assign(goal, { tilt: Math.min(goal.tilt, 0.98), zoom: Math.max(goal.zoom, 1.9), mid: 1 });
+    wake();
     return new Promise((resolve) => {
       let from;
       let isTurning = false;
@@ -569,16 +632,18 @@ function play(ctx, kept) {
       };
       const finish = async (i) => {
         hands.end();
-        ghosts.forEach((ghost) => { ghost.visible = false; });
-        if (i !== aimed) {
-          aimed = i;
+        hideGhosts();
+        if (i !== offered.aimed) {
+          offered.aimed = i;
           await fly(block, above(seats[i].rest), seats[i].rest.turn, { duration: 150 });
         }
         if (isOver) return;
-        await lower(block, seats[i], false);
-        Object.assign(goal, { tilt: back.tilt, zoom: back.zoom, mid: back.mid });
-        wake();
-        resolve();
+        stage.wait(340).then(() => {
+          if (isOver) return;
+          Object.assign(goal, { tilt: back.tilt, zoom: back.zoom, mid: back.mid });
+          wake();
+        });
+        resolve(placeIn(seats[i], false));
       };
       hands.roam({
         read: () => seats.map((one, i) => ({
@@ -589,7 +654,7 @@ function play(ctx, kept) {
           const i = seatAt(now);
           isTurning = i === undefined;
           from = orbit.start();
-          if (!isTurning && i !== aimed) point(i);
+          if (!isTurning && i !== offered.aimed) point(i);
         },
         drag(now, held) {
           if (isTurning) {
@@ -597,18 +662,18 @@ function play(ctx, kept) {
             return;
           }
           const i = seatAt(now);
-          if (i !== undefined && i !== aimed) point(i);
+          if (i !== undefined && i !== offered.aimed) point(i);
         },
         over(now) {
           const i = seatAt(now);
-          if (i !== undefined && i !== aimed) point(i);
+          if (i !== undefined && i !== offered.aimed) point(i);
           return i === undefined ? 'move' : 'pointer';
         },
         up(now, held, isLost) {
           if (!isTurning && !isLost && seatAt(now) !== undefined) finish(seatAt(now));
         },
         steer: ({ id }, [across, down]) => clamp(id + (across || down), 0, seats.length - 1),
-        focus: ({ id }) => { if (id !== aimed) point(id); },
+        focus: ({ id }) => { if (id !== offered.aimed) point(id); },
         key: ({ id }) => finish(id),
       });
     });
@@ -618,56 +683,157 @@ function play(ctx, kept) {
     const seats = restsNow();
     const one = seats[Math.floor(seats.length / 2)];
     await fly(block, above(one.rest), one.rest.turn, { duration: 760, arc: 1.2 });
-    if (!isOver) await lower(block, one, level === 'easy');
+    return placeIn(one, level === 'easy');
   }
 
   const settle = async (most) => {
     const since = performance.now();
     while (!physics.isAsleep && performance.now() - since < most) await stage.wait(60);
   };
-  const free = async (promise) => (await Promise.race([promise, crash])) === 'crash';
   const whoNow = () => (mode === 'solo' && side ? WEB : side);
   const save = () => keep({
     state: {
-      floors, side, count, asked, faces, order, turn: round(goal.turn), at: [...at.subarray(0, BLOCKS * 3)].map(round), spin: [...spin.subarray(0, BLOCKS * 4)].map(round), grip: [...grip.subarray(0, BLOCKS)].map(round),
+      floors, side, count, asked, faces, order, ...poseNow(), grip: listOf(grip, BLOCKS), ...(!isFar && { turn: goal.turn }),
     },
   });
 
+  async function act(who, label, work, watch) {
+    let own;
+    const value = await stage.bound(decide(who, label, async (share) => {
+      seen = { ...begunAt(), words: {} };
+      feel = share;
+      const done = await Promise.race([work(), crash]);
+      feel = nothing;
+      own = done === 'crash' ? { crash: crashNow() } : done;
+      return own;
+    }, { watch }));
+    if (value.crash && value !== own) {
+      adopt(value.crash, 0.05);
+      speed.set(value.crash.speed);
+      whirl.set(value.crash.whirl);
+    }
+    return { ...value, isOwn: value === own };
+  }
+
+  function lookAround() {
+    let from;
+    hands.roam({
+      read: () => [],
+      pinch: orbit.pinch,
+      down() { from = orbit.start(); },
+      drag(now, held) { if (held.isFar) orbit.drag(from, now, held); },
+      over: () => 'move',
+      up() {},
+    });
+  }
+  function mirrorOf({ onAim = nothing, onGrab = nothing } = {}) {
+    const home = begunAt();
+    let [last, heardAt, rubbed] = [home.id, 0, 0];
+    return ({
+      id, frame, glow: lit = -1, aim: aimed,
+    }) => {
+      if (isOver) return;
+      const now = performance.now();
+      const list = frame ? unpack(frame) : [];
+      const isAgain = id !== last && last !== home.id;
+      last = id;
+      if (isAgain) adopt(home);
+      if (lit !== (glowing ?? -1)) glow(lit < 0 ? undefined : lit);
+      if (list.length) shift(list, clamp((now - heardAt) / 800, 0.1, 0.32));
+      heardAt = now;
+      if (lit >= 0 && list.some(({ block }) => block === lit)) {
+        onGrab();
+        const gone = Math.hypot(at[lit * 3] - home.at[lit * 3], at[lit * 3 + 1] - home.at[lit * 3 + 1]);
+        if (Math.abs(gone - rubbed) > 0.34) {
+          rubbed = gone;
+          sound.play('scrape', clamp(0.5 + grip[lit], 0.5, 1));
+        }
+      }
+      if (aimed !== undefined) onAim(aimed);
+    };
+  }
+
   async function turn() {
     const who = whoNow();
-    const note = who === WEB ? 'Busca uno flojo' : count ? `${count} ${count === 1 ? 'bloque subido' : 'bloques subidos'}` : 'Arrastra un bloque para sacarlo';
+    const isAway = isFar && who !== mine;
+    isWatching = isAway;
+    if (isFar) save();
+    const note = who === WEB ? 'Busca uno flojo' : count ? `${count} ${count === 1 ? 'bloque subido' : 'bloques subidos'}` : isAway ? 'Está eligiendo un bloque' : 'Arrastra un bloque para sacarlo';
     tellTurn({ who, note });
-    say(`${who === WEB ? 'Le toca a la web.' : mode === 'solo' ? 'Te toca.' : `Le toca a ${names[who]}.`} ${note}.`);
-    const pulled = who === WEB ? pullByWeb() : pullByHand();
-    if (await free(pulled)) return true;
-    const block = await pulled;
+    say(`${who === WEB ? 'Le toca a la web.' : mode === 'solo' || who === mine ? 'Te toca.' : `Le toca a ${names[who]}.`} ${note}.`);
+    if (isAway) lookAround();
+    let hasTold = false;
+    const pulled = await act(who, 'pull', async () => ({ block: await (who === WEB ? pullByWeb() : pullByHand()), ...(isFar && { pose: poseNow() }) }), mirrorOf({
+      onGrab() {
+        if (!hasTold) tellTurn({ who, note: 'Está sacando un bloque' });
+        hasTold = true;
+      },
+    }));
+    if (pulled.crash) return true;
+    const { block } = pulled;
+    if (!pulled.isOwn) {
+      glow();
+      adopt(pulled.pose);
+      await stage.wait(GLIDE * 1000);
+    }
     lift(block);
     let isRepeated = false;
     if (isDare(block)) {
       const top = topOf();
       tellTurn({ who, note: 'Salió un reto' });
       fly(block, [0, 0, top + 1.1], blocks[block].quaternion.toArray(), { duration: 620, arc: 1 });
-      if (await free(settle(2600))) return true;
       const text = dares[order[asked % order.length] % dares.length].replaceAll('{otro}', names[1 - side]).replaceAll('{yo}', names[side]);
       asked += 1;
-      const answer = showCard({
-        title: `Reto para ${names[side]}`, text, note: 'Si no lo cumples, sacas otro bloque.', buttons: [['yes', 'Cumplido'], ['no', 'Mejor no']],
-      });
-      isRepeated = (await answer) === 'no';
+      const title = `Reto para ${names[side]}`;
+      let isAnswered = false;
+      if (isAway) {
+        stage.wait(900).then(() => {
+          if (!isAnswered) showCard({ title, text, note: `Si ${names[side]} no lo cumple, saca otro bloque.`, buttons: [['close', 'Cerrar']] });
+        });
+      }
+      const answer = await act(who, 'dare', async () => {
+        await settle(2600);
+        return {
+          isDone: await showCard({
+            title, text, note: 'Si no lo cumples, sacas otro bloque.', buttons: [['yes', 'Cumplido'], ['no', 'Mejor no']],
+          }) === 'yes',
+        };
+      }, mirrorOf());
+      isAnswered = true;
+      if (isAway || answer.crash) hideCard();
+      if (answer.crash) return true;
+      isRepeated = !answer.isDone;
     }
-    if (who !== WEB) tellTurn({ who, note: 'Ahora ponlo arriba' });
-    if (await free(who === WEB ? placeByWeb(block) : placeByHand(block))) return true;
-    if (await free(settle(3200))) return true;
+    if (who !== WEB) tellTurn({ who, note: isAway ? 'Busca dónde ponerlo' : 'Ahora ponlo arriba' });
+    const offered = isAway ? offer(block) : undefined;
+    const placed = await act(who, 'put', () => (who === WEB ? placeByWeb(block) : placeByHand(block)), mirrorOf({
+      onAim(i) { if (i !== offered?.aimed) offered?.point(i); },
+    }));
+    hideGhosts();
+    if (placed.crash) return true;
+    await lower(block, placed);
+    const rested = await act(who, 'rest', async () => {
+      await settle(3200);
+      return isFar ? { pose: poseNow() } : {};
+    }, mirrorOf());
+    if (rested.crash) return true;
     count += 1;
     if (!isRepeated) side = 1 - side;
-    save();
+    if (isFar) {
+      expect(side);
+      adopt(rested.pose);
+      physics.rest();
+      hands.end();
+    } else save();
     return false;
   }
 
   async function fall() {
+    isOver = true;
+    isWatching = false;
     hands.end();
     glow();
-    ghosts.forEach((ghost) => { ghost.visible = false; });
+    hideGhosts();
     const who = whoNow();
     if (isInHand()) {
       const mesh = blocks[current];
@@ -685,21 +851,13 @@ function play(ctx, kept) {
     wake();
     await stage.wait(1500);
     await settle(2400);
-    let from;
-    hands.roam({
-      read: () => [],
-      pinch: orbit.pinch,
-      down() { from = orbit.start(); },
-      drag(now, held) { if (held.isFar) orbit.drag(from, now, held); },
-      over: () => 'move',
-      up() {},
-    });
+    lookAround();
     const tall = floors.filter((floor) => floor.some((block) => block >= 0)).length;
     const many = `${count} ${count === 1 ? 'bloque' : 'bloques'}`;
     if (mode === 'team') return { text: count ? `Entre los dos subieron ${many} y la torre llegó a ${tall} pisos.` : 'No llegaron a subir ningún bloque.', title: count ? '¡Se cayó!' : 'Se cayó a la primera', at: [0, 0, 1], mark: count };
-    const lost = fallen().length;
+    const lost = await stage.bound(decide(WEB, 'fell', async () => fallen().length));
     const some = lost === 1 ? 'cayó un bloque' : `cayeron ${lost} bloques`;
-    const [whole, part] = who === WEB ? ['La web tumbó la torre', 'A la web se le'] : mode === 'solo' ? ['Tumbaste la torre', 'Se te'] : [`${names[side]} tumbó la torre`, `A ${names[side]} se le`];
+    const [whole, part] = who === WEB ? ['La web tumbó la torre', 'A la web se le'] : mode === 'solo' || side === mine ? ['Tumbaste la torre', 'Se te'] : [`${names[side]} tumbó la torre`, `A ${names[side]} se le`];
     const fault = lost < FEW ? `${part} ${some}` : whole;
     return { winner: mode === 'solo' ? Number(who !== WEB) : 1 - side, text: count ? `${fault} después de subir ${many}. La torre llegó a ${tall} pisos.` : `${fault} a la primera.`, at: [0, 0, 1] };
   }
@@ -716,11 +874,12 @@ function play(ctx, kept) {
 
   async function game() {
     crash = new Promise((resolve) => { tellCrash = resolve; });
+    if (isFar) physics.rest();
     draw(1);
     aim();
     await raise();
     wake();
-    if (past) await settle(1200);
+    if (past && !isFar) await settle(1200);
     while (!(await turn()));
     return fall();
   }

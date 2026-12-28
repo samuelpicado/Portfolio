@@ -451,7 +451,7 @@ export function createPhysics(half, {
   }
 
   return {
-    at, spin, axes, speed, grip, isOn, put, step,
+    at, spin, axes, speed, whirl, grip, isOn, put, step,
     get isAsleep() { return isAsleep; },
     get knocks() { return knocks; },
     add(position, quaternion, friction = 0.5) {
@@ -467,6 +467,13 @@ export function createPhysics(half, {
     wake() {
       isAsleep = false;
       calm = 0;
+    },
+    rest() {
+      speed.fill(0);
+      whirl.fill(0);
+      known = new Map();
+      hold = undefined;
+      isAsleep = true;
     },
     hold(body, options) {
       hold = { body, pull: 900, lift: 160, twist: 260, fastest: 7, p: [0, 0, 0], w: [0, 0, 0], to: [...at.subarray(body * 3, body * 3 + 3)], ...options };

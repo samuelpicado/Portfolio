@@ -215,10 +215,12 @@ const GAMES = {
     is3D: true,
     fields: [
       WHO('Se turnan. Pierde quien tumbe la torre.', 'Los dos con la misma torre: a ver cuántos bloques aguanta.', 'Tú contra la web. Pierde quien tumbe la torre.'),
+      PLACE,
       { name: 'kind', says: 'Bloques', isFor: ({ mode }) => mode !== 'solo', options: [['plain', 'Clásicos'], ['dares', 'Con retos']] },
       { ...LEVEL, isFor: ({ mode }) => mode === 'solo' },
     ],
-    defaults: { mode: 'versus', kind: 'plain', level: 'normal' },
+    farModes: BOTH,
+    defaults: { mode: 'versus', place: 'here', kind: 'plain', level: 'normal' },
     help: ['Arrastra un bloque para sacarlo y ponlo arriba de la torre.', 'Tócalo primero: si está flojo, se mueve un poco.', 'Arrastra el fondo para girar la torre. Con dos dedos o con la rueda del ratón te acercas.', 'No se saca del último piso completo ni de lo que haya encima.', 'Pierde quien la tumbe, aunque se caiga un solo bloque además del suyo.', 'Con retos, algunos bloques esconden uno: si no lo cumples, sacas otro bloque.'],
   },
   twentyone: {
