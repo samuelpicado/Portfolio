@@ -7,7 +7,8 @@ const TAU = Math.PI * 2;
 const DARK = '#43204a';
 const STEEL = '#c3cad8';
 const SEEN = 11.5;
-const JUMP = 0.9;
+const JUMP = 1.05;
+const CROUCH = 0.15;
 const box = (x, y, z) => new THREE.BoxGeometry(x, y, z);
 const rod = (radius, height, sides = 12, top = radius) => new THREE.CylinderGeometry(top, radius, height, sides);
 const ball = (radius, wide = 14, tall = 10) => new THREE.SphereGeometry(radius, wide, tall);
@@ -33,6 +34,10 @@ const KINDS = {
       ...[1, -1].map((side) => [box(0.1, 0.012, 0.014), '#ffffff', [0, 0.149, 0], [0, (side * Math.PI) / 4, 0]]),
       [ball(0.064), DARK, [0, 0.085, 0.142]],
       ...eyes(0.031, 0.108, 0.187, 0.024),
+      ...[-1, 1].map((side) => [ball(0.014, 8, 6), '#ff8fa8', [side * 0.05, 0.074, 0.186], [], [1, 0.6, 0.5]]),
+      [new THREE.TorusGeometry(0.014, 0.0035, 5, 9, Math.PI), '#ffe3ee', [0, 0.078, 0.203], [0, 0, Math.PI]],
+      [ring(0.112, 0.006, 5, 30), DYE, [0, 0.13, 0], [Math.PI / 2, 0, 0]],
+      [cord([[0.032, 0.146, -0.032], [0.06, 0.158, -0.07], [0.05, 0.13, -0.13], [0.075, 0.09, -0.165]], 0.0048, { segments: 12, sides: 4 }), '#ffffff'],
       ...[-1, 1].flatMap((side) => [
         [cord([[side * 0.02, 0.13, 0.15], [side * 0.045, 0.2, 0.17], [side * 0.07, 0.225, 0.21]], 0.005, { segments: 8, sides: 4 }), DARK],
         [ball(0.016, 8, 6), '#ffd36b', [side * 0.07, 0.225, 0.21]],
@@ -48,6 +53,8 @@ const KINDS = {
       [facet(0.15), DYE, [0, 0.11, 0], [0, 0.4, 0], [1.25, 0.56, 0.86]],
       [facet(0.1), '#fff3ee', [0, 0.088, 0.05], [0, 0.4, 0], [1.2, 0.5, 0.9]],
       ...[-1, 1].map((side) => [rod(0.008, 0.075, 6), DYE, [side * 0.055, 0.2, 0.06]]),
+      ...[-1, 1].map((side) => [box(0.12, 0.003, 0.005), '#ffe9e4', [side * 0.06, 0.172, -0.012], [0.12, side * 0.5, -side * 0.42]]),
+      ...[-1, 1].map((side) => [facet(0.03, 0), '#fff3ee', [side * 0.035, 0.19, -0.045], [0, side * 0.6, 0], [1.3, 0.5, 0.8]]),
       ...eyes(0.055, 0.242, 0.065, 0.03),
       [new THREE.TorusGeometry(0.02, 0.005, 5, 10, Math.PI), DARK, [0, 0.128, 0.129], [0, 0, Math.PI]],
       ...[-1, 1].map((side) => [ball(0.019, 8, 6), '#ff9db4', [side * 0.07, 0.128, 0.115], [], [1, 0.6, 0.4]]),
@@ -71,6 +78,9 @@ const KINDS = {
         [rod(0.03, 0.022, 16), '#ffb84d', [side * 0.056, 0.165, -0.02], [0, 0, Math.PI / 2]],
       ]),
       [box(0.085, 0.02, 0.4), '#ffd36b', [0, 0.014, 0.0]],
+      [box(0.09, 0.026, 0.026), STEEL, [0, 0.014, -0.205]],
+      [box(0.09, 0.03, 0.008), STEEL, [0, 0.004, -0.219]],
+      ...[-1, 1].flatMap((side) => Array.from({ length: 10 }, (_, i) => [box(0.004, 0.014, 0.004), '#7a4a2c', [side * 0.0575, 0.165 + Math.cos((i / 10) * TAU) * 0.098, -0.02 + Math.sin((i / 10) * TAU) * 0.098], [(i / 10) * TAU, 0, 0]])),
       ...Array.from({ length: 9 }, (_, i) => [box(i % 2 ? 0.03 : 0.05, 0.004, 0.007), '#7a4a2c', [i % 2 ? 0.026 : 0.016, 0.026, -0.175 + i * 0.04]]),
     ]),
     limb: () => dressed([
@@ -89,9 +99,12 @@ const KINDS = {
     body: () => dressed([
       [ball(0.16, 24, 16), DYE, [0, 0.13, 0], [], [1, 0.76, 1.08]],
       ...[0, 1, 2].map((i) => [ring(0.161, 0.006, 5, 36), '#fff3ee', [0, 0.13, 0], [0, (i / 3) * Math.PI, 0], [1, 0.76, 1.08]]),
-      ...Array.from({ length: 19 }, (_, i) => {
-        const [turn, up] = [i * 2.4, 0.28 + ((i * 0.618) % 1) * 1.05];
-        const way = new THREE.Vector3(Math.sin(turn) * Math.cos(up), Math.sin(up), Math.cos(turn) * Math.cos(up) * 0.9 - 0.32).normalize();
+      ...Array.from({ length: 22 }, (_, i) => {
+        const [turn, high] = [i * 2.39996, 0.12 + (0.88 * (i + 0.5)) / 22];
+        const flat = Math.sqrt(1 - high * high);
+        const way = new THREE.Vector3(Math.sin(turn) * flat, high, Math.cos(turn) * flat).applyAxisAngle(new THREE.Vector3(1, 0, 0), -0.62);
+        way.y = Math.max(0.1, way.y);
+        way.normalize();
         const own = new THREE.Object3D();
         own.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), way);
         own.position.set(way.x * 0.13, 0.13 + way.y * 0.1, way.z * 0.14);
@@ -102,6 +115,8 @@ const KINDS = {
       [ball(0.082), '#ffe0c4', [0, 0.1, 0.135], [], [1, 0.9, 0.9]],
       ...eyes(0.034, 0.122, 0.196, 0.018),
       [ball(0.016, 9, 7), '#e8357f', [0, 0.1, 0.214]],
+      ...[-1, 1].flatMap((side) => [[ball(0.026, 10, 8), DYE, [side * 0.062, 0.178, 0.118], [], [1, 1, 0.55]], [ball(0.015, 8, 6), '#ffc9b0', [side * 0.063, 0.178, 0.131], [], [1, 1, 0.4]]]),
+      [new THREE.TorusGeometry(0.012, 0.003, 5, 9, Math.PI), DARK, [0, 0.081, 0.212], [0, 0, Math.PI]],
       ...[-1, 1].map((side) => [ball(0.017, 8, 6), '#ff9db4', [side * 0.056, 0.088, 0.19], [], [1, 0.6, 0.5]]),
     ]),
     limb: () => dressed([[ball(0.036, 10, 8), '#6b3a63', [0, -0.01, 0.008], [], [0.9, 0.8, 1.25]]]),
@@ -212,12 +227,14 @@ export function createCritters(plan, ink) {
 
   function lay({ kind, body, limbs }, own, i, time) {
     const jump = clamp((time - own.poked) / JUMP);
-    const leap = jump < 1 ? 4 * jump * (1 - jump) * 0.5 : 0;
-    const press = jump < 1 ? Math.sin(jump * 16) * Math.exp(-jump * 4) * 0.26 : 0;
+    const air = clamp((jump - CROUCH) / (0.72 - CROUCH));
+    const leap = jump < 1 ? 4 * air * (1 - air) * 0.5 : 0;
+    const settle = clamp((jump - 0.72) / 0.28);
+    const press = jump >= 1 ? 0 : jump < CROUCH ? -Math.sin((jump / CROUCH) * Math.PI * 0.75) * 0.34 : settle > 0 ? -Math.sin(settle * 11) * Math.exp(-settle * 3.4) * 0.3 : (1 - air) * 0.24;
     const curl = own.name === 'hog' ? own.fear : 0;
     const bob = Math.abs(Math.sin(own.stride)) * 0.012 * own.gait + (own.name === 'bug' ? Math.sin(time * 2 + own.seed) * 0.002 : 0);
     seat.position.set(own.x, plan.landAt(own.x) + own.y + leap + bob, own.z);
-    seat.rotation.set(curl * Math.sin(time * 9 + own.seed) * 0.12, own.turn + smooth(jump < 1 ? jump : 0) * TAU, kind.isFlying ? Math.sin(time * 2.1 + own.seed) * 0.16 : Math.sin(own.stride * 0.5) * 0.05 * own.gait);
+    seat.rotation.set(curl * Math.sin(time * 9 + own.seed) * 0.12, own.turn + smooth(jump < 1 ? air : 0) * TAU, kind.isFlying ? Math.sin(time * 2.1 + own.seed) * 0.16 : Math.sin(own.stride * 0.5) * 0.05 * own.gait);
     seat.scale.set(own.size * (1 - press * 0.5 - curl * 0.05), own.size * mix(1 + press, 1.16, curl), own.size * (1 - press * 0.5 - curl * 0.1));
     seat.updateMatrix();
     body.setMatrixAt(i, seat.matrix);

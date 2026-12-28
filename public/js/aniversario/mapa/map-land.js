@@ -80,6 +80,11 @@ const arc = (radius, center, from, to, steps) => Array.from({ length: steps + 1 
 });
 
 const trunk = new THREE.CylinderGeometry(0.035, 0.05, 0.42, 6);
+function berry() {
+  const shape = new THREE.IcosahedronGeometry(0.05, 0);
+  shape.setAttribute('color', new THREE.BufferAttribute(new Float32Array(shape.attributes.position.count * 3).fill(1.7), 3));
+  return shape;
+}
 const TREES = {
   ball: () => assemble([
     [trunk, '#a06a55', [0, 0.2, 0]],
@@ -91,7 +96,10 @@ const TREES = {
     [pleated([[0.33, 0.56], [0.001, 1.1]], 9, 0.8), '#ffffff'],
     [pleated([[0.23, 0.84], [0.001, 1.34]], 9, 0.8), '#ffffff'],
   ]),
-  bush: () => assemble([[pleated(arc(0.5, 0.1, -0.2, Math.PI / 2, 5), 10, 0.86), '#ffffff']]),
+  bush: () => assemble([
+    [pleated(arc(0.5, 0.1, -0.2, Math.PI / 2, 5), 10, 0.86), '#ffffff'],
+    ...[[0.2, 0.42], [1.35, 0.7], [2.5, 0.36], [3.6, 0.62], [4.8, 0.44], [5.7, 0.78], [0.9, 1.16]].map(([turn, up]) => [berry(), '#ffffff', [Math.sin(turn) * Math.cos(up) * 0.47, 0.1 + Math.sin(up) * 0.48, Math.cos(turn) * Math.cos(up) * 0.47]]),
+  ]),
 };
 const LEAVES = ['#8cc48c', '#a9d491', '#ff9cc0', '#ffbdd4', '#7fbf9d', '#f57fae', '#c3dd95'];
 const WALLS = ['#ffffff', '#ffd9e4', '#ffe7c4', '#e8dcff', '#d3f0ea', '#ffcfc0'];

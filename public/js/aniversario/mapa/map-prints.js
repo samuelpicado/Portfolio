@@ -9,6 +9,7 @@ const WIDE = 3.1;
 const LOOSE = 1.02;
 const LEAN = 0.17;
 const LEAF = { width: 720, height: 900 };
+const TAPES = ['#ffd36b', '#8fdccb', '#ff9fc9', '#b9a7ff', '#ffb08a'];
 const FANNED = [[0, 0, 0, 1], [1.12, -0.36, -0.13, 0.72], [-1.14, -0.42, 0.14, 0.7]];
 const clamp = (value, min = 0, max = 1) => Math.min(max, Math.max(min, value));
 const smooth = (t) => t * t * (3 - 2 * t);
@@ -86,6 +87,26 @@ export function createPrints(kit, plan, stops, { sharp }) {
     return own;
   });
 
+  if (lying.length) {
+    const strip = new THREE.Shape();
+    const teeth = Array.from({ length: 7 }, (_, k) => [k % 2 ? 0.012 : 0, (k / 6 - 0.5) * 0.1]);
+    [...teeth.map(([x, y]) => [0.16 + x, y]), ...teeth.toReversed().map(([x, y]) => [-0.16 - x, y])].forEach(([x, y], k) => strip[k ? 'lineTo' : 'moveTo'](x, y));
+    const tape = new THREE.InstancedMesh(new THREE.ShapeGeometry(strip).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ transparent: true, opacity: 0.86 }), lying.length);
+    const seat = new THREE.Object3D();
+    lying.forEach(({ holder, size }, k) => {
+      const lean = holder.rotation.y;
+      const [aside, back] = [((k * 0.37) % 1 - 0.5) * size[0] * 0.3, -size[1] / 2 + 0.01];
+      seat.position.set(holder.position.x + Math.cos(lean) * aside + Math.sin(lean) * back, holder.position.y + 0.034, holder.position.z - Math.sin(lean) * aside + Math.cos(lean) * back);
+      seat.rotation.set(0, lean + ((k * 0.61) % 1 - 0.5) * 0.5, 0);
+      seat.updateMatrix();
+      tape.setMatrixAt(k, seat.matrix);
+      tape.setColorAt(k, new THREE.Color(TAPES[k % TAPES.length]));
+    });
+    tape.receiveShadow = true;
+    tape.frustumCulled = false;
+    root.add(tape);
+  }
+
   stops.forEach((stop, i) => {
     if (stop.kind !== 'moment' || !stop.place) return;
     const { x, z } = plan.labels[i];
@@ -130,6 +151,8 @@ export function createPrints(kit, plan, stops, { sharp }) {
     const pole = joined([
       [new THREE.CylinderGeometry(0.045, 0.055, high, 12), [0, high / 2]],
       [new THREE.SphereGeometry(0.085, 14, 10), [0, high + 0.05]],
+      [new THREE.CylinderGeometry(0.075, 0.075, 0.03, 16), [0, high - 0.03]],
+      [turned([[0, 0], [0.17, 0], [0.18, 0.02], [0.15, 0.045], [0.08, 0.06], [0.06, 0.11], [0, 0.12]], 20, true), [0, 0]],
     ]);
     [-1, 1].forEach((side) => {
       const mesh = new THREE.Mesh(pole, kit.gold);

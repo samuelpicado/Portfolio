@@ -8,6 +8,7 @@ import { createPair } from './aventura/pair.js';
 import { createProps } from './aventura/pair-props.js';
 import { createShows } from './aventura/pair-shows.js';
 import { createPuffs } from './aventura/puffs.js';
+import { createTracks } from './aventura/tracks.js';
 import { createLife } from './aventura/world-life.js';
 import { createLand } from './map-land.js';
 import { planMap } from './map-plan.js';
@@ -126,7 +127,8 @@ export function createMapScene(canvas, sky, { stops, loose, still }) {
     const prints = createPrints(kit, plan, story.stops, { sharp: view.height * Math.min(window.devicePixelRatio || 1, 2) > 1250 });
     yield;
     const puffs = createPuffs();
-    const pair = createPair(kit, plan, story.stops, { sizeOf, isWide: view.isWide, puffs });
+    const tracks = createTracks(plan);
+    const pair = createPair(kit, plan, story.stops, { sizeOf, isWide: view.isWide, puffs, tracks });
     const critters = createCritters(plan, land.crowded);
     const life = createLife(plan, land.crowded, puffs);
     yield;
@@ -136,12 +138,12 @@ export function createMapScene(canvas, sky, { stops, loose, still }) {
     const heaven = createSky();
     const dust = createDust();
     yield;
-    scene.add(heaven, land.root, thread.root, prints.root, pair.root, props.root, shows.root, sparks.mesh, dust.points, puffs.mesh, critters.root, life.root);
+    scene.add(heaven, land.root, thread.root, prints.root, pair.root, props.root, shows.root, sparks.mesh, dust.points, puffs.mesh, tracks.root, critters.root, life.root);
     const shades = [0, 1].map(() => new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }));
     scene.traverse((child) => {
       if (child.isInstancedMesh && child.castShadow) child.customDepthMaterial = shades[Number(Boolean(child.instanceColor))];
     });
-    parts = { heaven, dust, sun, air, land, thread, prints, pair, props, shows, sparks, puffs, critters, life };
+    parts = { heaven, dust, sun, air, land, thread, prints, pair, props, shows, sparks, puffs, tracks, critters, life };
     let mood = 0;
     const chapters = story.stops.filter(({ kind }) => kind === 'chapter');
     story.stops.forEach((stop) => {
@@ -414,7 +416,7 @@ export function createMapScene(canvas, sky, { stops, loose, still }) {
     },
 
     draw({ progress, shown, seconds, time, raised, speed, look, isReady }) {
-      const { sun, land, thread, prints, pair, props, shows, sparks, puffs, critters, life } = parts;
+      const { sun, land, thread, prints, pair, props, shows, sparks, puffs, tracks, critters, life } = parts;
       const lifted = smooth(clamp(shown));
       const pose = lifted < 1 ? blend(poseAt(progress), whole, lifted) : whole;
       place(pose);
@@ -439,7 +441,10 @@ export function createMapScene(canvas, sky, { stops, loose, still }) {
       const news = pair.move({ progress, seconds, time, still, speed, look, raised, whole: lifted });
       critters.move({ x, z: z - 1, time, seconds, folk: folkOf(lifted), isPassing: Math.abs(speed) > 0.05, still, lifted });
       life.move({ x, z: z - 2.4, time, zone: plan.zones[Math.min(plan.zones.length - 1, Math.round(progress))] ?? 0, still, lifted });
-      if (!still) puffs.move(seconds);
+      if (!still) {
+        puffs.move(seconds);
+        tracks.move(seconds);
+      }
       const laid = props.move({ progress, whole: lifted, tilt: news.tilt, act: news.act, leg: news.leg, p: news.p, time: still ? 0 : time });
       const isShowing = shows.move({ progress, time, still, levels: pair.levels });
       thread.move({ progress, hold: pair.hold });

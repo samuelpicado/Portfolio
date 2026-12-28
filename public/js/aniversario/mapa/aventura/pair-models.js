@@ -1,18 +1,24 @@
 import * as THREE from '../../../../assets/librerias/three.module.min.js';
 import { cord, rounded, slab } from '../../lobby/lobby-kit.js';
 import { assemble, pleated } from '../map-land.js';
+import { applique, around, hem, knit, placed, seam, stitch } from './seams.js';
 
 const EYE = '#2b1230';
 const RED = '#d5156c';
+const GOLD = '#ffcf6b';
+const HAIR = '#7b3f78';
+const TAU = Math.PI * 2;
 const FELT = { body: '#3fb0a4', belly: '#8fdccb', skin: '#ffe0c4', boot: '#6b3a63', cheek: '#ff9db4' };
 const PAPER = { body: '#8a78ea', light: '#efeaff', pale: '#cfc4ff', deep: '#6a57cf', line: '#a9c8f5', foot: '#5b47bd', cheek: '#ff9fc9' };
 
 const ball = (radius, wide = 18, tall = 14) => new THREE.SphereGeometry(radius, wide, tall);
 const box = (x, y, z) => new THREE.BoxGeometry(x, y, z);
 const rod = (radius, height, sides = 12, top = radius) => new THREE.CylinderGeometry(top, radius, height, sides);
+const mix = (from, to, part) => from + (to - from) * part;
+const rounded3 = (wide, tall) => slab(rounded(wide, tall, 0.008), 0.004, 0.003, { segments: 1, curve: 3 });
 const lathe = (points, sides = 26) => new THREE.LatheGeometry(points.map(([x, y]) => new THREE.Vector2(Math.max(0.0005, x), y)), sides);
 
-function halfHeart(side, size) {
+function halfHeart(side, size, deep = 0.16) {
   const shape = new THREE.Shape();
   const many = 22;
   for (let i = 0; i <= many; i += 1) {
@@ -22,7 +28,7 @@ function halfHeart(side, size) {
     shape[i ? 'lineTo' : 'moveTo']((x * side * size) / 32, (y * size) / 32);
   }
   [-0.3, -0.12, 0.04].forEach((y, i) => shape.lineTo((i % 2 ? -0.07 : 0.07) * size, y * size));
-  return new THREE.ExtrudeGeometry(shape, { depth: size * 0.16, bevelEnabled: true, bevelThickness: size * 0.05, bevelSize: size * 0.035, bevelSegments: 2 });
+  return new THREE.ExtrudeGeometry(shape, { depth: size * deep, bevelEnabled: true, bevelThickness: size * 0.05, bevelSize: size * 0.035, bevelSegments: 2 });
 }
 
 function face([x, y, z], { size, cheek, out, brow, bend }) {
@@ -37,8 +43,8 @@ function face([x, y, z], { size, cheek, out, brow, bend }) {
   return {
     eyes: assemble([-1, 1].flatMap((side) => [
       [ball(size, 14, 12), EYE, [side * x, 0, z], [], [0.82, 1.12, 0.5]],
-      [ball(size * 0.3, 8, 6), '#ffffff', [side * x + size * 0.26, size * 0.42, z + size * 0.42]],
-      [ball(size * 0.15, 6, 5), '#ffffff', [side * x - size * 0.24, -size * 0.34, z + size * 0.44]],
+      [ball(size * 0.3, 10, 8), '#ffffff', [side * x + size * 0.26, size * 0.42, z + size * 0.4], [], [1, 1, 0.36]],
+      [ball(size * 0.15, 8, 6), '#ffffff', [side * x - size * 0.24, -size * 0.34, z + size * 0.43], [], [1, 1, 0.36]],
     ])),
     glad: assemble([-1, 1].map((side) => [new THREE.TorusGeometry(size * 0.82, size * 0.24, 6, 16, Math.PI * 0.84), EYE, [side * x, -size * 0.36, z + size * 0.2], [0, 0, Math.PI * 0.08]])),
     brows: [-1, 1].map((side) => [assemble([[new THREE.CapsuleGeometry(size * 0.16, size * 0.78, 3, 7), brow, [], [0, side * 0.3, Math.PI / 2 - side * 0.16]]]), [side * x * 1.06, y + size * 1.86, z - out * 0.3]]),
@@ -51,7 +57,8 @@ function face([x, y, z], { size, cheek, out, brow, bend }) {
       ]),
       oh: assemble([[ball(size * 0.5, 14, 10), '#8e1f3f', [0, -size * 0.2, 0], [], [0.86, 1.12, 0.4]], [ball(size * 0.26, 10, 8), '#ff8fa8', [0, -size * 0.46, size * 0.12], [], [1.1, 0.7, 0.5]]]),
     },
-    skin: [      ...[-1, 1].map((side) => [ball(size * 0.92, 12, 8), cheek, [side * (x + size * 1.5), y - size * 1.5, z - out], [0, side * 0.42, 0], [1, 0.62, 0.3]]),
+    skin: [
+      ...[-1, 1].map((side) => [ball(size * 0.92, 12, 8), cheek, [side * (x + size * 1.5), y - size * 1.5, z - out], [0, side * 0.42, 0], [1, 0.62, 0.3]]),
     ],
   };
 }
@@ -99,25 +106,32 @@ function figure(parts, ink) {
 }
 
 function dimples(kit) {
-  const canvas = document.createElement('canvas');
-  [canvas.width, canvas.height] = [512, 160];
-  const context = canvas.getContext('2d');
-  context.fillStyle = '#fff';
-  context.fillRect(0, 0, 512, 160);
-  for (let row = 0; row < 4; row += 1) {
-    for (let i = 0; i < 17; i += 1) {
-      const [x, y] = [((i + (row % 2) / 2) * 512) / 16, 34 + row * 25];
-      const shade = context.createRadialGradient(x, y, 0, x, y, 11);
-      shade.addColorStop(0, '#000');
-      shade.addColorStop(0.7, '#555');
-      shade.addColorStop(1, 'rgba(255, 255, 255, 0)');
-      context.fillStyle = shade;
-      context.fillRect(x - 13, y - 13, 26, 26);
+  const [wide, tall, many] = [1024, 256, 15];
+  return [false, true].map((isColor) => {
+    const canvas = document.createElement('canvas');
+    [canvas.width, canvas.height] = [wide, tall];
+    const context = canvas.getContext('2d');
+    context.fillStyle = '#fff';
+    context.fillRect(0, 0, wide, tall);
+    for (let row = 0; row < 4; row += 1) {
+      for (let i = 0; i <= many; i += 1) {
+        const [x, y] = [((i + (row % 2) / 2) * wide) / many, 40 + row * 34];
+        const [rx, ry] = [19, 12.5];
+        const shade = context.createRadialGradient(0, 0, 0, 0, 0, 1);
+        if (isColor) [[0, '#c98b4a'], [0.62, '#dda662'], [1, 'rgba(255, 255, 255, 0)']].forEach((stop) => shade.addColorStop(...stop));
+        else [[0, '#000'], [0.55, '#2a2a2a'], [0.86, '#c4c4c4'], [1, 'rgba(255, 255, 255, 0)']].forEach((stop) => shade.addColorStop(...stop));
+        context.save();
+        context.translate(x, y);
+        context.scale(rx, ry);
+        context.fillStyle = shade;
+        context.fillRect(-1, -1, 2, 2);
+        context.restore();
+      }
     }
-  }
-  const map = kit.toTexture(canvas, false);
-  map.wrapS = THREE.RepeatWrapping;
-  return map;
+    const map = kit.toTexture(canvas, isColor);
+    map.wrapS = THREE.RepeatWrapping;
+    return map;
+  });
 }
 
 function thimble() {
@@ -127,59 +141,121 @@ function thimble() {
   return geometry;
 }
 
+const WAIST = [[0, 0.2], [0.12, 0.205], [0.172, 0.265], [0.186, 0.34], [0.172, 0.43], [0.135, 0.53], [0.1, 0.59], [0, 0.6]];
+
+function lock(turn, from, to, { reach = 0.2, bend = 0.02, thick = 0.0165, sweep = 0 } = {}) {
+  const at = (y, more, part) => [Math.sin(turn + sweep * part) * (reach + more), y, Math.cos(turn + sweep * part) * (reach + more) * 0.94];
+  const tip = at(to, bend, 1);
+  return [
+    [cord([at(from, -0.012, 0), at(mix(from, to, 0.5), 0.005, 0.4), tip], thick, { segments: 6, sides: 6 }), HAIR],
+    [ball(thick, 6, 5), HAIR, tip],
+  ];
+}
+
+function boot() {
+  return [
+    [ball(0.075, 18, 12), FELT.boot, [0, -0.19, 0.028], [], [0.92, 0.72, 1.3]],
+    [ball(0.05, 14, 10), '#7d4674', [0, -0.194, 0.083], [], [1.06, 0.62, 0.92]],
+    [rod(0.074, 0.026, 24), '#43204a', [0, -0.231, 0.03], [], [1, 1, 1.4]],
+    [rod(0.077, 0.01, 24), '#8d5488', [0, -0.216, 0.03], [], [1, 1, 1.39]],
+    [new THREE.TorusGeometry(0.0745, 0.0035, 4, 24), '#ffe3ee', [0, -0.2115, 0.03], [Math.PI / 2, 0, 0], [1, 1.39, 1]],
+    [knit(0.053, 0.017, 10, { sides: 5, dent: 0.12 }), '#8d5488', [0, -0.135, 0.002], [Math.PI / 2, 0, 0]],
+    ...[0, 1].flatMap((i) => [-1, 1].map((side) => stitch([-side * 0.022, -0.157 - i * 0.017, 0.074 + i * 0.016], [side * 0.022, -0.148 - i * 0.017, 0.07 + i * 0.016], [0, 0.6, 1], { thick: 0.0048, color: '#ffd36b' }))),
+  ];
+}
+
 export function createDedal(kit, ink, lacquer) {
   const look = face([0.078, 0, 0.176], { size: 0.036, cheek: FELT.cheek, out: 0.034, brow: '#8a4a34', bend: 0.26 });
+  const waist = around(WAIST);
+  const patch = { turn: 0.06, y: 0.366, wide: 0.5, tall: 0.068 };
   const own = figure({
     trunk: [
-      [lathe([[0, 0.2], [0.12, 0.205], [0.172, 0.265], [0.186, 0.34], [0.172, 0.43], [0.135, 0.53], [0.1, 0.59], [0, 0.6]]), FELT.body],
-      [ball(0.15, 24, 18), FELT.belly, [0, 0.345, 0.071], [], [0.78, 0.86, 0.84]],
-      ...Array.from({ length: 5 }, (_, i) => [box(0.034, 0.008, 0.012), '#ffffff', [0, 0.262 + i * 0.042, 0.197 - Math.abs(i - 2) ** 2 * 0.0055], [0, 0, i % 2 ? 0.34 : -0.34]]),
-      [new THREE.TorusGeometry(0.128, 0.042, 9, 26), RED, [0, 0.575, 0.004], [Math.PI / 2, 0, 0], [1, 1, 0.92]],
-      [ball(0.05, 12, 10), '#a60c50', [0.105, 0.555, 0.085], [], [1, 0.9, 0.8]],
-      [new THREE.TorusGeometry(0.181, 0.019, 7, 32), '#6b3a63', [0, 0.292, 0], [Math.PI / 2, 0, 0], [1, 1, 1.5]],
-      [box(0.07, 0.056, 0.02), '#ffd36b', [0.03, 0.292, 0.193]],
-      [box(0.04, 0.028, 0.024), '#6b3a63', [0.03, 0.292, 0.195]],
-      [slab(rounded(0.11, 0.1, 0.03), 0.05, 0.014, { segments: 2, curve: 4 }), '#c98b4f', [0.186, 0.27, 0.05], [0, 1.25, 0]],
-      [slab(rounded(0.115, 0.045, 0.02), 0.055, 0.012, { segments: 2, curve: 4 }), '#a86c38', [0.19, 0.302, 0.051], [0, 1.25, 0]],
-      [ball(0.011, 8, 6), '#ffd36b', [0.227, 0.287, 0.064]],
-      ...[-0.036, 0.036].map((up) => [rod(0.044, 0.014, 16), '#d9a673', [0.05, 0.29 + up, -0.212]]),
-      [rod(0.034, 0.06, 14), RED, [0.05, 0.29, -0.212]],
-      ...Array.from({ length: 7 }, (_, i) => [box(0.026, 0.007, 0.01), '#ffffff', [0, 0.3 + i * 0.034, -0.19 + Math.max(0, i - 2) ** 1.5 * 0.0075], [0, 0, i % 2 ? 0.3 : -0.3]]),
+      [lathe(WAIST, 32), FELT.body],
+      [applique(waist, { ...patch, thick: 0.009 }), FELT.belly],
+      ...hem(waist, { ...patch, many: 16, thick: 0.0046 }),
+      ...seam((t) => waist(Math.PI, 0.335 + t * 0.2, 0.003), 7, { thick: 0.0055, lean: 0.62 }),
+      [knit(0.13, 0.036, 26, { sides: 7 }), RED, [0, 0.587, 0.002], [Math.PI / 2, 0, 0], [1, 1, 0.92]],
+      [knit(0.146, 0.031, 28, { sides: 7 }), '#e02a7d', [0, 0.552, 0.008], [Math.PI / 2 + 0.13, 0.05, 0], [1, 1, 0.9]],
+      [knit(0.03, 0.026, 9, { sides: 7 }), '#b30f59', [0.11, 0.548, 0.103], [0.3, 0.85, 0.4], [1, 1, 0.9]],
+      ...placed(Array.from({ length: 5 }, (_, i) => [cord([[0, 0, 0], [(i - 2) * 0.004, -0.04, 0.006], [(i - 2) * 0.009, -0.082, 0.004]], 0.0075, { segments: 5, sides: 5 }), i % 2 ? '#ffe3ee' : RED, [(i - 2) * 0.012, 0, 0]]), [0.118, 0.535, 0.112], [-0.26, 0.7, 0.1]),
+      [new THREE.TorusGeometry(0.181, 0.018, 8, 36), '#6b3a63', [0, 0.292, 0], [Math.PI / 2, 0, 0], [1, 1, 1.5]],
+      ...[-0.42, 0.72, 2.5, -2.5].map((turn) => [box(0.02, 0.066, 0.012), '#55294f', [Math.sin(turn) * 0.199, 0.292, Math.cos(turn) * 0.199], [0, turn, 0]]),
+      [slab(rounded(0.078, 0.06, 0.013), 0.012, 0.004, { segments: 1, curve: 3 }), GOLD, [0.03, 0.292, 0.194]],
+      [slab(rounded(0.048, 0.032, 0.007), 0.014, 0.003, { segments: 1, curve: 3 }), '#6b3a63', [0.03, 0.292, 0.196]],
+      [new THREE.CapsuleGeometry(0.0045, 0.03, 3, 6), '#fff0c4', [0.037, 0.292, 0.207], [0, 0, Math.PI / 2]],
+      ...placed([
+        [slab(rounded(0.11, 0.1, 0.03), 0.05, 0.014, { segments: 1, curve: 4 }), '#c98b4f'],
+        [slab(rounded(0.118, 0.05, 0.022), 0.056, 0.012, { segments: 1, curve: 4 }), '#a86c38', [0, 0.031, 0.003]],
+        [ball(0.0125, 10, 8), GOLD, [0, 0.013, 0.043]],
+        ...[-2, -1, 0, 1, 2].map((i) => stitch([i * 0.019 - 0.006, -0.036, 0.04], [i * 0.019 + 0.006, -0.036, 0.04], [0, 0, 1], { thick: 0.0036, color: '#ffe3c4' })),
+      ], [0.186, 0.27, 0.05], [0, 1.25, 0]),
+      ...placed([
+        ...[-0.036, 0.036].map((up) => [rod(0.045, 0.014, 20), '#d9a673', [0, up, 0]]),
+        ...[-0.036, 0.036].map((up) => [rod(0.012, 0.018, 10), '#8a5a36', [0, up, 0]]),
+        ...Array.from({ length: 6 }, (_, i) => [new THREE.TorusGeometry(0.03, 0.0068, 5, 14), i % 2 ? '#e02a7d' : RED, [0, -0.025 + i * 0.01, 0], [Math.PI / 2 + (i % 2 ? 0.07 : -0.07), 0, 0]]),
+        [cord([[0.034, 0.012, -0.012], [0.047, -0.03, -0.022], [0.032, -0.075, -0.012], [0.05, -0.108, -0.02]], 0.0055, { segments: 14, sides: 5 }), RED],
+      ], [0.05, 0.292, -0.216]),
     ],
     neck: [0, 0.6, 0],
     head: [
-      [ball(0.2, 24, 18), FELT.skin, [0, 0.13, 0], [], [1.04, 0.94, 0.96]],
+      [ball(0.2, 26, 18), FELT.skin, [0, 0.13, 0], [], [1.04, 0.94, 0.96]],
       ...look.skin.map(([shape, color, [x, y, z], ...rest]) => [shape, color, [x, y + 0.12, z], ...rest]),
-      ...[-1, 1].map((side) => [ball(0.045, 10, 8), FELT.skin, [side * 0.2, 0.11, 0], [], [0.6, 1, 1]]),
+      [ball(0.0165, 12, 9), '#f6b795', [0, 0.108, 0.193], [], [1.15, 0.9, 0.8]],
+      ...[-1, 1].flatMap((side) => [
+        [ball(0.045, 14, 10), FELT.skin, [side * 0.2, 0.11, 0], [], [0.6, 1, 1]],
+        [ball(0.028, 10, 8), '#f3b294', [side * 0.213, 0.108, 0.012], [], [0.6, 1, 0.9]],
+        ...lock(side * 0.94, 0.225, 0.172, { bend: 0.012, sweep: side * 0.08 }),
+        ...lock(side * 1.14, 0.225, 0.146, { bend: 0.017, sweep: side * 0.06 }),
+      ]),
+      ...Array.from({ length: 13 }, (_, i) => lock(1.8 + (i / 12) * (TAU - 3.6), 0.225, 0.112 - (i % 2) * 0.024 + Math.abs(i - 6) * 0.003, { bend: 0.02 + (i % 3) * 0.006, sweep: (i % 2 ? 0.07 : -0.05) })).flat(),
+      ...[-0.34, -0.12, 0.1].flatMap((turn, i) => lock(turn, 0.23, 0.2 + i * 0.003, { reach: 0.196, bend: 0.01, thick: 0.0145, sweep: 0.26 })),
     ],
     look,
     seat: [0, 0.12, 0],
     eyes: look.eyes,
     eyeline: 0.13,
     shoulder: [0.158, 0.5, 0.012],
-    arm: () => [
-      [new THREE.CapsuleGeometry(0.043, 0.13, 4, 10), FELT.body, [0, -0.085, 0]],
-      [new THREE.TorusGeometry(0.043, 0.014, 6, 14), FELT.belly, [0, -0.155, 0], [Math.PI / 2, 0, 0]],
-      [ball(0.056, 14, 10), FELT.skin, [0, -0.2, 0.006], [], [0.95, 1.05, 1]],
+    arm: (side) => [
+      [new THREE.CapsuleGeometry(0.043, 0.13, 3, 12), FELT.body, [0, -0.085, 0]],
+      [knit(0.042, 0.0145, 9, { sides: 5, dent: 0.12 }), FELT.belly, [0, -0.155, 0], [Math.PI / 2, 0, 0]],
+      [ball(0.055, 16, 12), FELT.skin, [0, -0.202, 0.004], [], [0.86, 1.08, 1]],
+      [ball(0.024, 10, 8), FELT.skin, [-side * 0.026, -0.19, 0.044], [0.5, 0, 0], [0.8, 1.25, 0.9]],
+      ...(side > 0 ? [[rounded3(0.042, 0.042), '#ffb84d', [side * 0.041, -0.092, -0.01], [0, side * Math.PI / 2, 0.2]], ...[-1, 1].flatMap((a) => [-1, 1].map((b) => stitch([side * 0.0475, -0.092 + a * 0.011, -0.01 + b * 0.014], [side * 0.0475, -0.092 + a * 0.02, -0.01 + b * 0.021], [side, 0, 0], { thick: 0.0032 })))] : []),
     ],
     hip: [0.095, 0.24, 0],
     leg: (side) => [
-      [new THREE.CapsuleGeometry(0.05, 0.07, 4, 10), '#2f8f86', [0, -0.075, 0]],
-      ...(side < 0 ? [[box(0.05, 0.05, 0.012), '#ffb84d', [0, -0.08, 0.05], [0, 0, 0.14]], ...[-1, 1].flatMap((a) => [[box(0.012, 0.004, 0.016), '#ffffff', [a * 0.024, -0.07, 0.052]], [box(0.004, 0.012, 0.016), '#ffffff', [a * 0.01, -0.08 + a * 0.024, 0.052]]])] : []),
-      [ball(0.075, 16, 12), FELT.boot, [0, -0.19, 0.028], [], [0.92, 0.72, 1.3]],
-      [box(0.13, 0.028, 0.19), '#43204a', [0, -0.232, 0.03]],
-      [new THREE.TorusGeometry(0.054, 0.016, 6, 16), '#8d5488', [0, -0.135, 0.002], [Math.PI / 2, 0, 0]],
+      [new THREE.CapsuleGeometry(0.05, 0.07, 3, 12), '#2f8f86', [0, -0.075, 0]],
+      ...(side < 0 ? placed([
+        [rounded3(0.054, 0.052), '#ffb84d'],
+        ...[-1, 1].flatMap((a) => [stitch([a * 0.021, -0.006, 0.006], [a * 0.034, -0.002, 0.004], [0, 0, 1], { thick: 0.0036 }), stitch([a * 0.012, a * 0.02, 0.006], [a * 0.009, a * 0.033, 0.004], [0, 0, 1], { thick: 0.0036 })]),
+      ], [0, -0.078, 0.047], [0, 0, 0.14]) : []),
+      ...boot(),
     ],
   }, ink);
   const gold = kit.gold.clone();
-  gold.bumpMap = dimples(kit);
-  gold.bumpScale = 1.6;
+  [gold.bumpMap, gold.map] = dimples(kit);
+  gold.bumpScale = 1.1;
   const hat = own.add(own.head, thimble(), gold);
   hat.position.set(0, 0.215, -0.012);
   hat.rotation.set(-0.12, 0, 0.09);
-  const pin = own.add(own.body, halfHeart(-1, 0.19), lacquer);
-  pin.position.set(-0.012, 0.475, 0.142);
-  pin.rotation.set(-0.34, -0.3, 0);
+  own.add(hat, assemble([
+    ...[0, 1, 2, 3].map((i) => [new THREE.TorusGeometry(0.1865 - i * 0.0014, 0.0068, 4, 32), i % 2 ? '#e02a7d' : RED, [0, 0.053 + i * 0.0105, 0], [Math.PI / 2 + (i % 2 ? 0.012 : -0.012), 0, 0]]),
+    [cord([[0.183, 0.07, -0.03], [0.2, 0.045, -0.06], [0.198, 0.0, -0.075], [0.213, -0.03, -0.09]], 0.0058, { segments: 12, sides: 5 }), RED],
+    [rod(0.0042, 0.17, 6), '#d3d9e6', [-0.137, 0.105, 0.112], [-0.2, 0, -0.32]],
+    [ball(0.0185, 14, 10), '#fff6f0', [-0.112, 0.189, 0.095]],
+    ...placed([
+      [rod(0.03, 0.01, 18).rotateX(Math.PI / 2), '#8a78ea'],
+      [new THREE.TorusGeometry(0.0275, 0.0045, 6, 20), '#a99af2', [0, 0, 0.005]],
+      ...[-1, 1].flatMap((x) => [-1, 1].map((y) => [ball(0.0042, 6, 5), '#3f2a6b', [x * 0.0085, y * 0.0085, 0.0055]])),
+      stitch([-0.0085, -0.0085, 0.008], [0.0085, 0.0085, 0.008], [0, 0, 1], { thick: 0.0028 }),
+      stitch([-0.0085, 0.0085, 0.008], [0.0085, -0.0085, 0.008], [0, 0, 1], { thick: 0.0028 }),
+    ], [0.112, 0.07, 0.149], [-0.09, 0.645, 0]),
+  ]), ink);
+  own.hat = hat;
+  const pin = own.add(own.body, halfHeart(-1, 0.17), lacquer);
+  pin.position.set(-0.03, 0.474, 0.146);
+  pin.rotation.set(-0.36, -0.2, 0);
+  own.add(own.body, assemble([[halfHeart(-1, 0.186, 0.05), GOLD, [-0.028, 0.472, 0.14], [-0.36, -0.2, 0]]]), ink);
   return Object.assign(own, { hat, pin, reach: 0.2 });
 }
 
@@ -213,41 +289,89 @@ export function createPliego(kit, ink, lacquer) {
     [[0, 0.9], [0.62, 0], [0, -1], [-0.62, 0]].forEach(([x, y], i) => shape[i ? 'lineTo' : 'moveTo'](x * size, y * size));
     return new THREE.ExtrudeGeometry(shape, flat);
   };
+  const page = (color, z, { deep = 0.02, grow = 0 } = {}) => [slab(sheet, deep, 0.007, { segments: 1, curve: 4, grow }), color, [0, 0.21, z]];
+  const front = 0.108;
+  const flap = new THREE.Shape();
+  [[-0.08, 0.056], [0.08, 0.056], [0, -0.022]].forEach(([x, y], i) => flap[i ? 'lineTo' : 'moveTo'](x, y));
   const own = figure({
     trunk: [
       [pleated([[0.27, 0.17], [0.09, 0.55]], 7, 0.76), PAPER.body],
-      [pleated([[0.28, 0.165], [0.262, 0.2]], 7, 0.76), PAPER.light],
+      [pleated([[0.283, 0.163], [0.264, 0.2]], 7, 0.76), PAPER.light],
+      [pleated([[0.262, 0.209], [0.2585, 0.217]], 7, 0.76), '#ff9fc9'],
       ...[-1, 1].map((side) => [kite(0.1), PAPER.light, [side * 0.062, 0.51, 0.082], [-0.42, side * 0.3, side * 0.95]]),
+      ...[-1, 1].map((side) => [kite(0.066), '#ffffff', [side * 0.064, 0.516, 0.091], [-0.42, side * 0.3, side * 0.95], [1, 1, 0.5]]),
       [rod(0.07, 0.05, 6), PAPER.pale, [0, 0.555, 0]],
-      [slab(rounded(0.17, 0.12, 0.016), 0.03, 0.006, { segments: 2, curve: 4 }), '#fff3dc', [-0.236, 0.3, 0.06], [0.1, -1.05, 0.06]],
-      [kite(0.066), '#ffd9b0', [-0.252, 0.334, 0.066], [0.1, -1.05, 0.06], [1.2, 0.55, 1]],
-      [ball(0.02, 10, 8), RED, [-0.268, 0.302, 0.072]],
-      [cord([[-0.225, 0.35, 0.11], [-0.12, 0.44, 0.13], [0.03, 0.53, 0.1], [0.09, 0.56, 0.02], [0.03, 0.53, -0.1], [-0.12, 0.44, -0.13], [-0.225, 0.35, 0.0]], 0.011, { segments: 40, sides: 6 }), '#5b47bd'],
+      ...placed([
+        ...[-1, 1].flatMap((side) => [
+          [kite(0.088), '#ff9fc9', [side * 0.066, 0.004, 0.004], [0, side * 0.36, side * (Math.PI / 2 + 0.08)], [1.18, 1, 1]],
+          [kite(0.056), '#ff7fb4', [side * 0.058, 0.002, 0.017], [0, side * 0.36, side * (Math.PI / 2 + 0.08)], [1.1, 1, 1]],
+          [kite(0.07), '#ff86ba', [side * 0.034, -0.074, 0], [0.12, 0, side * 0.36], [0.5, 1, 1]],
+        ]),
+        [slab(rounded(0.036, 0.042, 0.01), 0.02, 0.006, { segments: 1, curve: 3 }), '#ffd3e6', [0, 0, 0.018]],
+      ], [0, 0.442, -0.142], [-0.42, Math.PI, 0]),
+      ...placed([
+        [slab(rounded(0.17, 0.12, 0.012), 0.03, 0.005, { segments: 1, curve: 4 }), '#fff3dc'],
+        [new THREE.ExtrudeGeometry(flap, { depth: 0.004, bevelEnabled: true, bevelThickness: 0.002, bevelSize: 0.002, bevelSegments: 1 }), '#ffdcae', [0, 0, 0.019]],
+        ...[-1, 1].map((side) => [box(0.086, 0.003, 0.002), '#e9c79a', [side * 0.041, -0.026, 0.0205], [0, 0, side * 0.72]]),
+        [rod(0.02, 0.009, 18).rotateX(Math.PI / 2), RED, [0, -0.008, 0.028]],
+        [new THREE.TorusGeometry(0.013, 0.0026, 5, 16), '#ff6fae', [0, -0.008, 0.033]],
+        [box(0.034, 0.04, 0.003), '#ffffff', [0.052, 0.022, -0.021]],
+        [box(0.026, 0.032, 0.004), '#6fc7b2', [0.052, 0.022, -0.0215]],
+        ...[0, 1, 2].map((i) => [box(0.06 - i * 0.012, 0.004, 0.003), '#c9a9d8', [-0.03, -0.012 - i * 0.014, -0.021]]),
+      ], [-0.242, 0.3, 0.062], [0.1, -1.05, 0.06]),
+      [cord([[-0.225, 0.35, 0.11], [-0.12, 0.44, 0.13], [0.03, 0.53, 0.1], [0.09, 0.56, 0.02], [0.03, 0.53, -0.1], [-0.12, 0.44, -0.13], [-0.225, 0.35, 0.0]], 0.0105, { segments: 32, sides: 6 }), '#5b47bd'],
+      ...[[-0.225, 0.35, 0.11], [-0.225, 0.35, 0]].map((at) => [new THREE.TorusGeometry(0.013, 0.004, 5, 12), GOLD, at, [0, 1.2, 0]]),
     ],
     neck: [0, 0.57, 0],
     head: [
-      [slab(sheet, 0.17, 0.022, { segments: 2, curve: 5 }), PAPER.light, [0, 0.21, 0]],
+      page(PAPER.light, 0.087),
+      ...['#ddd3fb', '#ffffff', '#d3c8f7', '#f6f2ff'].map((color, i) => page(color, 0.053 - i * 0.034, { grow: -0.005 - (i % 2) * 0.004 })),
+      page('#a797f2', -0.09, { deep: 0.024, grow: 0.004 }),
       [new THREE.ExtrudeGeometry(ear, flat), PAPER.body, [0, 0.21, 0.104]],
-      ...[0, 1, 2].map((i) => [box(wide * 0.8, 0.008, 0.006), PAPER.line, [0, 0.12 + i * 0.09, -0.109]]),
-      [box(0.007, tall * 0.86, 0.006), '#ff9fc0', [wide * 0.3, 0.21, -0.109]],
-      [cord([[-0.19, 0.34, 0.1], [-0.19, 0.45, 0.106], [-0.165, 0.475, 0.106], [-0.14, 0.45, 0.106], [-0.14, 0.31, 0.106], [-0.158, 0.29, 0.106], [-0.176, 0.31, 0.106], [-0.176, 0.42, 0.106]], 0.0085, { segments: 60, sides: 6 }), '#ff6f9f'],
-      ...look.skin.map(([shape, color, [x, y, z], ...rest]) => [shape, color, [x, y + 0.18, z - 0.018], ...rest]),
+      ...[0, 1, 2, 3, 4, 5].map((i) => [box(i > 4 ? 0.24 : wide * 0.86, 0.0035, 0.002), '#ddd8fa', [i > 4 ? -0.05 : 0.012, 0.05 + i * 0.056, front]]),
+      [box(0.0045, tall * 0.92, 0.002), '#ffcadd', [-0.168, 0.21, front]],
+      ...Array.from({ length: 6 }, (_, i) => [new THREE.TorusGeometry(0.112, 0.0062, 5, 20), i % 2 ? '#c3cad8' : '#d6dbe7', [-0.222, 0.062 + i * 0.058, -0.002], [Math.PI / 2, 0, 0], [0.3, 1, 1]]),
+      ...Array.from({ length: 6 }, (_, i) => [rod(0.0095, 0.003, 10).rotateX(Math.PI / 2), '#b9a9ea', [-0.194, 0.062 + i * 0.058, front]]),
+      ...placed([
+        [slab(rounded(0.2, 0.12, 0.018), 0.004, 0.003, { segments: 1, curve: 4 }), '#fffaf2'],
+        ...[0, 1].map((i) => [box(0.12 - i * 0.03, 0.005, 0.003), '#c9b9f0', [-0.012 - i * 0.015, 0.012 - i * 0.026, 0.0045]]),
+        [ball(0.013, 9, 7), RED, [0.066, 0.004, 0.004], [], [1, 1, 0.4]],
+      ], [0.012, 0.25, -0.114], [0, Math.PI, -0.05]),
+      [box(wide + 0.01, 0.02, 0.005), '#ff86ba', [0, 0.092, -0.1125]],
+      [cord([[-0.115, 0.34, 0.112], [-0.115, 0.45, 0.114], [-0.09, 0.475, 0.114], [-0.065, 0.45, 0.114], [-0.065, 0.31, 0.114], [-0.083, 0.29, 0.114], [-0.101, 0.31, 0.114], [-0.101, 0.42, 0.114]], 0.0085, { segments: 48, sides: 6 }), '#ff6f9f'],
+      ...look.skin.map(([shape, color, [x, y, z], ...rest]) => [shape, color, [x, y + 0.18, z - 0.014], ...rest]),
+      ...[-1, 1].flatMap((side) => [-1, 0, 1].map((i) => stitch([side * 0.14 + i * 0.013 - 0.005, 0.117, front + 0.007], [side * 0.14 + i * 0.013 + 0.005, 0.135, front + 0.007], [0, 0, 1], { thick: 0.0026, color: '#f0669f' }))),
     ],
     look,
-    seat: [0, 0.18, -0.018],
+    seat: [0, 0.18, -0.012],
     eyes: look.eyes,
     eyeline: 0.19,
     shoulder: [0.15, 0.49, 0.012],
-    arm: () => [...accordion(PAPER.body, PAPER.pale, { wide: 0.058, long: 0.17, folds: 5, deep: 0.02 }), [kite(0.062), PAPER.light, [0, -0.205, -0.006]]],
+    arm: (side) => [
+      ...accordion(PAPER.body, PAPER.pale, { wide: 0.058, long: 0.17, folds: 6, deep: 0.02 }),
+      [box(0.066, 0.018, 0.034), PAPER.light, [0, -0.166, -0.002]],
+      [kite(0.06), PAPER.light, [0, -0.212, -0.006]],
+      [kite(0.03), '#ffffff', [-side * 0.03, -0.196, 0.004], [0, 0, -side * 0.6]],
+    ],
     hip: [0.082, 0.235, 0],
     leg: () => [
-      ...accordion(PAPER.deep, PAPER.pale, { wide: 0.066, long: 0.19, folds: 5, deep: 0.026 }),
+      ...accordion(PAPER.deep, PAPER.pale, { wide: 0.066, long: 0.19, folds: 6, deep: 0.026 }),
       [rod(0.088, 0.055, 3, 0.05), PAPER.foot, [0, -0.207, 0.03], [0, 0, 0], [0.86, 1, 1.25]],
+      [rod(0.0915, 0.012, 3, 0.09), PAPER.light, [0, -0.229, 0.03], [0, 0, 0], [0.86, 1, 1.25]],
     ],
   }, ink);
-  const pin = own.add(own.body, halfHeart(1, 0.19), lacquer);
-  pin.position.set(0.02, 0.335, 0.2);
+  const pin = own.add(own.body, halfHeart(1, 0.17), lacquer);
+  pin.position.set(0.03, 0.338, 0.2);
   pin.rotation.set(-0.46, 0.16, 0);
+  own.add(own.body, assemble([[halfHeart(1, 0.186, 0.05), GOLD, [0.029, 0.336, 0.194], [-0.46, 0.16, 0]]]), ink);
+  const mark = own.joint(own.head, [0.075, 0.02, -0.104]);
+  const ribbon = new THREE.Shape();
+  [[-0.021, 0.02], [0.021, 0.02], [0.021, -0.15], [0, -0.125], [-0.021, -0.15]].forEach(([x, y], i) => ribbon[i ? 'lineTo' : 'moveTo'](x, y));
+  own.add(mark, assemble([
+    [new THREE.ExtrudeGeometry(ribbon, { depth: 0.004, bevelEnabled: false }), RED, [0, 0, -0.004]],
+    [box(0.043, 0.007, 0.007), '#ff8fc0', [0, -0.098, -0.002]],
+  ]));
+  own.mark = mark;
 
   const folded = (corners, tones) => {
     const pieces = corners.map((corner, i) => {
