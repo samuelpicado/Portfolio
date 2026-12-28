@@ -12,7 +12,7 @@ public/                 lo que se publica
   js/                   código: portfolio, bienvenida, aniversario y corazon (lo que comparten las dos últimas)
   assets/               fuentes, imagenes, sonidos, librerias y catalogo (la lista de imágenes para el rompecabezas)
 api/, servidor/         funciones de Vercel: el candado del aniversario y sus archivos privados
-herramientas/           servidor local completo y subida de los archivos privados
+herramientas/           servidor local completo, subida de los archivos privados y lista de precargas
 docs/                   investigación académica original
 vercel.json             carpeta publicada, redirecciones de las direcciones antiguas y dirección de la API
 index.html, 404.html    solo redirigen: a public/ en local y al dominio desde GitHub Pages
@@ -112,6 +112,12 @@ node herramientas/servidor-local.mjs
 
 Al arrancar escribe dos direcciones: `http://localhost:4180/aniversario/` para el equipo y otra `https://`, en el puerto 4181, para un teléfono con la misma wifi. La segunda hace falta porque los navegadores solo dan la cámara y el giroscopio en páginas seguras; si el teléfono abre la primera con la dirección del equipo, el servidor lo lleva a la segunda. El certificado lo crea `certificado.mjs` con el openssl que trae Git y lo guarda en `herramientas/certificado/`, fuera de Git; como no lo firma nadie conocido, el teléfono avisa la primera vez.
 
+Cuando un archivo de «Tres años» empieza a importar otro, o deja de hacerlo, se actualiza la lista de precargas de su página:
+
+```bash
+node herramientas/precargas.mjs
+```
+
 ## Publicación
 
 Vercel publica la carpeta `public/` en <https://samuelpicado.dpdns.org/>, sin compilación, y la función de `api/`. Los recursos usan rutas relativas. `vercel.json` redirige las direcciones antiguas (`/portfolio/` y `/portfolio/formulario.html`) y añade la barra final que necesita `/aniversario/`. GitHub Pages sirve la raíz de `main`, donde `index.html` y `404.html` llevan al dominio.
@@ -171,6 +177,7 @@ Cada archivo nuevo va en la carpeta de su sección, y pasa a `comun/` cuando lo 
 - Las ballenas del primer año, la vaquera y su cría rosa, son peluches cosidos. `whale-model.js` las modela y les da el esqueleto con el que nadan, `whales.js` lleva a la que vive en la laguna y el espectáculo de las dos, y `pools.js` hace todo lo que pasa en el suelo: se abomba, se rasga con flecos, deja ver el agua, salpica y se vuelve a coser con un remiendo que se queda ahí. Los tiempos del espectáculo están en `SHOW` y `HITS`, al principio de `whales.js`; si cambian, hay que mover también los de `WAKES`, en `world-sound.js`. La tela que se rasga enseña el suelo de verdad de ese sitio, con sus calles: `soil.js` le hace una foto desde arriba.
 - Los espectáculos se construyen con el mapa y se dibujan una vez a escondidas durante la carga (`warm`, en `map-scene.js`), para que el primer toque no dé un tirón. Uno nuevo solo tiene que añadirse a `MAKERS`, en `pair-shows.js`.
 - La tarjeta de cada parada no debe tapar a la pareja. `measure`, en `mapa.js`, dice cuánta pantalla deja libre y `aim`, en `map-scene.js`, encuadra según ese hueco cuando la pantalla es vertical. Los textos largos salen recogidos con «Leer más»: cuánto puede ocupar la tarjeta está en `TALLEST` y las líneas mínimas, en `LINES`, al principio de `mapa.js`.
+- El mapa se construye por trozos de `SLICE` milisegundos (`spread`, en `map-scene.js`) para no congelar la página. Las piezas cosidas se colocan con `moveSpots` y `turnSides`, en `pair-tailor.js`, que escriben directamente en la lista final: son miles, y copiarlas una a una es lo que más tarda.
 - La velocidad del recorrido se ajusta al principio de `mapa.js`: `WALK` es lo más rápido que avanza el mapa al bajar, `FOLLOW` lo que tarda en alcanzar al dedo o a la rueda y `LEG` los segundos por tramo con las flechas.
 - Al tocar el mapa, `touch` en `map-scene.js` busca lo que hay bajo el dedo, lo hace reaccionar y la pareja lo mira. Con movimiento reducido no hay gestos ni reacciones.
 - En cada capítulo hay dos botones para pulsar a la vez, con los dedos, el ratón o las teclas A y L; quien esté a solas tiene dos segundos y medio entre uno y otro. Al acertar empieza el espectáculo de ese mundo, que está en `pair-shows.js`. Los textos de los botones están en `WORLDS`, al principio de `mapa.js`. Fuera de los capítulos, tocar a un personaje lo saluda.
@@ -198,5 +205,6 @@ Cada archivo nuevo va en la carpeta de su sección, y pasa a `comun/` cuando lo 
 - El ajedrez, las damas, el reversi y el mancala se pueden jugar «En dos pantallas», cada quien con su cuenta. `comun/far-tables.js` pregunta cada seis segundos qué partidas hay, y con eso la estantería dice a quién le toca y `lobby/invitation.js` saca el aviso en cualquier sección. Dentro de la partida, `far-link.js` mantiene una conexión abierta por la que llegan las jugadas, la presencia de la otra persona y la pieza que está moviendo, y vuelve a conectarse sola si se corta; si una red no la permite, pregunta cada cuatro segundos. `far-duel.js` es la versión a distancia de `duel` en `table-play.js`: cada jugada se comprueba con las mismas reglas en los dos lados, y deshacer necesita el permiso de la otra persona. Estas partidas no pasan por Cloudinary: viven en la base de datos hasta que las dos personas ven el final o una la quita, y como mucho 60 días sin jugar. Para añadir otro juego por turnos hay que ponerlo en `GAMES` de `servidor/far-games.mjs`, darle el campo `PLACE` en `juegos.js` y su nombre en `invitation.js`.
 - En «Nuestro camino», `path-dares.js` trae veinte retos y `path-props.js` los edificios de las casillas especiales. En la batalla naval, `fleet-ships.js` construye los cinco barcos.
 - Desde el lobby, el sobre, el álbum, el mapa, el marco o el control crecen hasta quedar justo en el sitio del de su sección: `heart-rooms.js` la abre en un marco encima de esa página y cambia la dirección, de modo que al volver la canción sigue sin esperar un toque. El álbum cierra antes sus tapas. Si la sección se abre por su dirección o se recarga, `doorstep.js` la lleva a ese mismo marco, con el lobby debajo. `aniversario/#dentro` no pide abrir el candado otra vez mientras dure la sesión.
+- Mientras el objeto crece, `room-ahead.js` va descargando en un hilo aparte la página que se abrirá, con sus estilos y sus precargas (`modulepreload`), sin quitarle cuadros a la animación. Si a la lista le falta un archivo, la sección abre igual, solo que más tarde.
 
 Los casos se redactaron a partir de ambos CV y del [perfil de GitHub](https://github.com/samuelpicado). El índice enlaza al código cuando se pudo verificar que el repositorio es público. La investigación y el crédito del diseño académico original están en [docs/investigacion-academica.md](docs/investigacion-academica.md).
