@@ -1,6 +1,6 @@
 import * as THREE from '../../../../assets/librerias/three.module.min.js';
 import { cord } from '../../lobby/lobby-kit.js';
-import { clamp, mix, mixTurn, smooth } from './pair-acts.js';
+import { clamp, mix, mixTurn, smooth, ZIP, zipAt } from './pair-acts.js';
 import { DYE, dressed } from './world-things.js';
 
 const TAU = Math.PI * 2;
@@ -143,6 +143,8 @@ const KINDS = {
   },
 };
 
+const isAiry = ({ what }) => !['thing', 'mark', 'prop'].includes(what);
+
 export function createCritters(plan, ink) {
   const root = new THREE.Group();
   const crews = Object.entries(KINDS).flatMap(([name, kind]) => {
@@ -157,12 +159,12 @@ export function createCritters(plan, ink) {
       return mesh;
     });
     const tones = kind.dyes.map((color) => new THREE.Color(color));
-    const list = spots.map(({ x, z, seed }, i) => {
+    const list = spots.map(({ x, z, seed, spots: haunts }, i) => {
       const tone = tones[Math.floor(seed * tones.length) % tones.length];
       body.setColorAt(i, tone);
       kind.spots.forEach((_, k) => limbs.setColorAt(i * kind.spots.length + k, tone));
       return {
-        name, tone, home: [x, z], x, z, y: 0, goal: [x, z], turn: seed * TAU, seed: seed * 10, next: seed * 3, gait: 0, stride: 0, fear: 0, poked: -9, size: kind.size * (0.9 + ((seed * 7) % 1) * 0.25), color: `#${tone.getHexString()}`, isSeen: true, turns: 0,
+        name, tone, home: [x, z], haunts, at: 0, x, z, y: 0, goal: [x, z], turn: seed * TAU, seed: seed * 10, next: seed * 3, gait: 0, stride: 0, fear: 0, poked: -9, size: kind.size * (0.9 + ((seed * 7) % 1) * 0.25), color: `#${tone.getHexString()}`, isSeen: true, turns: 0, over: 0,
       };
     });
     return [{ kind, body, limbs, list, key: '' }];
@@ -170,13 +172,33 @@ export function createCritters(plan, ink) {
   const [seat, joint, whole] = [new THREE.Object3D(), new THREE.Object3D(), new THREE.Matrix4()];
   seat.rotation.order = 'YXZ';
   joint.rotation.order = 'YXZ';
+  const wires = plan.acts.flatMap((act, leg) => {
+    if (act !== 'zip') return [];
+    const [from, to] = [plan.spotAt(leg, ZIP.from), plan.spotAt(leg, ZIP.to)];
+    return Array.from({ length: 13 }, (_, i) => {
+      const t = i / 12;
+      return { x: from.x + (to.x - from.x) * t, z: from.z + (to.z - from.z) * t, y: zipAt(t) - 0.2, tall: 0.4, reach: 0.56 };
+    });
+  });
   const noises = [];
   const chance = (own) => {
     own.turns += 1;
     return Math.abs(Math.sin(own.seed * 91.7 + own.turns * 37.3) * 4375.5) % 1;
   };
 
-  function think(own, kind, { time, seconds, folk, isPassing }) {
+  function keepAway(own, others, soft) {
+    others.forEach(({ x, z, y, tall, reach }) => {
+      if (own.y + 0.2 < y || own.y - 0.2 > y + tall) return;
+      const [dx, dz] = [own.x - x, own.z - z];
+      const far = Math.hypot(dx, dz) || 0.001;
+      if (far >= reach) return;
+      const push = ((reach - far) / far) * soft;
+      own.x += dx * push;
+      own.z += dz * push;
+    });
+  }
+
+  function think(own, kind, { time, seconds, folk, ride, isPassing, swarm }) {
     let [near, who] = [99, undefined];
     folk.forEach((one) => {
       const far = Math.hypot(one.x - own.x, one.z - own.z);
@@ -187,27 +209,41 @@ export function createCritters(plan, ink) {
     if (own.fear > 0.5 && !own.isJumpy && time - own.poked > 0.6) noises.push({ kind: 'scare', name: own.name, x: own.x, y: 0.2, z: own.z });
     own.isJumpy = own.fear > (own.isJumpy ? 0.2 : 0.5);
     if (kind.isFlying) {
-      const isDrawn = near < 2.6 && who;
+      const isDrawn = near < 2.6 && who && !who.hang;
       const turn = time * (0.7 + own.seed * 0.03) + own.seed;
       const [cx, cz] = isDrawn ? [who.x, who.z] : own.home;
-      const reach = isDrawn ? 0.62 : 0.5 + Math.sin(time * 0.3 + own.seed) * 0.16;
-      const goal = [cx + Math.cos(turn) * reach, cz + Math.sin(turn * 1.3) * reach * 0.7];
+      const reach = isDrawn ? 0.86 : 0.5 + Math.sin(time * 0.3 + own.seed) * 0.16;
+      const goal = [cx + Math.cos(turn) * reach, cz + (isDrawn ? 0.62 + Math.sin(turn * 1.3) * 0.26 : Math.sin(turn * 1.3) * reach * 0.7)];
       const soft = 1 - Math.exp(-seconds * 1.7);
       const [dx, dz] = [(goal[0] - own.x) * soft, (goal[1] - own.z) * soft];
       own.x += dx;
       own.z += dz;
       own.turn = mixTurn(own.turn, Math.atan2(dx, dz), 1 - Math.exp(-seconds * 4));
-      own.y = 0.92 + Math.sin(time * 1.7 + own.seed) * 0.16 + (isDrawn ? 0.3 : 0);
+      const firm = 1 - Math.exp(-seconds * 14);
+      keepAway(own, folk.map((one) => ({ x: one.x, z: one.z, y: one.y - plan.landAt(one.x), tall: 1.7, reach: 0.9 })), firm);
+      if (ride?.grown > 0) keepAway(own, [{ x: ride.x, z: ride.z, y: ride.y - plan.landAt(ride.x) - 0.3, tall: 1.1, reach: 1.5 }], firm);
+      keepAway(own, plan.aloft.stars.map((star) => ({ x: star.x, z: star.z, y: star.y - star.size * 0.6, tall: star.size * 1.2, reach: 0.42 + star.size * 0.5 })), firm);
+      keepAway(own, wires.filter((wire) => Math.abs(wire.x - own.x) < 1 && Math.abs(wire.z - own.z) < 1), firm);
+      keepAway(own, swarm.filter((other) => other !== own).map((other) => ({ x: other.x, z: other.z, y: other.y - 0.2, tall: 0.4, reach: 0.62 })), firm * 0.5);
+      const over = Math.max(...[0, 0.35, 0.7].map((late) => plan.room.topAt(own.x + (dx / seconds || 0) * late, own.z + (dz / seconds || 0) * late, 0.56, isAiry))) - plan.landAt(own.x);
+      own.over += (over - own.over) * (1 - Math.exp(-seconds * (over > own.over ? 7 : 2)));
+      own.y = Math.max(0.92 + (isDrawn ? 0.36 : 0), own.over + 0.34) + Math.sin(time * 1.7 + own.seed) * 0.16;
       return;
     }
     const isStill = own.name === 'snail' || own.name === 'hog';
-    if (isScared && !isStill && time > own.next - 0.6) {
-      const long = near || 1;
-      own.goal = [own.x + ((own.x - who.x) / long) * 0.8, own.z + ((own.z - who.z) / long) * 0.8];
+    const hasArrived = Math.hypot(own.goal[0] - own.x, own.goal[1] - own.z) < 0.03;
+    const go = (at) => {
+      own.at = at;
+      own.goal = [own.haunts[at].x, own.haunts[at].z];
+    };
+    if (isScared && !isStill && hasArrived) {
+      const farOf = (at) => Math.hypot(own.haunts[at].x - who.x, own.haunts[at].z - who.z);
+      const away = own.haunts[own.at].next.reduce((best, at) => (farOf(at) > farOf(best) + 0.05 ? at : best), own.at);
+      if (away !== own.at) go(away);
       own.next = time + 1.2;
-    } else if (time > own.next) {
-      const [turn, reach] = [chance(own) * TAU, 0.12 + chance(own) * 0.4];
-      own.goal = [own.home[0] + Math.cos(turn) * reach, own.home[1] + Math.sin(turn) * reach];
+    } else if (time > own.next && hasArrived) {
+      const { next } = own.haunts[own.at];
+      go(next[Math.floor(chance(own) * next.length)]);
       own.next = time + 2 + chance(own) * 3.6;
     }
     const [dx, dz] = [own.goal[0] - own.x, own.goal[1] - own.z];
@@ -251,7 +287,7 @@ export function createCritters(plan, ink) {
   return {
     root,
     noises: () => noises.splice(0),
-    move({ x, z, time, seconds, folk, isPassing, still, lifted }) {
+    move({ x, z, time, seconds, folk, ride, isPassing, still, lifted }) {
       crews.forEach((crew) => {
         crew.list.forEach((own) => { own.isSeen = Math.hypot(own.x - x, own.z - z) < SEEN + lifted * 60; });
         const shown = crew.list.filter(({ isSeen }) => isSeen);
@@ -271,7 +307,7 @@ export function createCritters(plan, ink) {
           crew.limbs.instanceColor.needsUpdate = true;
         }
         shown.forEach((own, i) => {
-          if (!still && lifted < 0.5) think(own, crew.kind, { time, seconds, folk, isPassing });
+          if (!still && lifted < 0.5) think(own, crew.kind, { time, seconds, folk, ride, isPassing, swarm: shown });
           else if (crew.kind.isFlying) own.y ||= 0.95;
           lay(crew, own, i, still ? 0 : time);
         });

@@ -2,6 +2,7 @@ import * as THREE from '../../../../assets/librerias/three.module.min.js';
 import { assemble } from '../map-land.js';
 import { crafted } from './craft.js';
 import { clamp, smooth } from './pair-acts.js';
+import { solid } from './room.js';
 import { DYE, dressed } from './world-things.js';
 
 const TAU = Math.PI * 2;
@@ -74,13 +75,14 @@ export function createLife(plan, ink, puffs) {
   const dyes = TONES.map((list) => list.map((color) => new THREE.Color(color)));
   bits.forEach((_, i) => scraps.setColorAt(i, dyes[0][i % 3]));
 
+  const isWet = ({ what }) => what === 'water' || what === 'air';
   const waters = [
-    ...plan.rivers.flatMap((river) => Array.from({ length: Math.floor(plan.wide / 3.2) }, (_, i) => {
-      const x = plan.edges.left + 1.6 + i * 3.2;
+    ...plan.rivers.flatMap((river) => Array.from({ length: Math.floor(plan.wide / 0.8) - 2 }, (_, i) => {
+      const x = plan.edges.left + 1.2 + i * 0.8;
       return { x, z: plan.riverAt(river, x), way: i % 2 ? 1 : -1 };
     })),
-    ...plan.ponds.flatMap((pond, i) => [9, 23].map((k) => ({ x: pond[k].x + (i % 2 ? 0.5 : -0.5), z: pond[k].z, way: k > 12 ? 1 : -1 }))),
-  ];
+    ...plan.ponds.flatMap((pond) => [8, 12, 16, 20, 24].flatMap((k) => [-1, 1].map((side) => ({ x: pond[k].x, z: pond[k].z + side * pond[k].half * 0.68, way: k > 12 ? 1 : -1 })))),
+  ].filter(({ x, z }) => plan.room.isFree([solid(x, z, { hx: 0.74, hz: 0.06, r: 0.08, low: plan.landAt(x) - 0.1, high: plan.landAt(x) + 1 })], { skip: isWet }));
   const school = waters.length && crowd(fish(), ink, 2);
   const swimmers = [0, 1].map((i) => ({ from: undefined, since: -9, next: 1.5 + i * 2.3, turns: i * 5, hasLeft: true, hasLanded: true }));
   if (school) {
@@ -142,7 +144,8 @@ export function createLife(plan, ink, puffs) {
       }
       swimmers.forEach((own, i) => {
         if (time > own.next) {
-          const close = waters.filter((spot) => Math.hypot(spot.x - x, spot.z - z) < 7.5 && folk.every((one) => Math.hypot(spot.x - one.x, spot.z - one.z) > 1.7));
+          const other = swimmers[1 - i];
+          const close = waters.filter((spot) => (!other.from || Math.hypot(spot.x - other.from.x, spot.z - other.from.z) > 1.7) && Math.hypot(spot.x - x, spot.z - z) < 7.5 && folk.every((one) => Math.hypot(spot.x - one.x, spot.z - one.z) > 1.7));
           own.turns += 1;
           own.next = time + 2.6 + ((own.turns * 0.618) % 1) * 3;
           if (close.length && lifted < 0.2) {

@@ -2,6 +2,7 @@ import * as THREE from '../../../../assets/librerias/three.module.min.js';
 import { cord, rounded, slab } from '../../lobby/lobby-kit.js';
 import { assemble } from '../map-land.js';
 import { crafted } from './craft.js';
+import { bodyOf, createRoom, edgeOf, solid } from './room.js';
 import { dressed } from './world-things.js';
 
 function wound(at, steps, thick, wide) {
@@ -27,7 +28,8 @@ function wound(at, steps, thick, wide) {
 }
 
 const TAU = Math.PI * 2;
-const GAP = 5.4;
+const GAP = 1.7;
+const OUT = 0.55;
 const PLANK = 3.1;
 const WOODS = ['#b0754a', '#a96d43', '#b87e53', '#a4683f', '#b37950'];
 const STEEL = '#c3cad8';
@@ -158,34 +160,50 @@ export function createGiants(plan, ink) {
   table.receiveShadow = true;
   root.add(table);
 
+  const room = createRoom();
+  room.take([
+    solid(x, edges.far + 0.92, { hx: wide * 1.32, hz: 0.98, low: -1, high: 4 }),
+    solid(x, z, { hx: wide / 2 + 0.3, hz: deep / 2 + 0.3, low: -1, high: 9 }),
+  ]);
   const spots = [];
-  const along = (from, to, put) => {
-    const many = Math.max(1, Math.floor(Math.abs(to - from) / GAP));
-    for (let i = 0; i < many; i += 1) put(from + ((to - from) * (i + 0.5)) / many, i);
+  const line = (from, to, turn, placeAt) => {
+    let at = 0;
+    while (at < Math.abs(to - from)) {
+      const i = spots.length;
+      const own = { kind: ORDER[(i * 3 + Math.floor(i / 7)) % ORDER.length], size: 1.12 + ((i * 0.618) % 1) * 0.5, turn: turn + Math.sin(i * 2.7) * 0.4, y: -0.12 };
+      const flat = bodyOf(own.kind, { ...own, x: 0, z: 0 });
+      const [a, b] = placeAt(flat, from + Math.sign(to - from) * at, OUT + (i % 2) * 0.8);
+      const body = bodyOf(own.kind, { ...own, x: a, z: b });
+      if (!room.isFree(body, { gap: 0.3 })) {
+        at += 0.4;
+        continue;
+      }
+      room.take(body);
+      spots.push({ ...own, x: a, z: b, sway: Math.min(0.12, 0.26 / Math.max(...flat.map((one) => Math.hypot(one.x, one.z) + one.reach))) });
+      at += (turn ? edgeOf(flat, 0, 1) + edgeOf(flat, 0, -1) : edgeOf(flat, 1, 0) + edgeOf(flat, -1, 0)) + GAP + ((i * 0.37) % 1) * 1.5;
+    }
   };
-  along(edges.near - 6, edges.far, (at, i) => {
-    spots.push([edges.left - 2.7 - (i % 2) * 0.9, at, 0.5], [edges.right + 2.7 + ((i + 1) % 2) * 0.9, at - 1.6, -0.5]);
-  });
-  along(edges.left + 1, edges.right - 1, (at, i) => spots.push([at, edges.far - 2.8 - (i % 2) * 1.2, 0]));
+  line(edges.near - 6, edges.far - 1, 0.5, (body, at, out) => [edges.left - out - edgeOf(body, 1, 0), at - edgeOf(body, 0, 1)]);
+  line(edges.near - 7.6, edges.far - 1, -0.5, (body, at, out) => [edges.right + out + edgeOf(body, -1, 0), at - edgeOf(body, 0, 1)]);
+  line(edges.left + 1, edges.right - 3, 0, (body, at, out) => [at + edgeOf(body, -1, 0), edges.far - out - edgeOf(body, 0, 1)]);
   const shapes = {};
-  const parts = spots.map(([a, b, turn], i) => {
-    const kind = ORDER[(i * 3 + Math.floor(i / 7)) % ORDER.length];
+  const parts = spots.map((spot, i) => {
+    const { kind, size } = spot;
     shapes[kind] ??= dressed(GIANTS[kind]());
     const mesh = new THREE.Mesh(shapes[kind], ink);
-    mesh.position.set(a, -0.12, b);
-    mesh.rotation.y = turn + Math.sin(i * 2.7) * 0.4;
-    const size = 1.12 + ((i * 0.618) % 1) * 0.5;
+    mesh.position.set(spot.x, spot.y, spot.z);
+    mesh.rotation.y = spot.turn;
     mesh.scale.setScalar(size);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     root.add(mesh);
-    return { mesh, kind, size, x: a, z: b, turn: mesh.rotation.y, poked: -9, seed: (i * 0.618) % 1 };
+    return { ...spot, mesh, poked: -9, seed: (i * 0.618) % 1 };
   });
   return {
     root,
     move({ x: near, z: ahead, far, time, still }) {
       parts.forEach((own) => {
-        const { mesh, size, turn, seed } = own;
+        const { mesh, size, turn, seed, sway } = own;
         mesh.visible = Math.hypot(own.x - near, own.z - ahead) < far;
         if (!mesh.visible || still) return;
         const beat = (time * 0.11 + seed) % 1;
@@ -194,7 +212,7 @@ export function createGiants(plan, ink) {
         const shake = since < 1.6 ? Math.sin(since * 15) * Math.exp(-since * 3.2) * level : 0;
         const hop = since < 0.5 ? 4 * (since / 0.5) * (1 - since / 0.5) * 0.36 * level : 0;
         mesh.position.y = -0.12 + hop;
-        mesh.rotation.set(0, turn + shake * 0.12, shake * 0.05);
+        mesh.rotation.set(0, turn + shake * sway, shake * 0.05);
         mesh.scale.set(size * (1 - shake * 0.07), size * (1 + shake * 0.12), size * (1 - shake * 0.07));
       });
     },

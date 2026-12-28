@@ -2,7 +2,8 @@ import * as THREE from '../../../../assets/librerias/three.module.min.js';
 import { crafted } from './craft.js';
 import { board } from '../../lobby/lobby-paint.js';
 import { assemble } from '../map-land.js';
-import { clamp, LEVER, mix, smooth, span, SPOOL, ZIP, zipAt } from './pair-acts.js';
+import { clamp, leanOf, LEVER, mix, PAPER, smooth, span, SPOOL, ZIP, zipAt } from './pair-acts.js';
+import { spoolAt } from './pair-route.js';
 
 const PLANKS = 13;
 const box = (x, y, z) => new THREE.BoxGeometry(x, y, z);
@@ -47,7 +48,7 @@ export function createProps(kit, plan) {
     return mesh;
   };
   const stand = (leg, p) => {
-    const { x, z, turn } = plan.pathAt(leg + p);
+    const { x, z, turn } = plan.spotAt(leg, p);
     const own = new THREE.Group();
     own.position.set(x, plan.landAt(x), z);
     own.rotation.y = turn;
@@ -89,9 +90,9 @@ export function createProps(kit, plan) {
       [rod(0.055, 0.54, 12), '#fff3ee', [0, 0.2, 0], [0, 0, Math.PI / 2]],
     ]), ink, own);
     const arm = new THREE.Group();
-    arm.position.y = LEVER.lift + 0.05;
+    arm.position.y = LEVER.lift;
     own.add(arm);
-    const face = box(0.42, 0.035, LEVER.half * 2);
+    const face = box(0.42, LEVER.thick, LEVER.half * 2);
     const { uv, normal, position } = face.attributes;
     for (let i = 0; i < uv.count; i += 1) {
       if (Math.abs(normal.getY(i)) > 0.5) uv.setXY(i, position.getZ(i) / (LEVER.half * 2) + 0.5, 0.5 - position.getX(i) / 0.42);
@@ -185,20 +186,20 @@ export function createProps(kit, plan) {
       });
       levers.forEach((own) => {
         const goal = own.leg === leg && act === 'launch' ? tilt : Number(progress > own.leg + LEVER.hit);
-        own.arm.rotation.x = mix(0.23, -0.23, goal);
+        own.arm.rotation.x = leanOf(goal);
       });
       spools.forEach((own) => {
-        const at = clamp(progress - own.leg, SPOOL.from, SPOOL.to) - smooth(clamp((progress - own.leg - 0.8) / 0.2)) * 0.36;
+        const at = clamp(progress - own.leg);
         if (at === own.shown) return;
         own.shown = at;
-        const here = plan.pathAt(own.leg + at);
-        own.root.position.set(here.x, plan.landAt(here.x) + SPOOL.radius, here.z);
-        own.root.rotation.set(((at - SPOOL.from) * plan.long(own.leg)) / SPOOL.radius, here.turn, 0);
+        const here = spoolAt(plan, own.leg, at);
+        own.root.position.set(here.x, plan.landAt(here.x) + SPOOL.radius + here.lift, here.z);
+        own.root.rotation.set(here.rolled, here.turn, 0);
         moved = true;
       });
       rings.forEach((mesh, i) => {
         const t = (time * 0.55 + i / rings.length) % 1;
-        const level = act === 'boat' ? smooth(span(p, 0.26, 0.32)) * (1 - smooth(span(p, 0.74, 0.8))) : 0;
+        const level = act === 'boat' ? smooth(span(p, PAPER.from - 0.01, PAPER.from + 0.05)) * (1 - smooth(span(p, PAPER.to - 0.04, PAPER.to + 0.02))) : 0;
         mesh.visible = level > 0;
         if (!level) return;
         const here = plan.pathAt(leg + p);

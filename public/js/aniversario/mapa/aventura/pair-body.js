@@ -139,6 +139,7 @@ export function createDresser(both, { size, plan, puffs, tracks, noise }) {
       if (hang > 0.01) return { x: side * 0.066, y: own.ankle - 0.03 + (pose.climb ?? 0) * (0.05 + Math.sin(time * 9 + k * Math.PI) * 0.05), z: kick * 0.045 - 0.02, turn: side * 0.1, pitch: 0.75 + kick * 0.12 };
       return { x: side * (0.07 + tuck * 0.02), y: own.ankle - 0.012 + tuck * 0.075 + (k ? 0 : tuck * 0.02), z: -0.03 - tuck * 0.05 + (k ? 0.03 : -0.01), turn: side * 0.12, pitch: 0.7 - tuck * 0.1 };
     };
+    const slope = pose.slope ?? 0;
     const foot = footings[i];
     const stance = stanceOf(i, still ? 0 : mood.pose);
     const taps = foot.move({ seconds, still, base: at, size, phase: weights[i].phase, walk, run, air, airy, stance, tip: high });
@@ -148,9 +149,9 @@ export function createDresser(both, { size, plan, puffs, tracks, noise }) {
     legs.forEach((leg, k) => {
       const { x, y, z, turn, pitch } = foot.spots[k];
       const [dx, dy, dz, tilt] = mood.feet[k] ?? [0, 0, 0, 0];
-      sole.set(x + dx, y + dy + own.ankle * (1 - air), z + dz).applyMatrix4(inside);
+      sole.set(x + dx, y + dy + own.ankle * (1 - air) - Math.tan(slope) * z, z + dz).applyMatrix4(inside);
       standLeg(leg, own.legLong, sole);
-      leg.foot.quaternion.copy(flat).multiply(sloped.setFromEuler(twist.set(pitch + tilt, turn, 0)));
+      leg.foot.quaternion.copy(flat).multiply(sloped.setFromEuler(twist.set(pitch + tilt + slope, turn, 0)));
       leg.foot.scale.set(1 / body.scale.x, 1 / body.scale.y, 1 / body.scale.z);
     });
     stamp(pose, i, { taps, base: at, run, moving: walk });

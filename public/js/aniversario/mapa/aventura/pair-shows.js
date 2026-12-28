@@ -3,6 +3,7 @@ import { crafted } from './craft.js';
 import { cord } from '../../lobby/lobby-kit.js';
 import { clamp, mix, smooth } from './pair-acts.js';
 import { pencil } from './pair-props.js';
+import { pencilAt, RAINBOW, rainbowOf, STREET, streetOf } from './pair-stages.js';
 import { createWorldInk, dressed, DYE, tintsOf } from './world-things.js';
 
 const TAU = Math.PI * 2;
@@ -95,7 +96,7 @@ export function* createShows(kit, plan, stops, { isWide, street, pod }) {
       const many = isWide ? 8 : 5;
       const mesh = crowd(kite, 'pencil', many, own);
       const wide = isWide ? 11.5 : 5.4;
-      const row = isWide ? 9 : 5;
+      const row = streetOf(isWide);
       const houses = street(Math.ceil(row / 3));
       own.add(...houses);
       const [low, high] = isWide ? [2, 0.95] : [2.7, 1.25];
@@ -104,9 +105,9 @@ export function* createShows(kit, plan, stops, { isWide, street, pod }) {
           const late = Math.abs(i - (row - 1) / 2) * 0.13;
           const p = clamp((t - 0.1 - late) / 0.95);
           const up = p < 1 ? 1 - Math.cos(p * 9.4) * Math.exp(-p * 5.2) : 1;
-          place.position.set((i - (row - 1) / 2) * 1.16, 0, -2.5 - (i % 2) * 0.42);
+          place.position.set((i - (row - 1) / 2) * STREET.step, 0, -STREET.back - (i % 2) * STREET.deep);
           place.rotation.set(-1.45 * (1 - Math.min(1, up)), (chance(seed + i) - 0.5) * 0.4, 0);
-          set(houses[i % 3], Math.floor(i / 3), p ? 1.02 + chance(seed + i * 4) * 0.22 : 0, up);
+          set(houses[i % 3], Math.floor(i / 3), p ? STREET.size + chance(seed + i * 4) * STREET.more : 0, up);
         }
         houses.forEach((mesh) => { mesh.instanceMatrix.needsUpdate = true; });
         for (let i = 0; i < many; i += 1) {
@@ -123,15 +124,15 @@ export function* createShows(kit, plan, stops, { isWide, street, pod }) {
     (own, seed, i) => pod.show(own, i),
     (own) => {
       const tones = ['#f0436b', '#ff9a4a', '#ffd257', '#6fc7a0', '#5aaae6', '#9b6fd0'];
-      const outer = isWide ? 3.3 : 2.7;
+      const outer = rainbowOf(isWide);
       const steps = 64;
       const strokes = tones.map((color, k) => {
-        const reach = outer - k * 0.2;
+        const reach = outer - k * RAINBOW.gap;
         const line = new THREE.CatmullRomCurve3(Array.from({ length: 33 }, (_, i) => {
           const turn = Math.PI * (1 - i / 32);
-          return new THREE.Vector3(Math.cos(turn) * reach, Math.sin(turn) * reach * 0.94, -4.4 + Math.sin(i * 1.7 + k) * 0.004);
+          return new THREE.Vector3(Math.cos(turn) * reach, Math.sin(turn) * reach * RAINBOW.flat, -RAINBOW.back + Math.sin(i * 1.7 + k) * 0.004);
         }));
-        const band = new THREE.Mesh(new THREE.TubeGeometry(line, steps, 0.112, 7), new THREE.MeshLambertMaterial({ color, emissive: color, emissiveIntensity: 0.16 }));
+        const band = new THREE.Mesh(new THREE.TubeGeometry(line, steps, RAINBOW.thick, 7), new THREE.MeshLambertMaterial({ color, emissive: color, emissiveIntensity: 0.16 }));
         band.castShadow = true;
         own.add(band);
         const tool = new THREE.Group();
@@ -147,11 +148,11 @@ export function* createShows(kit, plan, stops, { isWide, street, pod }) {
         band.geometry.setDrawRange(0, Math.floor(drawn * steps) * 7 * 6);
         band.visible = drawn > 0;
         const at = line.getPointAt(clamp(drawn));
-        const rest = (isWide ? outer + 0.45 + k * 0.34 : outer - 1.5 + k * 0.32);
+        const rest = pencilAt(isWide, k);
         const show = smooth(clamp(t / 0.5));
         const hop = Math.sin(landed * Math.PI) * 0.8;
         tool.scale.setScalar(Math.max(0.001, show));
-        tool.position.set(mix(at.x, rest, landed), mix(at.y, 1.15 + Math.abs(Math.sin(time * 1.6 + k * 0.8)) * 0.05, landed) + hop + (1 - show) * 1.4, mix(-4.24, -3.7, landed));
+        tool.position.set(mix(at.x, rest, landed), mix(at.y, 1.15 + Math.abs(Math.sin(time * 1.6 + k * 0.8)) * 0.05, landed) + hop + (1 - show) * 1.4, mix(0.16 - RAINBOW.back, -RAINBOW.rest, landed));
         tool.rotation.set(mix(Math.PI * 0.74, 0, landed), 0, mix(Math.sin(t * 22 + k) * 0.12 * (drawn < 1 ? 1 : 0) - 0.4, 0, landed));
       });
     },
@@ -180,11 +181,11 @@ export function* createShows(kit, plan, stops, { isWide, street, pod }) {
   const sets = stops.map((stop, i) => {
     if (stop.kind !== 'chapter') return undefined;
     const { x, z } = plan.places[i];
-    const pads = [-1.15, 1.15].map((side, who) => {
+    const pads = plan.pads[i].map((spot, who) => {
       const mesh = new THREE.Mesh(padShapes[who], ink);
       mesh.castShadow = true;
       mesh.receiveShadow = true;
-      mesh.position.set(x + side, plan.landAt(x + side), z - 0.75);
+      mesh.position.set(spot.x, plan.landAt(spot.x), spot.z);
       root.add(mesh);
       return mesh;
     });

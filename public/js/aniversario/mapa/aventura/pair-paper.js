@@ -176,7 +176,7 @@ export function createPaper(kit) {
   root.visible = false;
   return {
     root,
-    move({ kind, grown = 0, folded = 0, x, y, z, turn, pitch, roll }) {
+    move({ kind, grown = 0, folded = 0, toss = 1, x, y, z, turn, pitch, roll }) {
       root.visible = Boolean(kind) && grown > 0.001;
       if (!root.visible) return;
       Object.entries(shapes).forEach(([name, { mesh, fold }]) => {
@@ -184,8 +184,8 @@ export function createPaper(kit) {
         if (mesh.visible) fold(folded);
       });
       const drift = (1 - grown) * (1 - folded);
-      root.position.set(x + Math.cos(turn) * drift * 0.5, y + Math.sin(grown * Math.PI) * 0.34 + drift * 0.3, z - Math.sin(turn) * drift * 0.5);
-      root.rotation.set(pitch + Math.sin(grown * Math.PI) * 0.5, turn + drift * 2.4, roll + Math.sin(grown * TURN) * 0.3 * (1 - grown));
+      root.position.set(x + Math.cos(turn) * drift * 0.5, y + Math.sin(grown * Math.PI) * 0.34 * toss + drift * 0.3 * toss, z - Math.sin(turn) * drift * 0.5);
+      root.rotation.set(pitch - Math.sin(grown * Math.PI) * 0.5 * toss, turn + drift * 2.4, roll + Math.sin(grown * TURN) * 0.3 * (1 - grown) * toss);
       root.scale.setScalar(Math.max(0.001, grown));
     },
   };

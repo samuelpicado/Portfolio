@@ -1,9 +1,12 @@
 import * as THREE from '../../../../assets/librerias/three.module.min.js';
-import { clamp, mix, mixTurn, smooth } from './pair-acts.js';
+import { clamp, mix, mixTurn, smooth, WAIST } from './pair-acts.js';
 import { sewingAt } from './pair-sewing.js';
 
 const STROKE = 2.6;
 const REACH = 0.285;
+const LONG = 1.12;
+
+const blend = (from, to, t) => Object.fromEntries(Object.keys(from).map((name) => [name, name === 'turn' ? mixTurn(from.turn, to.turn, t) : mix(from[name], to[name], t)]));
 
 export function createNeedleHold(plan, size) {
   const total = plan.stitches.length;
@@ -23,25 +26,38 @@ export function createNeedleHold(plan, size) {
       const calm = 1 - run * 0.5;
       const [sin, cos] = [Math.sin(one.ahead), Math.cos(one.ahead)];
       const { x, y, z, turn } = plan.seamAt(clamp(seam.tip, 0, total));
-      const sew = { x, y: y + 0.006 + seam.high * (seam.high > 0 ? calm : 1), z, lean: Math.PI / 2 + mix(0.66, seam.lean, calm), turn: turn + seam.aside, grip: seam.grip };
+      const [near, far] = [-0.5, 0.5].map((step) => plan.seamAt(clamp(seam.tip + step, 0, total)));
+      const slope = Math.atan2(near.y - far.y, Math.hypot(near.x - far.x, near.z - far.z) + 0.001);
+      const sew = { x, y: y + 0.006 + seam.high * (seam.high > 0 ? calm : 1), z, lean: Math.PI / 2 + mix(0.66, seam.lean, calm) + Math.max(0, slope) * 0.9, turn: turn + seam.aside * (1 - 0.7 * clamp(plan.bridgeAt(x, z) / 0.12)), grip: seam.grip };
       const home = one.home ?? one;
       const away = smooth(clamp((Math.hypot(one.x - home.x, one.z - home.z) - 0.06) / 0.2));
       const high = one.y + (one.leap ?? 0) * (1 - away) * hold.grip;
       toss = still ? Number(away > 0.4) : toss + clamp((away > 0.4 ? 1 : 0) - toss, -seconds * 2.4, seconds * 2.4);
       const flung = smooth(toss);
-      const stand = { x: home.x + mix(0.27, -0.36, flung) * size, y: high - 0.05 + Math.sin(flung * Math.PI) * 0.75, z: home.z + mix(0.11, -0.16, flung) * size, lean: Math.PI + 0.07 + flung * Math.PI * 2, turn: 0.8, grip: 0.46 };
+      const stand = { x: home.x + mix(0.27, -0.36, flung) * size, y: high + 0.006 + Math.sin(flung * Math.PI) * 0.75, z: home.z + mix(0.11, -0.16, flung) * size, lean: Math.PI + 0.07 + flung * Math.PI * 2, turn: 0.8, grip: 0.46 };
       const chest = mix(0.6, 0.4, one.sit ?? 0) * size;
-      const spear = { x: one.x + sin * 0.9 - cos * 0.13, y: high + chest, z: one.z + cos * 0.9 + sin * 0.13, lean: Math.PI / 2 - 0.1, turn: one.ahead + 0.1, grip: 0.7 };
-      const trolley = { x: one.x - cos * 0.5, y: high + 1.06 * size, z: one.z + sin * 0.5, lean: Math.PI / 2, turn: one.ahead - Math.PI / 2, grip: 0.36 };
+      const reach = 0.96 + (one.sit ?? 0) * 0.14;
+      const over = one.flip ?? 0;
+      const ahead = reach + Math.sin(over) * WAIST * size;
+      const seat = Math.max(0, (one.sit ?? 0) - row);
+      const beside = 0.15 - seat * 0.08;
+      const spear = { x: one.x + sin * ahead - cos * beside, y: high + chest - (1 - Math.cos(over)) * WAIST * size, z: one.z + cos * ahead + sin * beside, lean: Math.PI / 2 - 0.1, turn: one.ahead + 0.1 + seat * 0.2, grip: 0.7 };
+      const pole = { x: one.x + sin * 0.2 - cos * 0.12, y: high + 0.05, z: one.z + cos * 0.2 + sin * 0.12, lean: Math.PI - 0.03, turn: one.ahead, grip: 0.46 };
+      const trolley = { x: one.x - cos * 0.5, y: high + 1.15 * size + 0.165, z: one.z + sin * 0.5, lean: Math.PI / 2, turn: one.ahead - Math.PI / 2, grip: 0.36 };
       const [swing, dip] = [Math.cos(time * STROKE), Math.max(0, Math.sin(time * STROKE))];
-      const oar = { x: one.x - cos * 0.72 + sin * (0.1 + swing * 0.2), y: high - 0.24 + dip * 0.17, z: one.z + sin * 0.72 + cos * (0.1 + swing * 0.2), lean: Math.PI / 2 + 0.78 - dip * 0.16, turn: one.ahead - Math.PI / 2 - swing * 0.2, grip: 0.78 };
-      const act = hook >= lance && hook >= row ? trolley : row >= lance ? oar : spear;
+      const hoist = one.hoist ?? 0;
+      const tilted = 0.8 - dip * 0.12 * (1 - hoist) - hoist * 0.3;
+      const out = 0.3 + LONG * Math.cos(tilted);
+      const oar = { x: one.x - cos * out + sin * (0.14 + swing * 0.18), y: high + 0.56 - LONG * Math.sin(tilted) + dip * 0.1 * (1 - hoist) + hoist * 0.2 + Math.sin(row * Math.PI) * 0.6, z: one.z + sin * out + cos * (0.14 + swing * 0.18), lean: Math.PI / 2 + tilted, turn: one.ahead - Math.PI / 2 - swing * 0.2, grip: 0.98 };
+      const pike = one.upright > 0 ? blend(spear, pole, one.upright) : spear;
+      const held = row > 0 ? blend(pike, oar, row) : pike;
+      const act = hook > 0 ? blend(held, trolley, hook) : held;
       ['x', 'y', 'z', 'lean', 'grip'].forEach((name) => { hold[name === 'grip' ? 'reach' : name] = mix(mix(sew[name], act[name], free), stand[name], rest); });
       hold.turn = mixTurn(mixTurn(sew.turn, act.turn, free), stand.turn, rest);
       const busy = (1 - free) * (1 - rest);
-      Object.assign(hold, { seam, free, busy, level: rest, slack: mix(mix(seam.slack, 0.5, free), 0.3, rest), grip: (1 - away) * (1 - clamp(toss * 5)), swap: smooth(clamp((rest - 0.3) / 0.4)), pair: Math.max(lance, row) * (1 - rest) });
-      const slope = hold.lean - Math.PI;
-      way.set(Math.sin(hold.turn) * Math.sin(slope), Math.cos(slope), Math.cos(hold.turn) * Math.sin(slope));
+      Object.assign(hold, { seam, free, bow: [cos, sin].map((value, k) => value * (k ? 1 : -1) * free * 0.34), trail: 0.6 + (one.wide ?? 0) * 0.8 + (one.trail ?? 0) * plan.stitchesIn(progress), busy, level: rest, slack: mix(mix(seam.slack, 0.5, free), 0.3, rest), grip: (1 - away) * (1 - clamp(toss * 5)), swap: smooth(clamp((rest - 0.3) / 0.4)), pair: Math.max(lance, row) * (1 - rest) });
+      const tilt = hold.lean - Math.PI;
+      way.set(Math.sin(hold.turn) * Math.sin(tilt), Math.cos(tilt), Math.cos(hold.turn) * Math.sin(tilt));
       const air = busy * smooth(clamp(seam.rise * 2.4));
       hold.hands[0].set(hold.x, hold.y, hold.z).addScaledVector(way, hold.reach);
       if (air > 0) {

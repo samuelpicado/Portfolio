@@ -6,13 +6,18 @@ import { LETTER, paintGarland, paintLeaf, paintPlace } from './map-paint.js';
 
 const TALL = 2.5;
 const WIDE = 3.1;
-const LOOSE = 1.02;
+export const LOOSE = 1.02;
 const LEAN = 0.17;
+export const RISEN = Math.PI / 2 - LEAN;
 const LEAF = { width: 720, height: 900 };
 const TAPES = ['#ffd36b', '#8fdccb', '#ff9fc9', '#b9a7ff', '#ffb08a'];
+const LAYER = 0.036;
+export const BEHIND = 0.84;
+export const GARLAND = { back: 1.9, half: 2.15 };
 const FANNED = [[0, 0, 0, 1], [1.12, -0.36, -0.13, 0.72], [-1.14, -0.42, 0.14, 0.7]];
 const clamp = (value, min = 0, max = 1) => Math.min(max, Math.max(min, value));
 const smooth = (t) => t * t * (3 - 2 * t);
+const mix = (from, to, t) => from + (to - from) * t;
 
 export function sizeOf(photo, most = TALL, wide = WIDE) {
   const ratio = printRatio(photo);
@@ -20,13 +25,15 @@ export function sizeOf(photo, most = TALL, wide = WIDE) {
   return [tall * ratio, tall];
 }
 
+export const raiseOf = (progress, i, k, whole = 0) => smooth(clamp((1 - smooth(clamp((Math.abs(progress - i) - 0.1) / 0.46))) * (1 - whole) * 1.3 - k * 0.15));
+
 export function fanOf({ photos }) {
   const list = photos.length ? photos.slice(0, FANNED.length) : [undefined];
   return list.map((photo, k) => {
     const [aside, back, turn, scale] = FANNED[k];
     const size = photo ? sizeOf(photo, TALL * scale, WIDE * scale) : sizeOf(LEAF, TALL * 0.82);
     const half = k ? sizeOf(list[0])[0] / 2 : 0;
-    return { photo, size, turn, x: Math.sign(aside) * (half * 0.62 + Math.abs(aside) * 0.6), z: back - 0.42 };
+    return { photo, size, turn, x: Math.sign(aside) * (half * 0.62 + Math.abs(aside) * 0.6), z: back - BEHIND, rise: 0.022 + (list.length - 1 - k) * LAYER };
   });
 }
 
@@ -73,13 +80,16 @@ export function createPrints(kit, plan, stops, { sharp }) {
   const sets = stops.map((stop, i) => {
     if (stop.kind !== 'moment') return undefined;
     const { x, z } = plan.places[i];
-    return fanOf(stop).map(({ photo, size, turn, ...spot }) => {
+    return plan.fans[i].map(({ photo, size, turn, rise, ...spot }) => {
       const own = createPrint(photo, size, photo ? undefined : paintLeaf(stop.day, stop.loose, stop.isSealed));
       placeCard(own, x + spot.x, z + spot.z, turn);
-      own.turn = turn;
-      return own;
+      own.holder.rotation.order = 'ZYX';
+      return Object.assign(own, { turn, rise, base: x });
     });
   });
+
+  const slopeAt = (x, half) => (plan.landAt(x + half) - plan.landAt(x - half)) / (half * 2);
+  const slopes = plan.places.map(({ x }) => slopeAt(x, 1.1));
 
   const lying = plan.prints.map(({ photo, x, z, lean, leg }) => {
     const size = sizeOf(photo, LOOSE, LOOSE * 1.2);
@@ -88,6 +98,8 @@ export function createPrints(kit, plan, stops, { sharp }) {
     own.hinge.rotation.x = -Math.PI / 2;
     own.hinge.position.z = size[1] / 2;
     own.holder.position.y += 0.012;
+    own.holder.rotation.order = 'ZYX';
+    own.holder.rotation.z = Math.atan(slopeAt(x, size[0] * 0.42));
     own.leg = leg;
     own.card.castShadow = false;
     return own;
@@ -102,8 +114,8 @@ export function createPrints(kit, plan, stops, { sharp }) {
     lying.forEach(({ holder, size }, k) => {
       const lean = holder.rotation.y;
       const [aside, back] = [((k * 0.37) % 1 - 0.5) * size[0] * 0.3, -size[1] / 2 + 0.01];
-      seat.position.set(holder.position.x + Math.cos(lean) * aside + Math.sin(lean) * back, holder.position.y + 0.034, holder.position.z - Math.sin(lean) * aside + Math.cos(lean) * back);
-      seat.rotation.set(0, lean + ((k * 0.61) % 1 - 0.5) * 0.5, 0);
+      seat.position.set(holder.position.x + Math.cos(lean) * aside + Math.sin(lean) * back, holder.position.y + 0.034 + Math.tan(holder.rotation.z) * (Math.cos(lean) * aside + Math.sin(lean) * back), holder.position.z - Math.sin(lean) * aside + Math.cos(lean) * back);
+      seat.rotation.set(0, lean + ((k * 0.61) % 1 - 0.5) * 0.5, holder.rotation.z, 'ZYX');
       seat.updateMatrix();
       tape.setMatrixAt(k, seat.matrix);
       tape.setColorAt(k, new THREE.Color(TAPES[k % TAPES.length]));
@@ -127,7 +139,7 @@ export function createPrints(kit, plan, stops, { sharp }) {
     root.add(label);
   });
 
-  const spots = plan.places.map((place, i) => ({ ...place, kind: stops[i].kind })).filter(({ kind }) => kind === 'moment' || kind === 'end');
+  const spots = plan.pins;
   const needle = joined([
     [new THREE.CylinderGeometry(0.014, 0.003, 0.4, 10), [0, 0.2]],
     [turned([[0, 0], [0.022, 0], [0.03, 0.014], [0.042, 0.03], [0.036, 0.046], [0, 0.05]], 14, true), [0, 0.3]],
@@ -151,8 +163,8 @@ export function createPrints(kit, plan, stops, { sharp }) {
     if (stop.kind !== 'chapter') return undefined;
     const { x, z } = plan.places[i];
     const holder = new THREE.Group();
-    holder.position.set(x, 0, z - 0.5);
-    const half = 2.15;
+    const { half } = GARLAND;
+    holder.position.set(x, 0, z - GARLAND.back);
     const high = 2.35;
     const pole = joined([
       [new THREE.CylinderGeometry(0.045, 0.055, high, 12), [0, high / 2]],
@@ -249,19 +261,17 @@ export function createPrints(kit, plan, stops, { sharp }) {
       hang();
       sets.forEach((set, i) => {
         if (!set) return;
-        const isCrossed = progress > i && plan.isDeep(i);
-        const up = (1 - smooth(clamp((Math.abs(progress - i) - (isCrossed ? 0.02 : 0.1)) / (isCrossed ? 0.09 : 0.46)))) * (1 - whole);
         set.forEach((own, k) => {
-          const mine = smooth(clamp(up * 1.3 - k * 0.15));
-          own.hinge.rotation.x = -Math.PI / 2 + mine * (Math.PI / 2 - LEAN);
-          own.holder.rotation.y = own.turn * (0.4 + 0.6 * mine);
-          own.holder.position.y = plan.landAt(own.holder.position.x) + 0.024 + (2 - k) * 0.012;
+          const mine = raiseOf(progress, i, k, whole);
+          own.hinge.rotation.x = -Math.PI / 2 + mine * RISEN;
+          const tilt = slopes[i];
+          own.holder.rotation.set(0, own.turn * (0.4 + 0.6 * mine), Math.atan(tilt) * (1 - mine));
+          own.holder.position.y = mix(plan.landAt(own.base) + tilt * (own.holder.position.x - own.base), plan.landAt(own.holder.position.x), mine) + own.rise;
           own.face.material.color.setScalar(own.level ? 0.93 + 0.07 * mine : 1);
           if (!own.level) own.face.material.color.set('#f3bdd2');
         });
       });
-      spots.forEach(({ x, z, kind }, i) => {
-        const at = kind === 'end' ? plan.count - 1 : plan.places.findIndex((place) => place.x === x && place.z === z);
+      spots.forEach(({ x, z, kind, at }, i) => {
         const reached = smooth(clamp((progress - at + 0.28) / 0.28));
         const standing = kind === 'moment' ? (1 - smooth(clamp((Math.abs(progress - at) - 0.1) / 0.4))) * (1 - whole) : 0;
         const hop = Math.sin(reached * Math.PI) * 0.5;

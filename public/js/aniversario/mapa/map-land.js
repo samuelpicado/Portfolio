@@ -332,7 +332,13 @@ export function* createLand(kit, plan, pod) {
   if (plan.roads.length) {
     flat(assemble(plan.roads.map((road) => [strip(road, () => 0.25, plain), '#f0b4c8'])), drawn(), -12);
     flat(assemble(plan.roads.map((road) => [strip(road, () => 0.2, plain), '#fffaf7'])), drawn(), -11);
-    const isClear = (x, z) => plan.zebras.every((zebra) => Math.hypot(zebra.x - x, zebra.z - z) > 0.42);
+    if (plan.quays.length) {
+      const disc = ({ x, z }, r) => strip(Array.from({ length: 17 }, (_, i) => [x, z - r * Math.cos((i / 16) * Math.PI)]), (i) => Math.max(0.001, r * Math.sin((i / 16) * Math.PI)), plain);
+      const rim = ({ x, z, r }, i) => [i, i + 0.52].map((k) => [x + Math.cos((k / 9) * Math.PI * 2) * r * 0.62, z + Math.sin((k / 9) * Math.PI * 2) * r * 0.62]);
+      flat(assemble(plan.quays.map((quay) => [disc(quay, quay.r), '#f0b4c8'])), drawn(), -12);
+      flat(assemble(plan.quays.flatMap((quay) => [[disc(quay, quay.r - 0.05), '#fffaf7'], ...Array.from({ length: 9 }, (_, i) => [strip(rim(quay, i), () => 0.012, plain), '#ef9dbb'])])), drawn(), -11);
+    }
+    const isClear = (x, z) => plan.quays.every((quay) => Math.hypot(quay.x - x, quay.z - z) > quay.r) && plan.zebras.every((zebra) => Math.hypot(zebra.x - x, zebra.z - z) > 0.42);
     const dashes = plan.roads.flatMap((road) => road.slice(1).flatMap(([x, z], i) => {
       const [a, b] = road[i];
       const many = Math.max(1, Math.round(Math.hypot(x - a, z - b) / 0.34));
@@ -508,6 +514,11 @@ export function* createLand(kit, plan, pod) {
 
   const place = new THREE.Object3D();
   place.rotation.order = 'YXZ';
+  const giveOf = ({ give, way, turn }) => {
+    if (!give) return 0;
+    const at = ((((way + turn) / TAU) * 8) % 8 + 8) % 8;
+    return Math.min(give[Math.floor(at)], give[Math.ceil(at) % 8]);
+  };
   let isFirst = true;
   const wave = { x: 0, z: 0, since: -99 };
   let isLit = false;
@@ -540,7 +551,7 @@ export function* createLand(kit, plan, pod) {
       ];
     },
 
-    move({ seconds, time, x, z, reach, dusk, lifted, camera, still, folk }) {
+    move({ seconds, time, x, z, reach, dusk, lifted, camera, still, folk, stuff }) {
       water.offset.set(still ? 0 : -time * 0.026, still ? 0 : Math.sin(time * 0.5) * 0.02);
       const shakeOf = ({ poked }) => {
         const t = time - poked;
@@ -600,7 +611,7 @@ export function* createLand(kit, plan, pod) {
           if (before < 0.5 && item.up >= 0.5 && !isFirst && !still && lifted < 0.05) noises.push({ kind: 'rise', name: item.kind, x: item.x, y: item.y, z: item.z });
           item.hop = hop;
           const up = Math.max(0.0001, item.up) * (1 + hop * 0.12 + shake * 0.16);
-          const lean = item.bend * 0.55;
+          const lean = Math.min(item.bend * 0.55, item.bend ? giveOf(item) : 0);
           place.position.set(item.x, item.y - 0.01 + hop * 0.34 + Math.max(0, shake) * 0.12, item.z);
           place.rotation.set(-1.45 * (1 - Math.min(1, item.up)) + (lean ? Math.cos(item.way) * lean : 0), item.turn, (lean ? -Math.sin(item.way) * lean : 0) + shake * (item.isSoft ? 0.2 : 0.06));
           const broad = item.size * Math.min(1, item.up * 1.8) * (1 - shake * 0.09);
@@ -616,7 +627,7 @@ export function* createLand(kit, plan, pod) {
       });
       if (moved) town.move(lifted);
       meadow.move({ x, z, lifted, folk });
-      moved = traffic.move({ x, z, time, seconds, still, lifted, folk }) || moved;
+      moved = traffic.move({ x, z, time, seconds, still, lifted, folk: stuff }) || moved;
       marks.forEach((mark) => {
         const shake = shakeOf(mark);
         if (advance(mark) || shake || mark.isBusy) {
@@ -642,7 +653,7 @@ export function* createLand(kit, plan, pod) {
       });
       clouds.instanceMatrix.needsUpdate = true;
       plan.boats.forEach((boat, i) => {
-        const drift = still ? 0 : Math.sin(time * 0.12 + boat.phase) * 0.7;
+        const drift = still ? 0 : Math.sin(time * 0.12 + boat.phase) * boat.drift;
         const at = boat.x + drift;
         place.position.set(at, landAt(at) + (still ? 0 : Math.sin(time * 1.3 + boat.phase) * 0.012), plan.riverAt(boat.river, at));
         place.rotation.set(0, boat.phase % 2 > 1 ? 0.2 : Math.PI - 0.15, still ? 0 : Math.sin(time * 1.1 + boat.phase) * 0.05);

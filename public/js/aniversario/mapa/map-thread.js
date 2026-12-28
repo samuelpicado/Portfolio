@@ -2,6 +2,7 @@ import * as THREE from '../../../assets/librerias/three.module.min.js';
 import { cord, joined, turned } from '../lobby/lobby-kit.js';
 import { board } from '../lobby/lobby-paint.js';
 import { HOLE, loopOf, TURN } from './aventura/pair-sewing.js';
+import { createStrand } from './aventura/pair-strand.js';
 import { assemble } from './map-land.js';
 import { paintStrand } from './map-paint.js';
 
@@ -100,7 +101,7 @@ function paintBulge() {
   return canvas;
 }
 
-export function createThread(kit, plan) {
+export function createThread(kit, plan, size) {
   const root = new THREE.Group();
   const strand = kit.toTexture(paintStrand());
   strand.wrapS = THREE.RepeatWrapping;
@@ -185,13 +186,12 @@ export function createThread(kit, plan) {
   loose.frustumCulled = false;
   root.add(loose);
 
-  const [from, to, one, two, now, way, side, up] = Array.from({ length: 8 }, () => new THREE.Vector3());
-  function drape() {
+  const [from, to, way, side, up] = Array.from({ length: 5 }, () => new THREE.Vector3());
+  const settle = createStrand(plan, size, TAIL);
+  function drape(line) {
     for (let i = 0; i <= TAIL; i += 1) {
-      const t = i / TAIL;
-      const left = 1 - t;
-      now.set(0, 0, 0).addScaledVector(from, left ** 3).addScaledVector(one, 3 * left * left * t).addScaledVector(two, 3 * left * t * t).addScaledVector(to, t ** 3);
-      way.set(0, 0, 0).addScaledVector(from, -left * left).addScaledVector(one, left * left - 2 * left * t).addScaledVector(two, 2 * left * t - t * t).addScaledVector(to, t * t).normalize();
+      const now = line[i];
+      way.subVectors(line[Math.min(TAIL, i + 1)], line[Math.max(0, i - 1)]).normalize();
       side.set(way.z, 0, -way.x);
       if (side.lengthSq() < 1e-5) side.set(1, 0, 0);
       side.normalize();
@@ -250,10 +250,10 @@ export function createThread(kit, plan) {
   return {
     root,
 
-    move({ progress, hold, time }) {
+    move({ progress, hold, time, seconds, still, folk, ride }) {
       const { free } = hold;
       const own = { ...hold.seam };
-      const steady = clamp(own.spot - 0.6, 0, total - HOLE);
+      const steady = clamp(own.spot - hold.trail, 0, total - HOLE);
       own.drawn = mix(own.drawn, steady, free);
       own.pierced = mix(own.pierced, steady, free);
       stitchUp(own, (i) => mix(loopOf(hold.seam, i), 1, free));
@@ -268,19 +268,7 @@ export function createThread(kit, plan) {
         const isUnder = part < HOLE || part > 1 - HOLE;
         from.set(x, y + (isUnder ? -0.02 : 0.02), z);
       } else from.set(spool.position.x + 0.27, spool.position.y + 0.42, spool.position.z + 0.12);
-      const gap = from.distanceTo(to);
-      const slack = hold.slack * gap;
-      const floor = from.y + 0.05;
-      const sway = Math.sin(time * 2.1) * 0.05 * slack;
-      one.copy(from).lerp(to, 0.3);
-      two.copy(from).lerp(to, 0.68);
-      one.y = Math.max(floor, one.y - slack * 0.34);
-      two.y = Math.max(floor, two.y - slack * 0.46);
-      one.x += sway;
-      two.z += sway;
-      one.y = mix(one.y, from.y + (to.y - from.y) * 0.04 + 0.03, hold.level);
-      two.y = mix(two.y, from.y * 0.7 + to.y * 0.3, hold.level);
-      drape();
+      drape(settle({ progress, from, to, hold, folk, ride, time, seconds, still }));
     },
   };
 }

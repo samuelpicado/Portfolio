@@ -1,6 +1,7 @@
 import * as THREE from '../../../../assets/librerias/three.module.min.js';
 import { cord } from '../../lobby/lobby-kit.js';
 import { createCrowd, gather } from './crowd.js';
+import { solid } from './room.js';
 import { ball, box, ring, rod, surface } from './shapes.js';
 import { dressed, DYE } from './world-things.js';
 
@@ -12,7 +13,9 @@ const LEAF = '#8cc48c';
 const ACCENTS = ['#e8357f', '#4fb0a8', '#9b6fd0', '#f7a24f', '#4d9fd8'];
 const PETALS = ['#ff7fae', '#ffd36b', '#ffffff', '#c79bff'];
 const NEAR = [1.62, 3];
-const ROPE = 0.6;
+const HOOKS = { tall: [0.27, 0.25, 0.62], wide: [0.42, 0.27, 0.39], shop: [0.36, 0.28, 0.62] };
+const WIDTHS = { shirt: [0.1, 0.19], sock: [0.05, 0.1], patch: [0.04, 0.175], bulb: [0.05, 0.05] };
+const sagOf = (long, high) => Math.min(0.05 + long * 0.035, high * 0.22);
 
 const facing = (x, y, z) => (left, top, wide, tall) => ({
   at: [((left + wide / 2) / 256 - 0.5) * 2 * x, (1 - (top + tall / 2) / 256) * y, z], wide: (wide / 128) * x, tall: (tall / 256) * y,
@@ -164,6 +167,7 @@ const WASH = {
     ...[-1, 1].flatMap((side) => [hanging(box(0.17, 0.006, 0.013), CREAM, [0.065, -0.095 + side * 0.062, 0]), hanging(box(0.006, 0.12, 0.013), CREAM, [0.065 + side * 0.082, -0.095, 0])]),
     ...[-1, 1].map((side) => [ball(0.024, 8, 6), CREAM, [0.065 + side * 0.017, -0.084, 0], [], [1, 1, 0.5], { sway: 26 }]), [box(0.036, 0.036, 0.018), CREAM, [0.065, -0.1, 0], [0, 0, Math.PI / 4], 1, { sway: 26 }],
   ],
+  hook: () => [[ball(0.021, 8, 6), GOLD], [ring(0.026, 0.006, 4, 12).rotateY(Math.PI / 2), WOOD]],
   bulb: () => [[rod(0.014, 0.03, 7), PLUM, [0, -0.016, 0]], [ball(0.032, 7, 5), DYE, [0, -0.058, 0], [], [1, 1.2, 1], { glow: 1.7, sway: 12 }]],
 };
 const HUES = ['#ff9dba', '#8fdccb', '#ffd36b', '#a9cbef', '#c7b4ff', '#ff9d6b'];
@@ -188,30 +192,57 @@ export function createTown(plan, ink, homes) {
   const all = homes.flatMap(({ list }) => list);
   const used = new Map();
   const ropes = [];
-  const apart = (a, b, spot) => {
-    const [dx, dz] = [b.x - a.x, b.z - a.z];
-    const t = Math.max(0, Math.min(1, ((spot.x - a.x) * dx + (spot.z - a.z) * dz) / (dx * dx + dz * dz)));
-    return Math.hypot(a.x + dx * t - spot.x, a.z + dz * t - spot.z);
+  const sideOf = ({ kind, size, turn }, x, z) => {
+    const [a, b] = [Math.abs(x * Math.cos(turn) - z * Math.sin(turn)), Math.abs(x * Math.sin(turn) + z * Math.cos(turn))];
+    const [half, deep] = HOOKS[kind];
+    return size * Math.min(half / Math.max(a, 1e-4), deep / Math.max(b, 1e-4));
+  };
+  const isShade = ({ kind, turn }, x, z) => kind !== 'tall' && x * Math.sin(turn) + z * Math.cos(turn) > 0.6;
+  const highOf = (own, up = 1) => plan.landAt(own.x) + HOOKS[own.kind][2] * own.size * Math.min(1.1, up);
+  const tie = (a, b, long) => {
+    const [dx, dz] = [(b.x - a.x) / long, (b.z - a.z) / long];
+    const [from, to] = [sideOf(a, dx, dz), long - sideOf(b, dx, dz)];
+    if (to - from < 0.7) return undefined;
+    const middle = (from + to) / 2;
+    const heights = [highOf(a), highOf(b)];
+    const sag = sagOf(to - from, Math.min(...[a, b].map((own) => HOOKS[own.kind][2] * own.size)));
+    const body = solid(a.x + dx * middle, a.z + dz * middle, { hx: (to - from) / 2 - 0.05, hz: 0.07, turn: Math.atan2(-dz, dx), low: Math.min(...heights) - sag - 0.19, high: Math.max(...heights) + 0.05, what: 'rope' });
+    const isOwn = (item) => (item.x === a.x && item.z === a.z) || (item.x === b.x && item.z === b.z);
+    if (!plan.room.isFree([body], { gap: 0.02, skip: ({ own }) => own && isOwn(own) })) return undefined;
+    plan.room.take([body]);
+    return { ends: [from, to].map((far) => [a.x + dx * far, a.z + dz * far]), long: to - from, sag, inset: [isShade(a, dx, dz) ? 0.3 : 0.11, isShade(b, -dx, -dz) ? 0.3 : 0.11] };
   };
   all.forEach((a, i) => all.slice(i + 1).forEach((b) => {
     const long = Math.hypot(a.x - b.x, a.z - b.z);
     if (long < NEAR[0] || long > NEAR[1] || Math.abs(a.x - b.x) < long * 0.62 || (used.get(a) ?? 0) > 0 || (used.get(b) ?? 0) > 0) return;
-    if (plan.items.some((other) => other.x !== a.x && other.x !== b.x && apart(a, b, other) < 0.5) || plan.isWalked((a.x + b.x) / 2, (a.z + b.z) / 2, long / 2)) return;
-    [a, b].forEach((own) => used.set(own, 1));
+    if (plan.isWalked((a.x + b.x) / 2, (a.z + b.z) / 2, long / 2)) return;
     const [from, to] = a.x < b.x ? [a, b] : [b, a];
-    ropes.push({ from, to, long, matrix: new THREE.Matrix4(), slot: -1, tone: new THREE.Color('#ffffff'), zone: plan.zoneAt((a.x + b.x) / 2, (a.z + b.z) / 2) });
+    const tied = tie(from, to, long);
+    if (!tied) return;
+    [a, b].forEach((own) => used.set(own, 1));
+    ropes.push({ from, to, ...tied, matrix: new THREE.Matrix4(), slot: -1, tone: new THREE.Color('#ffffff'), zone: plan.zoneAt((a.x + b.x) / 2, (a.z + b.z) / 2) });
   }));
 
   const wash = [];
   ropes.forEach((rope, i) => {
-    const margin = 0.44 / rope.long;
     const isFair = rope.zone === 3 && i % 3 !== 1;
-    const step = isFair ? 0.17 : 0.235;
-    const many = Math.max(2, Math.floor((rope.long * (1 - margin * 2)) / step));
-    for (let k = 0; k < many; k += 1) {
+    const room = rope.long - rope.inset[0] - rope.inset[1];
+    const line = [];
+    for (let k = 0, used = 0; k < 24; k += 1) {
       const seed = ((i * 7 + k * 3) * 0.618) % 1;
-      wash.push({ rope, matrix: new THREE.Matrix4(), slot: -1, t: margin + ((k + 0.5) / many) * (1 - margin * 2), kind: isFair ? 'bulb' : ['shirt', 'sock', 'patch', 'sock'][Math.floor(seed * 4)], tint: seed * 61 });
+      const kind = isFair ? 'bulb' : ['shirt', 'sock', 'patch', 'sock'][Math.floor(seed * 4)];
+      const [before, after] = WIDTHS[kind];
+      used += before + after + 0.03;
+      if (used > room) break;
+      line.push({ kind, before, after, tint: seed * 61 });
     }
+    const spare = (room - line.reduce((sum, { before, after }) => sum + before + after, 0)) / Math.max(1, line.length);
+    let far = rope.inset[0] + spare / 2;
+    line.forEach(({ kind, before, after, tint }) => {
+      wash.push({ rope, matrix: new THREE.Matrix4(), slot: -1, t: (far + before) / rope.long, kind, tint });
+      far += before + after + spare;
+    });
+    [0, 1].forEach((t) => wash.push({ rope, matrix: new THREE.Matrix4(), slot: -1, t, kind: 'hook', tint: i }));
   });
   const line = ropes.length && crowd(dressed([[cord(Array.from({ length: 9 }, (_, i) => [i / 8, -4 * (i / 8) * (1 - i / 8), 0]), 0.008, { segments: 18, sides: 4 }), CREAM]]), ropes.length);
   const kinds = Object.keys(WASH).map((kind) => ({ kind, list: wash.filter((own) => own.kind === kind) })).filter(({ list }) => list.length)
@@ -223,8 +254,6 @@ export function createTown(plan, ink, homes) {
     });
   const spot = new THREE.Object3D();
   spot.rotation.order = 'YXZ';
-  const heightOf = (own) => own.y + ROPE * own.size * Math.min(1.1, own.up);
-  const sagOf = ({ long }) => 0.05 + long * 0.035;
 
   return {
     root,
@@ -232,15 +261,15 @@ export function createTown(plan, ink, homes) {
       trims.forEach((trim) => { trim.visible = lifted < 0.8; });
       if (!line) return;
       ropes.forEach((rope) => {
-        const { from, to, long } = rope;
+        const { from, to, long, ends: [[x, z], [a, b]] } = rope;
         rope.level = Math.max(0, Math.min(1, Math.min(from.up, to.up) * 1.6 - 0.6));
         rope.isShown = rope.level > 0.001 && lifted < 0.8;
         if (!rope.isShown) return;
-        const [low, high] = [heightOf(from), heightOf(to)];
-        rope.turn = Math.atan2(-(to.z - from.z), to.x - from.x);
-        spot.position.set(from.x, low, from.z);
+        const [low, high] = [highOf(from, from.up), highOf(to, to.up)];
+        rope.turn = Math.atan2(z - b, a - x);
+        spot.position.set(x, low, z);
         spot.rotation.set(0, rope.turn, Math.atan2(high - low, long));
-        spot.scale.set(long, sagOf(rope), 1);
+        spot.scale.set(long, rope.sag, 1);
         spot.updateMatrix();
         rope.matrix.copy(spot.matrix);
         rope.isFresh = true;
@@ -251,9 +280,9 @@ export function createTown(plan, ink, homes) {
           const { rope, t } = own;
           own.isShown = rope.isShown;
           if (!own.isShown) return;
-          const { from, to } = rope;
-          const [low, high] = [heightOf(from), heightOf(to)];
-          spot.position.set(from.x + (to.x - from.x) * t, low + (high - low) * t - 4 * t * (1 - t) * sagOf(rope), from.z + (to.z - from.z) * t);
+          const { from, to, long, ends: [[x, z], [a, b]] } = rope;
+          const [low, high] = [highOf(from, from.up), highOf(to, to.up)];
+          spot.position.set(x + (a - x) * t, low + (high - low) * t - 4 * t * (1 - t) * rope.sag, z + (b - z) * t);
           spot.rotation.set(0, rope.turn, 0);
           spot.scale.setScalar(rope.level);
           spot.updateMatrix();

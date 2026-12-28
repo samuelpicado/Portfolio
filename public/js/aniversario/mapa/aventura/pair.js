@@ -1,7 +1,8 @@
 import * as THREE from '../../../../assets/librerias/three.module.min.js';
 import { crafted } from './craft.js';
-import { clamp, CUES, mix, playAct, smooth, span, SPOTS } from './pair-acts.js';
+import { clamp, CUES, mix, smooth } from './pair-acts.js';
 import { createDresser } from './pair-body.js';
+import { createCards } from './pair-cards.js';
 import { createEmotes } from './pair-emotes.js';
 import { createHer } from './pair-her.js';
 import { createHim } from './pair-him.js';
@@ -9,19 +10,22 @@ import { createMeet } from './pair-meet.js';
 import { createMoods } from './pair-moods.js';
 import { createNeedleHold } from './pair-needle.js';
 import { createPaper } from './pair-paper.js';
+import { createRoute, sizeFor } from './pair-route.js';
 import { HOLE, TURN } from './pair-sewing.js';
 import { PAD } from './pair-shows.js';
+import { pushOut } from './room.js';
 
-const NEAR = 0.1;
 const SEEN = 1.9;
+const SHEET = 0.09;
+const GIRTH = 0.27;
 const TAU = Math.PI * 2;
 const TALK = { risa: 0.9, bostezo: 0, canto: 1.5, susurro: 0 };
 const LINT = ['#fff3ee', '#ffd3e2', '#ff8fb8'];
 
-export function* createPair(kit, plan, stops, { sizeOf, isWide, puffs, tracks }) {
+export function* createPair(kit, plan, stops, { isWide, puffs, tracks }) {
   const root = new THREE.Group();
   const cloth = crafted(new THREE.MeshLambertMaterial({ vertexColors: true }), { size: 0.42, depth: 0.42, rim: 0.7, isTailored: true });
-  const SIZE = isWide ? 1.02 : 0.9;
+  const SIZE = sizeFor(isWide);
   const both = [yield* createHim(cloth)];
   yield;
   both.push(yield* createHer(cloth));
@@ -31,17 +35,11 @@ export function* createPair(kit, plan, stops, { sizeOf, isWide, puffs, tracks })
   const emotes = createEmotes(kit, SIZE);
   root.add(...both.map((own) => own.root), paper.root, emotes.root);
 
-  const rests = stops.map((stop, i) => {
-    const { x, z } = plan.places[i];
-    if (stop.kind === 'start') return [[x - 0.28, z + 0.34], [x + 0.62, z + 0.42]];
-    if (stop.kind === 'chapter') return [[x - 1.15, z - 0.75], [x + 1.15, z - 0.75]];
-    if (stop.kind === 'end') return [[x - 0.62, z + 0.42], [x + 0.62, z + 0.42]];
-    const half = stop.photos.length ? sizeOf(stop.photos[0])[0] / 2 : 0.85;
-    return isWide ? [[x - half - 0.34, z + 0.2], [x + half + 0.34, z + 0.28]] : [[x - half + 0.24, z + 0.5], [x + half - 0.24, z + 0.56]];
-  });
-
   const poses = both.map(() => ({}));
+  const cards = createCards(plan);
+  const spot = new THREE.Vector3();
   const ride = {};
+  const walk = createRoute(plan, stops, SIZE);
   const meet = createMeet(plan, poses, SIZE);
   const needle = createNeedleHold(plan, SIZE);
   const { hold } = needle;
@@ -65,51 +63,23 @@ export function* createPair(kit, plan, stops, { sizeOf, isWide, puffs, tracks })
   };
   const dresser = createDresser(both, { size: SIZE, plan, puffs, tracks, noise });
 
-  function along(leg, p) {
-    return (ahead, aside) => {
-      const long = plan.long(leg);
-      const here = plan.pathAt(leg + clamp(p + ahead / long, 0, 1));
-      const lift = plan.bridgeAt(here.x, here.z);
-      const off = aside * (1 - smooth(clamp(lift / 0.12)) * 0.46);
-      const x = here.x + Math.cos(here.turn) * off;
-      const z = here.z - Math.sin(here.turn) * off;
-      return { x, z, turn: here.turn, y: plan.landAt(x) + lift };
-    };
-  }
-
   function chart(progress, time) {
-    const leg = Math.min(plan.legs - 1, Math.floor(progress));
-    const p = progress - leg;
-    const act = plan.acts[leg];
-    const near = along(leg, p);
-    const isEnd = act === 'heart';
-    const wait = stops[leg].kind === 'moment' && plan.isDeep(leg) ? 0.07 : 0;
-    const link = feel[0]?.link ?? 0;
-    const spots = [near(...SPOTS.him), near(mix(SPOTS.her[0], SPOTS.him[0] - 0.3, link), mix(SPOTS.her[1], 0.16 + 0.3 * SIZE, link))];
-    spots.forEach((from, i) => {
-      Object.keys(poses[i]).forEach((name) => { delete poses[i][name]; });
-      Object.assign(poses[i], from, { gait: 1, pitch: 0, roll: 0, lean: 0.1 });
-    });
-    Object.keys(ride).forEach((name) => { delete ride[name]; });
     distance = plan.travelled(progress);
-    const tilt = playAct(act, { him: poses[0], her: poses[1], ride, along: near, at: (t) => plan.pathAt(leg + clamp(t, 0, 0.9999)), p, time, distance }) ?? 0;
-    const calm = isEnd
-      ? [1 - smooth(clamp(p / 0.05)), 1 - smooth(clamp(p / 0.05))]
-      : [0, 1].map(() => Math.max(1 - smooth(clamp((p - wait) / NEAR)), smooth(clamp((p - 1 + NEAR) / NEAR))));
-    const stop = !isEnd && p > 0.5 ? leg + 1 : leg;
-    const done = isEnd ? smooth(span(p, 0.94, 1)) : 0;
-    poses.forEach((pose, i) => {
-      const [x, z] = rests[Math.min(stops.length - 1, stop)][i];
-      const rest = Math.max(calm[i], done);
-      pose.rest = rest;
-      pose.x = mix(pose.x, x, rest);
-      pose.z = mix(pose.z, z, rest);
-      const isRaised = stops[Math.min(stops.length - 1, stop)].kind === 'chapter';
-      pose.y = mix(pose.y, plan.landAt(pose.x) + (isRaised ? PAD.high - PAD.sink * meet.pressed[i] : 0), rest);
-      pose.lean *= 1 - rest;
-      pose.ahead = pose.turn;
-    });
-    return { act, p, leg, tilt, done };
+    const news = walk(progress, { time, distance, link: feel[0]?.link ?? 0 }, poses, ride);
+    cards.tall(progress).forEach((card) => poses.forEach((pose) => {
+      pushOut(card, spot.copy(pose), GIRTH * SIZE);
+      pose.x = mix(pose.x, spot.x, card.firm);
+      pose.z = mix(pose.z, spot.z, card.firm);
+    }));
+    [...plan.prints, ...cards.flat(progress)].forEach(({ x, z, lean, half: [broad, tall] }) => poses.forEach((pose) => {
+      const [dx, dz] = [pose.x - x, pose.z - z];
+      if (Math.hypot(dx, dz) > broad + tall) return;
+      const [a, b] = [dx * Math.cos(lean) - dz * Math.sin(lean), dx * Math.sin(lean) + dz * Math.cos(lean)];
+      const out = Math.max(Math.abs(a) - broad, Math.abs(b) - tall);
+      if (pose.y - plan.landAt(pose.x) < SHEET) pose.y = Math.max(pose.y, plan.landAt(pose.x) + SHEET * (1 - smooth(clamp((out - 0.14) / 0.2))));
+    }));
+    if (stops[news.stop].kind === 'chapter') poses.forEach((pose, i) => { pose.y += (PAD.high - PAD.sink * meet.pressed[i]) * pose.rest; });
+    return news;
   }
 
   function cue(leg, p) {
@@ -150,6 +120,7 @@ export function* createPair(kit, plan, stops, { sizeOf, isWide, puffs, tracks })
     root,
     hold,
     poses,
+    ride,
 
     move({ progress, seconds, time, still, speed, look, raised, whole }) {
       now = time;
@@ -246,6 +217,14 @@ export function* createPair(kit, plan, stops, { sizeOf, isWide, puffs, tracks })
       return { left: (low[0] + high[0]) / 2 - height * 0.32, top: high[1], width: height * 0.64, height, rest: poses[who].rest };
     },
 
+    stuff() {
+      const [{ x, z, wide = 0 }] = poses;
+      return [
+        ...plan.gates.filter(({ at, reach }) => Math.abs(wasLeg + wasPart - at) < reach),
+        ...(ride.grown > 0 && ride.y - plan.landAt(ride.x) < 1.2 ? [{ x: ride.x, z: ride.z, wide: 0.9 }] : []),
+        ...(wide > 0 ? [{ x, z, wide: 0.7 }] : []),
+      ];
+    },
     middle() { return [(poses[0].x + poses[1].x) / 2, poses[0].y, Math.max(poses[0].z, poses[1].z)]; },
   };
 }
