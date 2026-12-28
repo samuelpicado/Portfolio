@@ -12,7 +12,7 @@ const WIDE = ROW * 3;
 const CROWD = 1600;
 
 export function createPhysics(half, {
-  most = 80, gravity = 46, radius = 9, substeps = 8, floor = 0,
+  most = 80, gravity = 46, radius = 9, substeps = 8, floor = 0, vessel, drag = 0.997,
 } = {}) {
   const [hx, hy, hz] = half;
   const lever = [3 / (hy * hy + hz * hz), 3 / (hx * hx + hz * hz), 3 / (hx * hx + hy * hy)];
@@ -40,6 +40,7 @@ export function createPhysics(half, {
   let hold;
   let liveliest = 9;
   let knocks = [];
+  const field = [0, 0, -gravity];
 
   function turn(i) {
     const [x, y, z, w] = [spin[i * 4], spin[i * 4 + 1], spin[i * 4 + 2], spin[i * 4 + 3]];
@@ -191,6 +192,22 @@ export function createPhysics(half, {
     return points.length ? { n: [0, 0, 1], points } : undefined;
   }
 
+  const seams = [0, 1, 2].flatMap((k) => [[-1, -1], [-1, 1], [1, -1], [1, 1]].map(([a, b]) => {
+    const spot = [0, 0, 0];
+    spot[(k + 1) % 3] = a;
+    spot[(k + 2) % 3] = b;
+    return spot;
+  }));
+  const tips = Array.from({ length: 8 }, (_, k) => [k & 1 ? 1 : -1, k & 2 ? 1 : -1, k & 4 ? 1 : -1]);
+  function lean(seen, j) {
+    const o = j * 9;
+    (vessel.isNarrow(at[j * 3 + 2]) ? [...tips, ...seams] : tips).forEach(([a, b, c], k) => {
+      const p = [0, 1, 2].map((r) => at[j * 3 + r] + axes[o + r] * a * hx + axes[o + 3 + r] * b * hy + axes[o + 6 + r] * c * hz);
+      const met = vessel.meet(p, j);
+      if (met && met.apart < MARGIN) add(seen, -2 - k, j, { n: met.n, points: [{ apart: met.apart, a: p.map((value, r) => value - met.apart * met.n[r]), b: p }] });
+    });
+  }
+
   function fewer(points, n) {
     if (points.length < 5) return points;
     const far = (p, q) => (p.a[0] - q.a[0]) ** 2 + (p.a[1] - q.a[1]) ** 2 + (p.a[2] - q.a[2]) ** 2;
@@ -297,6 +314,7 @@ export function createPhysics(half, {
     for (let j = 0; j < count; j += 1) {
       if (!isOn[j]) continue;
       add(seen, -1, j, ground(j));
+      if (vessel) lean(seen, j);
       const [x, y, z] = [at[j * 3], at[j * 3 + 1], at[j * 3 + 2]];
       for (let i = 0; i < j; i += 1) {
         if (!isOn[i]) continue;
@@ -392,7 +410,10 @@ export function createPhysics(half, {
       hold.w.fill(0);
     }
     for (let round = 0; round < substeps; round += 1) {
-      for (let i = 0; i < count; i += 1) if (isOn[i]) speed[i * 3 + 2] -= gravity * h;
+      for (let i = 0; i < count; i += 1) {
+        if (!isOn[i]) continue;
+        for (let c = 0; c < 3; c += 1) speed[i * 3 + c] += field[c] * h;
+      }
       for (let p = 0; p < crowd; p += 1) {
         if (!force[p * 3]) continue;
         for (let row = 0; row < 3; row += 1) push(p * WIDE + row * ROW, pairs[p * 2], pairs[p * 2 + 1], force[p * 3 + row]);
@@ -418,7 +439,7 @@ export function createPhysics(half, {
     }));
     let fastest = 0;
     const isFading = !hold && liveliest < RESTLESS;
-    const [slow, stiff] = isFading ? [0.93, 0.93] : [0.997, 0.985];
+    const [slow, stiff] = isFading ? [0.93, 0.93] : [drag, 0.985];
     for (let i = 0; i < count; i += 1) {
       if (!isOn[i]) continue;
       const [b, q] = [i * 3, i * 4];
@@ -451,7 +472,7 @@ export function createPhysics(half, {
   }
 
   return {
-    at, spin, axes, speed, whirl, grip, isOn, put, step,
+    at, spin, axes, speed, whirl, grip, isOn, field, put, step,
     get isAsleep() { return isAsleep; },
     get knocks() { return knocks; },
     add(position, quaternion, friction = 0.5) {

@@ -1,4 +1,4 @@
-import { createPhysics } from './block-physics.js';
+import { createPhysics } from '../../comun/block-physics.js';
 import { daresOf } from './path-dares.js';
 import {
   ables, begin, choose, FLOORS, freeSeats, frictionOf, HALF, HIGH, PACE, poseOf, put, restOf, take,
@@ -855,7 +855,7 @@ function play(ctx, kept) {
     const tall = floors.filter((floor) => floor.some((block) => block >= 0)).length;
     const many = `${count} ${count === 1 ? 'bloque' : 'bloques'}`;
     if (mode === 'team') return { text: count ? `Entre los dos subieron ${many} y la torre llegó a ${tall} pisos.` : 'No llegaron a subir ningún bloque.', title: count ? '¡Se cayó!' : 'Se cayó a la primera', at: [0, 0, 1], mark: count };
-    const lost = await stage.bound(decide(WEB, 'fell', async () => fallen().length));
+    const lost = await stage.bound(decide(WEB, 'fell', async () => Math.max(1, fallen().length)));
     const some = lost === 1 ? 'cayó un bloque' : `cayeron ${lost} bloques`;
     const [whole, part] = who === WEB ? ['La web tumbó la torre', 'A la web se le'] : mode === 'solo' || side === mine ? ['Tumbaste la torre', 'Se te'] : [`${names[side]} tumbó la torre`, `A ${names[side]} se le`];
     const fault = lost < FEW ? `${part} ${some}` : whole;
