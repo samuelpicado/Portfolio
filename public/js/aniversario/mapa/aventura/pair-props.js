@@ -154,13 +154,16 @@ export function createProps(kit, plan) {
   const place = new THREE.Object3D();
   place.rotation.order = 'YXZ';
   let isFirst = true;
+  const noises = [];
   return {
     root,
+    noises: () => noises.splice(0),
     move({ progress, whole, tilt, act, leg, p, time }) {
       let moved = isFirst;
       planks.forEach((own) => {
         const shown = Math.max(smooth(clamp((progress - own.at) / own.soft)), whole);
         own.isNew = shown !== own.shown;
+        if (own.shown >= 0 && !whole && (shown > 0.6) !== (own.shown > 0.6)) noises.push({ kind: 'plank', i: own.i, x: own.x, y: own.y, z: own.z });
         own.shown = shown;
       });
       kinds.forEach(({ mesh, list }, kind) => {

@@ -536,9 +536,11 @@ export function createLand(kit, plan) {
   const wave = { x: 0, z: 0, since: -99 };
   let isLit = false;
   let lit = 0;
+  const noises = [];
 
   return {
     root,
+    noises: () => noises.splice(0),
     middle,
     wide,
     deep,
@@ -615,7 +617,9 @@ export function createLand(kit, plan) {
           const isBusy = Boolean(shake) || Math.abs(item.bend - was) > 0.0006;
           const isStirred = isBusy || item.isBusy;
           item.isBusy = isBusy;
+          const before = item.up;
           if (!advance(item) && !isFirst && hop === item.hop && !isStirred) return;
+          if (before < 0.5 && item.up >= 0.5 && !isFirst && !still && lifted < 0.05) noises.push({ kind: 'rise', name: item.kind, x: item.x, y: item.y, z: item.z });
           item.hop = hop;
           const up = Math.max(0.0001, item.up) * (1 + hop * 0.12 + shake * 0.16);
           const lean = item.bend * 0.55;

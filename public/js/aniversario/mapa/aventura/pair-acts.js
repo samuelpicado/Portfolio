@@ -191,13 +191,20 @@ const MOVES = {
   },
 };
 
+const foley = (at, ...list) => [at, { kind: 'foley', list }];
+const say = (at, who, name, level = 1) => [at, { kind: 'say', who, name, level }];
+const FOLDING = [foley(0.14, ['paper-fold', { level: 0.9 }]), foley(0.185, ['paper-fold', { level: 0.75, rate: 1.18 }], ['paper-flap', { level: 0.5, late: 0.1 }])];
 export const CUES = {
-  bridge: [[0.12, 'paper', 0.4, 0.5]],
-  plane: [[0.17, 'paper', 0.5, 0.8], [0.27, 'launch'], [0.83, 'paper', 0.4, 0.7]],
-  boat: [[0.17, 'paper', 0.5, 0.8], [0.27, 'splash', 0.4], [0.83, 'paper', 0.4, 0.7]],
-  launch: [[0.28, 'pick'], [0.4, 'clack', 1], [0.41, 'launch'], [0.7, 'thud']],
-  spool: [[0.2, 'pick'], [0.29, 'timber', 0.4], [0.84, 'thud']],
-  zip: [[0.26, 'scrape', 0.5], [0.8, 'thud']],
+  bridge: [foley(0.12, ['paper-slide', { level: 0.6 }]), say(0.2, 1, 'duda', 0.8), say(0.87, 1, 'ah')],
+  plane: [...FOLDING, foley(0.262, ['whoosh', { level: 0.8 }]), say(0.31, 0, 'ah'), say(0.48, 0, 'canto', 0.6), foley(0.83, ['paper-fold', { level: 0.6 }], ['paper-flap', { level: 0.6, late: 0.14 }])],
+  boat: [...FOLDING, foley(0.265, ['splash', { level: 0.34, rate: 1.24 }], ['wood-creak', { level: 0.3, late: 0.1 }]), say(0.44, 0, 'canto', 0.6), foley(0.8, ['splash', { level: 0.2, rate: 1.5 }]), foley(0.84, ['paper-fold', { level: 0.6 }])],
+  launch: [
+    foley(0.19, ['wood-knock', { level: 0.4 }]), foley(0.275, ['paper-flap', { level: 0.7 }]), say(0.3, 1, 'risa', 0.8), foley(0.4, ['twang', { level: 1 }], ['paper-flap', { level: 0.6 }]), foley(0.412, ['whoosh', { level: 0.9 }]),
+    say(0.43, 0, 'uy'), foley(0.58, ['whoosh', { level: 0.4, rate: 1.2 }]), say(0.76, 0, 'mareo', 0.9), say(0.9, 1, 'risa', 0.7),
+  ],
+  spool: [foley(0.19, ['paper-tick', { level: 0.6 }]), foley(0.275, ['wood-low', { level: 0.5, rate: 1.4 }]), say(0.34, 1, 'oh', 0.8), say(0.55, 0, 'duda', 0.7), foley(0.79, ['wood-knock', { level: 0.5, rate: 0.7 }]), say(0.9, 1, 'risa', 0.7)],
+  zip: [foley(0.15, ['cloth', { level: 0.6 }], ['wood-knock', { level: 0.3 }]), foley(0.2, ['cloth', { level: 0.6 }]), foley(0.242, ['line', { level: 0.9 }], ['whoosh', { level: 0.5, late: 0.1 }]), say(0.3, 1, 'ah'), say(0.36, 0, 'ah'), foley(0.79, ['needle', { level: 0.7, rate: 0.8 }])],
+  heart: [foley(0.2, ['yarn', { level: 0.7 }]), foley(0.5, ['yarn', { level: 0.7, rate: 1.12 }]), foley(0.8, ['yarn', { level: 0.7, rate: 1.26 }]), say(0.95, 0, 'risa', 0.8), say(0.97, 1, 'risa', 0.8)],
 };
 
 export const playAct = (name, scene) => MOVES[name](scene);

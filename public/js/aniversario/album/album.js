@@ -33,7 +33,7 @@ const where = tools.querySelector('.album-where');
 const marks = tools.querySelector('.album-marks');
 const news = album.querySelector('[role="status"]');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-const sound = createHeartSound();
+const sound = createHeartSound('paper');
 
 const back = document.querySelector('.back-link');
 const holder = window.frameElement?.matches('.room-frame') ? window.frameElement : null;

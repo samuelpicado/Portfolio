@@ -45,7 +45,7 @@ function setupWelcome() {
   let heartPortal;
   let heartTunnel;
   let heartFlight;
-  const heartSound = createHeartSound();
+  const heartSound = createHeartSound('heart');
   let turnBack;
   let arrived = false;
   let frameReady = false;

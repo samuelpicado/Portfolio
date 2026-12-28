@@ -198,6 +198,27 @@ const LIKING = {
   chat: 'secret', velas: 'blow', estrellas: 'stargaze', candado: 'wonder', rasca: 'clap', boleto: 'clap', nota: 'admire', postal: 'admire',
 };
 
+const SOUNDS = {
+  hat: [[0.2, 0, 'cloth', 0.24], [0.74, 0, 'thimble', 0.3]],
+  yawn: [[0.1, 0, 'bostezo']],
+  hum: [[0.08, 0, 'canto', 0.8], [0.52, 0, 'canto', 0.7]],
+  lookout: [[0.7, 0, 'oh', 0.9]],
+  twirl: [[0.12, 1, 'paper-slide', 0.4], [0.3, 1, 'risa', 0.8], [0.8, 1, 'paper-tick', 0.4]],
+  refold: [[0.08, 1, 'paper-crumple', 0.7], [0.51, 1, 'paper-flap', 0.8], [0.55, 1, 'ah', 0.9]],
+  peek: [[0.18, 1, 'duda', 0.8]],
+  pat: [[0.24, 1, 'cloth', 0.3], [0.44, 1, 'cloth', 0.3], [0.62, 1, 'cloth', 0.24]],
+  flutter: [[0.12, 1, 'paper-flap', 0.6], [0.24, 1, 'paper-flap', 0.6], [0.36, 1, 'paper-flap', 0.6], [0.4, 1, 'ah', 0.7], [0.48, 1, 'paper-flap', 0.5], [0.62, 1, 'paper-flap', 0.4]],
+  laugh: [[0.14, 0, 'risa'], [0.3, 1, 'risa'], [0.6, 0, 'risa', 0.7]],
+  dance: [[0.06, 0, 'canto', 0.8], [0.4, 1, 'canto', 0.8], [0.72, 0, 'canto', 0.7]],
+  secret: [[0.18, 1, 'susurro'], [0.48, 0, 'oh', 0.8], [0.74, 0, 'risa', 0.9]],
+  admire: [[0.26, 1, 'oh', 0.8], [0.44, 0, 'ah', 0.6]],
+  blow: [[0.42, 0, 'blow', 0.4], [0.44, 1, 'blow', 0.26]],
+  stargaze: [[0.2, 0, 'oh', 0.9], [0.5, 1, 'oh', 0.7]],
+  wonder: [[0.2, 1, 'duda'], [0.54, 0, 'duda']],
+  clap: [[0.1, 0, 'risa', 0.8], ...[0.2, 0.33, 0.46, 0.59, 0.72].flatMap((at, i) => [[at, i % 2, i % 2 ? 'paper-flap' : 'cloth', 0.4]])],
+};
+const isVoice = (name) => ['bostezo', 'canto', 'oh', 'risa', 'ah', 'duda', 'susurro'].includes(name);
+
 const FEEL = {
   walk: (p, [felt, paper], time) => {
     felt.mouth = Math.sin(time * 1.3) > 0.2 ? 'laugh' : 'smile';
@@ -261,31 +282,42 @@ export function createMoods() {
   let slept = 0;
   let woke = -9;
   let liked = -1;
+  let snores = -1;
+  const said = [];
+  const say = (who, name, level = 1) => said.push(isVoice(name) || name === 'uy' || name === 'ronquido' ? { kind: 'say', who, name, level } : { kind: 'foley', who, list: [[name, { level }]] });
   const pick = (list) => list[turn % list.length];
 
   function choose(time, stop, at) {
     turn += 1;
     if (liked !== at && stop.kind === 'moment') {
       liked = at;
-      return { name: 'admire', long: PAIRED.admire[0], play: PAIRED.admire[1], since: time };
+      return { name: 'admire', long: PAIRED.admire[0], play: PAIRED.admire[1], since: time, was: 0 };
     }
     const favourite = stop.kind === 'moment' && turn % 3 === 0 && LIKING[stop.detail?.kind];
     const isPaired = favourite || turn % 3 === 2;
     if (isPaired) {
       const name = favourite || pick(['laugh', 'secret', 'dance']);
       const [long, play] = PAIRED[name];
-      return { name, long, play, since: time };
+      return { name, long, play, since: time, was: 0 };
     }
     const who = turn % 2;
     const list = SOLO[who];
-    const [long, play] = list[Object.keys(list)[(turn * 3 + who) % Object.keys(list).length]];
-    return { long, play, since: time, who };
+    const name = Object.keys(list)[(turn * 3 + who) % Object.keys(list).length];
+    const [long, play] = list[name];
+    return { name, long, play, since: time, who, was: 0 };
   }
 
+  const rouse = (time) => {
+    if (slept <= 0.5 || time - woke <= 2) return;
+    woke = time;
+    [0, 1].forEach((who) => say(who, 'uy', 0.9));
+  };
+
   return {
+    said: () => said.splice(0),
     stir(time) {
       quiet = 0;
-      if (slept > 0.5 && time - woke > 2) woke = time;
+      rouse(time);
     },
     calm(time) {
       now = undefined;
@@ -296,13 +328,13 @@ export function createMoods() {
       const moods = [blank(), blank()];
       const settled = Math.min(...rest);
       if (settled < 0.5) FEEL[act]?.(p, moods, time);
-      if (haste > 1.5 && settled < 0.5) moods.forEach((mood) => Object.assign(mood, { mouth: 'oh', brow: 1 }));
+      if (haste > 0.9 && settled < 0.5) moods.forEach((mood) => Object.assign(mood, { mouth: 'oh', brow: 1 }));
       if (still) return moods;
       const isCalm = settled > 0.985 && !isBusy;
       quiet = isCalm ? quiet + seconds : 0;
       const tired = quiet > SLEEPY ? 1 : 0;
       slept += (tired - slept) * (1 - Math.exp(-seconds * (tired ? 1.1 : 9)));
-      if (!isCalm && slept > 0.5 && time - woke > 2) woke = time;
+      if (!isCalm) rouse(time);
       if (!isCalm || tired) {
         now = undefined;
         next = time + 0.7;
@@ -312,6 +344,8 @@ export function createMoods() {
       } else if (!now && time > next) now = choose(time, stop, at);
       if (now) {
         const t = clamp((time - now.since) / now.long);
+        (SOUNDS[now.name] ?? []).forEach(([at, who, name, level]) => { if (at > now.was && at <= t) say(who, name, level); });
+        now.was = t;
         moods.forEach((mood, who) => {
           if (now.who === undefined || now.who === who) now.play(mood, t, time, who);
           else {
@@ -320,6 +354,11 @@ export function createMoods() {
           }
           mood.level = 1;
         });
+      }
+      const breath = Math.floor(time / 3.2);
+      if (slept > 0.6 && breath !== snores) {
+        snores = breath;
+        say(breath % 2, 'ronquido', 0.5);
       }
       if (slept > 0.01) {
         moods.forEach((mood, who) => {

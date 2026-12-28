@@ -4,30 +4,36 @@ import { createTilt } from '../comun/heart-tilt.js';
 import { createPhotoView } from '../comun/photo-view.js';
 import { readData, readPhotos } from '../comun/photos.js';
 import { requireInside } from '../comun/server.js';
+import { createWorldSound } from './aventura/world-sound.js';
 import { icon, isReady, KINDS } from './detalles/kinds.js';
 import { arrangeStory, readStory, sayDay, stampOf } from './map-story.js';
 
-const FOLLOW = 7.5;
+const FOLLOW = 5.4;
+const WALK = 2.7;
+const LAG = 0.55;
 const LOWERING = 1.5;
 const SHOWN = 3;
 const NEAR = 0.24;
 const LONG = 420;
-const LEG = 1.15;
+const LEG = [1.95, 1.75];
+const REST = 0.6;
 const TOGETHER = 2.5;
 const WORLDS = [
-  ['Pulsen los dos a la vez para despertar el barrio.', 'El barrio está despierto.', [['unfold', 1.2]]],
-  ['Pulsen los dos a la vez para llamar a la ballena.', 'La ballena vino a saludar.', [['splash', 0.7, 0.4], ['splash', 1, 1.95], ['splash', 0.7, 2.4], ['splash', 0.9, 3.75]]],
-  ['Pulsen los dos a la vez para pintar un arcoíris.', 'El arcoíris se queda aquí.', [['scratch', 0.9, 0.5], ['scratch', 0.8, 1.1], ['scratch', 0.9, 1.7]]],
-  ['Pulsen los dos a la vez para soltar los farolillos.', 'Los farolillos ya están arriba.', [['match', 0.6, 0.1], ['blow', 0.4, 0.9]]],
+  ['Pulsen los dos a la vez para despertar el barrio.', 'El barrio está despierto.'],
+  ['Pulsen los dos a la vez para llamar a la ballena.', 'La ballena vino a saludar.'],
+  ['Pulsen los dos a la vez para pintar un arcoíris.', 'El arcoíris se queda aquí.'],
+  ['Pulsen los dos a la vez para soltar los farolillos.', 'Los farolillos ya están arriba.'],
 ];
+const QUIET = 'mapa-callado';
 
 const map = document.querySelector('.map');
 const part = (name) => map.querySelector(`.map-${name}`);
 const [sky, canvas, way, names, news] = ['sky', 'canvas', 'way', 'names', 'news'].map(part);
-const [wholeButton, writeButton] = ['whole', 'write'].map((name) => map.querySelector(`[data-act="${name}"]`));
+const [wholeButton, writeButton, soundButton] = ['whole', 'write', 'sound'].map((name) => map.querySelector(`[data-act="${name}"]`));
 const page = document.documentElement;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-const sound = createHeartSound();
+const sound = createHeartSound('map');
+const worldSound = createWorldSound(sound);
 const back = document.querySelector('.back-link');
 const holder = window.frameElement?.matches('.room-frame') ? window.frameElement : null;
 
@@ -59,6 +65,8 @@ let arrived = 0;
 let frame = 0;
 let last = 0;
 let speed = 0;
+let rush = 0;
+let flight;
 let clock = 0;
 const look = [0, 0];
 let loosePrint;
@@ -136,19 +144,19 @@ function push(who, i = duoHere()) {
   button.classList.remove('is-falling');
   button.classList.add('is-on');
   scene.press(who, true, clock);
-  sound.play('press', 0.8);
+  worldSound.press();
   turns[who] = setTimeout(() => {}, 0);
   start();
   if (!button.isHeld) requestAnimationFrame(() => fall(who, i));
   if (!turns[1 - who]) return;
-  const [, done, cues] = WORLDS[scene.zoneOf(i)];
+  const [, done] = WORLDS[scene.zoneOf(i)];
   button.parentElement.querySelector('.map-duo-hint').textContent = done;
   button.parentElement.classList.add('is-done');
   setTimeout(() => {
     if (!scene) return;
     scene.awake(i, clock);
     sound.play('complete');
-    cues.forEach(([name, level, late = 0]) => setTimeout(() => sound.play(name, level), late * 1000));
+    worldSound.wake(scene.zoneOf(i));
     start();
   }, 320);
   setTimeout(() => [0, 1].forEach((each) => release(each, i)), 720);
@@ -270,13 +278,13 @@ function measure() {
     const pinned = stop.kind === 'end' ? rest : Math.round(Math.min(rest, height - tall - (isWide ? 34 : 20)));
     own.rest = rest;
     card.style.setProperty('--stick', `${pinned}px`);
-    const dwell = !scene ? 0 : stop.kind === 'end' ? height * 1.35 : stop.kind === 'start' ? height * 0.12 : height * 0.42;
+    const dwell = !scene ? 0 : stop.kind === 'end' ? height * 1.35 : stop.kind === 'start' ? height * 0.12 : height * (reducedMotion.matches ? 0.42 : REST);
     section.style.setProperty('--dwell', `${Math.round(dwell)}px`);
     own.dwell = dwell + Math.max(0, rest - pinned);
   });
   let top = 0;
   stops.forEach((own, i) => {
-    const gap = !i ? own.rest : Math.round(scene ? height * (reducedMotion.matches ? 0.62 : LEG) : 0);
+    const gap = !i ? own.rest : Math.round(scene ? height * (reducedMotion.matches ? 0.62 : LEG[Number(!isWide)]) : 0);
     own.section.style.setProperty('--gap', `${gap}px`);
     top = own.section.offsetTop;
     own.from = i ? top + gap - own.rest : 0;
@@ -297,9 +305,41 @@ const spotOf = (i) => {
   return i === stops.length - 1 ? from + dwell * 0.8 : from + Math.min(dwell * 0.4, window.innerHeight * 0.18);
 };
 function glide(i) {
-  window.scrollTo({ top: spotOf(i), behavior: reducedMotion.matches ? 'instant' : 'smooth' });
+  if (reducedMotion.matches || !scene) {
+    window.scrollTo({ top: spotOf(i), behavior: reducedMotion.matches ? 'instant' : 'smooth' });
+    return;
+  }
+  const [low, high] = [Math.min(progress, i), Math.max(progress, i)];
+  let long = 0;
+  for (let leg = Math.floor(low); leg < Math.min(high, stops.length - 1); leg += 1) long += scene.long(leg) * (Math.min(high, leg + 1) - Math.max(low, leg));
+  flight = { stop: i, from: window.scrollY, to: spotOf(i), since: undefined, span: clamp((long / WALK) * 1.25, 0.7, 6) };
+  start();
+}
+const land = () => { flight = undefined; };
+function fly(time) {
+  if (!flight) return;
+  flight.since ??= time;
+  const t = clamp((time - flight.since) / 1000 / flight.span);
+  window.scrollTo({ top: flight.from + (flight.to - flight.from) * (0.5 - Math.cos(t * Math.PI) * 0.5), behavior: 'instant' });
+  if (t >= 1) land();
+}
+function follow(wanted, seconds) {
+  const gap = wanted - progress;
+  const leg = clamp(Math.floor(progress), 0, stops.length - 2);
+  const most = (WALK / Math.max(2, scene.long(leg))) * (1 + Math.max(0, Math.abs(gap) - LAG) ** 2 * 5);
+  const reach = (most * 2) / FOLLOW;
+  const near = clamp(gap, -reach, reach);
+  const pull = (rush - FOLLOW * near) * seconds;
+  const fade = Math.exp(-FOLLOW * seconds);
+  const next = progress + near + (pull - near) * fade;
+  rush = (rush - FOLLOW * pull) * fade;
+  if (Math.abs(wanted - next) > 0.0004 || Math.abs(rush) > 0.002) return next;
+  rush = 0;
+  return wanted;
 }
 function jump(i) {
+  land();
+  rush = 0;
   window.scrollTo({ top: spotOf(i), behavior: 'instant' });
   progress = goal();
 }
@@ -412,9 +452,9 @@ function greet(who) {
   sound.wake();
   const said = scene.call(who, clock);
   if (said === 'five') {
-    setTimeout(() => sound.play('complete'), 1050);
+    setTimeout(() => worldSound.five(), 1050);
     news.textContent = 'Dedal y Pliego chocan las manos.';
-  } else if (said) sound.play(...(who ? ['paper', 0.5, 0.8] : ['pick']));
+  }
   start();
 }
 function placePair() {
@@ -458,6 +498,7 @@ function tick(time) {
   const seconds = last ? Math.min(0.06, (time - last) / 1000) : 1 / 60;
   last = time;
   const still = reducedMotion.matches;
+  fly(time);
   const wanted = goal();
   const before = progress;
   if (still) {
@@ -466,10 +507,7 @@ function tick(time) {
       progress = quiet;
       canvas.animate({ opacity: [0, 1] }, 260);
     }
-  } else {
-    progress += (wanted - progress) * (1 - Math.exp(-seconds * FOLLOW));
-    if (Math.abs(wanted - progress) < 0.0004) progress = wanted;
-  }
+  } else progress = follow(wanted, seconds);
   speed += ((progress - before) / seconds - speed) * (1 - Math.exp(-seconds * 6));
   const aim = isWhole || !isAwake ? 1 : 0;
   shown = still ? aim : clamp(shown + (Math.sign(aim - shown) * seconds) / LOWERING, Math.min(aim, shown), Math.max(aim, shown));
@@ -482,7 +520,7 @@ function tick(time) {
   }
   scene.dress(progress, isWhole || shown > 0.4);
   clock = time / 1000;
-  scene.draw({ progress, shown, seconds, time: clock, raised, speed, look, isReady: isAwake }).forEach((what) => sound.play(...what));
+  worldSound.move({ ...scene.draw({ progress, shown, seconds, time: clock, raised, speed, look, isReady: isAwake }), time: clock, speed, level: isAwake && !isWhole ? 1 - shown * 0.7 : 0.25 * Number(isAwake) });
   placePair();
   placeButtons();
   fadeCards();
@@ -553,6 +591,7 @@ async function build(arranged) {
         delete map.dataset.whole;
       }
       wholeButton.hidden = true;
+      soundButton.hidden = true;
       lay();
     });
   } catch (problem) {
@@ -567,6 +606,7 @@ function wake() {
   if (scene) sound.play('unfold', 1.1);
   start();
   setTimeout(() => sound.prepare(), 900);
+  setTimeout(() => { if (scene) worldSound.stock(); }, 1800);
 }
 
 let hovered = 0;
@@ -587,7 +627,7 @@ canvas.addEventListener('click', (event) => {
   if (!found) {
     if (isWhole || shown > 0.1) return;
     sound.wake();
-    scene.touch(event.clientX, event.clientY, clock).forEach((what) => sound.play(...what));
+    scene.touch(event.clientX, event.clientY, clock);
     start();
     return;
   }
@@ -614,15 +654,32 @@ wholeButton.addEventListener('click', () => {
   sound.wake();
   lookWhole(!isWhole);
 });
+function quiet(value) {
+  sound.mute(value);
+  soundButton.setAttribute('aria-pressed', String(value));
+}
+soundButton.addEventListener('click', () => {
+  const value = soundButton.getAttribute('aria-pressed') !== 'true';
+  quiet(value);
+  localStorage.setItem(QUIET, value ? '1' : '');
+  if (value) return;
+  sound.wake();
+  sound.play('pass', 4, 1);
+});
+quiet(Boolean(localStorage.getItem(QUIET)));
+const rouse = () => { if (isAwake && scene) sound.wake(); };
+['pointerup', 'touchend', 'keydown'].forEach((name) => window.addEventListener(name, rouse, { once: true, passive: true }));
+['wheel', 'touchstart', 'pointerdown'].forEach((name) => window.addEventListener(name, (event) => { if (!event.target.closest?.('.map-go')) land(); }, { passive: true }));
 writeButton.addEventListener('click', () => openEditor());
 document.addEventListener('keydown', (event) => {
   const who = ['a', 'l'].indexOf(event.key.toLowerCase());
   if (who >= 0 && !event.repeat && !event.altKey && !event.ctrlKey && !event.metaKey && !document.querySelector('dialog[open]')) (duoHere() < 0 ? greet : push)(who);
+  if (['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End', ' '].includes(event.key)) land();
   if (event.key === 'Escape' && isWhole && !document.querySelector('dialog[open]')) lookWhole(false);
   const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
   if (!step || isWhole || event.altKey || event.ctrlKey || event.metaKey || document.querySelector('dialog[open]')) return;
   event.preventDefault();
-  glide(clamp(Math.round(goal()) + step, 0, stops.length - 1));
+  glide(clamp(Math.round(flight ? flight.stop : goal()) + step, 0, stops.length - 1));
 });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) start(); });
 document.addEventListener('close', (event) => { if (event.target.matches?.('dialog')) start(); }, true);
@@ -667,6 +724,7 @@ await wait(0);
 lay(arranged);
 size = [window.innerWidth, window.innerHeight];
 wholeButton.hidden = !scene;
+soundButton.hidden = !scene;
 writeButton.hidden = !story.isAuthor;
 document.fonts.ready.then(measure);
 if (scene) {

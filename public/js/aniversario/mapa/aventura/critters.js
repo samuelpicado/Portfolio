@@ -155,6 +155,7 @@ export function createCritters(plan, ink) {
   const [seat, joint, whole] = [new THREE.Object3D(), new THREE.Object3D(), new THREE.Matrix4()];
   seat.rotation.order = 'YXZ';
   joint.rotation.order = 'YXZ';
+  const noises = [];
   const chance = (own) => {
     own.turns += 1;
     return Math.abs(Math.sin(own.seed * 91.7 + own.turns * 37.3) * 4375.5) % 1;
@@ -168,6 +169,8 @@ export function createCritters(plan, ink) {
     });
     const isScared = isPassing && near < 1 && !kind.isFlying;
     own.fear += (Number(isScared || time - own.poked < 0.5) - own.fear) * (1 - Math.exp(-seconds * (isScared ? 12 : 1.6)));
+    if (own.fear > 0.5 && !own.isJumpy && time - own.poked > 0.6) noises.push({ kind: 'scare', name: own.name, x: own.x, y: 0.2, z: own.z });
+    own.isJumpy = own.fear > (own.isJumpy ? 0.2 : 0.5);
     if (kind.isFlying) {
       const isDrawn = near < 2.6 && who;
       const turn = time * (0.7 + own.seed * 0.03) + own.seed;
@@ -230,6 +233,7 @@ export function createCritters(plan, ink) {
 
   return {
     root,
+    noises: () => noises.splice(0),
     move({ x, z, time, seconds, folk, isPassing, still, lifted }) {
       crews.forEach((crew) => {
         crew.list.forEach((own) => { own.isSeen = Math.hypot(own.x - x, own.z - z) < SEEN + lifted * 60; });

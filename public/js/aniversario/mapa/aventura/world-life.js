@@ -93,8 +93,11 @@ export function createLife(plan, ink, puffs) {
     }
   };
 
+  const noises = [];
+
   return {
     root,
+    noises: () => noises.splice(0),
     move({ x, z, time, zone, still, lifted }) {
       const near = homes.map((home) => [Math.hypot(home.x - x, home.z - z), home]).filter(([far]) => far < 13).sort(([a], [b]) => a - b).slice(0, HEARTHS);
       tufts.count = near.length * TUFTS;
@@ -153,11 +156,15 @@ export function createLife(plan, ink, puffs) {
           const y = plan.landAt(a) + 4 * t * (1 - t) * 0.8 - 0.06;
           place.position.set(a + (t - 0.5) * way * 1.1, y, b);
           place.rotation.set(-Math.atan2(4 * (1 - 2 * t) * 0.8, 1.1), way > 0 ? Math.PI / 2 : -Math.PI / 2, Math.sin(time * 26) * 0.14);
-          if (!own.hasLeft) drip({ x: a - way * 0.55, y: plan.landAt(a), z: b }, 6);
+          if (!own.hasLeft) {
+            drip({ x: a - way * 0.55, y: plan.landAt(a), z: b }, 6);
+            noises.push({ kind: 'jump', isUp: true, x: a, y, z: b });
+          }
           own.hasLeft = true;
           own.last = { x: a + way * 0.55, y: plan.landAt(a), z: b };
         } else if (!own.hasLanded && own.last) {
           drip(own.last, 9);
+          noises.push({ kind: 'jump', ...own.last });
           own.hasLanded = true;
         }
         set(school, i, isUp ? 1.15 : 0);

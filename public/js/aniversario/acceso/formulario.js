@@ -33,7 +33,7 @@ function remembered() {
 }
 
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-const sound = createHeartSound();
+const sound = createHeartSound('heart');
 const lobby = createLobby(document.getElementById('gate-success'), sound);
 const film = createHeartFilm(document.getElementById('gate-success'), lobby);
 let lock = null;

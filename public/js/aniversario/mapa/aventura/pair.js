@@ -51,6 +51,11 @@ export function createPair(kit, plan, stops, { sizeOf, isWide, puffs }) {
   let gait = 0;
   let before = 0;
   let distance = 0;
+  let flaps = 0;
+  let strokes = 0;
+  let stitched = 0;
+  const noises = [];
+  const noise = (who, what) => noises.push({ ...what, x: poses[who].x, y: poses[who].y, z: poses[who].z });
   const [spot, way, aim, tip, hand] = Array.from({ length: 5 }, () => new THREE.Vector3());
   const [turned, wanted] = [new THREE.Quaternion(), new THREE.Quaternion()];
   const hold = { x: 0, y: 0, z: 0, lean: 0, turn: 0, level: 0 };
@@ -110,7 +115,9 @@ export function createPair(kit, plan, stops, { sizeOf, isWide, puffs }) {
     const rate = clamp((y - was) / Math.max(seconds, 0.004), -6, 6);
     own.speed += (rate - own.rate) * 6.2;
     const inWater = pose.shape === 'boat' || pose.row;
-    if (own.rate < -1.2 && rate > -0.4 && !pose.sit && !pose.fold) puffs.ring({ x: pose.x, y: pose.y, z: pose.z, many: 7, size: 0.035 + Math.min(4, -own.rate) * 0.012, reach: 0.5 + Math.min(4, -own.rate) * 0.16 });
+    const hasLanded = own.rate < -1.2 && rate > -0.4 && !pose.sit && !pose.fold;
+    if (hasLanded) noise(i, { kind: 'land', who: i, force: -own.rate });
+    if (hasLanded) puffs.ring({ x: pose.x, y: pose.y, z: pose.z, many: 7, size: 0.035 + Math.min(4, -own.rate) * 0.012, reach: 0.5 + Math.min(4, -own.rate) * 0.16 });
     own.rate = rate;
     const steps = Math.max(1, Math.ceil(seconds / 0.012));
     for (let k = 0; k < steps; k += 1) {
@@ -118,9 +125,10 @@ export function createPair(kit, plan, stops, { sizeOf, isWide, puffs }) {
       own.up += own.speed * (seconds / steps);
     }
     own.up = clamp(own.up, -2, 2.4);
-    const step = Math.floor(stride / Math.PI);
-    if (step !== own.step && isMoving > 0.45 && !inWater) {
+    const step = Math.floor(stride / Math.PI + 0.5);
+    if (step !== own.step && isMoving > 0.3 && !inWater && !pose.wide) {
       const side = step % 2 ? 0.08 : -0.08;
+      noise(i, { kind: 'step', who: i, force: 0.6 + isMoving * 0.4, isOn: plan.bridgeAt(pose.x, pose.z) > 0.02 });
       puffs.add({ x: pose.x + Math.cos(pose.turn) * side - Math.sin(pose.turn) * 0.1, y: pose.y + 0.03, z: pose.z - Math.sin(pose.turn) * side - Math.cos(pose.turn) * 0.1, size: 0.034, up: 0.16, side: -Math.sin(pose.turn) * 0.3, ahead: -Math.cos(pose.turn) * 0.3, long: 0.5 });
     }
     own.step = step;
@@ -316,14 +324,13 @@ export function createPair(kit, plan, stops, { sizeOf, isWide, puffs }) {
   }
 
   both.forEach((own) => { own.hipY = own.legs[0].position.y; });
-  let sayings = [];
   let wasLeg = 0;
   let wasPart = 0;
 
   function cue(leg, p) {
     if (leg === wasLeg) {
       const [low, high] = [Math.min(p, wasPart), Math.max(p, wasPart)];
-      if (high - low < 0.2) (CUES[plan.acts[leg]] ?? []).forEach(([at, ...what]) => { if (at > low && at <= high) sayings.push(what); });
+      if (high - low < 0.2) (CUES[plan.acts[leg]] ?? []).forEach(([at, what]) => { if (at > low && at <= high) noise(what.who ?? 0, what); });
     }
     wasLeg = leg;
     wasPart = p;
@@ -335,11 +342,10 @@ export function createPair(kit, plan, stops, { sizeOf, isWide, puffs }) {
     poses,
 
     move({ progress, seconds, time, still, speed, look, raised, whole }) {
-      sayings = [];
       const news = chart(progress, still ? 0 : time);
       cue(news.leg, news.p);
       const isGoing = Math.abs(speed) > 0.03 && news.p > 0.001;
-      gait += ((isGoing && !still ? clamp(Math.abs(speed) * 2.4, 0.45, 1) : 0) - gait) * (1 - Math.exp(-seconds * 10));
+      gait += ((isGoing && !still ? clamp(Math.abs(speed) * 3.2, 0.45, 1) : 0) - gait) * (1 - Math.exp(-seconds * 10));
       stomps.forEach(({ since, isOn }, i) => {
         const goal = isOn && (still || time - since > STOMP * 0.9) ? 1 : 0;
         pressed[i] = still ? goal : pressed[i] + (goal - pressed[i]) * (1 - Math.exp(-seconds * 24));
@@ -385,7 +391,7 @@ export function createPair(kit, plan, stops, { sizeOf, isWide, puffs }) {
         const jog = pose.jog ?? 0;
         const kept = gait;
         if (jog) gait = Math.min(1, jog);
-        const stride = jog ? time * 13 + i : distance * 5.4 + i * 1.3;
+        const stride = jog ? time * 13 + i : distance * 4.7 + i * 1.3;
         dressPose(own, pose, i, { time, seconds, still, stride, look, isBack });
         gait = kept;
         if (pose.inward) {
@@ -397,9 +403,15 @@ export function createPair(kit, plan, stops, { sizeOf, isWide, puffs }) {
       emotes.move({ poses, moods: feel, time: still ? 0 : time, seconds, level: 1 - whole });
       spot.set(-0.03, 0.56, -0.13).applyMatrix4(felt.body.matrixWorld);
       scarf.move({ from: spot, turn: felt.root.rotation.y, seconds: Math.min(seconds, 0.034), time, floor: plan.landAt(one.x), size: SIZE });
+      moods.said().forEach((what) => noise(what.who, what));
+      const [stroke, flap, stitch] = [Math.floor((time * 2.6) / TAU), Math.floor((time * 15) / (TAU * 1.5)), Math.floor(beat + 0.25)];
+      if (row > 0.6 && stroke !== strokes) noise(0, { kind: 'foley', list: [['oar', { level: 0.5 }]] });
+      if (paper.shapes.crane.visible && flap !== flaps) noise(1, { kind: 'foley', list: [['paper-flap', { level: 0.5 }]] });
+      if (stitch !== stitched && gait > 0.3 && free < 0.1 && rest < 0.3) noise(0, { kind: 'stitch' });
+      [strokes, flaps, stitched] = [stroke, flap, stitch];
       const moved = Math.abs(progress - before) > 1e-5 || gait > 0.02 || time - five.since < FIVE || time - party < PARTY || stomps.some(({ since }) => time - since < 1) || calls.some(({ since }, i) => time - since < (i ? ALONE.paper : ALONE.felt));
       before = progress;
-      return { moved, sayings, tilt: news.tilt, act: news.act, p: news.p, leg: news.leg };
+      return { moved, noises: noises.splice(0), tilt: news.tilt, act: news.act, p: news.p, leg: news.leg };
     },
 
     notice({ x, z }, time) {
@@ -421,6 +433,8 @@ export function createPair(kit, plan, stops, { sizeOf, isWide, puffs }) {
       }
       if (time - mine.since < (who ? ALONE.paper : ALONE.felt)) return undefined;
       mine.since = time;
+      noise(who, { kind: 'say', who, name: 'hola', level: 1.1 });
+      noise(who, { kind: 'foley', list: [who ? ['paper-fold', { level: 0.7 }] : ['cloth', { level: 0.5, late: 0.08 }]] });
       return who ? 'paper' : 'felt';
     },
     fiveAt: FIVE * 0.46,
@@ -431,7 +445,10 @@ export function createPair(kit, plan, stops, { sizeOf, isWide, puffs }) {
       if (isOn && !own.isOn) own.since = time;
       own.isOn = isOn;
     },
-    rejoice(time) { party = time; },
+    rejoice(time) {
+      party = time;
+      [0, 1].forEach((who) => noise(who, { kind: 'say', who, name: 'risa', level: 1 }));
+    },
 
     boxOf(who, project) {
       const { x, y, z, leap = 0 } = poses[who];

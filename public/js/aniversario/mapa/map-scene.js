@@ -55,10 +55,8 @@ const MOODS = [
   { low: '#a27acb', top: '#2d1f66', sun: '#ffbede', air: '#b7a4ea', dusk: 1 },
 ].map((mood) => ({ ...mood, ...Object.fromEntries(['low', 'top', 'sun', 'air'].map((name) => [name, new THREE.Color(mood[name])])) }));
 
-const TOUCHES = {
-  critter: [['pick']], plant: [['paper', 0.26, 0.5]], house: [['place', 0.7], ['paper', 0.2, 0.3]], light: [['pass', 6, 0.7]], small: [['pebble', 0.8]], mark: [['pass', 3, 0.8], ['timber', 0.3]], cloud: [['splash', 0.35]], giant: [['timber', 0.6]], ground: [['pebble', 0.4]],
-};
 const FINGER = 26;
+const HEARING = 9;
 
 export function createMapScene(canvas, sky, { stops, loose, still }) {
   const renderer = new THREE.WebGLRenderer({
@@ -358,6 +356,16 @@ export function createMapScene(canvas, sky, { stops, loose, still }) {
     return t < 30 && x > edges.left && x < edges.right && z > edges.far && z < edges.near ? { what: 'ground', x, y: plan.landAt(x), z, tall: 0, color: '#fff6ee' } : undefined;
   }
 
+  const zoneAt = (progress) => plan.zones[clamp(Math.round(progress), 0, plan.zones.length - 1)] ?? 0;
+  const touched = [];
+  function listen(noises, { target: [x, , z] }, zone) {
+    return noises.map(({ x: a, y: b, z: c, ...own }) => {
+      if (a === undefined) return { zone, ...own };
+      const [px] = project(a, b, c);
+      return { zone, ...own, pan: clamp((px / view.width) * 2 - 1, -1, 1) * (view.isWide ? 0.7 : 0.4), near: clamp(1.25 - Math.hypot(a - x, c - z) / HEARING) };
+    });
+  }
+
   let wasWide;
   return {
     view,
@@ -365,9 +373,9 @@ export function createMapScene(canvas, sky, { stops, loose, still }) {
     canTouch: (x, y) => !still && Boolean(thingAt(x, y)),
 
     touch(x, y, time) {
-      if (still) return [];
+      if (still) return;
       const thing = thingAt(x, y) ?? groundAt(x, y);
-      if (!thing) return [];
+      if (!thing) return;
       const { pair, puffs } = parts;
       const { what, own, color } = thing;
       if (own) own.poked = time;
@@ -380,7 +388,7 @@ export function createMapScene(canvas, sky, { stops, loose, still }) {
           puffs.add({ x: thing.x + Math.cos(turn) * 0.2, y: thing.y + thing.tall * (0.55 + (i % 3) * 0.16), z: thing.z + Math.sin(turn) * 0.2, side: Math.cos(turn) * 0.9, ahead: Math.sin(turn) * 0.7, up: 0.3 - (i % 3) * 0.32, size: 0.036, long: 0.9, color });
         }
       } else puffs.ring({ x: thing.x, y: thing.y, z: thing.z + (what === 'house' ? 0.3 : 0), many: what === 'giant' ? 12 : 8, size: what === 'giant' ? 0.16 : what === 'ground' ? 0.045 : 0.06, reach: what === 'giant' ? 2.4 : 0.9, color });
-      return TOUCHES[what];
+      touched.push({ kind: 'touch', what, name: thing.name, x: thing.x, y: thing.y, z: thing.z });
     },
     stir(time) { parts.pair.stir(time); },
 
@@ -444,7 +452,15 @@ export function createMapScene(canvas, sky, { stops, loose, still }) {
       renderer.render(scene, camera);
       lens.draw({ middle: 1 - pose.center[1], half: mix(mix(0.3, 0.17, travel), 0.34, lifted), most: 1 - lifted * 0.5, dusk });
       if (isReady) resolve(seconds);
-      return news.sayings;
+      const i = clamp(Math.floor(progress), 0, plan.zones.length - 1);
+      const ahead = Math.min(plan.zones.length - 1, i + 1);
+      return {
+        noises: listen([...news.noises, ...props.noises(), ...land.noises(), ...critters.noises(), ...life.noises(), ...touched.splice(0)], pose, zoneAt(progress)),
+        zones: [plan.zones[i] ?? 0, plan.zones[ahead] ?? 0, smooth(clamp((progress - i - 0.3) / 0.4))],
+        act: news.act,
+        p: news.p,
+        lifted,
+      };
     },
 
     call(who, time) {
@@ -458,6 +474,7 @@ export function createMapScene(canvas, sky, { stops, loose, still }) {
       return said;
     },
     zoneOf: (i) => parts.shows.zoneOf(i),
+    long: (leg) => plan.long(leg),
     press(who, isOn, time) { parts.pair.press(who, isOn, time); },
     awake(i, time) {
       const { land, pair, shows, sparks } = parts;

@@ -317,6 +317,16 @@
   font-size: .95rem;
 }
 
+.map-sound {
+  inline-size: 2.4rem;
+  justify-content: center;
+  padding-inline: 0;
+}
+
+.map-sound :is(.map-sound-on, .map-sound-off) { transition: opacity .15s ease-out; }
+.map-sound[aria-pressed="false"] .map-sound-off,
+.map-sound[aria-pressed="true"] .map-sound-on { opacity: 0; }
+
 .back-link { background: #ffeef6; }
 
 .map-photo {
@@ -453,7 +463,7 @@
 
   .map-tools { inset-inline-start: 1rem; }
 
-  .map-tool[data-act="write"] {
+  .map-tool:is([data-act="write"], [data-act="sound"]) {
     inline-size: 2.25rem;
     justify-content: center;
     padding-inline: 0;

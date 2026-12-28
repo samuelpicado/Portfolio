@@ -28,7 +28,7 @@ const submit = form.querySelector('[type="submit"]');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const isBeside = matchMedia('(max-height: 30rem) and (min-aspect-ratio: 1)');
 const isTrial = location.hash === '#ensayo';
-const sound = createHeartSound();
+const sound = createHeartSound('today');
 const camera = createCamera(live, screen, () => view.refresh());
 const tilt = createTilt();
 const back = document.querySelector('.back-link');

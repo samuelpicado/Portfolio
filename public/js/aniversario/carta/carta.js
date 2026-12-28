@@ -26,7 +26,7 @@ const sheet = mail.querySelector('.sheet');
 const end = sheet.querySelector('.sheet-end');
 const closeButton = mail.querySelector('.reader-close');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-const sound = createHeartSound();
+const sound = createHeartSound('letter');
 
 const back = document.querySelector('.back-link');
 const holder = window.frameElement?.matches('.room-frame') ? window.frameElement : null;
