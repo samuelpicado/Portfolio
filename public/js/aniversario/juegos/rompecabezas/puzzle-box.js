@@ -81,7 +81,10 @@ export function createBox() {
     take(group) {
       const { shown, lanes } = box;
       let i = shown.indexOf(group);
-      if (i < 0) return;
+      if (i < 0) {
+        box.hidden = box.hidden.filter((some) => some !== group);
+        return;
+      }
       for (; i + lanes < shown.length; i += lanes) shown[i] = shown[i + lanes];
       const last = shown.pop();
       if (i < shown.length) shown[i] = last;

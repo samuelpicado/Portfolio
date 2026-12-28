@@ -16,6 +16,7 @@ import { createMoving } from '../comun/moving.js';
 import { createPhotoView } from '../comun/photo-view.js';
 import { gridFor } from './rompecabezas/puzzle-cut.js';
 import { dropGame as dropPuzzle, listKept, madeMark, madeOf } from './rompecabezas/puzzle-keep.js';
+import { beginTable } from './rompecabezas/puzzle-share.js';
 import { EDGE, findPhoto, inCompany, keyOf, loadPicture, movesOf, printRatio, readData, readDay, readPhotos, spread } from '../comun/photos.js';
 import { requireInside } from '../comun/server.js';
 import { createTable } from './base/table-play.js';
@@ -26,6 +27,7 @@ const REHEARSING = 750;
 const RACING = 100;
 const LARGE = 300;
 const SLOW = 1100;
+const COUNTING = 750;
 const PATIENCE = 1500;
 const ARRIVING = 480;
 const CALM = 30000;
@@ -61,6 +63,7 @@ const GAMES = {
         ['calm', 'Con calma', 'Solo o entre los dos, sin reloj.'],
         ['race', 'Carrera', 'Cada quien arma una foto sorpresa y gana el menor tiempo.'],
       ] },
+      PLACE,
       { name: 'photo', says: 'La imagen', isPhotos: true, isFor: ({ mode }) => mode === 'calm' },
       {
         name: 'count', says: 'Piezas', options: ['12', '24', '48', '100', '200', '300', '500', '1000'].map((count) => [count, count]),
@@ -68,7 +71,10 @@ const GAMES = {
         tell: tellCount,
       },
     ],
-    defaults: { mode: 'calm', count: '24', photo: 'surprise' },
+    farModes: ['calm', 'race'],
+    isTogether: () => true,
+    deal: dealPuzzle,
+    defaults: { mode: 'calm', place: 'here', count: '24', photo: 'surprise' },
   },
   cards: {
     name: 'Memorama',
@@ -546,6 +552,7 @@ function showSideTurn({
 }
 
 let placedText = '';
+let asideText = '';
 let hasClock = false;
 function tellPuzzle(text, isNews) {
   if (isNews) says.textContent = text;
@@ -553,7 +560,13 @@ function tellPuzzle(text, isNews) {
   showProgress();
 }
 function showProgress() {
-  count.textContent = hasClock ? `${clock(puzzle.spent)}, ${placedText}` : placedText;
+  const text = hasClock ? `${clock(puzzle.spent)}, ${placedText}` : placedText;
+  count.textContent = [text, asideText].filter(Boolean).join('. ');
+}
+function showPair({ note, away, values }) {
+  asideText = note;
+  showDuel({ values: values?.() ?? ['', ''], away });
+  showProgress();
 }
 function runClock(value) {
   hasClock = value;
@@ -568,8 +581,9 @@ function hangUp() {
 }
 
 function stopAll() {
-  hangUp();
   puzzle.stop();
+  hangUp();
+  [placedText, asideText] = ['', ''];
   cards.stop();
   four?.stop();
   table?.stop();
@@ -846,7 +860,9 @@ function keptChoices() {
       sound.wake();
       const now = (await newest('puzzle')).find(({ id }) => id === kept.id);
       if (stage !== 'setup') return;
-      if (now) playPuzzle({ mode: 'calm', count: String(now.size) }, now);
+      const { place } = choices();
+      if (now && place === 'far' && tables.now.isReady) askFar({ mode: 'calm', place, count: String(now.size) }, { photo: now.photo, kept: now });
+      else if (now) playPuzzle({ mode: 'calm', count: String(now.size) }, now);
       else tellGone();
     });
     drop.setAttribute('aria-label', `Quitar ${name}, ${done} de ${total} piezas`);
@@ -885,6 +901,8 @@ function refreshSetup() {
       dressBox(now.mode === 'calm' ? photo : undefined);
     } else if (hint) hint.textContent = tell ? tell(now) : find('input:checked', group)?.dataset.hint ?? '';
   });
+  const title = find('.kept h3', fields);
+  if (title) title.textContent = now.place === 'far' && PLACE.isFor(now) ? 'A medias: toca uno para seguirlo en dos pantallas' : 'A medias';
   if (stage === 'setup') placeBoxes();
 }
 fields.addEventListener('change', () => {
@@ -1017,38 +1035,23 @@ function finish({ title, text, main, look: lookText, onAgain, figures = [], phot
   againButton.focus({ preventScroll: true });
 }
 
-async function playPuzzle(settings, kept) {
-  running += 1;
+async function unpack(photo) {
   const own = running;
-  const total = Number(settings.count);
-  if (settings.mode === 'race' && !kept) {
-    race(total);
-    return;
-  }
-  const photo = kept?.photo ?? photoOf(settings) ?? surprise(1)[0];
-  let picture;
   const slow = setTimeout(() => { if (own === running && stage === 'opening') count.textContent = 'Trayendo la imagen…'; }, SLOW);
   try {
-    picture = await openBox(fetchPicture(photo.source, photo.page));
+    return await openBox(fetchPicture(photo.source, photo.page));
   } catch (problem) {
-    if (own !== running) return;
+    if (own !== running) return undefined;
     if (!(problem instanceof Trouble)) console.error(problem);
     backToSetup(problem instanceof Trouble ? problem.message : 'La imagen no se pudo abrir. Prueba con otra.');
-    return;
+    return undefined;
   } finally {
     clearTimeout(slow);
   }
-  if (own !== running || !picture) return;
-  navigator.storage?.persist?.().catch(() => {});
-  go('playing');
-  showDuel();
-  const isLarge = photo.large && photo.large !== photo.source && (kept?.total ?? total) >= LARGE && Math.min(window.innerWidth, window.innerHeight) >= 600;
-  const playing = puzzle.play({
-    photo, picture, count: kept?.size ?? total, from: center(), kept, isKept: true, larger: isLarge ? fetchPicture(photo.large, true) : undefined,
-  });
-  places.puzzle.querySelector('canvas').focus({ preventScroll: true });
-  const result = await playing;
-  if (own !== running || !result) return;
+}
+const largerOf = (photo, total) => (photo.large && photo.large !== photo.source && total >= LARGE && Math.min(window.innerWidth, window.innerHeight) >= 600 ? fetchPicture(photo.large, true) : undefined);
+
+function showMade(result, photo, picture, onAgain) {
   const { isNew, before } = score.isBest(`puzzle-${result.size}`, Math.round(result.time));
   const day = readDay(photo.date)?.toLocaleDateString('es', { day: 'numeric', month: 'long', year: 'numeric' });
   const told = isNew ? 'Es su mejor tiempo.' : before ? `Su mejor tiempo es ${clock(before)}.` : '';
@@ -1060,8 +1063,8 @@ async function playPuzzle(settings, kept) {
     main: photo.page ? 'Elegir otra' : 'Otra foto',
     look: photo.text && !photo.isSample ? 'Leer la historia' : 'Ver la foto',
     onAgain: () => {
-      if (!photo.page) {
-        playPuzzle({ ...settings, photo: 'surprise', count: String(result.size) });
+      if (!photo.page || (link && link.match.id !== finished)) {
+        onAgain();
         return;
       }
       backToSetup();
@@ -1070,6 +1073,174 @@ async function playPuzzle(settings, kept) {
     figures: [figure],
     photo,
   });
+  return figure;
+}
+
+async function playPuzzle(settings, kept) {
+  if (link) {
+    playPair(settings, kept);
+    return;
+  }
+  running += 1;
+  const own = running;
+  const total = Number(settings.count);
+  if (settings.mode === 'race' && !kept) {
+    race(total);
+    return;
+  }
+  const photo = kept?.photo ?? photoOf(settings) ?? surprise(1)[0];
+  const picture = await unpack(photo);
+  if (own !== running || !picture) return;
+  navigator.storage?.persist?.().catch(() => {});
+  go('playing');
+  showDuel();
+  const playing = puzzle.play({
+    photo, picture, count: kept?.size ?? total, from: center(), kept, isKept: true, larger: largerOf(photo, kept?.total ?? total),
+  });
+  places.puzzle.querySelector('canvas').focus({ preventScroll: true });
+  const result = await playing;
+  if (own !== running || !result) return;
+  const figure = showMade(result, photo, picture, () => playPuzzle({ ...settings, photo: 'surprise', count: String(result.size) }));
+  await cheerFor(figure.firstElementChild, result.box);
+}
+
+function dealPuzzle({ count: size }, first, { photo = surprise(1)[0], kept } = {}) {
+  const { columns, rows } = kept ?? gridFor(Number(size), photo.width / photo.height);
+  return beginTable({
+    photo: photo.page ? photo : keyOf(photo), size: Number(size), columns, rows, seed: kept?.seed ?? 1 + Math.floor(Math.random() * 2e9), kept,
+  });
+}
+
+async function playPair({ mode }, match) {
+  running += 1;
+  const own = running;
+  const { kept: begun, tools } = script;
+  const photo = typeof begun.photo === 'string' ? (await photosFor([begun.photo]))[0] : begun.photo;
+  if (own !== running) return;
+  if (!photo) {
+    tellLost('puzzle');
+    return;
+  }
+  const picture = await unpack(photo);
+  if (own !== running || !picture) return;
+  if (mode === 'race') {
+    raceFar(photo, picture, match);
+    return;
+  }
+  go('playing');
+  tools.showTurn({ who: tools.seat, note: '', isBig: true });
+  const playing = puzzle.play({
+    photo, picture, count: begun.size, from: center(), far: { ...tools }, larger: largerOf(photo, begun.columns * begun.rows),
+  });
+  places.puzzle.querySelector('canvas').focus({ preventScroll: true });
+  const result = await untilBroken(playing);
+  if (own !== running || !result || isBroken(result)) return;
+  countWin('puzzle', mode, undefined, match);
+  const figure = showMade(result, photo, picture, rematch);
+  waitRematch();
+  await cheerFor(figure.firstElementChild, result.box);
+}
+
+async function meet({ shared, seat, friend }, total) {
+  const own = running;
+  const isReady = (who) => Boolean(shared.read()[`r${who}`]);
+  const [title, text, button] = [find('#relay-title'), find('p', relay), find('button', relay)];
+  const told = `${total} piezas de la misma foto, los dos a la vez. Gana quien termine primero.`;
+  relay.dataset.who = seat;
+  find('.relay-heart').innerHTML = HEART;
+  title.textContent = 'Carrera';
+  const both = new Promise((resolve) => {
+    const refresh = () => {
+      text.textContent = isReady(1 - seat) && !isReady(seat) ? `${told} ${friend} ya tocó «Listo».` : told;
+      button.disabled = isReady(seat);
+      button.textContent = isReady(seat) ? `Falta que ${friend} toque «Listo»` : 'Listo';
+      if (isReady(0) && isReady(1)) resolve();
+    };
+    shared.follow({ changed: refresh });
+    button.onclick = () => {
+      sound.wake();
+      shared.put({ [`r${seat}`]: 1 });
+      refresh();
+    };
+    refresh();
+  });
+  go('relay');
+  button.focus({ preventScroll: true });
+  const problem = await untilBroken(both);
+  button.onclick = null;
+  button.disabled = false;
+  if (own !== running || problem) return problem ?? undefined;
+  button.hidden = true;
+  text.textContent = '';
+  for (let i = 3; i && own === running; i -= 1) {
+    title.textContent = i;
+    sound.play('pick');
+    if (!reducedMotion.matches) title.animate({ scale: [1.6, 1], opacity: [0, 1] }, { duration: 260, easing: 'cubic-bezier(.2, 0, 0, 1)' });
+    await wait(COUNTING);
+  }
+  button.hidden = false;
+  button.textContent = 'Empezar';
+  return undefined;
+}
+
+async function raceFar(photo, picture, match) {
+  const own = running;
+  const { tools } = script;
+  const { shared, seat } = tools;
+  const { columns, rows, seed, size } = shared.read();
+  const total = columns * rows;
+  const mine = `b${seat}`;
+  const doneOf = (who) => shared.read()[`b${who}`]?.done ?? 0;
+  const tell = () => tools.showTurn({
+    who: seat, note: '', isBig: true, values: () => [doneOf(0), doneOf(1)],
+  });
+  tell();
+  if (!shared.read()[mine]) {
+    const problem = await meet(tools, total);
+    if (own !== running || (problem && isBroken(problem))) return;
+  }
+  go('playing');
+  runClock(true);
+  tell();
+  let isBeaten = false;
+  shared.follow({
+    changed(flat) {
+      tell();
+      if (!shared.isEnded || flat[mine]?.time || isBeaten) return;
+      isBeaten = true;
+      runClock(false);
+      puzzle.complete();
+    },
+  });
+  const begun = shared.read()[mine];
+  if (!begun) shared.put({ [mine]: { done: 0, spent: 0 } });
+  const playing = puzzle.play({
+    photo, picture, count: size, from: center(), lots: { columns, rows, seed }, kept: begun?.groups && begun,
+    store: ({ done, spent, home, groups, box }) => shared.put({ [mine]: { columns, rows, seed, done, spent, home, groups, box } }),
+    onDone: (time) => shared.end({ [mine]: { done: total, time: Math.round(time) } }, seat),
+  });
+  places.puzzle.querySelector('canvas').focus({ preventScroll: true });
+  const result = await untilBroken(playing);
+  runClock(false);
+  if (own !== running || !result || isBroken(result)) return;
+  if (!shared.isEnded) await Promise.race([script.failure, new Promise((resolve) => { shared.follow({ changed: () => { if (shared.isEnded) resolve(); } }); })]);
+  if (own !== running) return;
+  const { winner = seat } = shared;
+  const { time = result.time } = shared.read()[`b${winner}`] ?? {};
+  const missing = Math.max(1, total - doneOf(1 - winner));
+  countWin('puzzle', 'versus', winner, match);
+  const figure = memory(photo, picture);
+  finish({
+    title: `Gana ${score.names[winner]}`,
+    text: [`${total} piezas en ${clock(time)}.`, `A ${score.names[1 - winner]} le ${missing === 1 ? 'faltaba una' : `faltaban ${missing}`}.`].join(' '),
+    main: 'Revancha',
+    look: photo.text && !photo.isSample ? 'Leer la historia' : 'Ver la foto',
+    onAgain: rematch,
+    figures: [figure],
+    photo,
+  });
+  waitRematch();
+  showDuel({ values: score.wins });
   await cheerFor(figure.firstElementChild, result.box);
 }
 
@@ -1378,33 +1549,34 @@ function playFar(match) {
   link = createLink(match);
   if ('base' in match) {
     script = (GAMES[match.game].isTogether?.(match.settings) ? createShared : createScript)(link, {
-      names: score.names, showTurn: chosen === 'cards' ? showTurn : showSideTurn, say: (text) => { says.textContent = text; }, sound, mode: match.settings.mode,
+      names: score.names, showTurn: { cards: showTurn, puzzle: showPair }[chosen] ?? showSideTurn, say: (text) => { says.textContent = text; }, sound, mode: match.settings.mode,
     });
   }
   return (PLAYS[match.game] ?? playTable)(match.settings, match);
 }
 
-async function dealFar(game, settings, first) {
+async function dealFar(game, settings, first, more) {
   const {
     deal, isOpen, isTogether, is3D,
   } = GAMES[game];
-  if (!DUELS.includes(game)) return { turn: isOpen?.(settings) || isTogether?.(settings) ? null : first, state: deal ? deal(settings, first) : is3D ? await table.deal(game, settings, first) : undefined };
+  if (!DUELS.includes(game)) return { turn: isOpen?.(settings) || isTogether?.(settings) ? null : first, state: deal ? deal(settings, first, more) : is3D ? await table.deal(game, settings, first) : undefined };
   const { rules } = await table.prepare(game);
   const state = rules.begin({ first });
   return {
     state, turns: 0, played: [], turn: rules.seatOf?.(state, state.side) ?? state.side,
   };
 }
-async function startFar(settings, { first, replaces }) {
+async function startFar(settings, { first, replaces, ...more }) {
   const [own, game] = [running, chosen];
   startButton.disabled = true;
   againButton.disabled = true;
   try {
     const { match } = await tables.order('start', {
-      game, first, replaces, settings, seats: seatPeople(tables.now.people, score.names), ...await dealFar(game, settings, first),
+      game, first, replaces, settings, seats: seatPeople(tables.now.people, score.names), ...await dealFar(game, settings, first, more),
     });
     if (own !== running || chosen !== game) return;
     tables.learn(game, match);
+    if (more.kept && match.settings.count === settings.count && match.state?.seed === more.kept.seed) dropPuzzle(more.kept.id);
     playFar(match);
   } catch (problem) {
     if (own !== running || chosen !== game) return;
@@ -1416,15 +1588,15 @@ async function startFar(settings, { first, replaces }) {
   }
 }
 
-function askFar(settings) {
+function askFar(settings, more) {
   const found = tables.find(chosen);
   if (found && !found.over && !isSure) {
     isSure = true;
-    tellTrouble(`Ya tienen una partida a medias en dos pantallas. Toca «${startButton.textContent}» otra vez para empezar otra y quitar esa.`);
+    tellTrouble('Ya tienen una partida a medias en dos pantallas. Toca otra vez para empezar otra y quitar esa.');
     return;
   }
   starter = 1 - starter;
-  startFar(settings, { first: starter, replaces: found?.id });
+  startFar(settings, { ...more, first: starter, replaces: found?.id });
 }
 
 let finished;
@@ -1435,8 +1607,9 @@ function waitRematch() {
 }
 function offerRematch() {
   if (stage !== 'ending' || link.match.id === finished) return;
-  find('.ending-text').textContent = `${rivalOf(link.match)} quiere la revancha.`;
-  againButton.textContent = 'Jugar la revancha';
+  const isCalm = link.match.settings.mode === 'calm';
+  find('.ending-text').textContent = `${rivalOf(link.match)} ${isCalm ? 'abrió otro rompecabezas' : 'quiere la revancha'}.`;
+  againButton.textContent = isCalm ? 'Armarlo también' : 'Jugar la revancha';
 }
 function rematch() {
   const { match } = link;
@@ -1482,7 +1655,7 @@ setup.addEventListener('submit', (event) => {
   const { photo, ...lasting } = settings;
   tellTrouble('');
   score.choose(chosen, lasting);
-  if (settings.place === 'far' && PLACE.isFor(settings)) askFar(lasting);
+  if (settings.place === 'far' && PLACE.isFor(settings)) askFar(lasting, chosen === 'puzzle' ? { photo: photoOf(settings) } : undefined);
   else (PLAYS[chosen] ?? playTable)(settings);
 });
 resumeButton.addEventListener('click', async () => {

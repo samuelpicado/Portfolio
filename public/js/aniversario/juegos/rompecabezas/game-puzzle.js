@@ -3,6 +3,8 @@ import { gridFor } from './puzzle-cut.js';
 import { dropGame, keepGame, keepMade, newKept } from './puzzle-keep.js';
 import { createPaint } from './puzzle-paint.js';
 import { layPieces, shapePieces } from './puzzle-shape.js';
+import { keptOf } from './puzzle-share.js';
+import { createTogether } from './puzzle-together.js';
 import { EDGE } from '../../comun/photos.js';
 import { tableDensity } from '../../comun/sharpness.js';
 
@@ -22,6 +24,8 @@ const PINCH = 260;
 const STAY = 320;
 const TAP = 300;
 const LATER = 700;
+const SOON = 220;
+const CLOSING = 900;
 const READING = 7000;
 const KEYS = 'keys';
 
@@ -39,6 +43,7 @@ export function createPuzzle(table, { sound, reducedMotion, say }) {
   const [fartherButton, wholeButton, nearerButton] = table.querySelectorAll('.puzzle-zoom button');
   const left = table.querySelector('.puzzle-left');
   const hint = table.querySelector('.puzzle-hint');
+  const mate = table.querySelector('.puzzle-mate');
   const box = createBox();
 
   let paint;
@@ -83,6 +88,11 @@ export function createPuzzle(table, { sound, reducedMotion, say }) {
     const area = areaOf();
     rest = restView();
     limits = { min: rest.zoom * (box.isOn ? 0.5 : 0.8), max: Math.max(rest.zoom * 1.7, (stage.width < 560 ? 118 : 150) / cut.unit) };
+    if (game.pair) {
+      const half = Math.max(board.width, board.height);
+      ground = { left: board.width / 2 - half, top: board.height / 2 - half, right: board.width / 2 + half, bottom: board.height / 2 + half };
+      return;
+    }
     const [x, y] = [(area.width / 2 - rest.x) / rest.zoom, (area.height / 2 - rest.y) / rest.zoom];
     const [wide, tall] = [Math.max(area.width / limits.min / 2, board.width * 0.75), Math.max(area.height / limits.min / 2, board.height * 0.75)];
     ground = { left: x - wide, top: y - tall, right: x + wide, bottom: y + tall };
@@ -191,7 +201,7 @@ export function createPuzzle(table, { sound, reducedMotion, say }) {
     });
   }
 
-  function send(group, goal, time, late = 0) {
+  function send(group, goal, time, late = 0, isEven = false) {
     if (reducedMotion.matches || !time) {
       Object.assign(group, goal);
       group.move = undefined;
@@ -200,7 +210,7 @@ export function createPuzzle(table, { sound, reducedMotion, say }) {
       return Promise.resolve();
     }
     return new Promise((resolve) => {
-      group.move = { from: { x: group.x, y: group.y, turn: group.turn }, goal, time, at: -late, resolve };
+      group.move = { from: { x: group.x, y: group.y, turn: group.turn }, goal, time, at: -late, isEven, resolve };
       stir();
     });
   }
@@ -231,12 +241,23 @@ export function createPuzzle(table, { sound, reducedMotion, say }) {
     box.hidden.forEach(({ pieces: [piece] }) => put(piece, 0, 0, 0, 0, 0, 0, 1));
   }
 
+  function showMate() {
+    const [group, piece] = game.pair?.mate ?? [];
+    mate.toggleAttribute('data-on', Boolean(group));
+    if (!group) return;
+    const [x, y] = toScreen(...middleOf(piece, group));
+    const reach = (game.cut.unit * view.zoom) / 2;
+    const area = areaOf();
+    mate.style.translate = `${clamp(x + reach, 16, area.width - 22).toFixed(1)}px ${clamp(y - reach, 20, area.height - 20).toFixed(1)}px`;
+  }
+
   function draw() {
     if (!game?.isMade) return;
     if (isMoved) write();
+    showMate();
     paint.draw({
       ...stage, isMoved, table: [view.zoom, view.x, view.y], tray: box.view(), peek: game.peek, shine: game.shine,
-      levels: game.groups.length + hands.size + 4,
+      levels: game.groups.length + hands.size + (game.pair?.count ?? 0) + 4,
       panel: box.size > 0 && { ...box.panel(), rank: game.groups.length },
     });
     isMoved = false;
@@ -272,7 +293,7 @@ export function createPuzzle(table, { sound, reducedMotion, say }) {
       isBusy = true;
       isMoved = true;
       move.at += passed;
-      const part = out(clamp(move.at / move.time));
+      const part = move.isEven ? clamp(move.at / move.time) : out(clamp(move.at / move.time));
       ['x', 'y', 'turn'].forEach((name) => { group[name] = mix(move.from[name], move.goal[name] ?? move.from[name], part); });
       if (move.at < move.time) return;
       group.move = undefined;
@@ -404,34 +425,59 @@ export function createPuzzle(table, { sound, reducedMotion, say }) {
     isMoved = true;
   }
 
+  function unite(group, other) {
+    const news = [...group.pieces];
+    if (!other.isHome) {
+      other.turn = 0;
+      other.lift = Math.max(other.lift, group.lift);
+    }
+    join(group, other);
+    if (!other.isHome && !other.held) sink(other);
+    news.forEach((piece) => { piece.flash = 1; });
+    game.flashes = [...new Set([...game.flashes, ...news])];
+    sound.play('fit', joined() / total());
+    isMoved = true;
+    stir();
+    tell();
+    if (game.home.pieces.length === total()) finish();
+    return news;
+  }
   async function settle(group) {
     const own = game;
     const match = matchFor(group);
+    group.isSettling = Boolean(own.pair && match);
     if (!match) {
+      if (own.pair) placeShared(group);
       keepSoon();
       return;
     }
     if (match.other?.turn) send(match.other, { turn: 0 }, SETTLE);
     await send(group, { x: match.x, y: match.y, turn: 0 }, SETTLE);
     if (game !== own || group.held) return;
-    const news = [...group.pieces];
-    if (match.isHome) join(group, own.home);
-    else {
-      match.other.turn = 0;
-      join(group, match.other);
-      match.other.lift = Math.max(match.other.lift, group.lift);
-      sink(match.other);
+    if (match.other && own.pair && (match.other.held || !own.groups.includes(match.other) || Math.hypot(match.other.x - match.x, match.other.y - match.y) > 1)) {
+      await settle(group);
+      return;
     }
-    news.forEach((piece) => { piece.flash = 1; });
-    own.flashes = [...new Set([...own.flashes, ...news])];
-    sound.play('fit', joined() / total());
+    group.isSettling = false;
     navigator.vibrate?.(9);
-    isMoved = true;
-    stir();
-    tell();
-    if (own.home.pieces.length === total()) finish();
-    else if (!match.isHome) await settle(match.other);
-    else keepSoon();
+    const news = [...group.pieces];
+    if (match.isHome) own.pair?.land(news);
+    unite(group, match.other ?? own.home);
+    if (!own.isOn) return;
+    if (match.isHome) {
+      own.pair?.refresh();
+      keepSoon();
+    } else await settle(match.other);
+  }
+  function placeShared(group) {
+    const [x, y] = [group.x, group.y];
+    bound(group);
+    const goal = { x: group.x, y: group.y };
+    const isOut = Math.hypot(goal.x - x, goal.y - y) > 1;
+    game.pair.place(group);
+    if (!isOut) return;
+    Object.assign(group, { x, y });
+    send(group, goal, 220);
   }
 
   function carry(hand) {
@@ -442,6 +488,7 @@ export function createPuzzle(table, { sound, reducedMotion, say }) {
     group.x = nextX;
     group.y = nextY;
     isMoved = true;
+    game.pair?.hold(hands);
   }
   function nudge(hand, passed) {
     if (hand.isKeys || view.zoom < rest.zoom * 1.04) return false;
@@ -464,11 +511,13 @@ export function createPuzzle(table, { sound, reducedMotion, say }) {
     group.move?.resolve();
     group.move = undefined;
     group.held = true;
+    group.isSettling = false;
     if (groups.includes(group)) groups.splice(groups.indexOf(group), 1);
     groups.push(group);
     const hand = { group, piece, away, x, y, startX: x, startY: y, raise: 0, since: performance.now(), before: { x: group.x, y: group.y, turn: group.turn }, ...more };
     hands.set(id, hand);
     carry(hand);
+    game.pair?.hold(hands);
     game.isTouched = true;
     isMoved = true;
     sound.play('pick');
@@ -494,6 +543,27 @@ export function createPuzzle(table, { sound, reducedMotion, say }) {
     tell();
     return hand;
   }
+  function leaveBox(group) {
+    const [x, y] = box.toScreen(group.at);
+    const [left, top] = toWorld(clamp(x, -60, stage.width + 60), clamp(y, -60, stage.height + 60));
+    const [piece] = group.pieces;
+    box.take(group);
+    Object.assign(group, { isIn: false, wait: 0, turn: 0, scale: (group.scale * box.zoom) / view.zoom, x: left - piece.x, y: top - piece.y });
+    game.groups.push(group);
+    isMoved = true;
+    stir();
+  }
+  function stow(groups) {
+    if (!groups.length) return;
+    groups.forEach((group) => {
+      const [x, y] = toScreen(...middleOf(group.pieces[0], group));
+      game.groups.splice(game.groups.indexOf(group), 1);
+      Object.assign(group, { isIn: true, move: undefined, turn: 0, lift: 0, scale: view.zoom / box.zoom, x: 0, y: 0, at: box.toBox(x, y) });
+    });
+    box.add(groups);
+    isMoved = true;
+    stir();
+  }
   function putBack(group) {
     const [x, y] = toScreen(...middleOf(group.pieces[0], group));
     game.groups.splice(game.groups.indexOf(group), 1);
@@ -516,23 +586,28 @@ export function createPuzzle(table, { sound, reducedMotion, say }) {
     const { group, piece } = hand;
     hands.delete(id);
     group.held = false;
+    game.pair?.hold(hands);
     stir();
     if (isUndone) {
       Object.assign(group, hand.before);
       sink(group);
+      game.pair?.refresh();
       return;
     }
     const [x, y] = toScreen(...middleOf(piece, group));
     if (box.contains(x, y)) {
       if (group.pieces.length === 1) {
         putBack(group);
+        game.pair?.giveBack([group]);
         keepSoon();
         return;
       }
       const area = areaOf();
       const inside = toWorld(Math.min(x, area.width - 30), Math.min(y, area.height - 30));
+      const goal = { x: inside[0] - hand.away[0] - piece.x, y: inside[1] - hand.away[1] - piece.y };
       sink(group);
-      send(group, { x: inside[0] - hand.away[0] - piece.x, y: inside[1] - hand.away[1] - piece.y }, 220).then(keepSoon);
+      if (game.pair) game.pair.place({ ...group, ...goal });
+      send(group, goal, 220).then(keepSoon);
       return;
     }
     sink(group);
@@ -740,7 +815,7 @@ export function createPuzzle(table, { sound, reducedMotion, say }) {
       takeOut(KEYS, group, x, y, { isKeys: true });
       return;
     }
-    const loose = game.groups.filter((group) => !group.isHome).sort((a, b) => a.pieces[0].index - b.pieces[0].index);
+    const loose = game.groups.filter((group) => !group.isHome && !group.held).sort((a, b) => a.pieces[0].index - b.pieces[0].index);
     if (!loose.length) return;
     const group = loose[turn % loose.length];
     const [x, y] = toScreen(...middleOf(group.pieces[0], group));
@@ -788,18 +863,12 @@ export function createPuzzle(table, { sound, reducedMotion, say }) {
 
   function tidy() {
     if (!game?.isOn || hands.size) return;
-    const loose = game.groups.filter((group) => !group.isHome && group.pieces.length === 1 && !group.move);
+    const loose = game.groups.filter((group) => !group.isHome && group.pieces.length === 1 && !group.move && !group.held && (!game.pair || game.pair.canTidy(group)));
     sound.play('paper', 0.4, 0.4);
     if (box.isOn) {
-      loose.forEach((group) => {
-        const [x, y] = toScreen(...middleOf(group.pieces[0], group));
-        game.groups.splice(game.groups.indexOf(group), 1);
-        Object.assign(group, { isIn: true, turn: 0, lift: 0, scale: view.zoom / box.zoom, x: 0, y: 0, at: box.toBox(x, y) });
-      });
-      box.add(loose);
+      stow(loose);
+      game.pair?.giveBack(loose);
       tell();
-      isMoved = true;
-      stir();
     } else {
       loose.sort((a, b) => Number(b.pieces[0].isEdge) - Number(a.pieces[0].isEdge) || Math.random() - 0.5);
       scatter(loose, { isTidy: true }).forEach((goal, i) => send(loose[i], goal, 420, i * 9));
@@ -861,24 +930,30 @@ export function createPuzzle(table, { sound, reducedMotion, say }) {
   let hasFailed = false;
   function keepSoon() {
     clearTimeout(later);
-    later = setTimeout(keep, LATER);
+    later = setTimeout(keep, game?.store ? SOON : LATER);
   }
   function keep() {
     clearTimeout(later);
-    if (!game?.isKept || !game.isOn || !game.isTouched) return;
+    if (!(game?.isKept || game?.store) || !game.isOn || !game.isTouched) return;
+    const state = snapshot();
+    if (game.store) {
+      game.store(state);
+      return;
+    }
+    if (keepGame(state, game.photo) || hasFailed) return;
+    hasFailed = true;
+    tip('Este navegador no deja guardar la partida');
+  }
+  function snapshot() {
     const { board, cut, home } = game;
-    const isDone = keepGame({
+    return {
       id: game.id, size: game.size, columns: cut.columns, rows: cut.rows, seed: game.seed, spent: Math.round(spent()), done: joined(), total: total(),
       home: home.pieces.map(({ index }) => index),
       groups: game.groups.filter((group) => !group.isHome).map(({ pieces, x, y, turn: lean, move }) => [
         round((move?.goal.x ?? x) / board.width), round((move?.goal.y ?? y) / board.width), round(move?.goal.turn ?? lean), ...pieces.map(({ index }) => index),
       ]),
       box: box.all().map(({ pieces: [{ index }] }) => index),
-    }, game.photo);
-    if (!isDone && !hasFailed) {
-      hasFailed = true;
-      tip('Este navegador no deja guardar la partida');
-    }
+    };
   }
 
   const spent = () => game.spent + (game.since ? performance.now() - game.since : 0);
@@ -904,10 +979,10 @@ export function createPuzzle(table, { sound, reducedMotion, say }) {
     clearTimeout(later);
     table.toggleAttribute('data-done', true);
     hideHint();
-    if (own.isKept) {
-      dropGame(own.id);
-      keepMade(own.photo, own.size, own.spent);
-    }
+    own.pair?.end();
+    own.onDone?.(own.spent);
+    if (own.isKept) dropGame(own.id);
+    if (own.isKept || own.pair) keepMade(own.photo, own.size, own.spent);
     box.isOn = false;
     box.lay(stage, own.cut);
     measure();
@@ -924,9 +999,28 @@ export function createPuzzle(table, { sound, reducedMotion, say }) {
     const { left: x, top: y } = canvas.getBoundingClientRect();
     const [fromX, fromY] = toScreen(-own.rim, -own.rim);
     own.resolve({
-      photo: own.photo, time: own.spent, size: own.size, count: total(),
+      photo: own.photo, time: own.pair?.spent ?? own.spent, size: own.size, count: total(),
       box: { left: x + fromX, top: y + fromY, width: (own.board.width + own.rim * 2) * view.zoom, height: (own.board.height + own.rim * 2) * view.zoom },
     });
+  }
+
+  function complete() {
+    const own = game;
+    if (!own?.isOn) return;
+    own.onDone = undefined;
+    own.store = undefined;
+    own.isOn = false;
+    hands.forEach(({ group }) => { group.held = false; });
+    [hands, fingers, swipes].forEach((some) => some.clear());
+    box.all().forEach(leaveBox);
+    const loose = shuffle(own.groups.filter((group) => !group.isHome));
+    loose.forEach((group, i) => {
+      group.held = false;
+      send(group, { x: 0, y: 0, turn: 0 }, FLIGHT, (i / loose.length) * CLOSING).then(() => {
+        if (game === own && own.groups.includes(group)) unite(group, own.home);
+      });
+    });
+    tell();
   }
 
   function fit() {
@@ -998,21 +1092,45 @@ export function createPuzzle(table, { sound, reducedMotion, say }) {
       paint?.ready();
     },
     async play({
-      photo, picture, count, from, kept, isKept = false, larger,
+      photo, picture, count, from, kept: saved, isKept = false, larger, far, lots, store, onDone,
     }) {
       this.stop();
       this.prepare();
       table.removeAttribute('data-done');
       const ratio = picture.naturalWidth / picture.naturalHeight;
       const board = { width: Math.sqrt(AREA * ratio), height: Math.sqrt(AREA / ratio) };
-      const seed = kept?.seed ?? 1 + Math.floor(Math.random() * 2e9);
-      const { columns, rows } = kept ?? gridFor(count, ratio);
+      const laid = far && keptOf(far.shared.read());
+      const kept = far ? (laid.home.length || laid.groups.length ? laid : undefined) : saved;
+      const { columns, rows, seed } = kept ?? laid ?? lots ?? { ...gridFor(count, ratio), seed: 1 + Math.floor(Math.random() * 2e9) };
       const cut = layPieces({ columns, rows, ...board, seed });
       const own = {
-        photo, picture, size: count, isKept, seed, id: kept?.id ?? newKept(), cut, board, rim: (board.height * EDGE) / (1 - EDGE * 2),
+        store, onDone, photo, picture, size: count, isKept, seed, id: kept?.id ?? newKept(), cut, board, rim: (board.height * EDGE) / (1 - EDGE * 2),
         groups: [], flashes: [], peek: 0, peekGoal: 0, shine: 0, spent: kept?.spent ?? 0, since: 0, isOn: false,
       };
       game = own;
+      if (far) {
+        mate.dataset.who = 1 - far.seat;
+        own.pair = createTogether(far, {
+          game: own, send, sink, stow, leaveBox, unite, tell,
+          isMine: (group) => [...hands.values()].some((hand) => hand.group === group),
+          isOver: () => game !== own || !own.isOn,
+          spent: () => spent(),
+          syncClock(value) {
+            if (value <= spent()) return;
+            own.spent = value;
+            own.since = own.since && performance.now();
+          },
+          raise(group) {
+            own.groups.splice(own.groups.indexOf(group), 1);
+            own.groups.push(group);
+            group.held = true;
+          },
+          release(group) {
+            hands.forEach((hand, id) => { if (hand.group === group) hands.delete(id); });
+            group.held = false;
+          },
+        });
+      }
       const done = new Promise((resolve) => { own.resolve = resolve; });
       [peekButton, edgesButton, huesButton, growButton].forEach((button) => button.setAttribute('aria-pressed', 'false'));
       turn = 0;
@@ -1025,7 +1143,7 @@ export function createPuzzle(table, { sound, reducedMotion, say }) {
       own.isMade = true;
 
       box.clear();
-      box.isOn = cut.pieces.length > MANY;
+      box.isOn = cut.pieces.length > MANY || Boolean(own.pair);
       table.toggleAttribute('data-box', box.isOn);
       tidyButton.textContent = box.isOn ? 'Recoger' : 'Ordenar';
       fit();
@@ -1035,7 +1153,8 @@ export function createPuzzle(table, { sound, reducedMotion, say }) {
       isAtRest = true;
       flight = undefined;
       look(rest);
-      if (box.isOn && !kept) tip(window.matchMedia('(pointer: fine)').matches ? 'Acerca con la rueda y arrastra la mesa para moverte' : 'Pellizca para acercar y arrastra la mesa para moverte');
+      if (own.pair) tip(`Ármenlo a la vez. El corazón marca la pieza que lleva ${far.friend}.`);
+      else if (box.isOn && !kept) tip(window.matchMedia('(pointer: fine)').matches ? 'Acerca con la rueda y arrastra la mesa para moverte' : 'Pellizca para acercar y arrastra la mesa para moverte');
       else hideHint();
 
       const { pieces } = cut;
@@ -1090,6 +1209,7 @@ export function createPuzzle(table, { sound, reducedMotion, say }) {
       showBox();
       tell();
       stir();
+      own.pair?.refresh();
       larger?.then(async (great) => {
         const bitmap = great && isWanted() && await sheetOf(great);
         if (!bitmap || !isWanted()) return;
@@ -1101,6 +1221,7 @@ export function createPuzzle(table, { sound, reducedMotion, say }) {
     },
     get spent() { return game ? spent() : 0; },
     get id() { return game?.id; },
+    complete,
     forget() {
       if (game) game.isKept = false;
       this.stop();
@@ -1109,7 +1230,9 @@ export function createPuzzle(table, { sound, reducedMotion, say }) {
       if (!game) return;
       hands.forEach((_, id) => drop(id));
       keep();
+      game.pair?.close();
       clearTimeout(later);
+      mate.removeAttribute('data-on');
       [hands, fingers, swipes].forEach((some) => some.clear());
       const old = game;
       game = undefined;

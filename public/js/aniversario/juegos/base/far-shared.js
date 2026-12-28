@@ -83,6 +83,9 @@ export function createShared(link, room) {
       keep: nothing,
       showTurn: sign.show,
       shared: {
+        get isAlone() { return link.isNear === false; },
+        get winner() { return link.match.over?.winner; },
+        get isEnded() { return Boolean(link.match.over); },
         read,
         put,
         end(set, winner = null) {
