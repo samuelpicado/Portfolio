@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 const PAGES = [
   { page: 'aniversario/mapa/index.html', starts: ['js/aniversario/mapa/mapa.js', 'js/aniversario/mapa/map-scene.js'] },
+  { page: 'aniversario/frasco/index.html', starts: ['js/aniversario/frasco/frasco.js', 'js/aniversario/frasco/jar-scene.js'] },
 ];
 const IMPORT = /^(?:import|export)\s(?:[^;'"]*?\sfrom\s)?['"](\.[^'"]+)['"]/gm;
 const LINK = /^ *<link rel="modulepreload"[^\n]*\n/gm;

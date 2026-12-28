@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#ffd9e9">
+  <meta name="robots" content="noindex">
+  <meta name="description" content="Un frasco de vidrio con papelitos doblados que se sacan de uno en uno.">
+  <title>El frasco · Tercer Aniversario</title>
+  <script src="../../js/aniversario/acceso/doorstep.js"></script>
+  <link rel="icon" href="../../favicon.ico" type="image/x-icon" sizes="16x16 32x32 48x48">
+  <link rel="preload" href="../../assets/fuentes/bricolage.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="../../assets/fuentes/archivo-black.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="../../assets/fuentes/instrument-serif-italic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../css/aniversario/sala.css">
+  <link rel="stylesheet" href="../../css/aniversario/escribir.css">
+  <link rel="stylesheet" href="../../css/aniversario/frasco.css">
+  <link rel="modulepreload" href="../../js/aniversario/frasco/frasco.js">
+  <link rel="modulepreload" href="../../js/aniversario/frasco/jar-scene.js">
+  <link rel="modulepreload" href="../../js/corazon/heart-sound.js">
+  <link rel="modulepreload" href="../../js/aniversario/comun/heart-tilt.js">
+  <link rel="modulepreload" href="../../js/aniversario/comun/photos.js">
+  <link rel="modulepreload" href="../../js/aniversario/comun/server.js">
+  <link rel="modulepreload" href="../../js/aniversario/frasco/jar-heap.js">
+  <link rel="modulepreload" href="../../js/aniversario/frasco/jar-order.js">
+  <link rel="modulepreload" href="../../js/aniversario/frasco/jar-sheet.js">
+  <link rel="modulepreload" href="../../js/aniversario/frasco/jar-story.js">
+  <link rel="modulepreload" href="../../assets/librerias/three.module.min.js">
+  <link rel="modulepreload" href="../../js/aniversario/carta/letter-envelope.js">
+  <link rel="modulepreload" href="../../js/aniversario/carta/letter-paint.js">
+  <link rel="modulepreload" href="../../js/aniversario/comun/sharpness.js">
+  <link rel="modulepreload" href="../../js/aniversario/lobby/lobby-kit.js">
+  <link rel="modulepreload" href="../../js/aniversario/lobby/lobby-plan.js">
+  <link rel="modulepreload" href="../../js/aniversario/lobby/lobby-sparks.js">
+  <link rel="modulepreload" href="../../js/aniversario/frasco/jar-rest.js">
+  <link rel="modulepreload" href="../../js/aniversario/frasco/jar-hand.js">
+  <link rel="modulepreload" href="../../js/aniversario/frasco/jar-model.js">
+  <link rel="modulepreload" href="../../js/aniversario/frasco/jar-paper.js">
+  <link rel="modulepreload" href="../../js/corazon/foley/player.js">
+  <link rel="modulepreload" href="../../js/corazon/foley/scores.js">
+  <link rel="modulepreload" href="../../js/aniversario/comun/memories.js">
+  <link rel="modulepreload" href="../../js/aniversario/frasco/jar-bowl.js">
+  <link rel="modulepreload" href="../../js/aniversario/comun/dice.js">
+  <link rel="modulepreload" href="../../js/aniversario/frasco/jar-paint.js">
+  <link rel="modulepreload" href="../../js/aniversario/lobby/lobby-paint.js">
+  <link rel="modulepreload" href="../../js/aniversario/acceso/heart-paint.js">
+  <link rel="modulepreload" href="../../js/aniversario/acceso/heart-lock.js">
+  <link rel="modulepreload" href="../../js/corazon/foley/recipes.js">
+  <link rel="modulepreload" href="../../js/aniversario/comun/memories-here.js">
+  <link rel="modulepreload" href="../../js/aniversario/comun/memories-server.js">
+  <link rel="modulepreload" href="../../js/aniversario/comun/block-physics.js">
+  <link rel="modulepreload" href="../../js/corazon/foley/synth.js">
+  <script type="module" src="../../js/aniversario/frasco/frasco.js"></script>
+</head>
+<body>
+  <main class="jar" data-stage="">
+    <h1 class="unseen">El frasco de papelitos</h1>
+    <canvas class="jar-canvas" aria-hidden="true"></canvas>
+    <canvas class="jar-flat" aria-hidden="true" hidden></canvas>
+    <div class="jar-read unseen" aria-live="polite"></div>
+
+    <section class="jar-foot" aria-label="El frasco">
+      <p class="jar-says" role="status"></p>
+      <div class="jar-row" data-part="closed">
+        <button class="jar-main" type="button" data-act="open">Abrir el frasco</button>
+        <button class="jar-plain" type="button" data-act="write" data-author hidden>Escribir</button>
+      </div>
+      <div class="jar-row" data-part="open">
+        <button class="jar-main" type="button" data-act="fish">Sacar un papelito</button>
+        <button class="jar-plain" type="button" data-act="list" hidden>Ya abiertos</button>
+        <button class="jar-plain" type="button" data-act="write" data-author hidden>Escribir</button>
+      </div>
+      <div class="jar-row" data-part="folded">
+        <button class="jar-main" type="button" data-act="unfold">Desdoblar</button>
+        <button class="jar-plain" type="button" data-act="keep">Devolverlo</button>
+      </div>
+      <div class="jar-row" data-part="reading">
+        <button class="jar-main" type="button" data-act="reveal" hidden>¿Y entonces?</button>
+        <button class="jar-main" type="button" data-act="redeem" hidden>Canjear</button>
+        <button class="jar-main" type="button" data-act="edit" hidden>Escribir este</button>
+        <button class="jar-plain" type="button" data-act="keep">Guardarlo</button>
+      </div>
+      <div class="jar-row" data-part="sure">
+        <button class="jar-main" type="button" data-act="cut">Sí, canjearlo</button>
+        <button class="jar-plain" type="button" data-act="stay">Todavía no</button>
+      </div>
+    </section>
+  </main>
+
+  <dialog class="jar-list" aria-labelledby="jar-list-name">
+    <header>
+      <h2 id="jar-list-name">Ya abiertos</h2>
+      <button class="jar-plain" type="button" data-close>Cerrar</button>
+    </header>
+    <div class="jar-shelf"></div>
+  </dialog>
+
+  <a class="back-link" href="../#dentro">
+    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M9.5 3 4.5 8l5 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    Volver
+  </a>
+</body>
+</html>
