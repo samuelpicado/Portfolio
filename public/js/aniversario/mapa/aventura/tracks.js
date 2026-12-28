@@ -5,7 +5,7 @@ const LONG = 7;
 
 function outline(points) {
   const shape = new THREE.Shape();
-  points.forEach(([x, y], i) => shape[i ? 'lineTo' : 'moveTo'](x, y));
+  points.forEach(([x, z], i) => shape[i ? 'lineTo' : 'moveTo'](x, -z));
   return new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2);
 }
 
@@ -15,7 +15,7 @@ const oval = (x, z, wide, long, many = 14) => outline(Array.from({ length: many 
 }));
 
 function sole() {
-  const [toe, heel] = [oval(0, -0.026, 0.05, 0.06), oval(0, 0.072, 0.038, 0.03)];
+  const [toe, heel] = [oval(0, 0.059, 0.05, 0.06), oval(0, -0.039, 0.038, 0.03)];
   const shape = new THREE.BufferGeometry();
   const spots = [toe, heel].flatMap((part) => [...part.toNonIndexed().attributes.position.array]);
   shape.setAttribute('position', new THREE.Float32BufferAttribute(spots, 3));
@@ -51,7 +51,7 @@ export function createTracks(plan) {
           own.life -= seconds;
           const level = Math.min(1, (LONG - own.life) * 8) * Math.min(1, Math.max(0, own.life) / (LONG * 0.6));
           place.position.set(own.x, plan.landAt(own.x) + 0.014, own.z);
-          place.rotation.set(0, own.turn + Math.PI, 0);
+          place.rotation.set(0, own.turn, 0);
           place.updateMatrix();
           mesh.setMatrixAt(shown, place.matrix);
           mesh.setColorAt(shown, ink.lerpColors(white, tone, level));
