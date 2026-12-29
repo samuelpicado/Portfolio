@@ -30,7 +30,7 @@ const WORLDS = [
   ['Pulsen los dos a la vez para pintar un arcoíris.', 'El arcoíris se queda aquí.'],
   ['Pulsen los dos a la vez para soltar los farolillos.', 'Los farolillos ya están arriba.'],
 ];
-const SUNG = 2;
+const SUNG = 1;
 
 const map = document.querySelector('.map');
 const part = (name) => map.querySelector(`.map-${name}`);
