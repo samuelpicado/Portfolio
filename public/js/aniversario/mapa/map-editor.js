@@ -106,7 +106,7 @@ export function createEditor(host, { sound, reducedMotion, try: tryOut, onChange
   let isLeaving = false;
 
   const start = () => readDay(data.juntos);
-  const dates = () => readDay(data.saliendo);
+  const dates = () => readDay(data.pasos?.desde ?? data.saliendo);
   const written = () => story.moments.filter(({ dropped }) => !dropped);
   const found = (id) => written().find((moment) => moment.id === id);
   const ideaOf = (id) => IDEAS.find((idea) => idea.id === id);

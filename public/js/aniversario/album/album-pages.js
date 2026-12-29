@@ -210,9 +210,9 @@ function seedOf(items) {
   return seed + 1;
 }
 
-export function arrange(photos, { juntos, saliendo } = {}) {
+export function arrange(photos, { juntos, saliendo, pasos } = {}) {
   const start = readDay(juntos);
-  const chapters = divide(photos, start, readDay(saliendo));
+  const chapters = divide(photos, start, readDay(pasos?.desde ?? saliendo));
   const items = chapters.flatMap((chapter) => chapter.items);
   const dated = items.filter(({ day }) => day);
   const pages = [{

@@ -143,20 +143,22 @@ function chooseLoose(stops, photos) {
 export function arrangeStory({ moments, notes }, photos, data) {
   const start = readDay(data.juntos);
   const dates = readDay(data.saliendo);
+  const early = readDay(data.pasos?.desde) ?? dates;
   const known = new Map(photos.map((photo) => [keyOf(photo), photo]));
   const shown = moments.filter(({ ready, dropped }) => ready && !dropped).map((moment, i) => ({
     ...moment, kind: 'moment', i, day: readDay(moment.date), keys: moment.photos, photos: moment.photos.map((key) => known.get(key)).filter(Boolean),
-  })).map((moment) => ({ ...moment, year: yearOf(moment.day, start, dates) }))
+  })).map((moment) => ({ ...moment, year: yearOf(moment.day, start, early) }))
     .sort((a, b) => isBefore(a.day, b.day) || a.i - b.i);
   const own = photos.filter(({ isSample }) => !isSample);
   const years = new Set(shown.map(({ year }) => year));
-  if (start) for (let year = dates && dates < start ? -1 : 0; year < YEARS; year += 1) years.add(year);
+  if (start) for (let year = early && early < start ? -1 : 0; year < YEARS; year += 1) years.add(year);
   const noteOf = (year) => notes[Object.keys(NOTES).find((name) => NOTES[name].year === year)];
 
-  const stops = [{ kind: 'start', note: notes.inicio, from: dates && dates < start ? dates : start }];
+  const stops = [{ kind: 'start', note: notes.inicio, from: dates && dates < start ? dates : start, isFirst: !(early < dates) }];
   [...years].sort((a, b) => a - b).forEach((year) => {
-    const chapter = chapterOf(year, start, dates);
-    const count = own.filter(({ date }) => date && yearOf(readDay(date), start, dates) === year).length;
+    const chapter = chapterOf(year, start, early);
+    if (year === -1 && data.pasos?.dice) Object.assign(chapter, { says: data.pasos.dice, days: undefined });
+    const count = own.filter(({ date }) => date && yearOf(readDay(date), start, early) === year).length;
     stops.push({ ...chapter, note: noteOf(year), count }, ...shown.filter((moment) => moment.year === year));
   });
   const end = start && addYears(start, YEARS);

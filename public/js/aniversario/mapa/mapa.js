@@ -199,7 +199,7 @@ function cardOf(stop, i) {
   if (stop.kind === 'start') {
     card.append(make('h1', 'map-title', 'Tres años'));
     if (stop.note) card.append(paragraphs(stop.note, 'map-note'));
-    if (stop.from) card.append(make('p', 'map-lead', `Empezamos a salir el ${sayLong(stop.from)}. El hilo sale de ese día.`));
+    if (stop.from) card.append(make('p', 'map-lead', `Empezamos a salir el ${sayLong(stop.from)}.${stop.isFirst ? ' El hilo sale de ese día.' : ''}`));
     const next = make('button', 'map-go');
     next.type = 'button';
     next.innerHTML = `<span>Seguir el hilo</span>${icon('M12 5v14M6.5 13.5 12 19l5.5-5.5')}`;
@@ -212,7 +212,7 @@ function cardOf(stop, i) {
     const words = make('div', 'map-words');
     card.append(words);
     words.append(make('h2', 'map-chapter', stop.name));
-    if (stop.from) words.append(make('p', 'map-lead', `Del ${sayLong(stop.from)} al ${sayLong(stop.to)}`));
+    if (stop.from) words.append(make('p', 'map-lead', stop.says ?? `Del ${sayLong(stop.from)} al ${sayLong(stop.to)}`));
     if (stop.note) words.append(paragraphs(stop.note, 'map-note'));
     const facts = [stop.days && many(stop.days, 'día', 'días'), stop.count && many(stop.count, 'foto en el álbum', 'fotos en el álbum')].filter(Boolean);
     if (facts.length) words.append(make('p', 'map-facts', facts.join(', ')));
