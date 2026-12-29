@@ -60,7 +60,7 @@ export const IDEAS = [
 
 export const NOTES = {
   inicio: { name: 'Al empezar', hint: 'Una frase debajo del título. Por ejemplo, para quién es este mapa.' },
-  citas: { name: 'Primeras citas', hint: 'Una frase que resuma esos meses.', year: -1 },
+  citas: { name: 'Primeros pasos', hint: 'Una frase que resuma esos meses.', year: -1 },
   uno: { name: 'Primer año', hint: 'Una frase que resuma ese año.', year: 0 },
   dos: { name: 'Segundo año', hint: 'Una frase que resuma ese año.', year: 1 },
   tres: { name: 'Tercer año', hint: 'Una frase que resuma ese año.', year: 2 },
@@ -166,7 +166,7 @@ export function arrangeStory({ moments, notes }, photos, data) {
     day: end,
     facts: { days: end && daysBetween(start, end), all: end && dates && dates < start ? daysBetween(dates, end) : undefined, photos: own.length, moments: shown.length },
   });
-  return { stops, loose: chooseLoose(stops, photos) };
+  return { stops, loose: chooseLoose(stops, photos), school: data.colegio };
 }
 
 export function leftToWrite({ moments }) {

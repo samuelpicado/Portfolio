@@ -15,6 +15,6 @@ export function yearOf(day, start, dates) {
 export function nameOf(year, start) {
   if (year === Infinity) return { name: 'Sin fecha', tab: 'más' };
   if (!start) return { name: String(year), tab: String(year) };
-  if (year < 0) return year === -1 ? { name: 'Primeras citas', tab: 'citas' } : { name: 'Antes de todo', tab: 'antes' };
+  if (year < 0) return year === -1 ? { name: 'Primeros pasos', tab: 'pasos' } : { name: 'Antes de todo', tab: 'antes' };
   return YEARS[year] ? { name: `${YEARS[year]} año`, tab: TABS[year] } : { name: `Año ${year + 1}`, tab: String(year + 1) };
 }

@@ -65,7 +65,7 @@ const MOODS = [
 const FINGER = 26;
 const HEARING = 9;
 
-export function createMapScene(canvas, sky, { stops, loose, still }) {
+export function createMapScene(canvas, sky, { stops, loose, school, still }) {
   const renderer = new THREE.WebGLRenderer({
     canvas, alpha: false, antialias: true, powerPreference: 'high-performance',
   });
@@ -94,7 +94,7 @@ export function createMapScene(canvas, sky, { stops, loose, still }) {
   let parts;
   let poses = [];
   let whole;
-  let story = { stops, loose };
+  let story = { stops, loose, school };
   let frames = 0;
 
   function dispose(root) {
@@ -166,7 +166,7 @@ export function createMapScene(canvas, sky, { stops, loose, still }) {
     const puffs = createPuffs();
     const pod = yield* createPod(plan, { isWide: view.isWide, puffs });
     yield;
-    const land = yield* createLand(kit, plan, pod);
+    const land = yield* createLand(kit, plan, pod, story.school);
     yield;
     const thread = createThread(kit, plan, sizeFor(view.isWide));
     const prints = createPrints(kit, plan, story.stops, { sharp: view.height * Math.min(window.devicePixelRatio || 1, 2) > 1250 });
@@ -177,7 +177,7 @@ export function createMapScene(canvas, sky, { stops, loose, still }) {
     const life = createLife(plan, land.crowded, puffs);
     yield;
     const props = createProps(kit, plan);
-    const shows = yield* createShows(kit, plan, story.stops, { isWide: view.isWide, street: land.street, pod });
+    const shows = yield* createShows(kit, plan, story.stops, { isWide: view.isWide, school: land.school, pod });
     const sparks = createSparks(kit, 34);
     const heaven = createSky();
     const dust = createDust();
@@ -233,7 +233,7 @@ export function createMapScene(canvas, sky, { stops, loose, still }) {
       }
       if (stop.kind === 'chapter') {
         return {
-          target: [x, land + 1.6, z - GARLAND.back], pitch: isWide ? 0.17 : 0.2, distance: fit([4.7, 2.3], isWide ? [0.56, 0.42] : [0.9, clamp(free - 0.2, 0.22, 0.42)]), center: isWide ? [0.5, 0.34] : [0.5, clamp(free - 0.225, 0.2, 0.33)],
+          target: [x, land + 1.6, z - GARLAND.back], pitch: isWide ? 0.17 : 0.2, distance: fit([4.7, plan.school?.at === i ? 2.5 : 2.3], isWide ? [0.56, 0.42] : [0.9, clamp(free - 0.2, 0.22, 0.42)]), center: isWide ? [0.5, 0.34] : [0.5, clamp(free - 0.225, 0.2, 0.33)],
         };
       }
       if (stop.kind === 'end') {

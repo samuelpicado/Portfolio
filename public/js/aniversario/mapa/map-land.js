@@ -9,6 +9,7 @@ import { createCrowd, gather } from './aventura/crowd.js';
 import { LANDMARKS } from './aventura/landmarks.js';
 import { createMeadow } from './aventura/meadow.js';
 import { moveSpots, turnSides } from './aventura/pair-tailor.js';
+import { createSchool } from './aventura/school.js';
 import { rod } from './aventura/shapes.js';
 import { createTown } from './aventura/town.js';
 import { createTraffic } from './aventura/traffic.js';
@@ -183,7 +184,7 @@ const HOUSES = {
   },
 };
 
-export function* createLand(kit, plan, pod) {
+export function* createLand(kit, plan, pod, name) {
   const root = new THREE.Group();
   const { edges, wide, panels, landAt } = plan;
   const deep = edges.near - edges.far;
@@ -404,17 +405,19 @@ export function* createLand(kit, plan, pod) {
   yield;
   root.add(town.root, traffic.root, meadow.root);
 
-  const marks = plan.landmarks.map(({ x, z, kind }) => {
+  const school = plan.school && createSchool(kit, world.material, crowded, name);
+  const places = [...plan.landmarks, ...(school ? [{ ...plan.school, kind: 'school' }] : [])];
+  const marks = places.map(({ x, z, kind, y = landAt(x), size = 1 }) => {
     const isWhale = kind === 'whale';
-    const { root: own, live } = isWhale ? pod.sight({ x, z }) : (SIGHTS[kind] ?? LANDMARKS[kind])(world.material);
-    own.position.set(x, landAt(x), z);
+    const { root: own, live } = kind === 'school' ? school : isWhale ? pod.sight({ x, z }) : (SIGHTS[kind] ?? LANDMARKS[kind])(world.material);
+    own.position.set(x, y, z);
     own.scale.setScalar(0.001);
     if (!isWhale) own.traverse((child) => {
       child.castShadow = true;
       child.receiveShadow = true;
     });
     root.add(own);
-    return { root: own, live, kind, x, z, size: 1, up: 0, speed: 0, turn: 0, poked: -9, spin: 0 };
+    return { root: own, live, kind, x, y, z, size, up: 0, speed: 0, turn: 0, poked: -9, spin: 0 };
   });
 
   const puff = new THREE.Shape();
@@ -532,6 +535,7 @@ export function* createLand(kit, plan, pod) {
     wide,
     deep,
     crowded,
+    school,
     floor: { floor, sky, clock: weather.clock },
 
     wake({ x, z, zone }, time) {
@@ -544,7 +548,7 @@ export function* createLand(kit, plan, pod) {
         ...groves.flatMap(({ list }) => list.filter(({ up }) => up > 0.6).map((own) => ({
           own, what: LIGHTS.has(own.kind) ? 'light' : HOUSES[own.kind] || own.kind === 'hut' || own.kind === 'books' ? 'house' : own.isSoft ? 'plant' : 'small', name: own.kind, x: own.x, y: own.y, z: own.z, tall: (TALL[own.kind] ?? 1.1) * own.size, color: own.color,
         }))),
-        ...marks.filter(({ up }) => up > 0.6).map((own) => ({ own, what: 'mark', name: own.kind, x: own.x, y: landAt(own.x), z: own.z, tall: 2.3, color: '#ffe3a6' })),
+        ...marks.filter(({ up }) => up > 0.6).flatMap((own) => (own.kind === 'school' ? [-1.7, -0.5, 1.41] : [0]).map((aside) => ({ own, what: 'mark', name: own.kind, x: own.x + aside * own.size, y: own.y, z: own.z, tall: aside ? 1.4 : 2.3, color: '#ffe3a6' }))),
         ...plan.clouds.map((own) => ({ own, what: 'cloud', name: 'cloud', x: own.x, y: landAt(own.x) + own.y - 0.2 * own.size, z: own.z, tall: 0.95 * own.size, color: '#bfe6f4' })),
         ...giants.things(),
         ...traffic.things(),
@@ -631,9 +635,10 @@ export function* createLand(kit, plan, pod) {
       marks.forEach((mark) => {
         const shake = shakeOf(mark);
         if (advance(mark) || shake || mark.isBusy) {
-          mark.root.scale.set(Math.max(0.001, mark.up * (1 - shake * 0.06)), Math.max(0.001, mark.up * (1 + shake * 0.1)), Math.max(0.001, mark.up * (1 - shake * 0.06)));
+          const [broad, tall] = [-0.06, 0.1].map((give) => Math.max(0.001, mark.up * mark.size * (1 + shake * give * (mark.kind === 'school' ? 0.3 : 1))));
+          mark.root.scale.set(broad, tall, broad);
           mark.root.rotation.x = -1.3 * (1 - Math.min(1, mark.up));
-          mark.root.rotation.z = shake * 0.05;
+          mark.root.rotation.z = mark.kind === 'school' ? 0 : shake * 0.05;
           moved = true;
         }
         mark.isBusy = Boolean(shake);
@@ -643,7 +648,7 @@ export function* createLand(kit, plan, pod) {
       });
       plan.clouds.forEach((item, i) => {
         const near = Math.hypot(item.x - camera.x, item.y - camera.y, item.z - camera.z);
-        const shown = clamp((near - 2.6) / 2) * clamp((camera.y - item.y + 9) / 3);
+        const shown = clamp((near - 5) / 2.6) * clamp((camera.y - item.y + 9) / 3);
         const shake = shakeOf({ poked: item.poked ?? -9 });
         place.position.set(item.x + (still ? 0 : Math.sin(time * 0.16 + item.phase) * 0.16), landAt(item.x) + item.y, item.z);
         place.rotation.set(0, still ? 0 : Math.sin(time * 0.23 + item.phase) * 0.12, 0);
@@ -709,14 +714,5 @@ export function* createLand(kit, plan, pod) {
       isFirst = false;
       return moved;
     },
-
-    street: (many) => Object.keys(HOUSES).map((kind) => {
-      const mesh = new THREE.InstancedMesh(HOUSES[kind](), facadeOf(kind), many);
-      for (let i = 0; i < many; i += 1) mesh.setColorAt(i, new THREE.Color(WALLS[(i * 2 + kind.length) % WALLS.length]));
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
-      mesh.frustumCulled = false;
-      return mesh;
-    }),
   };
 }

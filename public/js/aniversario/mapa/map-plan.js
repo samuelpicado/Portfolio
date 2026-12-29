@@ -4,7 +4,7 @@ import { chooseActs, LEVER, mix, PAPER, POND, smooth, SPOOL, ZIP } from './avent
 import { createRoute, restsOf, sizeFor, spoolAt } from './aventura/pair-route.js';
 import { HOLE, TURN } from './aventura/pair-sewing.js';
 import { bodyOf, createRoom, gapOf, solid } from './aventura/room.js';
-import { reserveShow } from './aventura/pair-stages.js';
+import { reserveSchool, reserveShow, SCHOOL, settleSchool } from './aventura/pair-stages.js';
 import { sizeIn, WORLDS } from './aventura/worlds.js';
 import { BEHIND, fanOf, GARLAND, LOOSE, sizeOf } from './map-prints.js';
 
@@ -17,6 +17,8 @@ const FOLD = 4.7;
 const DEEP = 0.24;
 const HEART = 0.098;
 const PATCH = 0.56;
+const BANK = 2.25;
+const HOUSES = new Set(['tall', 'wide', 'shop', 'hut']);
 const ORDER = ['tall', 'wide', 'shop', 'hut', 'palm', 'parasol', 'books', 'curl', 'pine', 'ball'];
 const RINGS = [0.1, 0.2, 0.32, 0.45, 0.6];
 const SHIFTS = [[0, 0], ...RINGS.flatMap((reach, k) => Array.from({ length: 6 + k * 2 }, (_, i) => {
@@ -66,13 +68,16 @@ export function* planMap(stops, loose, aspect) {
   const roll = dice(7919);
   const count = stops.length;
   const columns = columnsFor(count, aspect);
+  const isWide = aspect > 1;
+  const first = stops.findIndex(({ kind }) => kind === 'chapter');
+  const rowAt = (row) => row * ROW + (first >= 0 && row > Math.floor(first / columns) ? SCHOOL.room : 0);
   const places = stops.map((_, i) => {
     const row = Math.floor(i / columns);
     const along = i % columns;
     const across = row % 2 ? columns - 1 - along : along;
     return {
       x: (across - (columns - 1) / 2) * STEP + roll(-0.35, 0.35),
-      z: -(row * ROW + (along / columns) * ROW * CLIMB) + Math.sin(i * 2.3) * 0.45,
+      z: -(rowAt(row) + (along / columns) * ROW * CLIMB) + Math.sin(i * 2.3) * 0.45,
     };
   });
   const rows = Math.ceil(count / columns);
@@ -127,7 +132,7 @@ export function* planMap(stops, loose, aspect) {
   };
 
   const rivers = Array.from({ length: rows - 1 }, (_, row) => row).filter((row) => row % 2 === 0)
-    .map((row) => ({ middle: -(row * ROW + 4.55), phase: row * 1.7, half: 0.72 }));
+    .map((row) => ({ middle: BANK - rowAt(row + 1), phase: row * 1.7, half: 0.72 }));
   const riverAt = ({ middle, phase }, x) => middle + 0.42 * Math.sin(x * 0.5 + phase) + 0.16 * Math.sin(x * 1.3 + phase * 2);
 
   const bridges = [];
@@ -245,7 +250,6 @@ export function* planMap(stops, loose, aspect) {
     const back = stop.kind === 'moment' ? 3.2 : 1.7;
     return Math.abs(x - stop.x) < half + more && z > stop.z - back - more && z < stop.z + 1.1 + more;
   });
-  const isWide = aspect > 1;
   const size = sizeFor(isWide);
   const room = createRoom();
   const landed = (own) => ({ ...own, y: landAt(own.x) });
@@ -257,7 +261,15 @@ export function* planMap(stops, loose, aspect) {
     return solid(stop.x + card.x - Math.sin(turn) * tall * 0.5, stop.z + card.z - Math.cos(turn) * tall * 0.5, { hx: broad / 2 + 0.05, hz: tall / 2 + 0.05, turn, low: -0.1, high: tall + 0.5 });
   };
   const cards = standing.flatMap((stop, i) => fans[i]?.map((card) => ({ ...card, x: stop.x + card.x, z: stop.z + card.z, body: flatOf(stop, card) })) ?? []);
-  const still = [...cards.map(({ body }) => body), ...pads.flatMap((pair) => pair?.map((pad) => solid(pad.x, pad.z, { r: 0.54, high: 3 })) ?? []), ...standing.flatMap(({ kind, x, z }) => (kind === 'chapter' ? [-1, 1].map((side) => solid(x + side * GARLAND.half, z - GARLAND.back, { r: 0.24, high: 3 })) : []))];
+  const school = first < 0 ? undefined : { ...settleSchool(places[first], landAt, isWide), at: first };
+  const campus = school ? reserveSchool(school) : [];
+  const facesSchool = (x, z, half, spread, deep) => {
+    if (!school) return false;
+    const behind = places[first].z - z;
+    return behind > -14 && behind < deep && Math.abs(x - school.x) < half + Math.max(0, behind) * spread;
+  };
+  const inYard = (x, z) => school && Math.abs(x - school.x) < 4.6 && z > places[first].z - 6 && z < places[first].z + 9;
+  const still = [...campus, ...cards.map(({ body }) => body), ...pads.flatMap((pair) => pair?.map((pad) => solid(pad.x, pad.z, { r: 0.54, high: 3 })) ?? []), ...standing.flatMap(({ kind, x, z }) => (kind === 'chapter' ? [-1, 1].map((side) => solid(x + side * GARLAND.half, z - GARLAND.back, { r: 0.24, high: 3 })) : []))];
   const onCard = (x, z, room) => cards.some(({ x: cx, z: cz, turn, size: [broad, tall] }) => {
     const [a, b] = [(x - cx) * Math.cos(turn) - (z - cz) * Math.sin(turn), (x - cx) * Math.sin(turn) + (z - cz) * Math.cos(turn)];
     return Math.hypot(Math.max(0, Math.abs(a) - broad / 2), Math.max(0, -tall - b, b)) < room;
@@ -338,7 +350,7 @@ export function* planMap(stops, loose, aspect) {
     roads.push(best.crossed && crossOf(bent) < best.crossed ? bent : best.road);
   };
   for (let row = 0; row < rows - 1; row += 1) {
-    if (row % 2) pave((shift, bend) => Array.from({ length: 49 }, (_, i) => [edges.left + (wide * i) / 48, -(row * ROW + 4.55) + shift + 0.5 * bend * Math.sin(i * 0.21 + row)]), 1);
+    if (row % 2) pave((shift, bend) => Array.from({ length: 49 }, (_, i) => [edges.left + (wide * i) / 48, BANK - rowAt(row + 1) + shift + 0.5 * bend * Math.sin(i * 0.21 + row)]), 1);
   }
   for (let i = 1; i < columns; i += 1) {
     const middle = (i - columns / 2) * STEP;
@@ -424,6 +436,7 @@ export function* planMap(stops, loose, aspect) {
   yield;
   room.take(decks);
   room.take(cards.map(({ body }) => body));
+  room.take(campus);
   rivers.forEach((river) => room.take(Array.from({ length: Math.ceil(wide / 0.4) }, (_, i) => {
     const x = edges.left + 0.2 + i * 0.4;
     return solid(x, riverAt(river, x), { r: river.half + 0.06, low: -1, high: landAt(x) + 0.12, what: 'water' });
@@ -437,7 +450,7 @@ export function* planMap(stops, loose, aspect) {
     if (kind === 'start') room.take([solid(x - 0.95, z - 0.3, { r: 0.46, high: y + 1 })]);
     if (kind === 'end') room.take([solid(x, z - 15 * HEART, { hx: 1.1, hz: 0.6, high: y + 3.2 })]);
     if (kind !== 'chapter') return;
-    room.take([solid(x, z - GARLAND.back - 0.2, { hx: GARLAND.half + 0.2, hz: 0.42, high: y + 2.6, what: 'garland' }), ...pads[i].map((pad) => solid(pad.x, pad.z, { r: 0.54, high: y + 1.6 }))]);
+    room.take([solid(x, z - GARLAND.back - 0.2, { hx: GARLAND.half + 0.2, hz: 0.42, high: y + 3.1, what: 'garland' }), ...pads[i].map((pad) => solid(pad.x, pad.z, { r: 0.54, high: y + 1.6 }))]);
     room.take(reserveShow(zones[i], { x, z }, y, isWide));
   });
   const pins = standing.flatMap(({ kind, x, z }, i) => {
@@ -461,6 +474,8 @@ export function* planMap(stops, loose, aspect) {
   const track = { pathAt, landAt, bridgeAt, spotAt, berths, long, legs: legs.length, acts, rests, pins };
   const isRoad = ({ what }) => what === 'road';
   const isLoose = ({ what }) => what === 'road' || what === 'show';
+  const views = [...cards.map(({ x, z, size: [broad] }) => ({ x, z, half: broad / 2 + 0.24 })), ...(school ? [{ x: school.x, z: school.z, half: SCHOOL.half * school.size }] : [])];
+  const veils = (x, z) => views.some((view) => z > view.z + 0.1 && z < view.z + 6 && Math.abs(x - view.x) < view.half);
   const moor = (act, leg) => {
     const list = STANDS[act];
     const isFit = (body) => [() => false, isRoad, isLoose].findIndex((skip) => room.isFree(body, { gap: 0.04, skip: (one) => (act === 'plane' && one.own === leg) || skip(one) }));
@@ -476,14 +491,15 @@ export function* planMap(stops, loose, aspect) {
         const inner = side > 0 ? -1 : 1;
         const body = list.body.map(([dx, dz, more]) => solid(x + cos * dx * inner + sin * dz, z - sin * dx * inner + cos * dz, { turn: here.turn, low: -1, high: landAt(x) + list.high, what: 'prop', ...more }));
         const level = isFit(body);
-        if (level >= 0 && (!best || level < best.level)) best = { ...own, body, level };
-        return level === 0;
+        const veil = act === 'zip' && veils(x, z) ? 0.5 : 0;
+        if (level >= 0 && (!best || level + veil < best.level + best.veil)) best = { ...own, body, level, veil };
+        return level + veil === 0;
       }));
       return best;
     });
     if (anchors.some((own) => !own)) return undefined;
     if (act === 'zip' && Math.hypot(...['x', 'z'].map((axis) => anchors[1].body[0][axis] - anchors[0].body[0][axis])) < ZIP.least) return undefined;
-    if (act !== 'spool') return { anchors, park: 0, body: anchors.flatMap(({ body }) => body), level: Math.max(...anchors.map(({ level }) => level)) };
+    if (act !== 'spool') return { anchors, park: 0, body: anchors.flatMap(({ body }) => body), level: Math.max(...anchors.map(({ level }) => level)), more: anchors.reduce((sum, { veil = 0 }) => sum + veil * 5, act === 'zip' && grazes(anchors) ? 2.5 : 0) };
     const roll = (from, to, step, side) => Array.from({ length: Math.ceil((to - from) / step) + 1 }, (_, i) => {
       const { x, z, turn } = spoolAt({ pathAt, long, berths: { [leg]: { park: side } } }, leg, Math.min(to, from + i * step));
       return solid(x, z, { hx: 0.6, hz: 0.41, turn, low: -1, high: landAt(x) + 0.95, what: 'prop' });
@@ -497,6 +513,11 @@ export function* planMap(stops, loose, aspect) {
     if (run.level < 0 || !sides.length) return undefined;
     return { anchors, park: sides[0].park, body: [...run.body, ...sides[0].body], level: Math.max(run.level - 1, sides[0].level), more: Math.min(1, run.level) * 0.15 };
   };
+  const grazes = ([from, to]) => Array.from({ length: 13 }, (_, i) => (i + 0.5) / 13).some((part) => {
+    const [x, z] = ['x', 'z'].map((axis) => mix(from.body[0][axis], to.body[0][axis], part));
+    const line = landAt(x) + mix(ZIP.high, ZIP.low, part);
+    return !room.isFree([solid(x, z, { r: 0.3 * size, low: line - 1.6 * size, high: line })], { skip: (one) => one.what === 'step' || isLoose(one) });
+  });
   const blocks = [];
   const approach = createRoute({ ...track, acts: acts.map((act) => (act === 'heart' ? act : 'walk')) }, stops, size);
   yield;
@@ -610,7 +631,7 @@ export function* planMap(stops, loose, aspect) {
   for (let x = edges.left + 1.8; x < edges.right - 1.6; x += 0.55) {
     yield;
     for (let z = edges.far + 2.6; z < edges.near - 2; z += 0.55) {
-      if (inFootprint(x, z, 1) || isClose(x, z, 1) || hides(x, z, 1.7, 5) || inPool(x, z, 1.7)) continue;
+      if (inFootprint(x, z, 1) || isClose(x, z, 1) || hides(x, z, 1.7, 5) || inPool(x, z, 1.7) || facesSchool(x, z, 4.4, 0.2, 11)) continue;
       const room = Math.min(toTrail(x, z) - 0.2, toRiver(x, z) + 0.2, toEdge(x, z) + 0.4);
       if (room > 1.25) spots.push({ x, z, room: room + roll(0, 0.5) });
     }
@@ -656,8 +677,12 @@ export function* planMap(stops, loose, aspect) {
       if (isLow) {
         if (chance < 0.34) add(pick(world.low), 0.24 + size * 0.14);
       } else if (chance < 0.5 && near > 0.95) {
-        add(pick(world.homes), 0.82 + size * 0.36);
-        raw.at(-1).turn *= 0.3;
+        const home = pick(world.homes);
+        if (HOUSES.has(home) && facesSchool(x, z, 7, 0.62, 26)) add(pick(world.grove), 0.72 + size * 0.5);
+        else {
+          add(home, 0.82 + size * 0.36);
+          raw.at(-1).turn *= 0.3;
+        }
       } else if (chance < 0.74) add(pick(world.lone), 0.6 + size * 0.42);
     }
   }
@@ -875,7 +900,7 @@ export function* planMap(stops, loose, aspect) {
   const many = Math.ceil((wide * (edges.near - edges.far)) / 52);
   for (let turn = 0; turn < 160 && clouds.length < many; turn += 1) {
     const [x, z] = [sow(edges.left + 1, edges.right - 1), sow(edges.far + 2.6, edges.near - 5)];
-    if (inSight(x, z, 2.4, 9) || clouds.some((other) => Math.hypot(other.x - x, other.z - z) < 3.6)) continue;
+    if (inSight(x, z, 2.4, 9) || inYard(x, z) || clouds.some((other) => Math.hypot(other.x - x, other.z - z) < 3.6)) continue;
     const cloud = float('cloud', { x, z, y: sow(2.7, 3.7), size: sow(0.7, 1.15), phase: sow(0, 6) }, 5, 0.7);
     if (cloud) clouds.push(cloud);
   }
@@ -926,7 +951,7 @@ export function* planMap(stops, loose, aspect) {
   const isWalked = (x, z, half) => trail.some((point) => Math.abs(point.x - x) < half + 0.2 && Math.abs(point.z - z) < 0.75) || standing.some((stop) => Math.abs(stop.x - x) < half + 2 && z > stop.z - 0.3 && z < stop.z + 4.4);
 
   return {
-    count, columns, places, labels, edges, wide, panels, landAt, pathAt, stitches, seamOf, seamAt, rivers, riverAt, bridges, bridgeAt, parks, roads, shores, quays, blocks, pools, inPool, landmarks, clouds, boats, prints, critters,
+    count, columns, places, labels, edges, wide, panels, landAt, pathAt, stitches, seamOf, seamAt, rivers, riverAt, bridges, bridgeAt, parks, roads, shores, quays, blocks, pools, inPool, landmarks, clouds, boats, prints, critters, school,
     items, room, fans, pads, pins, rests,
     heart: { x: end.x, z: end.z - 15 * HEART, wide: 32 * HEART },
     aloft, sprouts, crossings, zebras, bumps, zoneAt, isWalked,

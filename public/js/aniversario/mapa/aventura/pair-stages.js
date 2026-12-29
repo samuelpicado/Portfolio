@@ -1,16 +1,27 @@
 import { solid } from './room.js';
 
-export const STREET = { step: 1.16, back: 3.05, deep: 0.34, size: 1.02, more: 0.22 };
+export const SCHOOL = { half: 2.5, front: 1.2, rear: 1.26, steps: 0.27, rise: 0.06, away: 2.66, room: 2.65 };
 export const RAINBOW = { back: 4.4, rest: 3.7, thick: 0.112, gap: 0.2, flat: 0.94 };
-export const streetOf = (isWide) => (isWide ? 9 : 5);
 export const rainbowOf = (isWide) => (isWide ? 3.3 : 2.7);
 export const pencilAt = (isWide, k) => (isWide ? rainbowOf(isWide) + 0.45 + k * 0.34 : rainbowOf(isWide) - 1.5 + k * 0.32);
 
+export function settleSchool({ x, z }, landAt, isWide) {
+  const size = isWide ? 1 : 0.86;
+  const { half, front, rise, away } = SCHOOL;
+  const lands = Array.from({ length: 21 }, (_, i) => landAt(x + (i / 10 - 1) * half * size));
+  return { x, z: z - away - front * size, y: Math.max(...lands) + rise, size };
+}
+
+export function reserveSchool({ x, y, z, size }) {
+  const { half, front, rear, steps } = SCHOOL;
+  const part = (dx, dz, { hx = 0, hz = 0, r = 0, low = -2, high }) => solid(x + dx * size, z + dz * size, { hx: hx * size, hz: hz * size, r: r * size, low: y + low * size, high: y + high * size, what: 'mark' });
+  return [
+    part(0, (front - rear) / 2, { hx: half + 0.03, hz: (front + rear) / 2 + 0.03, high: 1.56 }), part(1.41, front + steps / 2, { hx: 0.88, hz: steps / 2, high: 0.1 }),
+    part(-2.42, -0.86, { r: 0.6, low: 1.1, high: 2.05 }), part(2.45, -0.9, { r: 0.6, low: 1.3, high: 2.3 }), part(-1.64, 0.96, { hx: 0.56, hz: 0.12, low: 1.3, high: 1.8 }),
+  ];
+}
+
 export function reserveShow(zone, { x, z }, y, isWide) {
-  if (zone === 0) {
-    const half = ((streetOf(isWide) - 1) / 2) * STREET.step + 0.72;
-    return [solid(x, z - STREET.back - STREET.deep / 2 + 0.14, { hx: half, hz: 0.78, low: y, high: y + 1.6, what: 'show' })];
-  }
   if (zone !== 2) return [];
   const outer = rainbowOf(isWide);
   const inner = outer - RAINBOW.gap * 5;

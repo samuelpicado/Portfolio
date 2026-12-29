@@ -25,7 +25,7 @@ const LEG = [1.95, 1.75];
 const REST = 0.6;
 const TOGETHER = 2.5;
 const WORLDS = [
-  ['Pulsen los dos a la vez para despertar el barrio.', 'El barrio está despierto.'],
+  ['Pulsen los dos a la vez para tocar la campana del colegio.', 'Sonó la campana: el colegio está abierto.'],
   ['Pulsen los dos a la vez para llamar a las ballenas.', 'Las ballenas vinieron a saludar.'],
   ['Pulsen los dos a la vez para pintar un arcoíris.', 'El arcoíris se queda aquí.'],
   ['Pulsen los dos a la vez para soltar los farolillos.', 'Los farolillos ya están arriba.'],

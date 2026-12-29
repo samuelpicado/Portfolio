@@ -3,11 +3,13 @@ import { crafted } from './craft.js';
 import { cord } from '../../lobby/lobby-kit.js';
 import { clamp, mix, smooth } from './pair-acts.js';
 import { pencil } from './pair-props.js';
-import { pencilAt, RAINBOW, rainbowOf, STREET, streetOf } from './pair-stages.js';
+import { pencilAt, RAINBOW, rainbowOf } from './pair-stages.js';
+import { solid } from './room.js';
 import { createWorldInk, dressed, DYE, tintsOf } from './world-things.js';
 
 const TAU = Math.PI * 2;
 const LAST = 5.2;
+const KITES = -6.6;
 export const PAD = { high: 0.1, sink: 0.055 };
 const rod = (radius, height, sides = 12, top = radius) => new THREE.CylinderGeometry(top, radius, height, sides);
 const chance = (seed) => {
@@ -67,7 +69,7 @@ const skyLantern = () => dressed([
   [new THREE.TorusGeometry(0.152, 0.012, 5, 18), '#c98b4f', [0, 0.005, 0], [Math.PI / 2, 0, 0]],
 ]);
 
-export function* createShows(kit, plan, stops, { isWide, street, pod }) {
+export function* createShows(kit, plan, stops, { isWide, school, pod }) {
   const root = new THREE.Group();
   const ink = crafted(new THREE.MeshLambertMaterial({ vertexColors: true }));
   const world = createWorldInk();
@@ -92,34 +94,36 @@ export function* createShows(kit, plan, stops, { isWide, street, pod }) {
   };
 
   const MAKERS = [
-    (own, seed) => {
+    (own, seed, i) => {
       const many = isWide ? 8 : 5;
       const mesh = crowd(kite, 'pencil', many, own);
       const wide = isWide ? 11.5 : 5.4;
-      const row = streetOf(isWide);
-      const houses = street(Math.ceil(row / 3));
-      own.add(...houses);
-      const [low, high] = isWide ? [2, 0.95] : [2.7, 1.25];
-      return (t, time) => {
-        for (let i = 0; i < row; i += 1) {
-          const late = Math.abs(i - (row - 1) / 2) * 0.13;
-          const p = clamp((t - 0.1 - late) / 0.95);
-          const up = p < 1 ? 1 - Math.cos(p * 9.4) * Math.exp(-p * 5.2) : 1;
-          place.position.set((i - (row - 1) / 2) * STREET.step, 0, -STREET.back - (i % 2) * STREET.deep);
-          place.rotation.set(-1.45 * (1 - Math.min(1, up)), (chance(seed + i) - 0.5) * 0.4, 0);
-          set(houses[i % 3], Math.floor(i / 3), p ? STREET.size + chance(seed + i * 4) * STREET.more : 0, up);
-        }
-        houses.forEach((mesh) => { mesh.instanceMatrix.needsUpdate = true; });
-        for (let i = 0; i < many; i += 1) {
-          const pick = (k) => chance(seed + i * 3.1 + k);
-          const rise = smooth(clamp((t - 0.15 - pick(1) * 0.9) / 1.7));
-          const x = ((i + 0.5) / many - 0.5) * wide + (pick(2) - 0.5) * 0.8;
-          place.position.set(x + Math.sin(time * 0.7 + i) * 0.18, mix(0.3, low + pick(3) * high, rise) + Math.sin(time * 1.1 + i * 2) * 0.1, -3.6 - pick(4) * 3);
-          place.rotation.set(-0.12, Math.sin(time * 0.6 + i) * 0.35, Math.sin(time * 1.3 + i * 1.7) * 0.16 + (1 - rise) * Math.sin(t * 9 + i) * 0.5);
-          set(mesh, i, Math.min(1, rise * 2.4) * (0.72 + pick(5) * 0.34));
-        }
+      const [low, high] = isWide ? [1.95, 0.75] : [2.7, 1.4];
+      const { x: middle, z: front } = plan.places[i];
+      const lines = Array.from({ length: many }, (_, k) => {
+        const pick = (n) => chance(seed + k * 3.1 + n);
+        const size = 0.72 + pick(5) * 0.34;
+        const spots = Array.from({ length: 80 }, (__, n) => [((k + 0.5) / many - 0.5) * wide + (pick(2) - 0.5) * 0.8 + Math.sin(n * 2.4) * n * 0.02, KITES - pick(4) * 1.5 - Math.abs(Math.cos(n * 2.4)) * n * 0.02]);
+        const isFree = ([x, z]) => {
+          const [a, b] = [middle + x, front + z];
+          const y = plan.landAt(a);
+          return plan.room.isFree([solid(a, b, { hx: 0.18, r: 0.4 * size, low: y + 0.2, high: y + low + high + 0.6 }), solid(a + 0.12, b + 0.56 * size, { hx: 0.16, hz: 0.6 * size, r: 0.06, low: y + 0.1, high: y + 1.8 })], { gap: 0.02 });
+        };
+        const [x, z] = spots.find(isFree) ?? spots[0];
+        return { x, z, y: low + pick(3) * high, late: pick(1) * 1.3, size };
+      });
+      const act = (t, time) => {
+        school?.ring(t, time);
+        lines.forEach(({ x, y, z, late, size }, k) => {
+          const rise = smooth(clamp((t - 1.2 - late) / 2.1));
+          place.position.set(x + Math.sin(time * 0.7 + k) * 0.18, mix(0.3, y, rise) + Math.sin(time * 1.1 + k * 2) * 0.1, z);
+          place.rotation.set(-0.12, Math.sin(time * 0.6 + k) * 0.35, Math.sin(time * 1.3 + k * 1.7) * 0.16 + (1 - rise) * Math.sin(t * 9 + k) * 0.5);
+          set(mesh, k, Math.min(1, rise * 2.4) * size);
+        });
         mesh.instanceMatrix.needsUpdate = true;
       };
+      act.last = 7.5;
+      return act;
     },
     (own, seed, i) => pod.show(own, i),
     (own) => {

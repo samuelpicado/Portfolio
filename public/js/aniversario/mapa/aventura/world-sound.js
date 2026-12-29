@@ -17,6 +17,7 @@ const tine = (step, level, late = 0, pan = 0) => {
   return [isHigh ? 'spark' : 'tine', { level, late, pan, rate: tone / (isHigh ? SPARK : TINE), loose: 0.1 }];
 };
 const rain = () => Array.from({ length: 11 }, (_, i) => ['drop', { level: some(0.2, 0.5), late: 0.08 + i * 0.07 + some(0, 0.05), rate: some(0.7, 1.5), pan: some(-0.3, 0.3) }]);
+const peal = (many, level) => Array.from({ length: many }, (_, i) => ['campana', { level: level * (1 - i / many) ** 0.8, late: 0.1 + i * 0.2094, rate: i % 2 ? 1.006 : 1, pan: i % 2 ? 0.18 : 0.08, loose: 0 }]);
 
 const CRITTERS = {
   bug: () => [['button', { level: 0.6 }], ['skitter', { level: 0.6, late: 0.12 }]],
@@ -54,6 +55,7 @@ const THINGS = {
   tall: () => [['wood-knock', { level: 0.7, rate: 0.9 }], ['paper-tick', { level: 0.5, late: 0.03 }]],
   wide: () => [['wood-knock', { level: 0.75, rate: 0.72 }], ['puff', { level: 0.5, late: 0.09 }]],
   shop: () => [['wood-knock', { level: 0.6 }], tine(6, 0.36, 0.08), tine(8, 0.24, 0.17)],
+  school: () => [...peal(6, 0.5), ['wood-knock', { level: 0.4, rate: 0.7 }]],
   clock: () => [tine(0, 0.6), tine(2, 0.5, 0.34), tine(0, 0.36, 0.68)],
   mill: () => [['wood-creak', { level: 0.6 }], ['paper-flap', { level: 0.6, late: 0.16 }], ['paper-flap', { level: 0.5, late: 0.36 }], ['paper-flap', { level: 0.36, late: 0.6 }]],
   balloon: () => [['cloth', { level: 0.9, rate: 0.8 }], ['blow', { level: 0.36, late: 0.08, rate: 0.8 }]],
@@ -76,10 +78,9 @@ const THINGS = {
 };
 const WAKES = [
   () => [
-    ...Array.from({ length: 9 }, (_, i) => ['paper-flap', { level: some(0.5, 0.8), late: 0.1 + i * 0.075, rate: 0.8 + i * 0.05, pan: some(-0.7, 0.7) }]),
-    ...Array.from({ length: 6 }, (_, i) => ['wood-knock', { level: some(0.2, 0.4), late: 0.4 + i * 0.12, rate: some(0.7, 1.2), pan: some(-0.7, 0.7) }]),
-    ['whoosh', { level: 0.4, late: 0.5, rate: 0.8 }], ['cloth', { level: 0.6, late: 1.1, pan: -0.5 }], ['cloth', { level: 0.5, late: 1.5, pan: 0.5 }],
-    ...[0, 1, 2, 3, 4].map((i) => ['button', { level: 0.3, late: 1.3 + i * 0.16, rate: 0.8 + i * 0.06, pan: i * 0.3 - 0.6 }]),
+    ...peal(14, 0.62), ...[0, 1, 2].flatMap((i) => [['button', { level: 0.34, late: 0.3 + i * 0.16, rate: 0.8 + i * 0.08, pan: i * 0.2 - 0.5 }], ['wood-creak', { level: 0.4, late: 0.5 + i * 0.16, rate: 1 + i * 0.12, pan: i * 0.2 - 0.5 }], ['wood-knock', { level: 0.34, late: 1.02 + i * 0.17, rate: 0.8 + i * 0.1, pan: i * 0.2 - 0.5 }]]),
+    ...Array.from({ length: 12 }, (_, i) => ['paper-flap', { level: some(0.3, 0.6), late: 0.95 + i * 0.17 + some(0, 0.06), rate: 0.9 + i * 0.045, pan: some(-0.6, 0.4) }]),
+    ['cloth', { level: 0.5, late: 0.4, rate: 1.1, pan: -0.5 }], ['whoosh', { level: 0.4, late: 1.5, rate: 0.8 }], ['cloth', { level: 0.6, late: 1.9, pan: -0.4 }], ['cloth', { level: 0.5, late: 2.5, pan: 0.5 }],
   ],
   () => [
     ...[0, 1, 2, 3].flatMap((i) => [['stitch', { level: 0.5, late: 0.04 + i * 0.1, rate: 1.1 + i * 0.05, pan: -0.55 }], ['stitch', { level: 0.42, late: 0.56 + i * 0.1, rate: 1.16 + i * 0.05, pan: 0.55 }]]),
@@ -115,7 +116,7 @@ const ACCENTS = [
 const SOLES = GROUNDS.map((ground) => `step-${ground}`);
 const FIRST = [...SOLES, 'land-felt', 'paper-flap', 'paper-crumple', 'stitch', 'yarn', 'thimble', 'snap', 'leaf', 'puff', 'wood-clack', 'wood-creak', 'twang', 'line', 'oar', 'needle', 'barrio'];
 const VOICES = ['hola', 'risa', 'oh', 'ah', 'uy', 'duda', 'susurro', 'mua', 'canto', 'mareo', 'bostezo', 'ronquido'].flatMap((name) => NAMES.map((who) => `${who}-${name}`));
-const REST = ['skitter', 'claws', 'tape', 'pins', 'tulle', 'bead', 'scissors', 'latch', 'rattle', 'wood-low', 'scrape', 'bird', 'rodar', 'cordel', 'vuelo', 'arroyo', 'costa', 'papel', 'noche', 'whale', 'calf', 'spout', 'plunge', 'rip', 'beads'];
+const REST = ['campana', 'skitter', 'claws', 'tape', 'pins', 'tulle', 'bead', 'scissors', 'latch', 'rattle', 'wood-low', 'scrape', 'bird', 'rodar', 'cordel', 'vuelo', 'arroyo', 'costa', 'papel', 'noche', 'whale', 'calf', 'spout', 'plunge', 'rip', 'beads'];
 
 export function createWorldSound(sound) {
   const last = new Map();

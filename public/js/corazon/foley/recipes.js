@@ -13,6 +13,7 @@ const wood = (tone, { long = 1, dull = 0.6 } = {}) => [[1, 1], [2.57, dull], [4.
 const cup = (tone, long, dull = 0.7) => [[1, 1, 1], [1.006, 0.7, 0.92], [2.32, dull, 0.55], [2.34, dull * 0.6, 0.5], [4.25, dull * 0.5, 0.3], [6.63, dull * 0.24, 0.16]].map(([ratio, gain, share]) => [tone * ratio, gain, long * share]);
 const bar = (tone, long, dull = 0.5) => [[1, 1, 1], [2.756, dull, 0.55], [5.404, dull * 0.5, 0.3], [8.933, dull * 0.2, 0.16]].map(([ratio, gain, share]) => [tone * ratio, gain, long * share]);
 const tine = (tone, long) => [[1, 1, 1], [1.003, 0.35, 1.1], [2.01, 0.1, 0.5], [6.27, 0.16, 0.13], [17.55, 0.04, 0.03]].map(([ratio, gain, share]) => [tone * ratio, gain, long * share]);
+const bell = (tone, long) => [[0.5, 0.34, 1.25], [1, 0.8, 1], [1.004, 0.5, 0.94], [1.19, 0.5, 0.78], [1.51, 0.2, 0.5], [2, 1, 0.62], [2.009, 0.55, 0.56], [2.67, 0.3, 0.3], [3.02, 0.34, 0.24], [4.18, 0.22, 0.13], [5.43, 0.12, 0.08]].map(([ratio, gain, share]) => [tone * ratio, gain, long * share]);
 const sheet = (tone, long = 0.03) => [[1, 1], [1.59, 0.8], [2.14, 0.6], [2.65, 0.44], [3.5, 0.26]].map(([ratio, gain], i) => [tone * ratio, gain, long / (1 + i * 0.35)]);
 
 const VOWELS = {
@@ -384,6 +385,12 @@ const RECIPES = {
     s.thump(0, { from: 240, to: 160, length: 0.03, level: 0.2 });
     s.ring(0.064 + s.some(0, 0.02), cup(tone * 1.004, 0.26), { level: 0.13, hard: 0.7 });
     return s.finish({ loud: 0.12 });
+  }],
+  campana: [4, 2.4, (s) => {
+    s.ring(0, bell(865, 1.1), { level: 0.62, hard: 0.86 });
+    s.hiss(0, { length: 0.012, low: 2600, high: 9000, level: 0.16 });
+    s.thump(0, { from: 420, to: 260, length: 0.026, level: 0.22 });
+    return s.finish({ loud: 0.12, peak: 0.7 });
   }],
   scissors: [3, 0.5, (s) => {
     s.hiss(0, { length: 0.16, low: (t) => mix(2600, 5200, t), high: 11000, level: 0.24, shape: (t) => t ** 1.4 });

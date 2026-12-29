@@ -165,7 +165,8 @@ export function createPrints(kit, plan, stops, { sharp }) {
     const holder = new THREE.Group();
     const { half } = GARLAND;
     holder.position.set(x, 0, z - GARLAND.back);
-    const high = 2.35;
+    const isOver = plan.school?.at === i;
+    const [high, drop] = isOver ? [2.92, 0.46] : [2.35, 0.62];
     const pole = joined([
       [new THREE.CylinderGeometry(0.045, 0.055, high, 12), [0, high / 2]],
       [new THREE.SphereGeometry(0.085, 14, 10), [0, high + 0.05]],
@@ -179,7 +180,7 @@ export function createPrints(kit, plan, stops, { sharp }) {
       holder.add(mesh);
     });
     const letters = [...stop.name];
-    const sag = (part) => high - 0.06 - 0.62 * (1 - (part * 2 - 1) ** 2);
+    const sag = (part) => high - 0.06 - drop * (1 - (part * 2 - 1) ** 2);
     const wide = Math.min(0.42, (half * 2 - 0.5) / letters.length);
     const tall = (wide * LETTER[1]) / LETTER[0];
     const map = kit.toTexture(paintGarland(stop.name));
@@ -199,7 +200,7 @@ export function createPrints(kit, plan, stops, { sharp }) {
     const line = new THREE.CatmullRomCurve3(Array.from({ length: 17 }, (_, k) => new THREE.Vector3(((k / 16) * 2 - 1) * half, sag(k / 16), 0)));
     holder.add(new THREE.Mesh(new THREE.TubeGeometry(line, 48, 0.014, 5), new THREE.MeshLambertMaterial({ color: '#d5156c' })));
     root.add(holder);
-    return { holder, flags, up: 0 };
+    return { holder, flags, lean: isOver ? 0.9 : 1.35 };
   });
 
   const { heart } = plan;
@@ -296,7 +297,7 @@ export function createPrints(kit, plan, stops, { sharp }) {
         const up = Math.max(whole, 1 - smooth(clamp((Math.abs(progress - i) - 0.3) / 0.6)));
         garland.holder.visible = up > 0.01;
         garland.holder.scale.set(1, Math.max(0.001, up), 1);
-        garland.holder.rotation.x = -1.35 * (1 - up);
+        garland.holder.rotation.x = -garland.lean * (1 - up);
         garland.flags.forEach((flag, k) => {
           flag.rotation.x = still ? 0 : Math.sin(time * 1.7 + k * 0.6) * 0.05 + clamp(speed, -1, 1) * 0.6 * Math.sin(k * 1.3 + 1);
         });
