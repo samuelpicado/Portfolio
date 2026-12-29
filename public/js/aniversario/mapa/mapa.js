@@ -591,7 +591,7 @@ function tick(time) {
     if (!still) scene.burst();
   }
   scene.dress(progress, isWhole || shown > 0.4);
-  if (isAwake) song?.follow(progress, sungFrom);
+  if (isAwake) song?.follow(progress, sungFrom, stops.length - 1);
   clock = time / 1000;
   worldSound.move({ ...scene.draw({ progress, shown, seconds, time: clock, raised, speed, look, isReady: isAwake }), time: clock, speed, level: isAwake && !isWhole ? 1 - shown * 0.7 : 0.25 * Number(isAwake), music: song?.level ?? 0 });
   placePair();
@@ -756,7 +756,7 @@ document.addEventListener('keydown', (event) => {
 document.addEventListener('visibilitychange', () => { if (!document.hidden) start(); });
 document.addEventListener('close', (event) => { if (event.target.matches?.('dialog')) start(); }, true);
 
-window.addEventListener('scroll', () => { if (!scene && isAwake) song?.follow(goal(), sungFrom); }, { passive: true });
+window.addEventListener('scroll', () => { if (!scene && isAwake) song?.follow(goal(), sungFrom, stops.length - 1); }, { passive: true });
 
 let resizing = 0;
 let size = [0, 0];

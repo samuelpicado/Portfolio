@@ -3,10 +3,12 @@ import { fileOf } from '../comun/server.js';
 
 const AHEAD = 2.5;
 const NEARING = 0.5;
-const RISE = 2.2;
+const FAINT = 0.5;
+const RISE = 1.4;
 const FALL = 0.7;
 const REST = 2.6;
 
+const clamp = (value) => Math.min(1, Math.max(0, value));
 const smooth = (value) => value * value * (3 - 2 * value);
 const isLoud = (film) => !film.paused && !film.ended && !film.muted;
 
@@ -29,13 +31,14 @@ export function createMapSong(piece) {
     })).catch(() => {});
   }
 
-  function follow(where, from) {
+  function follow(where, from, to) {
     if (isLeaving) return;
-    spot = [where, from];
+    spot = [where, from, to];
     if (where > from - AHEAD) load();
     if (!isReady) return;
     if (isYielding) isYielding = [...document.querySelectorAll('video')].some(isLoud);
-    const wanted = isYielding ? 0 : smooth(Math.min(1, Math.max(0, (where - from + NEARING) / NEARING)));
+    const swell = FAINT ** (1 - clamp((where - from) / (to - from)));
+    const wanted = isYielding ? 0 : smooth(clamp((where - from + NEARING) / NEARING)) * swell;
     if (wanted !== seen && (Math.abs(wanted - seen) > 0.01 || !wanted || wanted === 1)) {
       song.approach(wanted, wanted > seen ? RISE : FALL);
       seen = wanted;
