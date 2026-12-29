@@ -5,7 +5,7 @@ const DOZE = 30000;
 const DOUBT = 450;
 const nearness = (seen) => seen ** 1.6;
 
-export function createSong(onHush) {
+export function createSong(onHush, voice) {
   let context;
   let level;
   let distance;
@@ -34,7 +34,8 @@ export function createSong(onHush) {
     const AudioContext = window.AudioContext || window.webkitAudioContext;
     if (context || !AudioContext) return;
     try {
-      context = new AudioContext({ latencyHint: 'playback' });
+      context = voice && voice.state !== 'closed' ? voice : new AudioContext({ latencyHint: 'playback' });
+      isFree = context.state === 'running';
       level = context.createGain();
       level.gain.value = 0;
       distance = context.createGain();

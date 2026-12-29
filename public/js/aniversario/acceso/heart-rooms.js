@@ -3,6 +3,7 @@ import { findWelcome, plainClick } from './heart-return.js';
 const PATIENCE = 6000;
 const TIDYING = 1100;
 const SETTLING = 1400;
+const MUSICAL = 'juegos';
 
 export function setupRooms({ links, screen, film, lobby, inside }) {
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -25,6 +26,18 @@ export function setupRooms({ links, screen, film, lobby, inside }) {
     return lobby.enter(link.dataset.room);
   };
 
+  function lendVoice({ dataset }) {
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    if (dataset.room !== MUSICAL || !AudioContext) return undefined;
+    try {
+      const voice = new AudioContext({ latencyHint: 'playback' });
+      voice.resume().catch(() => {});
+      return voice;
+    } catch {
+      return undefined;
+    }
+  }
+
   const readiness = () => Promise.race([
     new Promise((resolve) => { window.addEventListener('room:ready', resolve, { once: true }); }), wait(PATIENCE),
   ]);
@@ -39,6 +52,7 @@ export function setupRooms({ links, screen, film, lobby, inside }) {
     screen.inert = true;
     mine.className = 'room-frame';
     mine.title = link.textContent;
+    mine.voice = lendVoice(link);
     mine.addEventListener('load', () => {
       if (frame !== mine || !mine.src) return;
       owner.document.title = mine.contentDocument.title;
@@ -78,6 +92,8 @@ export function setupRooms({ links, screen, film, lobby, inside }) {
     frame = undefined;
     owner.document.title = title;
     old.inert = true;
+    old.contentWindow?.dispatchEvent(new Event('room:rest'));
+    const takeVoice = () => old.voice?.close().catch(() => {});
     const stays = owner.location.pathname === home;
     if (stays && 'grown' in old.dataset) await Promise.race([old.contentWindow?.tidyRoom?.(), wait(TIDYING)]);
     if (!frame) {
@@ -88,14 +104,17 @@ export function setupRooms({ links, screen, film, lobby, inside }) {
         opener.focus({ preventScroll: true });
       }
     }
-    if (!old.isConnected) lobby.leave();
-    else {
+    if (!old.isConnected) {
+      lobby.leave();
+      takeVoice();
+    } else {
       old.getAnimations().forEach((animation) => animation.commitStyles());
       fade(old, [Number(getComputedStyle(old).opacity), 0]).then(async () => {
         lobby.leave();
         old.style.visibility = 'hidden';
         await Promise.allSettled([old.contentWindow?.keeping]);
         old.remove();
+        takeVoice();
       });
     }
   }

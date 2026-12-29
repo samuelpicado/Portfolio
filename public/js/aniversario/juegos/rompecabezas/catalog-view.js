@@ -40,12 +40,12 @@ const PARTS = `
 
 const number = (value) => value.toLocaleString('es-MX');
 
-export function createCatalog(host, { sound, reducedMotion, ours, onPick }) {
+export function createCatalog(host, { sound, tone, reducedMotion, ours, onPick }) {
   const dialog = document.createElement('dialog');
   dialog.className = 'catalog';
   dialog.setAttribute('aria-labelledby', 'catalog-title');
   dialog.innerHTML = PARTS;
-  createVolumeButton(dialog.querySelector('.catalog-volume'), { sample: (level) => sound.play('gauge', level) });
+  createVolumeButton(dialog.querySelector('.catalog-volume'), { sample: tone });
   host.append(dialog);
   const find = (query) => dialog.querySelector(query);
   const [nav, wall, grid, note, retry, end, sheet, form, title, count, anyButton] = [

@@ -10,6 +10,7 @@ import { createShared } from './base/far-shared.js';
 import { createFour, emptyCells } from './tableros/game-four.js';
 import { createPuzzle } from './rompecabezas/game-puzzle.js';
 import { createScore } from './base/game-score.js';
+import { createShelfSong } from './base/shelf-song.js';
 import { createTilt } from '../comun/heart-tilt.js';
 import { seatPeople, tables } from '../comun/far-tables.js';
 import { bringGames, dropGame, keepGame, readGame, sendGames } from './base/kept-games.js';
@@ -33,6 +34,8 @@ const PATIENCE = 1500;
 const ARRIVING = 480;
 const CALM = 30000;
 const STUMBLES = 3;
+const RESTING = 0.3;
+const LOBBY = ['shelf', 'setup'];
 const HEART = '<svg viewBox="-46 -44 92 84" aria-hidden="true"><path d="M0 34C-28 13-40-1-40-16C-40-29-31-37-20-37C-11-37-4-32 0-24C4-32 11-37 20-37C31-37 40-29 40-16C40-1 28 13 0 34Z"/></svg>';
 const CROSS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg>';
 
@@ -304,7 +307,9 @@ const back = document.querySelector('.back-link');
 const holder = window.frameElement?.matches('.room-frame') ? window.frameElement : null;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const sound = createHeartSound('table');
-createVolumeButton(document.querySelector('.corner-volume'), { sample: (level) => sound.play('gauge', level) });
+let song;
+const tone = (level) => { if (!song?.isOn) sound.play('gauge', level); };
+const volumeButton = createVolumeButton(document.querySelector('.corner-volume'), { sample: tone, isBusy: () => song?.isBusy });
 const tilt = createTilt();
 const moving = createMoving();
 const cheer = createCheer(find('.games-cheer'), reducedMotion);
@@ -454,6 +459,7 @@ function go(name) {
   games.dataset.stage = name;
   games.dataset.game = chosen ?? '';
   sign.hidden = true;
+  song?.follow(LOBBY.includes(name));
   shelf.inert = name !== 'shelf';
   setup.hidden = name !== 'setup';
   relay.hidden = name !== 'relay';
@@ -685,6 +691,7 @@ let opening;
 async function openCatalog() {
   opening ??= import('./rompecabezas/catalog-view.js').then(({ createCatalog }) => createCatalog(document.body, {
     sound,
+    tone,
     reducedMotion,
     ours: () => [...photos].sort((one, other) => (other.date ?? '').localeCompare(one.date ?? '')),
     onPick(photo) {
@@ -1803,6 +1810,9 @@ back.addEventListener('click', (event) => {
 });
 document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && !dialog.open && !catalog?.isOpen && !view.isOpen && stage !== 'shelf') leave(); });
 
+['pointerup', 'touchend', 'click', 'keydown'].forEach((name) => window.addEventListener(name, () => song?.wake(), { capture: true, passive: true }));
+window.addEventListener('room:rest', () => song?.follow(false, RESTING));
+
 window.tidyRoom = async () => {
   running += 1;
   stopAll();
@@ -1907,6 +1917,7 @@ await requireInside();
 data = await readData();
 photos = await readPhotos(data.fotos);
 score = createScore(data.nombres);
+if (data.cancionJuegos) song = createShelfSong(data.cancionJuegos, { voice: holder?.voice, onHush: volumeButton.block });
 four = createFour(places.four, {
   sound, reducedMotion, cheer, names: score.names, showTurn: showSideTurn, say: (text) => { says.textContent = text; },
 });
