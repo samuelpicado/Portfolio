@@ -6,9 +6,14 @@ import { fileOf, isInside } from '../comun/server.js';
 const GREETING = 1300;
 const FADE = 950;
 const SOON = 700;
-const IDLE = 2800;
+const IDLE = 3000;
+const STIR = 4;
+const JUMP = 16;
+const STEADY = 400;
+const ROUSING = 420;
 const VERSIONS = ['movil', 'pc'];
 const TOUCHES = ['pointerup', 'touchend', 'click', 'keydown'];
+const SIGNS = ['pointermove', 'pointerdown', 'pointerup', 'touchstart', 'wheel', 'keydown'];
 
 const wait = (time) => new Promise((resolve) => { setTimeout(resolve, time); });
 const once = (target, name) => new Promise((resolve) => { target.addEventListener(name, resolve, { once: true }); });
@@ -41,6 +46,8 @@ export function createHeartFilm(screen, lobby, tone) {
   let inSight = true;
   let turn = 0;
   let idle = 0;
+  let rousing = 0;
+  let still = { x: 0, y: 0, at: -Infinity };
   let animations = [];
   let isAllowed = false;
   let isRefused = false;
@@ -194,10 +201,32 @@ export function createHeartFilm(screen, lobby, tone) {
     delete screen.dataset.film;
   }
 
-  function showTools() {
+  function hideTools() {
+    if (screen.querySelector('.film-volume[data-held]')) showTools();
+    else screen.dataset.idle = '';
+  }
+
+  function showTools(isTouch) {
     clearTimeout(idle);
+    if (isTouch && 'idle' in screen.dataset) {
+      clearTimeout(rousing);
+      screen.dataset.rousing = '';
+      rousing = setTimeout(() => { delete screen.dataset.rousing; }, ROUSING);
+    }
     delete screen.dataset.idle;
-    if (stage === 'on' && !paused && !isHushed && !('below' in screen.dataset)) idle = setTimeout(() => { screen.dataset.idle = ''; }, IDLE);
+    if (stage === 'on' && !('below' in screen.dataset)) idle = setTimeout(hideTools, IDLE);
+  }
+
+  function sense(event) {
+    if (stage !== 'on') return;
+    if (event.type === 'pointermove') {
+      const { clientX: x, clientY: y, timeStamp: at } = event;
+      const distance = Math.hypot(x - still.x, y - still.y);
+      const isStale = at - still.at > STEADY;
+      if (isStale || distance >= STIR) still = { x, y, at };
+      if (distance < (isStale ? JUMP : STIR)) return;
+    }
+    showTools(event.type === 'touchstart' || event.pointerType === 'touch');
   }
 
   function label(button, on, [first, second]) {
@@ -416,9 +445,7 @@ export function createHeartFilm(screen, lobby, tone) {
     view.scrollTop = place >= 1 ? view.scrollHeight : place * height;
     follow();
   });
-  ['pointermove', 'pointerdown', 'keydown', 'focusin'].forEach((name) => {
-    screen.addEventListener(name, showTools, { passive: true });
-  });
+  SIGNS.forEach((name) => window.addEventListener(name, sense, { capture: true, passive: true }));
   portrait.addEventListener('change', swap);
   document.addEventListener('visibilitychange', () => {
     if (stage !== 'on') return;

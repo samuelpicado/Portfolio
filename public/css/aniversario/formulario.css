@@ -1010,9 +1010,12 @@ body {
   transition: opacity .25s ease-out, visibility 0s linear .25s;
 }
 
-.inside[data-idle] .film-tools:not(:has(:focus-visible)) { opacity: 0; }
+.inside[data-idle] .film-tools > :not(.film-hint) {
+  opacity: 0;
+  transition: opacity .6s ease-out;
+}
 
-.inside[data-idle] .film-tools * { pointer-events: none; }
+.inside:is([data-idle], [data-rousing]) .film-tools * { pointer-events: none; }
 
 .heart-edge {
   position: absolute;
