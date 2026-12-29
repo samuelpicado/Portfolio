@@ -1,6 +1,8 @@
 import { createFoley } from './foley/player.js';
 import { composeSounds, SETS } from './foley/scores.js';
+import { volume } from './volume.js';
 
+const LOUDNESS = 0.8;
 const FOLEY = 0.95;
 
 export function createHeartSound(...sets) {
@@ -12,7 +14,6 @@ export function createHeartSound(...sets) {
   let sleep = 0;
   let isSleepy = false;
   let silenced = 0;
-  let isMute = false;
   let hasRun = false;
   let roused = 0;
   const playing = new Set();
@@ -29,7 +30,7 @@ export function createHeartSound(...sets) {
       limiter.ratio.value = 8;
       limiter.release.value = 0.18;
       master = context.createGain();
-      master.gain.value = 0.8;
+      master.gain.value = LOUDNESS * volume.gain;
       master.connect(limiter).connect(context.destination);
       foley = createFoley(context, master);
       sounds = composeSounds(context, master, foley);
@@ -86,13 +87,14 @@ export function createHeartSound(...sets) {
     [...loops.keys()].forEach((name) => dropLoop(name, fade));
   }
 
-  function mute(value) {
-    isMute = value;
-    if (value && context) hush(0.2);
-  }
+  volume.follow(() => {
+    if (!master) return;
+    if (!volume.gain) hush(0.2);
+    master.gain.setTargetAtTime(LOUDNESS * volume.gain, context.currentTime, 0.03);
+  });
 
   async function sing(score) {
-    if (document.hidden || isMute) return;
+    if (document.hidden || !volume.gain) return;
     const turn = silenced;
     if (context?.state !== 'running') await wake();
     if (context?.state !== 'running' || !sounds || turn !== silenced) return;
@@ -126,7 +128,7 @@ export function createHeartSound(...sets) {
   }
 
   function hold(name, level, rate = 1) {
-    if (!foley || isMute) return;
+    if (!foley || !volume.gain) return;
     const now = context.currentTime;
     if (context.state !== 'running') {
       if (!hasRun || level < 0.004 || document.hidden || performance.now() - roused < 1500) return;
@@ -170,5 +172,5 @@ export function createHeartSound(...sets) {
     if (document.hidden) hush(0.05);
   });
 
-  return { prepare, wake, play, hush, mute, stock, hold, foley: foleyOf };
+  return { prepare, wake, play, hush, stock, hold, foley: foleyOf };
 }

@@ -122,11 +122,13 @@
   outline-offset: 3px;
 }
 
+.corner .volume { --volume-paper: #fffaf5; }
+
 .games-head {
   position: absolute;
   z-index: 8;
   inset-block-start: 1.05rem;
-  inset-inline: var(--side) 8.6rem;
+  inset-inline: var(--side) 11.6rem;
   display: flex;
   min-block-size: 2.8rem;
   flex-wrap: wrap;
@@ -1859,11 +1861,17 @@
 
   .games-head {
     inset-block-start: 1rem;
-    inset-inline-end: 7.2rem;
+    inset-inline-end: 10rem;
     gap: .2rem .8rem;
   }
 
   .games-head:has(.duel:not([hidden])) { inset-inline-end: 6.6rem; }
+
+  .games:has(.duel:not([hidden])) ~ .corner .back-link {
+    gap: 0;
+    padding: .7rem;
+    font-size: 0;
+  }
 
   .games-head:has(.duel:not([hidden])) .games-count {
     inline-size: calc(100vw - 2rem);

@@ -60,6 +60,21 @@
   transform: none;
 }
 
+#portfolio-welcome .welcome-volume {
+  --heart: clamp(3.25rem, 5vw, 3.75rem);
+  --volume-size: 2.6rem;
+  --volume-pad: .1rem;
+  --volume-rest: rgb(53 18 47 / 0);
+  position: absolute;
+  z-index: 2;
+  inset-block-start: calc(max(1rem, env(safe-area-inset-top)) + (var(--heart) - var(--volume-size)) / 2);
+  inset-inline-end: calc(max(1rem, env(safe-area-inset-right)) + var(--heart) + .5rem);
+  opacity: 0;
+  transition: opacity .55s ease, --volume .26s cubic-bezier(.2, .8, .2, 1);
+}
+
+#portfolio-welcome:is(:not([data-loading]), [data-returned]) .welcome-volume { opacity: 1; }
+
 #portfolio-welcome[data-heart-dark] { background: transparent; }
 
 #portfolio-welcome[data-heart-dark] .welcome-art,
@@ -72,20 +87,20 @@
 
 #portfolio-welcome[data-crossing] .welcome-destination { visibility: hidden; }
 
-#portfolio-welcome[data-crossing] .welcome-heart {
+#portfolio-welcome[data-crossing] :is(.welcome-heart, .welcome-volume) {
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
 }
 
-#portfolio-welcome[data-heart-flight] .welcome-heart {
+#portfolio-welcome[data-heart-flight] :is(.welcome-heart, .welcome-volume) {
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
   transition: opacity .25s ease-out, visibility 0s linear .25s;
 }
 
-#portfolio-welcome[data-heart-landing] .welcome-heart {
+#portfolio-welcome[data-heart-landing] :is(.welcome-heart, .welcome-volume) {
   opacity: 1;
   visibility: visible;
   transition: opacity .3s ease-out;
@@ -121,5 +136,5 @@
   .welcome-heart:hover,
   .welcome-heart:active { scale: none; }
 
-  #portfolio-welcome[data-heart-flight] .welcome-heart { transition: none; }
+  #portfolio-welcome[data-heart-flight] :is(.welcome-heart, .welcome-volume) { transition: none; }
 }

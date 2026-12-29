@@ -1,4 +1,6 @@
 import { printRatio, readDay } from './photos.js';
+import { volume } from '../../corazon/volume.js';
+import { createVolumeButton } from '../../corazon/volume-button.js';
 
 const LOOK = 1100;
 const TURN = 820;
@@ -34,7 +36,8 @@ const PARTS = `
     <button class="print-close" type="button">Cerrar</button>
     <button class="print-edit" type="button" aria-label="Editar" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 19 1-4.200L15.800 5l3.200 3.200L9.200 18 5 19Zm8.600-11.800 3.200 3.200"/></svg></button>
     ${STEP(1, 'Foto siguiente', 'm9.500 5.500 6.500 6.500-6.500 6.500')}
-  </div>`;
+  </div>
+  <div class="print-volume is-dark"></div>`;
 
 export function createPhotoView(host, { reducedMotion, sound, tilt, beside, onEdit, onClose }) {
   const dialog = document.createElement('dialog');
@@ -54,7 +57,9 @@ export function createPhotoView(host, { reducedMotion, sound, tilt, beside, onEd
   let print;
   let film;
   let motion;
+  let isAloud = false;
   let turned = false;
+  createVolumeButton(dialog.querySelector('.print-volume'), { sample: (level) => { if (!film && !isAloud) sound.play('gauge', level); } });
   let waiting = 0;
   let closing = false;
   let changing = null;
@@ -149,6 +154,15 @@ export function createPhotoView(host, { reducedMotion, sound, tilt, beside, onEd
     stamp.style.visibility = top < stamp.offsetTop + stamp.offsetHeight ? 'hidden' : '';
   }
 
+  function tune(own, isHeard = true) {
+    own.volume = volume.gain;
+    own.muted = !isHeard || !volume.gain;
+  }
+  volume.follow(() => {
+    if (film) tune(film);
+    if (motion) tune(motion, isAloud);
+  });
+
   function project({ video, small }) {
     film?.pause();
     film?.remove();
@@ -156,6 +170,7 @@ export function createPhotoView(host, { reducedMotion, sound, tilt, beside, onEd
     if (!video) return;
     film = document.createElement('video');
     Object.assign(film, { src: video, poster: small, loop: true, playsInline: true });
+    tune(film);
     picture.after(film);
     const own = film;
     own.play().catch(() => {
@@ -169,6 +184,7 @@ export function createPhotoView(host, { reducedMotion, sound, tilt, beside, onEd
     motion?.pause();
     motion?.remove();
     motion = undefined;
+    isAloud = false;
     liveButton.hidden = !live;
     if (!live) return;
     motion = document.createElement('video');
@@ -184,7 +200,8 @@ export function createPhotoView(host, { reducedMotion, sound, tilt, beside, onEd
   async function moveOnce(isHeard) {
     if (!motion) return;
     const own = motion;
-    own.muted = !isHeard;
+    isAloud = isHeard;
+    tune(own, isHeard);
     own.currentTime = 0;
     const ended = new Promise((resolve) => {
       ['ended', 'pause', 'error'].forEach((name) => own.addEventListener(name, resolve, { once: true }));
@@ -196,6 +213,7 @@ export function createPhotoView(host, { reducedMotion, sound, tilt, beside, onEd
       if (!await own.play().then(() => true, () => false)) return;
     }
     await ended;
+    if (own === motion) isAloud = false;
     delete own.dataset.on;
   }
 

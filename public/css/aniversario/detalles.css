@@ -80,6 +80,17 @@
   transition: scale .15s ease-out;
 }
 
+.detail-volume {
+  --volume-size: 2.9rem;
+  --volume-pad: .1rem;
+  --volume-paper: #fffaf7;
+  --volume-rest: #fffaf7;
+  position: absolute;
+  z-index: 5;
+  inset-block-start: max(1rem, env(safe-area-inset-top));
+  inset-inline-end: 4.5rem;
+}
+
 .detail :is(.detail-close, .detail-again) svg {
   inline-size: 1.35rem;
   block-size: 1.35rem;

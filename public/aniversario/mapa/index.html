@@ -13,6 +13,7 @@
   <link rel="preload" href="../../assets/fuentes/bricolage.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="../../assets/fuentes/archivo-black.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="../../assets/fuentes/instrument-serif-italic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../css/corazon/volume.css">
   <link rel="stylesheet" href="../../css/aniversario/sala.css">
   <link rel="stylesheet" href="../../css/aniversario/foto.css">
   <link rel="stylesheet" href="../../css/aniversario/mapa.css">
@@ -21,6 +22,8 @@
   <link rel="modulepreload" href="../../js/aniversario/mapa/mapa.js">
   <link rel="modulepreload" href="../../js/aniversario/mapa/map-scene.js">
   <link rel="modulepreload" href="../../js/corazon/heart-sound.js">
+  <link rel="modulepreload" href="../../js/corazon/volume.js">
+  <link rel="modulepreload" href="../../js/corazon/volume-button.js">
   <link rel="modulepreload" href="../../js/aniversario/comun/far-tables.js">
   <link rel="modulepreload" href="../../js/aniversario/comun/heart-tilt.js">
   <link rel="modulepreload" href="../../js/aniversario/comun/photo-view.js">
@@ -114,16 +117,16 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 19 1-4.2L15.8 5l3.2 3.2L9.2 18 5 19Zm8.6-11.8 3.2 3.2"/></svg>
         <span>Escribir</span>
       </button>
-      <button class="map-tool map-sound" type="button" data-act="sound" aria-label="Silenciar el mapa" aria-pressed="false" title="Silenciar el mapa" hidden>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.4L12 18.6V5.4L7.4 9.5z"/><g class="map-sound-on"><path d="M15.4 9.2a4 4 0 0 1 0 5.6"/><path d="M17.9 6.8a7.4 7.4 0 0 1 0 10.4"/></g><path class="map-sound-off" d="m15.6 9.6 4.8 4.8m0-4.8-4.8 4.8"/></svg>
-      </button>
     </div>
     <p class="map-news unseen" role="status"></p>
   </main>
 
-  <a class="back-link" href="../#dentro">
-    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M9.5 3 4.5 8l5 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-    Volver
-  </a>
+  <div class="corner">
+    <div class="corner-volume volume"></div>
+    <a class="back-link" href="../#dentro">
+      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M9.5 3 4.5 8l5 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Volver
+    </a>
+  </div>
 </body>
 </html>

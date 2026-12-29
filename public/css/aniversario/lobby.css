@@ -292,6 +292,27 @@
   font-weight: 650;
 }
 
+.lobby-volume {
+  --volume-size: 2.5rem;
+  --volume-pad: .1rem;
+  --volume-paper: #fff6fb;
+  --volume-rest: #fff6fb;
+  position: absolute;
+  z-index: 2;
+  inset-block-start: max(.55rem, env(safe-area-inset-top));
+  inset-inline-end: max(.75rem, env(safe-area-inset-right));
+  opacity: 0;
+  visibility: hidden;
+  filter: drop-shadow(0 .3rem .5rem rgb(67 26 61 / .3));
+  transition: opacity .25s ease-out, visibility 0s linear .25s, --volume .26s cubic-bezier(.2, .8, .2, 1);
+}
+
+.inside[data-film="on"][data-below]:not([data-photos], :has(.beyond[data-opening])) .lobby-volume {
+  opacity: 1;
+  visibility: visible;
+  transition-delay: 0s;
+}
+
 .lobby-icons { display: grid; }
 
 .lobby-icons svg {
@@ -352,6 +373,12 @@
 
 @media (min-aspect-ratio: 85 / 100) {
   .lobby-only { inset-inline: auto max(1.4rem, env(safe-area-inset-right)); }
+
+  .lobby-volume {
+    --volume-size: 2.9rem;
+    inset-block-start: max(1.1rem, env(safe-area-inset-top));
+    inset-inline-end: max(1.4rem, env(safe-area-inset-right));
+  }
 }
 
 @media (min-aspect-ratio: 85 / 100) and (max-width: 46rem) {

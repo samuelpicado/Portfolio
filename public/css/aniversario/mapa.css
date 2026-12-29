@@ -360,17 +360,9 @@
   font-size: .95rem;
 }
 
-.map-sound {
-  inline-size: 2.4rem;
-  justify-content: center;
-  padding-inline: 0;
-}
-
-.map-sound :is(.map-sound-on, .map-sound-off) { transition: opacity .15s ease-out; }
-.map-sound[aria-pressed="false"] .map-sound-off,
-.map-sound[aria-pressed="true"] .map-sound-on { opacity: 0; }
-
 .back-link { background: #ffeef6; }
+
+.corner .volume { --volume-rest: #ffeef6; }
 
 .map-photo {
   position: fixed;
@@ -540,7 +532,7 @@
 
   .map-tools { inset-inline-start: 1rem; }
 
-  .map-tool:is([data-act="write"], [data-act="sound"]) {
+  .map-tool[data-act="write"] {
     inline-size: 2.25rem;
     justify-content: center;
     padding-inline: 0;
@@ -554,7 +546,7 @@
     clip-path: inset(50%);
   }
 
-  .back-link { inset-inline-end: 1rem; }
+  .corner { inset-inline-end: 1rem; }
 
   .map-names button {
     max-inline-size: 4.5rem;
@@ -613,6 +605,22 @@
   display: block;
   inline-size: 100%;
   block-size: auto;
+}
+
+@media (max-width: 22.4rem) {
+  .map-tool[data-act="whole"] {
+    inline-size: 2.25rem;
+    justify-content: center;
+    padding-inline: 0;
+  }
+
+  .map-tool[data-act="whole"] span {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

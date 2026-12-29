@@ -1,3 +1,4 @@
+import { createVolumeButton } from '../../../corazon/volume-button.js';
 import { readTheme, readThemes, searchPhotos, Trouble, writeCredit } from './catalog.js';
 import { madeMark, madeOf } from './puzzle-keep.js';
 
@@ -10,6 +11,7 @@ const PARTS = `
       <input type="search" name="words" autocomplete="off" enterkeyhint="search" maxlength="60" placeholder="Buscar: pulpo, París, gatos" aria-label="Buscar más imágenes en Wikimedia Commons">
       <button class="games-plain" type="submit">Buscar</button>
     </form>
+    <div class="catalog-volume"></div>
     <button class="games-plain catalog-close" type="button">Cerrar</button>
   </header>
   <nav class="catalog-themes" aria-label="Temas"></nav>
@@ -43,6 +45,7 @@ export function createCatalog(host, { sound, reducedMotion, ours, onPick }) {
   dialog.className = 'catalog';
   dialog.setAttribute('aria-labelledby', 'catalog-title');
   dialog.innerHTML = PARTS;
+  createVolumeButton(dialog.querySelector('.catalog-volume'), { sample: (level) => sound.play('gauge', level) });
   host.append(dialog);
   const find = (query) => dialog.querySelector(query);
   const [nav, wall, grid, note, retry, end, sheet, form, title, count, anyButton] = [

@@ -1,4 +1,5 @@
 import { createHeartSound } from '../../corazon/heart-sound.js';
+import { createVolumeButton } from '../../corazon/volume-button.js';
 import { createTilt } from '../comun/heart-tilt.js';
 import { keepMemories, readMemories } from '../comun/memories.js';
 import { readData, readDay, readPhotos } from '../comun/photos.js';
@@ -32,6 +33,7 @@ const sound = createHeartSound('today');
 const camera = createCamera(live, screen, () => view.refresh());
 const tilt = createTilt();
 const back = document.querySelector('.back-link');
+createVolumeButton(document.querySelector('.corner-volume'), { sample: (level) => sound.play('gauge', level) });
 const holder = window.frameElement?.matches('.room-frame') ? window.frameElement : null;
 
 const clamp = (value, min = 0, max = 1) => Math.min(max, Math.max(min, value));

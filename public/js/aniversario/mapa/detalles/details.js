@@ -1,8 +1,10 @@
+import { createVolumeButton } from '../../../corazon/volume-button.js';
 import { icon, KINDS } from './kinds.js';
 
 const LEAVING = 220;
 const PARTS = `
   <button class="detail-close" type="button" aria-label="Cerrar">${icon('m6.5 6.5 11 11M17.5 6.5l-11 11')}</button>
+  <div class="detail-volume"></div>
   <div class="detail-stage"></div>
   <footer class="detail-foot">
     <p class="detail-hint" role="status"></p>
@@ -31,6 +33,7 @@ export function createDetails(host, { sound, reducedMotion }) {
   const part = (name) => dialog.querySelector(`.detail-${name}`);
   const [closing, hint, act, again] = ['close', 'hint', 'act', 'again'].map(part);
   let stage = part('stage');
+  createVolumeButton(part('volume'), { sample: (level) => sound.play('gauge', level) });
   let now;
   let turn = 0;
   let hold;

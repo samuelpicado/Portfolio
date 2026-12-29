@@ -68,11 +68,23 @@ body {
 
 .shapes { position: absolute; }
 
-.back-link,
+.corner,
 .motion-ask {
   position: absolute;
   z-index: 20;
   inset-block-start: 1.4rem;
+}
+
+.corner {
+  z-index: 21;
+  inset-inline-end: 1.6rem;
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+}
+
+.back-link,
+.motion-ask {
   display: inline-flex;
   align-items: center;
   gap: .35rem;
@@ -88,8 +100,6 @@ body {
   transition: opacity .2s ease, background-color .2s ease, scale .2s var(--ease);
   -webkit-tap-highlight-color: transparent;
 }
-
-.back-link { inset-inline-end: 1.6rem; }
 
 .motion-ask {
   inset-inline-start: 1.1rem;
@@ -115,7 +125,7 @@ body {
 }
 
 .motion-ask:disabled {
-  max-inline-size: min(15rem, 100vw - 8.5rem);
+  max-inline-size: min(15rem, 100vw - 11.3rem);
   padding-block: .3rem;
   border-radius: 1rem;
   background: none;
@@ -640,7 +650,7 @@ body {
 
 .inside[data-covered] { visibility: hidden; }
 
-[data-inside] :is(.back-link, .motion-ask, .login) { visibility: hidden; }
+[data-inside] :is(.corner, .motion-ask, .login) { visibility: hidden; }
 
 .inside:is([data-preparing], [data-arriving=""]) { background: none; }
 
@@ -919,10 +929,16 @@ body {
   justify-content: space-between;
   gap: .6rem;
   pointer-events: none;
-  transition: opacity .3s ease-out;
+  transition: opacity .25s ease-out;
 }
 
-.film-tools button {
+.film-tools > :not(.film-hint) { transition: opacity .25s ease-out, background-color .2s ease, scale .15s ease-out; }
+
+.film-tools .volume { transition: opacity .25s ease-out, --volume .26s cubic-bezier(.2, .8, .2, 1); }
+
+.film-tools .volume-pill { pointer-events: auto; }
+
+.film-tools > button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -935,22 +951,21 @@ body {
   color: #fff;
   cursor: pointer;
   pointer-events: auto;
-  transition: background-color .2s ease, scale .15s ease-out;
   -webkit-tap-highlight-color: transparent;
 }
 
 @media (hover: hover) {
-  .film-tools button:hover { background: #d10085; }
+  .film-tools > button:hover { background: #d10085; }
 }
 
-.film-tools button:active { scale: .96; }
+.film-tools > button:active { scale: .96; }
 
-.film-tools button:focus-visible {
+.film-tools > button:focus-visible {
   outline: 3px solid #fff;
   outline-offset: 3px;
 }
 
-.film-tools svg {
+.film-tools > button svg {
   width: 1.5rem;
   height: 1.5rem;
   fill: currentColor;
@@ -1049,7 +1064,7 @@ body {
 }
 
 @media (max-height: 460px) {
-  .back-link,
+  .corner,
   .motion-ask {
     inset-block-start: .4rem;
   }
@@ -1158,12 +1173,12 @@ body {
     margin-top: .3rem;
   }
 
-  .back-link,
+  .corner,
   .motion-ask {
     inset-block-start: .5rem;
   }
 
-  .back-link { inset-inline-end: .75rem; }
+  .corner { inset-inline-end: .75rem; }
 
   .motion-ask { inset-inline-start: .75rem; }
 }
@@ -1181,6 +1196,13 @@ body {
 
   .lock-visual {
     min-height: 12rem;
+  }
+}
+
+@media (max-width: 22.4rem) {
+  .motion-ask:disabled {
+    font-size: .74rem;
+    line-height: 1.2;
   }
 }
 

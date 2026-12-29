@@ -302,6 +302,12 @@ export function composeSounds(context, output, foley) {
       return 1;
     },
 
+    gauge(bus, at, level) {
+      spacious(bus, 0.16);
+      chime(bus, at, tines[Math.round(level * 6)] / 2, 0.075);
+      return 0.9;
+    },
+
     beat(bus, at) {
       spacious(bus, 0.3);
       heartbeat(bus, at, 0.42);

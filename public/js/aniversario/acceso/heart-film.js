@@ -1,5 +1,6 @@
 import { paintDepth } from './heart-depth.js';
 import { createSong } from '../comun/heart-song.js';
+import { createVolumeButton } from '../../corazon/volume-button.js';
 import { fileOf, isInside } from '../comun/server.js';
 
 const GREETING = 1300;
@@ -12,13 +13,12 @@ const TOUCHES = ['pointerup', 'touchend', 'click', 'keydown'];
 const wait = (time) => new Promise((resolve) => { setTimeout(resolve, time); });
 const once = (target, name) => new Promise((resolve) => { target.addEventListener(name, resolve, { once: true }); });
 
-export function createHeartFilm(screen, lobby) {
+export function createHeartFilm(screen, lobby, tone) {
   const view = screen.querySelector('.film-view');
   const film = screen.querySelector('.film');
   const copy = screen.querySelector('.inside-copy');
   const words = screen.querySelectorAll('.inside-eyebrow, .inside-title, .inside-copy');
   const playButton = screen.querySelector('.film-play');
-  const soundButton = screen.querySelector('.film-sound');
   const moreButton = screen.querySelector('.film-more');
   const hint = screen.querySelector('.film-hint');
   const portrait = matchMedia('(orientation: portrait)');
@@ -44,7 +44,6 @@ export function createHeartFilm(screen, lobby) {
   let animations = [];
   let isAllowed = false;
   let isRefused = false;
-  let isMuted = false;
   let isHushed = false;
   let heardAt = -Infinity;
 
@@ -206,14 +205,17 @@ export function createHeartFilm(screen, lobby) {
     button.toggleAttribute('data-on', on);
   }
 
-  const labelSound = () => label(soundButton, isMuted || isHushed, ['Silenciar', 'Activar sonido']);
+  const volumes = ['.film-volume', '.lobby-volume'].map((place) => createVolumeButton(screen.querySelector(place), {
+    isBusy: () => isHushed || performance.now() - heardAt < SOON,
+    sample: (level) => { if (stage !== 'on' || paused || !inSight) tone(level); },
+  }));
 
   function hush(value) {
     if (value === isHushed) return;
     isHushed = value;
     if (!value) heardAt = performance.now();
     hint.textContent = value ? 'Toca para oír la canción' : '';
-    labelSound();
+    volumes.forEach((button) => button.block(value));
     showTools();
   }
 
@@ -400,13 +402,6 @@ export function createHeartFilm(screen, lobby) {
 
   heed(document);
   playButton.addEventListener('click', () => setPaused(!paused));
-  soundButton.addEventListener('click', () => {
-    if (isHushed || performance.now() - heardAt < SOON) return;
-    isMuted = !isMuted;
-    labelSound();
-    song.mute(isMuted);
-    showTools();
-  });
   moreButton.addEventListener('click', () => {
     view.focus({ preventScroll: true });
     view.scrollTo({ top: view.scrollHeight, behavior: reducedMotion.matches ? 'auto' : 'smooth' });

@@ -1,4 +1,6 @@
 import { createHeartSound } from '../../corazon/heart-sound.js';
+import { volume } from '../../corazon/volume.js';
+import { createVolumeButton } from '../../corazon/volume-button.js';
 import { seatPeople } from '../comun/far-tables.js';
 import { createTilt } from '../comun/heart-tilt.js';
 import { createPhotoView } from '../comun/photo-view.js';
@@ -29,12 +31,11 @@ const WORLDS = [
   ['Pulsen los dos a la vez para soltar los farolillos.', 'Los farolillos ya están arriba.'],
 ];
 const SUNG = 2;
-const QUIET = 'mapa-callado';
 
 const map = document.querySelector('.map');
 const part = (name) => map.querySelector(`.map-${name}`);
 const [sky, canvas, way, names, news] = ['sky', 'canvas', 'way', 'names', 'news'].map(part);
-const [wholeButton, writeButton, soundButton] = ['whole', 'write', 'sound'].map((name) => map.querySelector(`[data-act="${name}"]`));
+const [wholeButton, writeButton] = ['whole', 'write'].map((name) => map.querySelector(`[data-act="${name}"]`));
 const page = document.documentElement;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const sound = createHeartSound('map');
@@ -666,7 +667,6 @@ async function build(arranged) {
         delete map.dataset.whole;
       }
       wholeButton.hidden = true;
-      soundButton.hidden = !song;
       lay();
     });
   } catch (problem) {
@@ -729,21 +729,12 @@ wholeButton.addEventListener('click', () => {
   sound.wake();
   lookWhole(!isWhole);
 });
-function quiet(value) {
-  if (!value && navigator.audioSession) navigator.audioSession.type = 'playback';
-  sound.mute(value);
-  song?.mute(value);
-  soundButton.setAttribute('aria-pressed', String(value));
+function claimSpeaker() {
+  if (volume.gain && navigator.audioSession) navigator.audioSession.type = 'playback';
 }
-soundButton.addEventListener('click', () => {
-  const value = soundButton.getAttribute('aria-pressed') !== 'true';
-  quiet(value);
-  localStorage.setItem(QUIET, value ? '1' : '');
-  if (value) return;
-  sound.wake();
-  sound.play('pass', 4, 1);
-});
-quiet(Boolean(localStorage.getItem(QUIET)));
+volume.follow(claimSpeaker);
+claimSpeaker();
+createVolumeButton(document.querySelector('.corner-volume'), { sample: (level) => sound.play('gauge', level) });
 const rouse = () => {
   if (!isAwake) return;
   if (scene) sound.wake();
@@ -804,10 +795,7 @@ await requireInside();
   }),
 ]);
 story = told;
-if (data.cancionMapa) {
-  song = createMapSong(data.cancionMapa);
-  song.mute(soundButton.getAttribute('aria-pressed') === 'true');
-}
+if (data.cancionMapa) song = createMapSong(data.cancionMapa);
 const arranged = arrange();
 friends.forEach((button, who) => button.setAttribute('aria-label', data.nombres ? `Saludar a ${calledOf(who)}` : ['Saludar al muñeco de la izquierda', 'Saludar al muñeco de la derecha'][who]));
 await build(arranged);
@@ -815,7 +803,6 @@ await wait(0);
 lay(arranged);
 size = [window.innerWidth, window.innerHeight];
 wholeButton.hidden = !scene;
-soundButton.hidden = !scene && !song;
 writeButton.hidden = !story.isAuthor;
 if (document.fonts.status !== 'loaded') document.fonts.ready.then(() => {
   fold();

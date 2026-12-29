@@ -66,6 +66,13 @@
   letter-spacing: -.025em;
 }
 
+.catalog-volume {
+  --volume-size: 2.75rem;
+  --volume-paper: #fffaf5;
+  --volume-rest: rgb(255 250 245 / .6);
+  --volume-pad: 0rem;
+}
+
 .catalog-search {
   display: flex;
   max-inline-size: 34rem;
@@ -313,6 +320,8 @@
   }
 
   .catalog-head h2 { font-size: 1.7rem; }
+
+  .catalog-volume { margin-inline-start: auto; }
 
   .catalog-search {
     max-inline-size: none;

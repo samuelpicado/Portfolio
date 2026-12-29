@@ -62,11 +62,18 @@ body {
   white-space: nowrap;
 }
 
-.back-link {
+.corner {
   position: fixed;
   z-index: 20;
   inset-block-start: 1.4rem;
   inset-inline-end: 1.6rem;
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  transition: opacity .2s ease-out;
+}
+
+.back-link {
   display: inline-flex;
   align-items: center;
   gap: .35rem;
@@ -75,11 +82,11 @@ body {
   color: var(--plum);
   font: 600 .95rem / 1.4 Bricolage, sans-serif;
   text-decoration: none;
-  transition: opacity .2s ease-out, background-color .2s ease, scale .15s ease-out;
+  transition: background-color .2s ease, scale .15s ease-out;
   -webkit-tap-highlight-color: transparent;
 }
 
-.is-down .back-link:not(:focus-visible) {
+.is-down .corner:not(:has(:focus-visible)) {
   opacity: 0;
   pointer-events: none;
 }

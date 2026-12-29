@@ -1,3 +1,5 @@
+import { volume } from '../corazon/volume.js';
+
 const recording = new URL('../../assets/sonidos/welcome-electric.mp3', import.meta.url);
 
 export const sparkCues = [.17, .25, .38, .55];
@@ -20,7 +22,7 @@ function outputTime(context, audioTime) {
 export function playWelcomeSound({ recordingBytes, startFlight, signal }) {
   if (signal?.aborted) return;
   const AudioContext = window.AudioContext || window.webkitAudioContext;
-  if (!AudioContext) {
+  if (!AudioContext || !volume.gain) {
     startFlight(performance.now());
     return;
   }
@@ -62,11 +64,11 @@ export function playWelcomeSound({ recordingBytes, startFlight, signal }) {
     if (closed) return;
 
     const source = context.createBufferSource();
-    const volume = context.createGain();
-    volume.gain.value = .55;
+    const output = context.createGain();
+    output.gain.value = .55 * volume.gain;
     source.buffer = buffer;
-    source.connect(volume);
-    volume.connect(context.destination);
+    source.connect(output);
+    output.connect(context.destination);
     source.onended = close;
     const playbackStart = context.currentTime + .035;
     const startedAt = Math.max(performance.now(), outputTime(context, playbackStart));

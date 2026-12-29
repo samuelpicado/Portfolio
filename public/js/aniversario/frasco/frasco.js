@@ -1,4 +1,5 @@
 import { createHeartSound } from '../../corazon/heart-sound.js';
+import { createVolumeButton } from '../../corazon/volume-button.js';
 import { createTilt } from '../comun/heart-tilt.js';
 import { readData } from '../comun/photos.js';
 import { Refusal, requireInside } from '../comun/server.js';
@@ -28,6 +29,7 @@ const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const isBeside = matchMedia('(max-height: 30rem) and (min-aspect-ratio: 1)');
 const holder = window.frameElement?.matches('.room-frame') ? window.frameElement : null;
 const sound = createHeartSound('jar');
+createVolumeButton(document.querySelector('.corner-volume'), { sample: (level) => sound.play('gauge', level) });
 const tilt = createTilt();
 
 const clamp = (value, min = 0, max = 1) => Math.min(max, Math.max(min, value));

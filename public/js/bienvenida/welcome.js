@@ -1,6 +1,7 @@
 import { heartFlightDark, heartFlightDuration, heartFlightReturn, playHeartFlight } from '../corazon/heart-flight.js';
 import { createHeartSound } from '../corazon/heart-sound.js';
 import { mountHeartTunnel } from '../corazon/heart-tunnel.js';
+import { createVolumeButton } from '../corazon/volume-button.js';
 import { mountHeartPortal } from '../corazon/welcome-heart.js';
 import { playWelcomeFlight } from './welcome-flight.js';
 import { loadWelcomeSound, playWelcomeSound } from './welcome-sound.js';
@@ -46,6 +47,7 @@ function setupWelcome() {
   let heartTunnel;
   let heartFlight;
   const heartSound = createHeartSound('heart');
+  createVolumeButton(dialog.querySelector('.welcome-volume'), { sample: (level) => heartSound.play('gauge', level) });
   let turnBack;
   let arrived = false;
   let frameReady = false;

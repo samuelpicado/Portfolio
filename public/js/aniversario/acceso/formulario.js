@@ -5,6 +5,7 @@ import { setupHeartReturn, setupInsideWelcome } from './heart-return.js';
 import { GROWTH, painted, prepareHeartReveal, rehearseHeartReveal } from './heart-reveal.js';
 import { setupRooms } from './heart-rooms.js';
 import { createHeartSound } from '../../corazon/heart-sound.js';
+import { createVolumeButton } from '../../corazon/volume-button.js';
 import { askTilt, watchTilt } from '../comun/heart-tilt.js';
 import { setupInvitation } from '../lobby/invitation.js';
 import { createLobby } from '../lobby/lobby.js';
@@ -35,7 +36,9 @@ function remembered() {
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const sound = createHeartSound('heart');
 const lobby = createLobby(document.getElementById('gate-success'), sound);
-const film = createHeartFilm(document.getElementById('gate-success'), lobby);
+const tone = (level) => sound.play('gauge', level);
+const film = createHeartFilm(document.getElementById('gate-success'), lobby, tone);
+createVolumeButton(document.querySelector('.corner-volume'), { sample: tone });
 let lock = null;
 let settle;
 const settled = new Promise((resolve) => { settle = () => setTimeout(resolve, SETTLED); });
@@ -80,7 +83,7 @@ function setupForm() {
   const form = document.getElementById('access-form');
   if (!form) return;
 
-  const access = document.querySelectorAll('.login, .back-link, .motion-ask');
+  const access = document.querySelectorAll('.login, .corner, .motion-ask');
   const success = document.getElementById('gate-success');
   const successTitle = document.getElementById('success-title');
   const error = document.getElementById('form-error');

@@ -1,4 +1,5 @@
 import { createHeartSound } from '../../corazon/heart-sound.js';
+import { createVolumeButton } from '../../corazon/volume-button.js';
 import { fetchPicture, Trouble, writeCredit } from './rompecabezas/catalog.js';
 import { paintLid } from './base/game-boxes.js';
 import { choosePairs, createCards, hasMoment, layCards, winnerOf } from './tableros/game-cards.js';
@@ -303,6 +304,7 @@ const back = document.querySelector('.back-link');
 const holder = window.frameElement?.matches('.room-frame') ? window.frameElement : null;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const sound = createHeartSound('table');
+createVolumeButton(document.querySelector('.corner-volume'), { sample: (level) => sound.play('gauge', level) });
 const tilt = createTilt();
 const moving = createMoving();
 const cheer = createCheer(find('.games-cheer'), reducedMotion);

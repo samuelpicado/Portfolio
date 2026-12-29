@@ -1,0 +1,213 @@
+@property --volume {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 1;
+}
+
+.volume {
+  --volume-size: 2.25rem;
+  --volume-pad: .3rem;
+  --volume-rail: 7.6rem;
+  --volume-paper: #ffeef6;
+  --volume-rest: rgb(255 238 246 / 0);
+  --volume-ink: #431a3d;
+  --volume-fill: #d10085;
+  --volume-groove: rgb(67 26 61 / .22);
+  position: relative;
+  display: block;
+  flex: none;
+  inline-size: var(--volume-size);
+  block-size: var(--volume-size);
+  color: var(--volume-ink);
+  transition: --volume .26s cubic-bezier(.2, .8, .2, 1);
+}
+
+.volume[data-held] { transition: none; }
+
+.volume.is-dark {
+  --volume-size: 2.9rem;
+  --volume-pad: .1rem;
+  --volume-paper: #35122f;
+  --volume-rest: rgb(53 18 47 / .72);
+  --volume-ink: #fff;
+  --volume-fill: #ff5cc8;
+  --volume-groove: rgb(255 255 255 / .3);
+}
+
+.volume-pill {
+  position: absolute;
+  z-index: 1;
+  inset-block-start: calc(var(--volume-pad) * -1);
+  inset-inline-end: calc(var(--volume-pad) * -1);
+  isolation: isolate;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  inline-size: calc(var(--volume-size) + var(--volume-rail) + var(--volume-pad) * 2);
+  block-size: calc(var(--volume-size) + var(--volume-pad) * 2);
+  padding: var(--volume-pad);
+  clip-path: inset(0 0 0 calc(100% - var(--volume-size) - var(--volume-pad) * 2) round 999px);
+  touch-action: none;
+  transition: clip-path .2s ease-out;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.volume-pill::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: var(--volume-pad);
+  background: var(--volume-rest);
+  clip-path: inset(0 0 0 calc(100% - var(--volume-size)) round 999px);
+  transition: clip-path .2s ease-out, background-color .2s ease-out;
+}
+
+.volume[data-open] .volume-pill { clip-path: inset(0 round 999px); }
+
+.volume[data-open] .volume-pill::before {
+  background: var(--volume-paper);
+  clip-path: inset(0 round 999px);
+}
+
+.volume[data-open] .volume-pill,
+.volume[data-open] .volume-pill::before {
+  transition-duration: .3s;
+  transition-timing-function: cubic-bezier(.2, .8, .2, 1);
+}
+
+.volume .volume-button {
+  display: grid;
+  flex: none;
+  inline-size: var(--volume-size);
+  block-size: var(--volume-size);
+  min-inline-size: 0;
+  min-block-size: 0;
+  place-items: center;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.volume .volume-button svg {
+  display: block;
+  inline-size: 1.4rem;
+  block-size: 1.4rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: scale .15s ease-out;
+}
+
+.volume.is-dark .volume-button svg {
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+}
+
+.volume .volume-button:active svg { scale: .92; }
+
+.volume .volume-cone {
+  fill: currentColor;
+  stroke-width: 1;
+}
+
+.volume :is(.volume-near, .volume-far, .volume-cross) { transition: opacity .16s ease-out; }
+
+.volume[data-level="none"] :is(.volume-near, .volume-far),
+.volume[data-level="low"] :is(.volume-far, .volume-cross),
+.volume[data-level="high"] .volume-cross { opacity: 0; }
+
+.volume .volume-button:focus-visible {
+  outline: 2.5px solid currentColor;
+  outline-offset: -4px;
+  box-shadow: none;
+}
+
+.volume-rail {
+  position: relative;
+  display: grid;
+  flex: 1;
+  align-self: stretch;
+  align-items: center;
+  padding-inline: 1.05rem .35rem;
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity .14s ease-out;
+}
+
+.volume[data-open] .volume-rail {
+  opacity: 1;
+  transition: opacity .22s ease-out .06s;
+}
+
+.volume .volume-range {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  min-block-size: 0;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.volume-line {
+  position: relative;
+  display: block;
+  block-size: .32rem;
+  border-radius: 999px;
+  background: var(--volume-groove);
+}
+
+.volume-line::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  inline-size: calc(var(--volume) * 100%);
+  border-radius: inherit;
+  background: var(--volume-fill);
+}
+
+.volume-line::after {
+  content: "";
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: calc(var(--volume) * 100%);
+  inline-size: .95rem;
+  block-size: .95rem;
+  border-radius: 50%;
+  background: var(--volume-fill);
+  translate: -50% -50%;
+  transition: scale .15s ease-out;
+}
+
+.volume.is-dark .volume-line::after { background: #fff; }
+
+.volume[data-held] .volume-line::after { scale: 1.2; }
+
+.volume-range:focus-visible + .volume-line::after {
+  outline: 2.5px solid currentColor;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .volume,
+  .volume-pill,
+  .volume-pill::before,
+  .volume[data-open] .volume-pill,
+  .volume[data-open] .volume-pill::before { transition-duration: .01ms; }
+
+  .volume .volume-button:active svg,
+  .volume[data-held] .volume-line::after { scale: 1; }
+}

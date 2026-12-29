@@ -59,7 +59,6 @@ export function createMapSong(piece) {
   return {
     follow,
     wake: song.wake,
-    mute: song.mute,
     get level() { return isOn ? seen : 0; },
     leave() {
       isLeaving = true;

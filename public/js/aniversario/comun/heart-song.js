@@ -1,4 +1,6 @@
-const VOLUME = 0.85;
+import { volume } from '../../corazon/volume.js';
+
+const LOUDNESS = 0.85;
 const DOZE = 30000;
 const DOUBT = 450;
 const nearness = (seen) => seen ** 1.6;
@@ -7,10 +9,10 @@ export function createSong(onHush) {
   let context;
   let level;
   let distance;
+  let loudness;
   let near = 1;
   let song;
   let source;
-  let muted = false;
   let running = false;
   let sleep = 0;
   let doubt = 0;
@@ -37,7 +39,9 @@ export function createSong(onHush) {
       level.gain.value = 0;
       distance = context.createGain();
       distance.gain.value = nearness(near);
-      level.connect(distance).connect(context.destination);
+      loudness = context.createGain();
+      loudness.gain.value = LOUDNESS * volume.gain;
+      level.connect(distance).connect(loudness).connect(context.destination);
       context.addEventListener('statechange', () => {
         if (context.state === 'running') isFree = true;
         if (!isHushed()) onHush(false);
@@ -47,7 +51,7 @@ export function createSong(onHush) {
     }
   }
 
-  const isHushed = () => running && !muted && context.state !== 'running';
+  const isHushed = () => running && volume.gain > 0 && context.state !== 'running';
 
   function suspend() {
     clearTimeout(sleep);
@@ -101,7 +105,7 @@ export function createSong(onHush) {
       source.connect(level);
       source.start(0, song.loop.entra ?? 0);
     }
-    fade(muted ? 0 : VOLUME, seconds, isFresh ? 0 : undefined);
+    fade(1, seconds, isFresh ? 0 : undefined);
     isFresh = false;
     listen();
   }
@@ -134,12 +138,13 @@ export function createSong(onHush) {
     distance?.gain.setTargetAtTime(nearness(near), context.currentTime, lag);
   }
 
-  function mute(value) {
-    muted = value;
-    if (!context || !running) return;
-    fade(muted ? 0 : VOLUME, 0.15);
-    if (!muted) listen();
-  }
+  let wasQuiet = !volume.gain;
+  volume.follow(() => {
+    const isQuiet = !volume.gain;
+    loudness?.gain.setTargetAtTime(LOUDNESS * volume.gain, context.currentTime, 0.04);
+    if (wasQuiet && !isQuiet && running) listen();
+    wasQuiet = isQuiet;
+  });
 
-  return { load, prepare, wake, play, pause, rewind, approach, mute };
+  return { load, prepare, wake, play, pause, rewind, approach };
 }

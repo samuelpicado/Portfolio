@@ -1,4 +1,5 @@
 import { createHeartSound } from '../../corazon/heart-sound.js';
+import { createVolumeButton } from '../../corazon/volume-button.js';
 import { createTilt } from '../comun/heart-tilt.js';
 import { loadArt, paintPanel, readWords } from './letter-paint.js';
 import { fileOf, requireInside } from '../comun/server.js';
@@ -29,6 +30,7 @@ const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const sound = createHeartSound('letter');
 
 const back = document.querySelector('.back-link');
+createVolumeButton(document.querySelector('.corner-volume'), { sample: (level) => sound.play('gauge', level) });
 const holder = window.frameElement?.matches('.room-frame') ? window.frameElement : null;
 if (holder) {
   mail.classList.toggle('is-grown', 'grown' in holder.dataset);
