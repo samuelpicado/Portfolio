@@ -481,19 +481,33 @@ export function paintView(view) {
   });
 }
 
+const GILT = [[0, '#fff0bf'], [0.55, '#f0c266'], [1, '#b9822e']];
+const LEAFY = [[0, '#d8f7cf'], [0.55, '#62bd72'], [1, '#2c7d48']];
 export function paintEmblems(names) {
-  return blank(256 * names.length, 256, (brush) => names.forEach((name, i) => {
+  return blank(256 * (names.length + 1), 256, (brush) => [...names, undefined].forEach((name, i) => {
     const [x, y] = [i * 256 + 128, 128];
     const glow = brush.createRadialGradient(x - 34, y - 40, 10, x, y, 126);
-    [[0, '#fff0bf'], [0.55, '#f0c266'], [1, '#b9822e']].forEach(([stop, color]) => glow.addColorStop(stop, color));
+    (name ? GILT : LEAFY).forEach(([stop, color]) => glow.addColorStop(stop, color));
     brush.fillStyle = glow;
     brush.fillRect(x - 128, 0, 256, 256);
-    brush.strokeStyle = 'rgba(94, 54, 12, .7)';
+    brush.strokeStyle = name ? 'rgba(94, 54, 12, .7)' : 'rgba(16, 70, 36, .55)';
     brush.lineWidth = 6;
     brush.beginPath();
     brush.arc(x, y, 106, 0, TAU);
     brush.stroke();
-    drawIcon(brush, name, x + 2, y + 3, 156, 'rgba(255, 246, 214, .8)');
-    drawIcon(brush, name, x, y, 156, '#5b2a14');
+    if (name) {
+      drawIcon(brush, name, x + 2, y + 3, 156, 'rgba(255, 246, 214, .8)');
+      drawIcon(brush, name, x, y, 156, '#5b2a14');
+      return;
+    }
+    Object.assign(brush, { lineWidth: 34, lineCap: 'round', lineJoin: 'round' });
+    [['rgba(16, 70, 36, .5)', 5], ['#fffaf0', 0]].forEach(([color, low]) => {
+      brush.strokeStyle = color;
+      brush.beginPath();
+      brush.moveTo(x - 50, y + 4 + low);
+      brush.lineTo(x - 14, y + 42 + low);
+      brush.lineTo(x + 54, y - 38 + low);
+      brush.stroke();
+    });
   }));
 }

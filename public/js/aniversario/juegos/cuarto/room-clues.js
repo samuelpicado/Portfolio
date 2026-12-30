@@ -9,7 +9,7 @@ import { drawIcon } from './room-icons.js';
 import { DARKS, face, shadeOf } from './room-paint.js';
 import { pitchOf } from './room-locks.js';
 import {
-  BRASS, brass, box, clamp, cloth, desk, drum, fair, FRONT, HALF, heartOf, hoop, hueName, HUES, knob, lamp, medal, metal, METAL, mix, orb, repaint, shiny, spun, STEEL, TAU, THREE, tint, tube, UPRIGHT, web, wood,
+  BRASS, brass, box, clamp, cloth, desk, drum, fair, FRONT, HALF, heartOf, hoop, hueName, HUES, lamp, medal, metal, METAL, mix, orb, pale, repaint, shiny, spun, STEEL, TAU, THREE, tint, tube, UPRIGHT, web, wood,
 } from './room-parts.js';
 
 const PAPER = '#fdf3df';
@@ -45,7 +45,11 @@ function vases(ctx) {
   kit.part(root, (put) => {
     desk(put, { wide: w, deep: d, tall: h, color: theme.wood });
     put(box(w - 0.2, d - 0.16, 0.03, 0.02, 0.008), tint(theme.wood, 0.12), [0, 0, 0.15], wood);
-    put(box(w - 0.12, 0.3, 0.006, 0.02, 0.002), '#fff6e8', [0, 0, h + 0.003], linen);
+    put(box(w - 0.12, 0.3, 0.006, 0.02, 0.002), '#ecd3ab', [0, 0, h + 0.003], linen);
+    [-1, 1].forEach((side) => {
+      put(box(w - 0.17, 0.014, 0.003, 0.004, 0.001), theme.tint, [0, side * 0.122, h + 0.007], cloth);
+      for (let i = 0; i < 15; i += 1) put(box(0.011, 0.026, 0.004, 0.003, 0.001), '#ecd3ab', [side * (w / 2 - 0.05), (i / 14 - 0.5) * 0.27, h + 0.003], { turn: [0, 0, HALF], ...cloth });
+    });
   });
   medal(ctx, root, [0, -d / 2 - 0.012, h - 0.1], { size: 0.15 });
   const pots = shown.map((which, place) => {
@@ -144,6 +148,7 @@ function vases(ctx) {
     })) : []),
     finish: () => pots.forEach((pot) => bloom(pot, true)),
     isRead: () => pots.every(({ isWet }) => isWet),
+    view: () => pots.filter(({ isWet }) => isWet).length,
   };
 }
 const pale2 = (color) => (color === 'white' ? '#f2c94c' : '#fff6e8');
@@ -273,6 +278,7 @@ function clock(ctx) {
     },
     grips: () => [{ id: 'pendulum', at: [0, -d - 0.02, z], r: 0.3, tall: 0.5, label: () => (hasHand ? 'Reloj parado: tocar el péndulo' : 'Reloj sin minutero'), tap: () => { hear('wood-knock', 0.4, 1.2); swinging(6); } }],
     isRead: () => hasHand,
+    view: () => Number(hasHand),
   };
 }
 
@@ -299,6 +305,7 @@ function board(ctx) {
   medal(ctx, root, [0, -0.09, z + h / 2 + 0.06], { size: 0.18 });
   const some = chaos(lock.id * 7 + 3);
   const [W, H] = [1280, 752];
+  const spots = shown.map((_, place) => [220 + place * 280, H / 2 + [-46, 40, -24, 52][place]]);
   const slate = blank(W, H, (brush) => {
     brush.fillStyle = '#1f3d3a';
     brush.fillRect(0, 0, W, H);
@@ -332,8 +339,7 @@ function board(ctx) {
     brush.textAlign = 'center';
     brush.textBaseline = 'middle';
     shown.forEach((which, place) => {
-      const x = 220 + place * 280;
-      const y = H / 2 + [-46, 40, -24, 52][place];
+      const [x, y] = spots[place];
       const hue = HUES[colors[which]];
       brush.shadowColor = hue;
       brush.shadowBlur = 34;
@@ -352,20 +358,19 @@ function board(ctx) {
   const torch = kit.group(root, { at: [0.6, -0.14, z - h / 2 - 0.06], order: 'ZXY' });
   kit.part(torch, (put) => drawTorch(put, theme.tint));
   torch.rotation.z = HALF * 0.9;
-  const beam = stage.add(new THREE.CircleGeometry(0.3, 40), stage.keep(new THREE.MeshBasicMaterial({ color: '#fff3b8', transparent: true, opacity: 0.16, depthWrite: false, blending: THREE.AdditiveBlending })), { at: [0, -0.052, z], turn: UPRIGHT, parent: root, casts: false });
-  beam.visible = false;
   let hasTorch = !ctx.needsHere;
   torch.visible = hasTorch;
   const light = document.createElement('canvas');
   [light.width, light.height] = [W, H];
   const veil = light.getContext('2d');
-  let lit = 0;
+  let isOn = false;
   const seen = new Set();
   let spot = [0.3, -0.1];
   const shine = ([x, up]) => {
     spot = [clamp(x, -w / 2 + 0.04, w / 2 - 0.04), clamp(up - z, -h / 2 + 0.04, h / 2 - 0.04)];
     const [px, py] = [(spot[0] / w + 0.5) * W, (0.5 - spot[1] / h) * H];
     const reach = (0.3 / w) * W;
+    spots.forEach(([x3, y3], place) => { if (Math.hypot(px - x3, py - y3) < reach * 0.6) seen.add(place); });
     veil.globalCompositeOperation = 'source-over';
     veil.clearRect(0, 0, W, H);
     const glow = veil.createRadialGradient(px, py, reach * 0.35, px, py, reach);
@@ -377,22 +382,18 @@ function board(ctx) {
     veil.drawImage(ink, 0, 0);
     repaint(ctx, screen, (brush) => {
       brush.drawImage(slate, 0, 0);
+      brush.globalAlpha = 0.5;
+      seen.forEach((place) => brush.drawImage(ink, 80 + place * 280, 0, 280, H, 80 + place * 280, 0, 280, H));
+      brush.globalAlpha = 1;
       const warm = brush.createRadialGradient(px, py, 0, px, py, reach * 1.1);
-      warm.addColorStop(0, 'rgba(255, 240, 180, .3)');
-      warm.addColorStop(1, 'rgba(255, 240, 180, 0)');
+      [[0, 0.42], [0.72, 0.3], [0.84, 0.12], [1, 0]].forEach(([stop, level]) => warm.addColorStop(stop, `rgba(255, 240, 180, ${level})`));
       brush.fillStyle = warm;
       brush.fillRect(px - reach * 1.1, py - reach * 1.1, reach * 2.2, reach * 2.2);
       brush.drawImage(light, 0, 0);
     });
-    beam.visible = true;
-    beam.position.set(spot[0], -0.052, z + spot[1]);
+    isOn = true;
     torch.position.set(spot[0] * 0.8 + 0.1, -0.52, z + spot[1] * 0.8 - 0.2);
     torch.rotation.set(0.36, 0, 0.14);
-    shown.forEach((_, place) => {
-      if (Math.hypot(px - 220 - place * 280, py - H / 2) >= reach * 0.9) return;
-      seen.add(place);
-      lit = place;
-    });
   };
   return {
     focus: { at: [0, -0.05, z - 0.02], size: [1.82, 1.2], tilt: 1.32 },
@@ -409,15 +410,18 @@ function board(ctx) {
     grips: () => (hasTorch ? [{
       id: 'torch', at: [spot[0], -0.05, z + spot[1]], r: 0.3, isEverywhere: true, plane: ['y', -0.05], label: () => 'Linterna: mover la luz',
       take(where) {
-        if (!beam.visible) hear('button', 0.7);
+        if (!isOn) hear('button', 0.7);
         shine(where);
       },
       move: shine,
       key([x, y]) { shine([spot[0] + x * 0.12, z + spot[1] - y * 0.12]); },
     }] : []),
     isRead: () => seen.size === 4,
-    view: () => lit,
-    finish() { shown.forEach((_, i) => seen.add(i)); },
+    view: () => seen.size,
+    finish() {
+      shown.forEach((_, i) => seen.add(i));
+      if (hasTorch) shine([spot[0], z + spot[1]]);
+    },
   };
 }
 
@@ -553,7 +557,8 @@ function musicbox(ctx) {
     put(hoop(0.026, 0.008, 20), BRASS, [w / 2 + 0.006, 0.03, h + 0.13], { turn: [0, HALF, 0], ...brass });
   });
   medal(ctx, root, [0, -(d + 0.1) / 2 - 0.012, h - 0.1], { size: 0.15 });
-  const lamps = notes.map((_, i) => lamp(ctx, root, [(i - 2) * 0.11, -0.186, h + 0.13], { radius: 0.02 }));
+  const lamps = notes.map((_, i) => lamp(ctx, root, [(i - 2) * 0.125, -0.186, h + 0.13], { radius: 0.03 }));
+  notes.forEach((note, i) => lamps[i].dye(HUES[colors[note]]));
   const birds = colors.map((color, i) => {
     const own = kit.group(root, { at: [(i - 2.5) * 0.175, 0.03, h + 0.262 - 0.075] });
     kit.part(own, (put) => {
@@ -572,7 +577,7 @@ function musicbox(ctx) {
   let heard = 0;
   const sing = async (i) => {
     const bird = birds[notes[i]];
-    lamps.forEach((light, k) => light.set(k === i));
+    lamps.forEach((light, k) => { if (k >= i) light.set(k === i); });
     hear('tine', 0.95, pitchOf(notes[i]));
     const now = (bird.turn = (bird.turn ?? 0) + 1);
     const from = bird.own.position.z;
@@ -586,7 +591,6 @@ function musicbox(ctx) {
     at += 1;
     if (at >= notes.length) {
       at = -1;
-      lamps.forEach((light) => light.set(false));
       hear('latch', 0.3, 1.3);
       return;
     }
@@ -605,8 +609,8 @@ function musicbox(ctx) {
     }
     await stage.wait(300);
     at = -1;
-    lamps.forEach((light) => light.set(false));
     isPlaying = false;
+    ctx.changed();
   };
   return {
     focus: { at: [0.04, 0, h + 0.2], size: [1.56, 0.9], tilt: 1.14 },
@@ -637,7 +641,11 @@ function musicbox(ctx) {
       { id: 'box', at: [-0.1, -0.1, h + 0.2], r: 0.4, label: () => 'Caja de música: escucharla entera', tap: playAll },
     ] : []),
     isRead: () => heard >= notes.length,
-    finish() { heard = notes.length; },
+    view: () => lamps.filter(({ level }) => level).length,
+    finish() {
+      heard = notes.length;
+      lamps.forEach((light) => light.set(true, true));
+    },
   };
 }
 
@@ -741,14 +749,18 @@ function lantern(ctx) {
     put(spun('lantern roof', [[0, 0], [0.19, 0], [0.17, 0.03], [0.08, 0.07], [0.07, 0.12], [0.1, 0.14], [0.085, 0.17], [0, 0.2]], 28, 0.006), BRASS, [0, -0.03, 0.29], brass);
     put(drum(0.075, 0.062, 0.16, 26, 0.008), BRASS, [0, 0.19, 0.17], { turn: FRONT, ...brass });
     put(hoop(0.075, 0.012, 30), fair(BRASS, 0.05), [0, 0.27, 0.17], { turn: FRONT, ...brass });
-    put(box(0.6, 0.026, 0.17, 0.012, 0.008), fair(theme.wood, 0.05), [0, 0.092, 0.17], wood);
+    put(box(0.38, 0.034, 0.19, 0.016, 0.008), BRASS, [0, 0.128, 0.17], brass);
     put(box(0.15, 0.016, 0.15, 0.02, 0.006), '#2a1024', [0, -0.182, 0.17], shiny);
   });
-  const slide = kit.group(box3, { at: [0, 0.118, 0.17] });
+  const STEP = 0.15;
+  const slide = kit.group(box3, { at: [0, 0.128, 0.17] });
   kit.part(slide, (put) => {
-    put(box(0.92, 0.014, 0.13, 0.014, 0.005), '#8a5a3c', [0, 0, 0], wood);
-    [0, 1, 2, 3].forEach((i) => put(hoop(0.045, 0.006, 24), BRASS, [(i - 1.5) * 0.2, 0, 0], { turn: FRONT, ...brass }));
-    [-1, 1].forEach((side) => knob(put, [side * 0.44, -0.008, 0], 0.016));
+    put(box(STEP * 4 + 0.06, 0.016, 0.15, 0.03, 0.005), '#f3e2c2', [0, 0, 0], shiny);
+    [-1, 1].forEach((side) => put(box(STEP * 4 + 0.02, 0.022, 0.012, 0.004, 0.004), theme.tint, [0, 0, side * 0.066], shiny));
+    [0, 1, 2, 3].forEach((i) => {
+      put(drum(0.05, 0.05, 0.02, 30, 0.003), '#3f2a63', [(i - 1.5) * STEP, 0, 0], { turn: FRONT, ...shiny });
+      [-1, 1].forEach((side) => put(hoop(0.05, 0.006, 30), BRASS, [(i - 1.5) * STEP, side * 0.009, 0], { turn: FRONT, ...brass }));
+    });
   });
   const bulb = kit.group(box3, { at: [0, -0.2, 0.17] });
   kit.part(bulb, (put) => drawBulb(put, [0, 0, -0.05], 0.75));
@@ -772,11 +784,22 @@ function lantern(ctx) {
     brush.fillStyle = disc;
     brush.fillRect(0, 0, size, size);
     brush.globalAlpha = fade;
-    drawIcon(brush, set[symbols[at]], middle, middle - 30, size * 0.52, '#5b1a48');
-    symbols.forEach((_, i) => {
+    drawIcon(brush, set[symbols[at]], middle, middle - 74, size * 0.46, '#5b1a48');
+    symbols.forEach((symbol, i) => {
+      const x = middle + (i - 1.5) * 122;
+      if (i === at) {
+        brush.fillStyle = 'rgba(216, 36, 92, .2)';
+        brush.beginPath();
+        brush.arc(x, size * 0.78, 58, 0, TAU);
+        brush.fill();
+      }
+      if (seen.has(i)) {
+        drawIcon(brush, set[symbol], x, size * 0.78, 86, i === at ? '#d8245c' : '#5b1a48');
+        return;
+      }
+      brush.fillStyle = 'rgba(91, 26, 72, .4)';
       brush.beginPath();
-      brush.arc(middle + (i - 1.5) * 58, size * 0.83, i === at ? 19 : 11, 0, TAU);
-      brush.fillStyle = i === at ? '#d8245c' : 'rgba(91, 26, 72, .45)';
+      brush.arc(x, size * 0.78, 13, 0, TAU);
       brush.fill();
     });
     brush.globalAlpha = 1;
@@ -800,7 +823,7 @@ function lantern(ctx) {
     seen.add(at);
     let isSwapped = false;
     await stage.tween(300, (part) => {
-      slide.position.x = mix(from, (1.5 - at) * 0.2, part);
+      slide.position.x = mix(from, (1.5 - at) * STEP, part);
       if (part > 0.5 && !isSwapped) {
         isSwapped = true;
         draw();
@@ -809,7 +832,7 @@ function lantern(ctx) {
     hear('wood-clack', 0.4, 1.2);
     isBusy = false;
   };
-  slide.position.x = (1.5 - at) * 0.2;
+  slide.position.x = (1.5 - at) * STEP;
   bulb.visible = false;
   light2(hasBulb);
   return {
@@ -828,8 +851,11 @@ function lantern(ctx) {
     },
     grips: () => (hasBulb ? [{ id: 'slide', at: [0, -0.1, 0.72], r: 0.6, tall: 0.3, isEverywhere: true, label: () => `Linterna mágica: lámina ${at + 1} de 4`, tap: () => goTo((at + 1) % 4), key: ([x]) => goTo((at + (x || 1) + 4) % 4) }] : []),
     isRead: () => seen.size === 4,
-    view: () => at,
-    finish() { symbols.forEach((_, i) => seen.add(i)); },
+    view: () => seen.size,
+    finish() {
+      symbols.forEach((_, i) => seen.add(i));
+      if (isLit) draw();
+    },
   };
 }
 const BULB = [[0, 0.055], [0.024, 0.056], [0.026, 0.068], [0.034, 0.085], [0.045, 0.102], ...Array.from({ length: 11 }, (_, i) => [Math.cos(-0.42 + i * 0.1991) * 0.0585, 0.14 + Math.sin(-0.42 + i * 0.1991) * 0.0585])];
@@ -914,7 +940,19 @@ function stars(ctx) {
       brush.stroke();
     });
   });
-  kit.decal(table, kit.print(art), [R * 2, R * 2], { at: [0, 0, -0.0085], isRound: true });
+  const chart = stage.picture(blank(1024, 1024, (brush) => brush.drawImage(art, 0, 0)));
+  kit.decal(table, kit.print(chart), [R * 2, R * 2], { at: [0, 0, -0.0085], isRound: true });
+  const seen = new Set();
+  const mark = () => repaint(ctx, chart, (brush, size) => {
+    brush.drawImage(art, 0, 0);
+    seen.forEach((i) => {
+      const [x, y] = at(places[i], 0.93 * 0.645 * (size / 2));
+      brush.shadowColor = '#ffe79a';
+      brush.shadowBlur = 12;
+      drawIcon(brush, set[symbols[i]], size / 2 + x, size / 2 - y, size * 0.13, '#fff0b4');
+      brush.shadowBlur = 0;
+    });
+  });
   const arm = kit.group(table, { at: [0, 0, 0.05] });
   const reach = 0.93 * 0.645 * R;
   const wideLens = 0.166;
@@ -928,7 +966,6 @@ function stars(ctx) {
   let angle = 0;
   let hasLens = !ctx.needsHere;
   arm.visible = hasLens;
-  const seen = new Set();
   const near = () => places.reduce((best, place, i) => {
     const off = Math.abs(Math.atan2(Math.sin(angle - place), Math.cos(angle - place)));
     return off < best.off ? { i, off } : best;
@@ -936,7 +973,10 @@ function stars(ctx) {
   const look = () => {
     const { i, off } = near();
     const clear = clamp(1 - off / 0.24);
-    if (clear > 0.8) seen.add(i);
+    if (hasLens && clear > 0.8 && !seen.has(i)) {
+      seen.add(i);
+      mark();
+    }
     eye.rotation.z = angle;
     repaint(ctx, glass, (brush, size) => {
       const middle = size / 2;
@@ -1010,8 +1050,11 @@ function stars(ctx) {
       key: ([x]) => turnTo(places[(near().i + (x || 1) + 4) % 4]),
     }] : []),
     isRead: () => seen.size === 4,
-    view: () => near().i,
-    finish() { symbols.forEach((_, i) => seen.add(i)); },
+    view: () => seen.size,
+    finish() {
+      symbols.forEach((_, i) => seen.add(i));
+      mark();
+    },
   };
 }
 
@@ -1261,6 +1304,7 @@ function sketch(ctx) {
       id: 'duster', at: [0, -0.05, z], r: 0.5, isEverywhere: true, plane: ['y', -0.05], label: () => (isClear ? 'Dibujo de una llave, ya limpio' : 'Plumero: limpiar el polvo'), take(where) { last = undefined; wipe(where); }, move: wipe, end: rest, key: () => wipeAll(),
     }] : []),
     isRead: () => isClear,
+    view: () => Number(isClear),
     finish: () => wipeAll(true),
   };
 }
@@ -1333,9 +1377,13 @@ function painting(ctx) {
   kit.part(root, (put) => {
     framed(put, { wide: w, tall: h, z, color: theme.wood, thick: 0.1 });
     [[-1, 1], [1, 1], [-1, -1], [1, -1]].forEach(([x, up]) => put(heartOf(0.1, 0.014), BRASS, [x * (w / 2 + 0.05), -0.08, z + up * (h / 2 + 0.05)], { turn: UPRIGHT, ...brass }));
-    put(tubeOf([[0, -0.04, z + h / 2 + 0.09], [0, -0.13, z + h / 2 + 0.2], [0, -0.25, z + h / 2 + 0.19]], 0.014, { sides: 8, steps: 12 }), BRASS, [0, 0, 0], brass);
-    put(drum(0.036, 0.036, 0.54, 20, 0.01), BRASS, [0, -0.27, z + h / 2 + 0.17], { turn: [0, HALF, 0], ...brass });
   });
+  kit.part(root, (put) => {
+    put(drum(0.044, 0.044, 0.024, 30, 0.008), pale(BRASS, 0.3), [0, -0.09, -0.004], { turn: FRONT, ...brass });
+    put(tubeOf([[0, -0.09, 0], [0, -0.13, 0.1], [0, -0.2, 0.13], [0, -0.262, 0.1]], 0.013, { sides: 10, steps: 18 }), BRASS, [0, 0, 0], brass);
+    put(drum(0.036, 0.036, 0.54, 26, 0.012), BRASS, [0, -0.27, 0.08], { turn: [0, HALF, 0], ...brass });
+    [-1, 1].forEach((side) => put(hoop(0.036, 0.005, 26), pale(BRASS, 0.25), [side * 0.24, -0.27, 0.08], { turn: [0, HALF, 0], ...brass }));
+  }, { at: [0, 0, z + h / 2 + 0.09], casts: false });
   medal(ctx, root, [-w / 2 + 0.16, -0.104, z + h / 2 + 0.05], { size: 0.17 });
   const [W, H] = [1240, 896];
   const tone = '#c96a86';
@@ -1372,6 +1420,7 @@ function painting(ctx) {
       },
     }],
     isRead: () => isLit,
+    view: () => Number(isLit),
     finish: () => light(true, true),
   };
 }
@@ -1469,6 +1518,7 @@ function dollhouse(ctx) {
       },
     }],
     isRead: () => isLit,
+    view: () => Number(isLit),
     finish: () => light(true, true),
   };
 }

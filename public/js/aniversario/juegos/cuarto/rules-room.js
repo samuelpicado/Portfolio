@@ -97,10 +97,12 @@ export function routeOf(open, from, to) {
   return route;
 }
 
+const apart = (hour, minute) => Math.abs(((((hour % 12) * 30 - minute * 5.5) % 360) + 540) % 360 - 180);
 const ANSWERS = {
   chest(luck, clue) {
     if (clue === 'clock') {
-      const [hour, minute] = [1 + luck.below(12), luck.below(12) * 5];
+      let [hour, minute] = [1 + luck.below(12), luck.below(12) * 5];
+      while (apart(hour, minute) < 45) [hour, minute] = [1 + luck.below(12), luck.below(12) * 5];
       return { digits: [Math.floor(hour / 10), hour % 10, Math.floor(minute / 10), minute % 10], hour, minute };
     }
     const colors = luck.among(COLORS, 4);
@@ -238,7 +240,7 @@ export const isKeyed = (state, room) => state.items[`half${room}`] === 'used';
 
 export function unlock(file, state, id) {
   const lock = file.locks[id];
-  if (!isAble(state, lock)) return state;
+  if (state.opened[id] || (!lock.need?.isClue && !isReady(state, lock))) return state;
   return { ...state, opened: { ...state.opened, [id]: true }, items: { ...state.items, [lock.gives]: lock.room } };
 }
 export const hand = (state, item) => (HANDS.includes(state.items[item]) ? { ...state, items: { ...state.items, [item]: 1 - state.items[item] } } : state);
@@ -271,7 +273,7 @@ export function solve(file) {
 
 export function nextStep(file, state, room, focus) {
   const open = file.locks.filter(({ id }) => !state.opened[id]);
-  if (!open.length) {
+  if (!open.length || HANDS.every((some) => isKeyed(state, some))) {
     const missing = HANDS.find((some) => !isKeyed(state, some));
     return missing === undefined ? { sort: 'door' } : { sort: 'half', room: missing, holder: state.items[`half${missing}`] };
   }

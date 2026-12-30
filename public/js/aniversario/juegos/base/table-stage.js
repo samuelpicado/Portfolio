@@ -524,7 +524,8 @@ export function createStage(canvas, tagsPlace, { reducedMotion }) {
 
     project,
     perUnit(x, y, z = 0) {
-      const [one, other] = [project(x - 0.5, y, z), project(x + 0.5, y, z)];
+      const [across, along] = [Math.cos(view.turn) / 2, Math.sin(view.turn) / 2];
+      const [one, other] = [project(x - across, y - along, z), project(x + across, y + along, z)];
       return Math.hypot(one.x - other.x, one.y - other.y);
     },
     rayAt(px, py) {

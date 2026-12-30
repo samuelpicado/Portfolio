@@ -19,12 +19,12 @@ const HOW = {
   clock: 'Las cuatro ruedas son la hora que quedó marcada: dos para la hora y dos para los minutos.',
   board: 'Con la linterna aparecen números de colores. Cada número va en la rueda de su color.',
   dance: 'Cada renglón del cartel es una vuelta de la perilla: cuántos pasos y hacia qué lado, en orden.',
-  musicbox: 'Cada pájaro tiene el color de una lámina. Tóquenlas en el orden en que se asoman.',
+  musicbox: 'Cada pájaro tiene el color de una lámina. Se tocan en el mismo orden en que ellos se asoman.',
   plan: 'La mesa tiene paredes que no se ven, y el plano las dibuja. La canica sale del aro blanco y llega al corazón. Los tres botones de colores sirven para ubicarse.',
   lantern: 'Las cuatro láminas, en orden, son los cuatro dibujos de los tambores.',
   stars: 'Cada dibujo escondido tiene al lado uno, dos, tres o cuatro puntos: es el número de su tambor.',
   pennants: 'Los banderines, de izquierda a derecha, dicen en qué orden se sacan los libros.',
-  sketch: 'Al limpiar el polvo aparece una llave. En el tablero hay varias parecidas: cuenten bien los dientes y los anillos.',
+  sketch: 'Al limpiar el polvo aparece una llave. En el tablero hay varias parecidas: cambian el ojo, los dientes o los anillos. El color del metal da igual.',
   painting: 'Con la lámpara encendida, cada ventana con luz es una palanca hacia arriba.',
   dollhouse: 'Cada ventana encendida de la casita es una palanca hacia arriba.',
 };
@@ -72,7 +72,7 @@ export const answerOf = (lock) => ANSWERS[lock.kind](lock.answer);
 
 export function hintFor(file, { sort, lock, item, giver, holder, room }, level) {
   if (sort === 'door') return { title: 'La puerta', text: 'Ya están las dos medias llaves. Hay que girarlas al mismo tiempo, una de cada lado.', isLast: true };
-  if (sort === 'half') return { title: 'Falta media llave', text: holder === room ? `La de ${placeOf(file, room)} ya la tienen: va en el corazón de la puerta.` : `La de ${placeOf(file, room)} está del otro lado: pásenla por la ventanilla.`, isLast: true };
+  if (sort === 'half') return { title: 'Falta media llave', text: holder === room ? `La de ${placeOf(file, room)} ya está aquí: va en el corazón de la puerta.` : `La de ${placeOf(file, room)} está del otro lado: se pasa por la ventanilla.`, isLast: true };
   const [name, clue] = [lockOf(lock), clueOf(lock)];
   const title = capital(name);
   if (sort === 'search') return { title: `Falta ${itemOf(item)}`, text: `Sin ${itemOf(item).replace(/^el |^la /, '')} no se puede con ${lock.need.isClue ? clue : name}. Está guardad${isShe(itemOf(item)) ? 'a' : 'o'} donde el candado ${emblemOf(giver)}: ${lockOf(giver)}, en ${placeOf(file, giver.room)}.`, isLast: true };
@@ -85,7 +85,7 @@ export function hintFor(file, { sort, lock, item, giver, holder, room }, level) 
 
 const LOCK_TIPS = {
   chest: 'Desliza cada rueda hacia arriba o hacia abajo.',
-  safe: 'Gira la perilla con el dedo. Al cambiar de lado empieza el siguiente número.',
+  safe: 'Gira la perilla: al cambiar de lado empieza otro número. La palanca los borra.',
   drums: 'Desliza cada tambor hasta su dibujo.',
   books: 'Toca los libros en el orden correcto.',
   keys: 'Toca una llave para probarla.',

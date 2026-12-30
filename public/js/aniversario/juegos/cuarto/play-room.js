@@ -11,7 +11,7 @@ import { buildItem, shootItems } from './room-items.js';
 import { createKit } from '../base/model-kit.js';
 import { LOCKS } from './room-locks.js';
 import { paintEmblems } from './room-paint.js';
-import { createCouple, viewOf } from './room-pair.js';
+import { createCouple, stageOf, viewOf } from './room-pair.js';
 import { openWith } from './room-parts.js';
 import { createPocket } from './room-pocket.js';
 import { changesOf, gather } from './room-share.js';
@@ -40,6 +40,8 @@ const SHOTS = 4;
 const SHOT = 420;
 const IDLE = 4000;
 const BREATH = 16;
+const LEGIBLE = 32;
+const [EMBLEM, SWOLLEN] = [0.17, 2.2];
 const TAU = Math.PI * 2;
 const { wide, deep, tall } = SIZES;
 const NOISES = ['arroyo', 'beads', 'campana', 'cloth', 'cork-pop', 'el-ah', 'ella-ah', 'glass-set', 'glass-tap', 'puff', 'rodar', 'snap', 'wood-creak'];
@@ -98,7 +100,7 @@ async function play(ctx, kept) {
   let door;
   let hearts;
   const names = file.locks.map(({ emblem }) => emblem);
-  const emblems = { material: undefined, at: (name) => names.indexOf(name), count: names.length };
+  const emblems = { material: undefined, at: (name) => names.indexOf(name), count: names.length + 1 };
 
   store.portraits ??= await shootItems(stage, kit.skins, items, themeOf, file);
   const deviceWork = (at, spot, i, some) => () => {
@@ -107,10 +109,13 @@ async function play(ctx, kept) {
     const root = kit.group(shells[at].root, { at: seat.at, turn: [0, 0, seat.turn] });
     const sort = some.isClue ? 'clue' : 'lock';
     const isMissing = lock.need && lock.need.isClue === some.isClue && state.items[lock.need.item] !== 'used';
-    const thing = (some.isClue ? CLUES[lock.clue] : LOCKS[lock.kind])({
-      kit, stage, root, lock, theme: shells[at].theme, emblems, hear, solve: () => solved(lock), needsHere: Boolean(isMissing), isRehearsal,
+    const tools = {
+      kit, stage, root, lock, theme: shells[at].theme, emblems, hear, solve: () => solved(lock), miss: () => missed(lock), changed: () => { if (near?.root === root && isFree()) refresh(); }, needsHere: Boolean(isMissing), isRehearsal,
+    };
+    const thing = (some.isClue ? CLUES[lock.clue] : LOCKS[lock.kind])(tools);
+    things.push({
+      id: `${sort}${lock.id}`, sort, lock, room: at, seat: { spot, i }, root, thing, focus: thing.focus, badge: tools.badge,
     });
-    things.push({ id: `${sort}${lock.id}`, sort, lock, room: at, seat: { spot, i }, root, thing, focus: thing.focus });
     return kit.jobs();
   };
   await inTurns(stage, [
@@ -183,12 +188,23 @@ async function play(ctx, kept) {
     if (place.sort === 'hatch') return { at: [doorOf(sideOf(room))[0], HATCH.at, 0], turn: outOf(sideOf(room)) };
     return place.seat;
   };
+  const uncover = (seat) => {
+    const own = [...decor[room], ...things.filter((some) => some.room === room && some !== near).map(({ root }) => root)];
+    return veil.cover(veil.blocking(own, room, seat));
+  };
   const clearView = () => {
     if (!near) return veil.cover([]);
-    const own = [...decor[room], ...things.filter((some) => some.room === room && some !== near).map(({ root }) => root)];
     const { spot, i } = near.seat ?? {};
-    return veil.cover(veil.blocking(own, room, { ...(near.seat ? placeIn(room, spot, i) : seatOf(near)), focus: near.focus }));
+    return uncover({ ...(near.seat ? placeIn(room, spot, i) : seatOf(near)), focus: near.focus });
   };
+  let swelling = 0;
+  const legible = () => Math.min(SWOLLEN, Math.max(1, LEGIBLE / (EMBLEM * stage.perUnit(originOf(room), 0, tall * 0.4))));
+  function swellBadges(to, long) {
+    const own = swelling += 1;
+    const list = things.filter(({ badge }) => badge).map(({ badge }) => ({ badge, from: badge.wide }));
+    if (list.every(({ from }) => Math.abs(from - to) < 0.01)) return;
+    stage.tween(long, (part) => { if (own === swelling) list.forEach(({ badge, from }) => { badge.wide = mix(from, to, part); }); });
+  }
   const poseOf = () => (near ? closeOf(stage, room, seatOf(near), near.focus) : wholeOf(stage, room));
   const isFree = () => !isActing && !isGliding && !isOver;
   const coming = new Set();
@@ -209,7 +225,7 @@ async function play(ctx, kept) {
     }
   }
 
-  const viewNow = () => near.thing.view?.() ?? 0;
+  const viewNow = () => `${near.thing.view?.() ?? 0}`;
   const nameOf = ({ sort, lock }) => ({ lock: () => lockOf(lock), clue: () => clueOf(lock), door: () => 'la puerta', hatch: () => 'la ventanilla' })[sort]();
   let barred;
   function showBar(buttons) {
@@ -229,6 +245,7 @@ async function play(ctx, kept) {
       return isKeyed(state, room) ? 'Falta la mitad del otro lado' : 'Le falta media llave';
     }
     if (near) {
+      if (state.opened[near.lock.id]) return near.sort === 'lock' ? 'Ya está abierto' : `El candado ${emblemOf(near.lock)} ya está abierto`;
       const item = missing(near);
       if (item) return `Le falta ${itemOf(item)}`;
       return near.sort === 'lock' ? `Candado ${emblemOf(near.lock)}` : `Pista del candado ${emblemOf(near.lock)}`;
@@ -247,7 +264,7 @@ async function play(ctx, kept) {
     const item = near && [missing(near), near.sort === 'door' && `half${room}`].find((some) => some && held.includes(some));
     const cross = { id: 'cross', label: near?.sort === 'door' ? 'Ir al otro lado' : 'Ir al otro cuarto' };
     const isShootable = canCross && near?.sort === 'clue' && !missing(near) && !state.opened[near.lock.id];
-    const hasShot = isShootable && pocket.hasPhoto(near.lock.id, viewNow());
+    const hasShot = isShootable && pocket.viewOf(near.lock.id) === viewNow();
     if (!near) {
       showBar([
         { id: 'hint', label: 'Pista' }, ...(chosen ? [{ id: 'pass', label: 'Pasar por la ventanilla', isMain: true }] : canCross ? [{ ...cross, isMain: true }] : []),
@@ -297,9 +314,11 @@ async function play(ctx, kept) {
     refresh();
     tellPlace();
     clearView();
+    if (next) swellBadges(1, long);
     await stage.glide(poseOf(), long);
     if (own !== travels) return false;
     isGliding = false;
+    if (!next) swellBadges(legible(), 220);
     refresh();
     return true;
   }
@@ -385,6 +404,7 @@ async function play(ctx, kept) {
     else if (near) refuse(item);
     else {
       chosen = chosen === item ? undefined : item;
+      aside = '';
       hear('snap', 0.4, chosen ? 1.1 : 0.9);
       refresh();
     }
@@ -452,6 +472,15 @@ async function play(ctx, kept) {
     await pocket.take(item, start);
     hear('wood-place', 0.35, 1.3);
   }
+  const misses = {};
+  function missed(lock) {
+    misses[lock.id] = (misses[lock.id] ?? 0) + 1;
+    if (near?.id !== `lock${lock.id}`) return;
+    if (lock.kind === 'safe' && misses[lock.id] === 1) pocket.tell('Así no abre. Toca la palanca para borrar los números.');
+    if (misses[lock.id] % 3 !== 2) return;
+    pocket.tell(`Así no abre. ${capital(clueOf(lock))}, en ${placeOf(file, 1 - lock.room)}, ${/^l[oa]s /.test(clueOf(lock)) ? 'tienen' : 'tiene'} la pista.`);
+  }
+  const settleBadges = (id, isQuick) => things.forEach((some) => { if (some.lock.id === id) some.badge?.settle(isQuick); });
   async function solved(lock) {
     if (state.opened[lock.id] || isOver) return;
     const place = things.find((some) => some.id === `lock${lock.id}`);
@@ -462,6 +491,7 @@ async function play(ctx, kept) {
     state = unlock(file, state, lock.id);
     save();
     hear('campana', 0.4, 1.25);
+    settleBadges(lock.id);
     refresh();
     await place.thing.open(false);
     await stage.wait(reducedMotion.matches ? 40 : 160);
@@ -512,6 +542,7 @@ async function play(ctx, kept) {
     pocket.tell();
     refresh();
     clearView();
+    swellBadges(1, NEAR);
     if (!wasNear) await stage.glide(poseOf(), NEAR);
     await openHatch();
     await pocket.give(item, onPage(hatches[room].frame, [0, -0.3, -0.12], 0.27), from);
@@ -565,15 +596,25 @@ async function play(ctx, kept) {
     near = undefined;
     pocket.tell();
     pocket.foldPhotos();
-    shells.forEach(({ root }) => { root.visible = true; });
+    shells[room].root.visible = true;
     refresh();
     clearView();
     hear('cloth', 0.3, 0.9);
     [0.1, 0.3, 0.5, 0.7].forEach((late, i) => hear('wood-knock', 0.14, i % 2 ? 1.3 : 1.15, late));
     const [sun, next] = [sunOf(from), sunOf(room)];
     const [here, there] = [originOf(from), originOf(room)];
-    await stage.glide(wholeOf(stage, room), CROSS, { onStep: (part) => stage.shine(sun.map((value, i) => mix(value, next[i], part)), [mix(here, there, part), 0]) });
+    const swell = (at, part) => shells[at].root.scale.setScalar(Math.max(0.001, part * part * (3 - 2 * part)));
+    await stage.glide(wholeOf(stage, room), CROSS, {
+      onStep(part) {
+        stage.shine(sun.map((value, i) => mix(value, next[i], part)), [mix(here, there, part), 0]);
+        swell(room, Math.min(1, part / 0.42));
+        swell(from, Math.min(1, (1 - part) / 0.42));
+      },
+    });
     shells[from].root.visible = false;
+    HANDS.forEach((at) => swell(at, 1));
+    stage.stir();
+    if (!isDoor) swellBadges(legible(), 220);
     if (isDoor) {
       near = doorway;
       clearView();
@@ -666,10 +707,9 @@ async function play(ctx, kept) {
     hear('snap', 0.7, 1.3);
     hear('latch', 0.35, 1.6, 0.07);
     hear('paper-tick', 0.5, 1, 0.24);
-    if (pocket.photos >= SHOTS) pocket.dropOldest();
-    pocket.addPhoto(lock.id, viewNow(), shot, emblemOf(lock));
+    pocket.addPhoto(lock.id, viewNow(), shot, emblemOf(lock), SHOTS);
     refresh();
-    pocket.tell('La foto se queda contigo en los dos cuartos. Tócala para verla grande.', 4200);
+    pocket.tell(near.thing.isRead() ? 'La foto se queda contigo en los dos cuartos. Tócala para verla grande.' : 'Ya tienes la foto, pero aquí todavía falta algo por ver.', 4200);
     say(`Foto de la pista ${emblemOf(lock)}.`);
   }
 
@@ -758,9 +798,12 @@ async function play(ctx, kept) {
     const isUpright = height > width;
     const { inset } = stage.view;
     near = undefined;
-    clearView();
+    if (pair) uncover(stageOf(stage, room));
+    else clearView();
+    swellBadges(1, 0);
     const goal = { ...viewOf(stage, room), inset: isUpright ? [inset[0], 8, height * 0.4, 8] : [inset[0], 8, 16, Math.min(width * 0.42, 560)] };
     hear('wood-creak', 0.7, 0.85);
+    shells[room].stops.visible = false;
     const moving = stage.glide(goal, reducedMotion.matches ? 0 : 1250);
     openWith({ stage }, door.hinge, 'z', door.turn + (room ? -1 : 1) * 1.5, { long: 1100, delay: 120, isQuick: reducedMotion.matches });
     if (pair) {
@@ -774,9 +817,10 @@ async function play(ctx, kept) {
     } else await moving;
     const aid = state.hints ? `con ${counted(state.hints, 'pista', 'pistas')}` : 'sin pistas';
     const own = data?.habitacion?.final;
+    const left = leftOf(file, state);
     const side = sideOf(room);
     return {
-      winner: 0, at: [originOf(room) + side * 2, -0.5, 1.9], title: 'La puerta está abierta', again: 'Otra habitación', look: 'Ver el cuarto', time: state.spent, timeOf: level, isClean: !state.hints, aid, text: typeof own === 'string' && own.trim() ? own.trim() : `Entre ${placeOf(file, 0)} y ${placeOf(file, 1)} ya no hay nada cerrado.`,
+      winner: 0, at: [originOf(room) + side * 2, -0.5, 1.9], title: 'La puerta está abierta', again: 'Otra habitación', look: 'Ver el cuarto', time: state.spent, timeOf: level, isClean: !state.hints, aid, text: typeof own === 'string' && own.trim() ? own.trim() : left ? `${left === 1 ? 'Quedó' : 'Quedaron'} ${counted(left, 'candado', 'candados')} sin abrir, pero ya no ${left === 1 ? 'hacía' : 'hacían'} falta.` : `Entre ${placeOf(file, 0)} y ${placeOf(file, 1)} ya no hay nada cerrado.`,
     };
   }
 
@@ -825,7 +869,9 @@ async function play(ctx, kept) {
     came.forEach((item) => coming.add(item));
     state = { ...next, spent: state.spent, hints: Math.max(before.hints, next.hints) };
     file.locks.forEach(({ id, room: at }) => {
-      if (at !== room && next.opened[id] && !before.opened[id]) things.find((some) => some.id === `lock${id}`).thing.open(true);
+      if (!next.opened[id] || before.opened[id]) return;
+      if (at !== room) things.find((some) => some.id === `lock${id}`).thing.open(true);
+      settleBadges(id, at !== room && near?.lock?.id !== id);
     });
     if (isKeyed(next, other) && !isKeyed(before, other)) seatHalf(other);
     refreshSoon();
@@ -846,8 +892,9 @@ async function play(ctx, kept) {
     refreshSoon();
   }
 
-  for (const { sort, lock, thing } of things) {
+  for (const { sort, lock, thing, badge } of things) {
     if (!state.opened[lock.id]) continue;
+    badge?.settle(true);
     if (sort === 'lock') await thing.open(true);
     else thing.finish?.();
   }
@@ -856,6 +903,7 @@ async function play(ctx, kept) {
   stage.shine(sunOf(room), [originOf(room), 0]);
   setSide(pocket.root);
   await stage.glide(poseOf());
+  swellBadges(legible(), 0);
   refresh();
   await stage.compile();
   if (isRehearsal) return undefined;
@@ -875,6 +923,7 @@ async function play(ctx, kept) {
     requestAnimationFrame(() => {
       if (now !== stage.session || isOver) return;
       stage.glide(poseOf());
+      if (!near) swellBadges(legible(), 0);
       hands.refresh();
     });
   });

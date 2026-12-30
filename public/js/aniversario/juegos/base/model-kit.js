@@ -11,11 +11,11 @@ export function createKit(stage, store = [], skins = skinsOf(stage)) {
   const jobs = [];
   const isMade = Boolean(store.isMade);
   let count = 0;
-  function later(parent, draw) {
+  function later(parent, draw, casts) {
     const slot = count;
     count += 1;
     if (isMade) {
-      Object.entries(store[slot]).forEach(([bin, geometry]) => stage.add(geometry, skins[bin], { parent }));
+      Object.entries(store[slot]).forEach(([bin, geometry]) => stage.add(geometry, skins[bin], { parent, casts }));
       return;
     }
     const heap = createHeap();
@@ -23,7 +23,7 @@ export function createKit(stage, store = [], skins = skinsOf(stage)) {
     store[slot] = {};
     BINS.forEach((bin) => jobs.push(...heap.work(bin, (geometry) => {
       store[slot][bin] = geometry;
-      stage.add(geometry, skins[bin], { parent });
+      stage.add(geometry, skins[bin], { parent, casts });
     })));
   }
 
@@ -39,7 +39,7 @@ export function createKit(stage, store = [], skins = skinsOf(stage)) {
     },
     part(parent, draw, place) {
       const group = place ? kit.group(parent, place) : parent;
-      later(group, draw);
+      later(group, draw, place?.casts);
       return group;
     },
     print(source, { isLit = true, isClear = false, glow = 0, order } = {}) {

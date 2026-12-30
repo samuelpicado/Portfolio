@@ -29,6 +29,7 @@ export function createPocket(portraits, { reducedMotion, onPick, onDrop, onAim }
   let isDragged = false;
   let hiding = 0;
 
+  const photoOf = (id) => [...photos.children].find((photo) => photo.dataset.id === `${id}`);
   function chipOf(item) {
     const chip = fresh('button', 'pocket-thing', { type: 'button' });
     chip.dataset.item = item;
@@ -145,14 +146,19 @@ export function createPocket(portraits, { reducedMotion, onPick, onDrop, onAim }
       chip.remove();
       chips.delete(item);
     },
-    hasPhoto: (id, view) => [...photos.children].some((photo) => photo.dataset.id === `${id}` && photo.dataset.view === `${view}`),
-    addPhoto(id, view, picture, label) {
+    viewOf: (id) => photoOf(id)?.dataset.view,
+    addPhoto(id, view, picture, label, most) {
       const photo = fresh('button', 'pocket-photo', { type: 'button' });
       Object.assign(photo.dataset, { id, view });
       photo.setAttribute('aria-expanded', 'false');
       photo.setAttribute('aria-label', `Foto: pista ${label}`);
       photo.append(copyOf(picture, 'pocket-shot'), fresh('span', 'pocket-name', { textContent: label[0].toUpperCase() + label.slice(1) }));
-      photos.append(photo);
+      const old = photoOf(id);
+      if (old) old.replaceWith(photo);
+      else {
+        while (photos.children.length >= most) photos.firstElementChild.remove();
+        photos.append(photo);
+      }
       if (!reducedMotion.matches) photo.animate([{ opacity: 0, transform: 'translateY(-1.4rem) rotate(9deg) scale(1.3)' }, { opacity: 1, transform: 'none' }], { duration: 380, easing: 'cubic-bezier(.2, .9, .3, 1)' });
     },
     dropPhotos(id) {
@@ -164,12 +170,10 @@ export function createPocket(portraits, { reducedMotion, onPick, onDrop, onAim }
       });
     },
     foldPhotos() { [...photos.children].forEach((photo) => photo.setAttribute('aria-expanded', 'false')); },
-    get photos() { return photos.children.length; },
-    dropOldest() { photos.firstElementChild?.remove(); },
     tell(text, long = 5200) {
       clearTimeout(hiding);
       tip.hidden = !text;
-      tip.textContent = text ?? '';
+      tip.textContent = text || '';
       if (text) hiding = setTimeout(() => { tip.hidden = true; }, long);
     },
   };

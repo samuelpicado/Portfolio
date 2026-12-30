@@ -27,15 +27,52 @@ export const metal = { bin: 'metal' };
 export const METAL = { gold: '#ffcf70', silver: '#eeecf4', copper: '#e58a5e' };
 export const fair = (color, by) => `#${new THREE.Color(color).offsetHSL(0.006, 0.02, by).getHexString()}`;
 const CORNERS = [[-1, -1], [1, -1], [-1, 1], [1, 1]];
+const [SETTLED, DOUBT] = [300, 1900];
 
-export function medal(ctx, parent, at, { size = 0.17, turn = UPRIGHT } = {}) {
-  const { kit, emblems, lock } = ctx;
+export function medal(ctx, parent, at, { size = 0.17, turn = UPRIGHT, isStanding = false } = {}) {
+  const {
+    kit, emblems, lock, stage,
+  } = ctx;
   const root = kit.group(parent, { at, turn });
   kit.part(root, (put) => {
     put(hoop(size / 2, size * 0.055, 40), pale(BRASS, 0.2), [0, 0, 0.004], brass);
     put(drum(size * 0.52, size * 0.5, 0.012, 34, 0.004), BRASS, [0, 0, -0.003], brass);
   });
-  kit.decal(root, emblems.material, [size * 0.96, size * 0.96], { at: [0, 0, 0.0045], cell: [emblems.at(lock.emblem), emblems.count], isRound: true });
+  const [mark, check] = [emblems.at(lock.emblem), emblems.count - 1].map((cell) => kit.decal(root, emblems.material, [size * 0.96, size * 0.96], { at: [0, 0, 0.0045], cell: [cell, emblems.count], isRound: true }));
+  check.visible = false;
+  let [wide, thin] = [1, 1];
+  const wear = () => {
+    root.scale.set(wide * thin, wide, wide);
+    if (isStanding) root.position.z = at[2] + (size / 2) * (wide - 1);
+    stage.stir();
+  };
+  const turnOver = () => {
+    mark.visible = false;
+    check.visible = true;
+  };
+  ctx.badge = {
+    size,
+    get wide() { return wide; },
+    set wide(value) {
+      wide = value;
+      wear();
+    },
+    async settle(isQuick) {
+      if (check.visible) return;
+      if (isQuick) {
+        turnOver();
+        wear();
+        return;
+      }
+      await stage.tween(460, (part) => {
+        thin = Math.max(0.02, Math.abs(Math.cos(part * Math.PI)));
+        if (part > 0.5) turnOver();
+        wear();
+      });
+      thin = 1;
+      wear();
+    },
+  };
   return root;
 }
 
@@ -92,7 +129,7 @@ export const paintDigits = () => blank(1600, 240, (brush) => {
 });
 
 export function wheel(ctx, parent, {
-  at, radius, wide, count, material, start = 0, label, id, name = String, onChange = () => {}, onRest = () => {}, tooth = 'snap',
+  at, radius, wide, count, material, start = 0, tip = 0, label, id, name = String, onHold = () => {}, onRest = () => {}, tooth = 'snap',
 }) {
   const { kit, stage, hear } = ctx;
   const spin = kit.group(parent, { at });
@@ -102,8 +139,8 @@ export function wheel(ctx, parent, {
     put(drum(radius * 1.045, radius * 1.045, wide * 0.09, 40, 0.005), BRASS, [side * (wide / 2 - wide * 0.02), 0, 0], { turn: [0, HALF, 0], ...brass });
   }));
   const step = TAU / count;
-  const angleOf = (value) => HALF - (value + 0.5) * step;
-  const valueOf = (angle) => ((Math.round((HALF - angle) / step - 0.5) % count) + count) % count;
+  const angleOf = (value) => HALF - tip - (value + 0.5) * step;
+  const valueOf = (angle) => ((Math.round((HALF - tip - angle) / step - 0.5) % count) + count) % count;
   let value = start;
   let turn = 0;
   spin.rotation.x = angleOf(start);
@@ -126,14 +163,16 @@ export function wheel(ctx, parent, {
     grip: {
       id, at, r: radius * 1.05, label: () => `${label}: ${name(value)}`,
       reach: radius,
-      take() { turn += 1; },
+      take() {
+        turn += 1;
+        onHold();
+      },
       roll(by) {
         spin.rotation.x += by;
         const next = valueOf(spin.rotation.x);
         if (next !== value) {
           value = next;
           hear(tooth, 0.34, 1.12 + (next % 3) * 0.04);
-          onChange(value);
         }
         stage.stir();
       },
@@ -142,19 +181,67 @@ export function wheel(ctx, parent, {
           hear(tooth, 0.34, 1.12);
           await own.set((value + (where > 0.35 ? count - 1 : 1)) % count);
         } else await own.set(value);
-        onChange(value);
-        onRest(value);
+        onRest(id);
       },
       async key([, y]) {
         if (!y) return;
         hear(tooth, 0.34, 1.12);
         await own.set((value - y + count) % count);
-        onChange(value);
-        onRest(value);
+        onRest(id);
       },
     },
   };
   return own;
+}
+
+export function judge(ctx, { isRight, isTried, shake }) {
+  const { stage, hear } = ctx;
+  let asked = 0;
+  const own = {
+    isDone: false,
+    hold() { asked += 1; },
+    async ask() {
+      const now = asked += 1;
+      const isStale = () => own.isDone || now !== asked;
+      await stage.wait(SETTLED);
+      if (isStale()) return;
+      if (isRight()) {
+        ctx.solve();
+        return;
+      }
+      if (!isTried()) return;
+      await stage.wait(DOUBT);
+      if (isStale()) return;
+      hear('rattle', 0.34, 1.12);
+      ctx.miss();
+      await stage.tween(360, (part) => shake(Math.sin(part * Math.PI * 5) * (1 - part)), { ease: (part) => part });
+    },
+  };
+  return own;
+}
+
+export function reader(ctx, home, {
+  at, radius, wide, count, places, thick, tip = 0,
+}) {
+  const { kit, stage } = ctx;
+  const parent = kit.group(home, { at, turn: [-tip, 0, 0] });
+  const [half, reach] = [Math.PI / count, Math.max(...places) + wide / 2];
+  const shade = stage.keep(new THREE.MeshBasicMaterial({ color: '#4a1238', transparent: true, opacity: 0.3, depthWrite: false }));
+  const curve = (from, long) => new THREE.CylinderGeometry(radius * 1.006, radius * 1.006, wide * 0.92, 24, 1, true, from, long).rotateZ(-HALF);
+  places.forEach((place) => [half, -half].forEach((edge) => {
+    const from = edge > 0 ? HALF + edge : -HALF * 0.4;
+    stage.add(curve(from, HALF * 1.4 - half), shade, { at: [place, 0, 0], parent, casts: false, gets: false });
+  }));
+  const high = Math.sin(half) * radius;
+  const front = -Math.sqrt((radius * 1.045) ** 2 - high ** 2) - thick;
+  kit.part(parent, (put) => {
+    [-1, 1].forEach((side) => {
+      put(drum(thick, thick, (reach + thick) * 2, 12, 0.001), pale(BRASS, 0.2), [0, front, side * high], { turn: [0, HALF, 0], ...brass });
+      put(box(thick * 2, thick * 2, high * 2 + thick * 2, thick * 0.6, thick * 0.5), pale(BRASS, 0.2), [side * (reach + thick), front, 0], brass);
+      put(box(thick * 2, -front, high * 1.1, thick * 0.6, thick * 0.5), BRASS, [side * (reach + thick), front / 2, 0], brass);
+      put(new THREE.ConeGeometry(high * 0.62, high * 0.8, 3).rotateY(HALF), '#ff3d85', [side * (reach + thick * 2 + high * 0.42), front, 0], { turn: [0, 0, side * HALF], ...shiny });
+    });
+  });
 }
 
 export function lamp(ctx, parent, at, { radius = 0.03, on = '#ffd95c', off = '#5a4a58', turn = FRONT } = {}) {
@@ -166,6 +253,10 @@ export function lamp(ctx, parent, at, { radius = 0.03, on = '#ffd95c', off = '#5
   let level = 0;
   return {
     get level() { return level; },
+    dye(color) {
+      lit.set(color);
+      material.emissive.set(color);
+    },
     set(next, isQuick = false) {
       const from = level;
       level = Number(next);

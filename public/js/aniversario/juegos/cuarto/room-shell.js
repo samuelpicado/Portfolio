@@ -37,7 +37,9 @@ const PANELS = {
   boards(put, along, theme) {
     const count = Math.round(along / 0.3);
     const step = along / count;
-    for (let i = 0; i < count; i += 1) put(box(step - 0.012, 0.03, RAIL - BASE - 0.05, 0.004, 0.006), theme.panel, [-along / 2 + (i + 0.5) * step, -0.015, BASE + (RAIL - BASE - 0.05) / 2], wood);
+    const high = RAIL - BASE;
+    put(box(along, 0.018, high, 0.002, 0.002), tint(theme.panel, 0.42), [0, -0.009, BASE + high / 2], wood);
+    for (let i = 0; i < count; i += 1) put(box(step - 0.01, 0.034, high - 0.03, 0.004, 0.007), theme.panel, [-along / 2 + (i + 0.5) * step, -0.019, BASE + high / 2 - 0.015], wood);
   },
   frames(put, along, theme) {
     const count = Math.max(1, Math.round(along / 0.86));
@@ -72,6 +74,12 @@ function crown(put, from, to, theme) {
   put(box(along, 0.022, 0.024, 0.004, 0.008), tint(theme.trim, 0.12), [middle, -0.011, tall - 0.14], wood);
 }
 
+function stopDoor(put, theme) {
+  const [half, high] = [DOOR.wide / 2, DOOR.tall];
+  const color = tint(theme.panel, 0.18);
+  [-1, 1].forEach((side) => put(box(0.06, 0.026, high, 0.004, 0.005), color, [side * (half - 0.018), wall - 0.02, high / 2], wood));
+  put(box(DOOR.wide, 0.026, 0.06, 0.004, 0.005), color, [0, wall - 0.02, high - 0.022], wood);
+}
 function frameDoor(put, theme) {
   const [half, high] = [DOOR.wide / 2, DOOR.tall];
   [-1, 1].forEach((side) => {
@@ -144,6 +152,8 @@ export function buildShell(kit, room, theme, id) {
     });
   });
 
+  const stops = kit.part(root, (put) => stopDoor(put, theme), { at: [side * half, DOOR.at, 0], turn: [0, 0, outOf(side)] });
+
   const rug = stage.painting(`rug ${id}`, () => paintRug(theme.rug));
   const mat = stage.add(new THREE.CircleGeometry(1.06, 72), stage.keep(new THREE.MeshLambertMaterial({ map: rug, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })), { at: [side * 1.96, -0.7, 0.014], parent: root, casts: false });
   kit.part(root, (put) => {
@@ -154,7 +164,9 @@ export function buildShell(kit, room, theme, id) {
     }
   });
 
-  return { root, side, mat, theme };
+  return {
+    root, side, mat, theme, stops,
+  };
 }
 
 export function buildDoor(kit, shell, theme) {
@@ -259,7 +271,8 @@ export function buildHatch(kit, shell, theme) {
       put(box(w, 0.03, h, 0.01, 0.007), theme.wood, [(-way * w) / 2, 0, 0], wood);
       put(box(w - 0.1, 0.016, h - 0.12, 0.016, 0.006), fair(theme.wood, 0.07), [(-way * w) / 2, -0.016, 0], wood);
       put(heartOf(0.1, 0.008), theme.tint, [(-way * w) / 2, -0.024, 0.02], { turn: UPRIGHT, ...shiny });
-      knob(put, [-way * (w - 0.04), -0.018, -0.08], 0.017);
+      knob(put, [-way * (w - 0.05), -0.018, -0.08], 0.017);
+      if (way < 0) put(box(0.044, 0.014, h, 0.006, 0.005), fair(theme.wood, 0.04), [HATCH.wide / 2 - 0.006, -0.02, 0], wood);
     });
     return { hinge, way };
   });

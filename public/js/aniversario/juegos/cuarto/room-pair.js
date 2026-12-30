@@ -10,6 +10,7 @@ const LONG = 6;
 const HELD = 0.56;
 const VIEW = -0.62;
 const MEET = [2, -0.58];
+const ENTER = [0.3, -0.62];
 const HEARTS = 16;
 const PINKS = ['#ff5f97', '#ff9ec4', '#ffd3e6', '#ff7d6e'];
 const nothing = () => {};
@@ -27,6 +28,12 @@ export const viewOf = (stage, room) => {
   return {
     size: isUpright ? [1.9, 1.5, high] : [2.9, 1.3, high], at, thick: -low, tilts: isUpright ? [1.14, 1.14] : [1.2, 1.2], turn: VIEW * side, center: [at[0] * scale, at[1] * scale, 1.2 * scale],
   };
+};
+
+export const stageOf = (stage, room) => {
+  const side = sideOf(room);
+  const { tilts: [tilt] } = viewOf(stage, room);
+  return { at: [side * MEET[0], MEET[1], 0], turn: VIEW * side, focus: { at: [-side * 0.15, 0, 1.02], size: [1.65, 1.9], tilt } };
 };
 
 export async function createCouple(kit, { hear, inTurns }) {
@@ -106,9 +113,17 @@ export async function createCouple(kit, { hear, inTurns }) {
     spot.ahead = spot.ahead === undefined ? heading : spot.ahead + wrap(heading - spot.ahead) * (1 - Math.exp(-seconds * 11));
     spot.rest = clamp((spot.rest ?? 0) + (isThere ? seconds * 5 : 0));
     if (isThere && hugged === undefined) hugged = clock;
-    const { home } = begun;
-    Object.assign(spots[host], { x: home[0], z: home[1], ahead: Math.atan2(from[0] - home[0], from[1] - home[1]), rest: 1 });
-    const glad = clamp((since - 0.35) * 3) * (hugged === undefined ? 1 : 1 - clamp((clock - hugged) * 4));
+    const { home, enter, run } = begun;
+    const come = begun.isStill ? 1 : Math.min(1, (since * SPEED) / run);
+    const own = spots[host];
+    const place = enter.map((value, i) => value + (home[i] - value) * come);
+    const aim = come < 1 ? Math.atan2(home[0] - enter[0], home[1] - enter[1]) : Math.atan2(from[0] - home[0], from[1] - home[1]);
+    moved[host] = Math.hypot(place[0] - (own.x ?? place[0]), place[1] - (own.z ?? place[1]));
+    Object.assign(own, {
+      x: place[0], z: place[1], ahead: own.ahead === undefined ? aim : own.ahead + wrap(aim - own.ahead) * (1 - Math.exp(-seconds * 11)), rest: begun.isStill ? 1 : clamp((own.rest ?? 0) + (come < 1 ? 0 : seconds * 6)),
+    });
+    const cheered = since - (begun.isStill ? 0.35 : run / SPEED + 0.12);
+    const glad = clamp(cheered * 3) * (hugged === undefined ? 1 : 1 - clamp((clock - hugged) * 4));
     poses.forEach((pose, i) => {
       const { x, z, ahead, rest } = spots[i];
       Object.keys(pose).forEach((name) => { delete pose[name]; });
@@ -116,10 +131,10 @@ export async function createCouple(kit, { hear, inTurns }) {
     });
     const waiting = poses[host];
     waiting.cheer = glad * 0.86;
-    waiting.leap = still ? 0 : Math.abs(Math.sin((since - 0.35) * 6.4)) * 0.16 * glad;
+    waiting.leap = still ? 0 : Math.abs(Math.sin(cheered * 6.4)) * 0.16 * glad;
     waiting.inward = 1;
     waiting.facing = 0.9;
-    Object.assign(moods[host], { mouth: since < 0.5 ? 'oh' : 'laugh', brow: 0.9, joy: since > 0.9 });
+    Object.assign(moods[host], { mouth: cheered < 0.15 ? 'oh' : 'laugh', brow: 0.9, joy: cheered > 0.55 });
     Object.assign(moods[guest], { mouth: 'laugh', brow: 0.8 });
     poses[guest].wave = hugged === undefined ? smooth(clamp((since - begun.wait) * 4)) * 0.9 * (1 - smooth(clamp((walked - begun.long + 0.9) * 2))) : 0;
     if (hugged !== undefined) {
@@ -177,9 +192,11 @@ export async function createCouple(kit, { hear, inTurns }) {
       const stops = [[wall + side * 1.05, DOOR.at + 0.1], [wall + side * 0.05, DOOR.at], [wall - side * 0.5, DOOR.at - 0.22]].map(([px, py]) => local(px, py));
       stops.push([way * 0.56, 0]);
       const path = stops.map((at, i) => ({ at, long: i < stops.length - 1 ? Math.hypot(stops[i + 1][0] - at[0], stops[i + 1][1] - at[1]) : 0 }));
+      const home = [-way * 0.56, 0];
+      const enter = local(originOf(room) + side * ENTER[0], ENTER[1]);
       frame.visible = true;
       return new Promise((done) => {
-        begun = { room, at: clock, wait, path, long: path.reduce((sum, { long }) => sum + long, 0), home: [-way * 0.56, 0], done };
+        begun = { room, at: clock, wait, path, long: path.reduce((sum, { long }) => sum + long, 0), home, enter, run: Math.hypot(home[0] - enter[0], home[1] - enter[1]), isStill: still, done };
         if (still) {
           Object.assign(spots[1 - room], { x: way * 0.56, z: 0, ahead: 0, rest: 1 });
           begun.wait = -20;
