@@ -13,6 +13,7 @@ const RESTING = 700;
 const SQUARE = [[-1, -1], [-1, 1], [1, -1], [1, 1]];
 const ROUND = Array.from({ length: 16 }, (_, i) => [Math.cos((i * Math.PI) / 8), Math.sin((i * Math.PI) / 8)]);
 const LONGEST = 4000;
+const SHADED = 4.1;
 const never = () => new Promise(() => {});
 export const smooth = (part) => part * part * (3 - 2 * part);
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
@@ -82,7 +83,7 @@ function light(scene) {
   sun.shadow.bias = -0.0005;
   sun.shadow.normalBias = 0.012;
   sun.shadow.radius = SHADOW / 760;
-  Object.assign(sun.shadow.camera, { left: -4.1, right: 4.1, top: 4.1, bottom: -4.1, near: 2, far: 20 });
+  Object.assign(sun.shadow.camera, { near: 2, far: 20 });
   const sky = new THREE.AmbientLight(room, Math.PI);
   scene.add(sun, sun.target, sky);
   return sun;
@@ -183,7 +184,7 @@ export function createStage(canvas, tagsPlace, { reducedMotion }) {
   Object.values(markMaps).forEach((map) => renderer.initTexture(map));
 
   const view = {
-    width: 1, height: 1, tilt: 0.5, size: [8, 8, 1], at: [0, 0], thick: 0.4, inset: [0, 0, 0, 0], scale: 1, far: 20, shift: [0, 0], lift: 0,
+    width: 1, height: 1, tilt: 0.5, size: [8, 8, 1], at: [0, 0], thick: 0.4, inset: [0, 0, 0, 0], scale: 1, far: 20, shift: [0, 0], lift: 0, turn: 0, center: [0, 0, 0],
   };
   const running = new Set();
   const lively = new Map();
@@ -202,9 +203,13 @@ export function createStage(canvas, tagsPlace, { reducedMotion }) {
   const level = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
 
   function aim() {
-    camera.position.set(0, -Math.sin(view.tilt), Math.cos(view.tilt)).multiplyScalar(view.far);
-    camera.position.z += view.lift;
-    camera.lookAt(0, 0, view.lift);
+    const { turn, tilt, far, lift, center: [x, y, z] } = view;
+    camera.up.set(-Math.sin(turn), Math.cos(turn), 0);
+    camera.position.set(Math.sin(turn) * Math.sin(tilt), -Math.cos(turn) * Math.sin(tilt), Math.cos(tilt)).multiplyScalar(far);
+    camera.position.x += x;
+    camera.position.y += y;
+    camera.position.z += z + lift;
+    camera.lookAt(x, y, z + lift);
     camera.updateMatrixWorld();
   }
 
@@ -212,6 +217,14 @@ export function createStage(canvas, tagsPlace, { reducedMotion }) {
     spot.set(x, y, z).applyMatrix4(world.matrixWorld).project(camera);
     return { x: ((spot.x + 1) / 2) * view.width, y: ((1 - spot.y) / 2) * view.height };
   };
+
+  let gliding;
+  const poseOf = () => ({ turn: view.turn, tilt: view.tilt, far: view.far, center: [...view.center], shift: [...view.shift] });
+  function hold(pose) {
+    Object.assign(view, pose);
+    camera.setViewOffset(view.width, view.height, ...view.shift, view.width, view.height);
+    aim();
+  }
 
   function fit() {
     const {
@@ -345,7 +358,7 @@ export function createStage(canvas, tagsPlace, { reducedMotion }) {
     get isStill() { return reducedMotion.matches; },
 
     open({
-      size, at = [0, 0], thick = 0.4, tilt = [0.42, 0.62], inset = [0, 0, 0, 0], span = SPAN, from = SUN, isRound = false, isBare = false,
+      size, at = [0, 0], thick = 0.4, tilt = [0.42, 0.62], inset = [0, 0, 0, 0], span = SPAN, from = SUN, isRound = false, isBare = false, shaded = SHADED, fov = FOV, turns,
     }) {
       stage.close();
       clearTimeout(resting);
@@ -353,18 +366,22 @@ export function createStage(canvas, tagsPlace, { reducedMotion }) {
       isHeld = true;
       drawn = new Promise((resolve) => { tellDrawn = resolve; });
       Object.assign(view, {
-        size, at, thick, tilts: tilt, inset, isRound, lift: 0,
+        size, at, thick, tilts: tilt, turns, inset, isRound, lift: 0, turn: 0, center: [0, 0, 0],
       });
+      gliding = undefined;
+      camera.fov = fov;
       view.scale = span / Math.max(size[0], size[1]);
       world.scale.setScalar(view.scale);
       world.rotation.z = 0;
-      shineFrom(sun, from);
+      Object.assign(sun.shadow.camera, { left: -shaded, right: shaded, top: shaded, bottom: -shaded });
+      sun.shadow.camera.updateProjectionMatrix();
+      stage.shine(from);
       cloth.visible = !isBare;
       shade.visible = !isBare;
       const low = -thick * view.scale;
       cloth.position.z = low;
       cloth.scale.set(40, 40, 1);
-      shade.position.set(0.06, -0.1, low + 0.002);
+      shade.position.z = low + 0.002;
       shade.scale.set(size[0] * view.scale * 1.32, size[1] * view.scale * 1.32, 1);
       sun.shadow.needsUpdate = true;
       addMark();
@@ -421,7 +438,10 @@ export function createStage(canvas, tagsPlace, { reducedMotion }) {
       view.width = canvas.clientWidth || window.innerWidth;
       view.height = canvas.clientHeight || window.innerHeight;
       const isWide = view.width > view.height;
+      if (gliding) Object.assign(view, gliding);
+      gliding = undefined;
       if (view.tilts) view.tilt = view.tilts[Number(isWide)];
+      if (view.turns) view.turn = view.turns[Number(isWide)];
       sharpen();
       world.updateMatrixWorld(true);
       fit();
@@ -435,6 +455,45 @@ export function createStage(canvas, tagsPlace, { reducedMotion }) {
     setInset(inset) {
       view.inset = inset;
       stage.resize();
+    },
+    glide(next, duration = 0, { ease = smooth, onStep = () => {} } = {}) {
+      const from = poseOf();
+      Object.assign(view, next);
+      if (view.tilts) view.tilt = view.tilts[Number(view.width > view.height)];
+      world.updateMatrixWorld(true);
+      fit();
+      const to = poseOf();
+      const pose = gliding = { ...to };
+      if (!duration || reducedMotion.matches) {
+        gliding = undefined;
+        onStep(1);
+        stir();
+        return Promise.resolve();
+      }
+      const spin = Math.atan2(Math.sin(to.turn - from.turn), Math.cos(to.turn - from.turn));
+      const between = (one, other, part) => one.map((value, i) => value + (other[i] - value) * part);
+      hold(from);
+      return stage.tween(duration, (part) => {
+        if (gliding !== pose) return;
+        onStep(part);
+        if (part >= 1) {
+          gliding = undefined;
+          hold(to);
+          return;
+        }
+        hold({
+          turn: from.turn + spin * part, tilt: from.tilt + (to.tilt - from.tilt) * part, far: from.far * (to.far / from.far) ** part, center: between(from.center, to.center, part), shift: between(from.shift, to.shift, part),
+        });
+      }, { ease });
+    },
+    shine(place, [x, y] = [0, 0]) {
+      shineFrom(sun, place);
+      const target = sun.target.position.set(x * view.scale, y * view.scale, 0);
+      sun.position.add(target);
+      sun.target.updateMatrixWorld();
+      shade.position.set(target.x + 0.06, target.y - 0.1, shade.position.z);
+      sun.shadow.needsUpdate = true;
+      stir();
     },
     async compile() {
       const now = session;

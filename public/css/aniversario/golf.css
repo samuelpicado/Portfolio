@@ -1,0 +1,78 @@
+[data-game="golf"] .board-canvas { mask-image: linear-gradient(transparent, #000 2.6rem); }
+
+[data-game="golf"] .board-spots { touch-action: none; }
+
+[data-game="golf"] .board-spots button:focus-visible {
+  outline: 2px dashed rgb(255 255 255 / .85);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
+.golf-card {
+  display: grid;
+  gap: .9rem;
+  inline-size: 100%;
+}
+
+.golf-card table {
+  inline-size: 100%;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.golf-card :is(th, td) {
+  block-size: 2.35rem;
+  padding: 0;
+  font-weight: 500;
+  border-block-end: 1px solid rgb(140 24 86 / .14);
+}
+
+.golf-card th[scope="row"] {
+  inline-size: 5.6rem;
+  overflow: hidden;
+  font-weight: 600;
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.golf-card :is(.is-head, .is-par) :is(th, td) {
+  block-size: 1.9rem;
+  font-size: .92rem;
+  opacity: .78;
+}
+
+.golf-card .is-now {
+  color: #fff;
+  background: radial-gradient(circle, #c81465 .84rem, transparent .9rem);
+  opacity: 1;
+}
+
+.golf-card .is-player td { font-weight: 700; }
+
+.golf-card .is-ace {
+  color: #fff;
+  background: radial-gradient(circle, #d97b00 .95rem, transparent 1.01rem);
+}
+
+.golf-card .is-under { background: radial-gradient(circle, transparent .88rem, #c81465 .92rem .99rem, transparent 1.05rem); }
+
+.golf-card .is-over { color: #6a4a60; }
+
+.golf-sums {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .3rem 1.4rem;
+  justify-content: center;
+  margin: 0;
+  font-size: 1.02rem;
+}
+
+.golf-sums strong { font-variant-numeric: tabular-nums; }
+
+@media (max-width: 30rem) {
+  .golf-card th[scope="row"] { inline-size: 4.7rem; }
+}

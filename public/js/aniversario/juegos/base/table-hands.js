@@ -81,7 +81,7 @@ export function createHands(stage, group, { sound, reducedMotion }) {
     }
     if (event.button || !event.isPrimary || !isLive()) return;
     sound.wake();
-    press = { id: event.pointerId, ...spotOf(event), isFar: false };
+    press = { id: event.pointerId, kind: event.pointerType, ...spotOf(event), isFar: false };
     try { group.setPointerCapture(event.pointerId); } catch {}
     listen.down?.(press);
   });
@@ -157,7 +157,7 @@ export function createHands(stage, group, { sound, reducedMotion }) {
   return {
     end,
     heed(listener = () => {}) { heed = listener; },
-    refresh() { if (buttons.length && isLive()) show(listen.read?.() ?? buttons.map(({ option }) => option), document.activeElement?.option?.id); },
+    refresh() { if ((buttons.length || listen.read) && isLive()) show(listen.read?.() ?? buttons.map(({ option }) => option), document.activeElement?.option?.id); },
 
     pick(options, { onHover = () => {}, marks, focus, away } = {}) {
       session = stage.session;

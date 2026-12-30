@@ -1,11 +1,11 @@
 import { drawHead, HEAD, SKINS } from './culprit-heads.js';
-import { createHeap, HALF, skinsOf, tilted } from './culprit-parts.js';
+import { createHeap, HALF, skinsOf, tilted } from '../base/model-parts.js';
 import { PEOPLE } from './culprit-people.js';
 import { THREE } from '../base/table-set.js';
 import { blank } from '../base/table-stage.js';
 import { DROP, drawBody, drawLower } from './culprit-wardrobe.js';
 
-const LONGEST = 1500;
+const LONGEST = 6000;
 const SHOT = [288, 336];
 const FINER = 2;
 const FAR = 500;

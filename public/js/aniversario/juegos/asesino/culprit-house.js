@@ -1,10 +1,10 @@
 import {
   box, chaos, drum, HALF, hoop, once, orb, pale, tint, tubeOf, web,
-} from './culprit-parts.js';
+} from '../base/model-parts.js';
 import { TAU, THREE } from '../base/table-set.js';
 import {
   BRASS, brass, cloth, flame, flower, GREENS, heartOf, IRON, leaf, marble, pick, round, shiny, STEEL, stone, stud, wood, WOODS,
-} from './culprit-trinkets.js';
+} from '../base/model-trinkets.js';
 
 export const WALL = 0.42;
 const THIN = 0.12;

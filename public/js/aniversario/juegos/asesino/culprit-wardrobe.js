@@ -1,10 +1,10 @@
 import {
   aimed, box, dome, drum, facingOut, HALF, hoop, mix, orb, pale, tint as shade, tube, tubeOf, web,
-} from './culprit-parts.js';
+} from '../base/model-parts.js';
 import { TAU } from '../base/table-set.js';
 import {
   book, bow, BRASS, brass, linen, felt, flower, heartOf, heartPrint, knit, leaf, rose, round, shiny, STEEL, wood, WOODS,
-} from './culprit-trinkets.js';
+} from '../base/model-trinkets.js';
 
 const FRONT = -HALF;
 const CREAM = '#fff8f0';

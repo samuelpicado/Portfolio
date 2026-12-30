@@ -7,7 +7,7 @@ import { findStore, LASTS, swap } from './far-store.mjs';
 import { Refusal } from './refusal.mjs';
 
 const DUELS = ['chess', 'draughts', 'reversi', 'mancala'];
-const SCRIPTS = ['parchis', 'path', 'domino', 'fleet', 'tower', 'twentyone', 'monopoly', 'culprit', 'cards', 'four', 'puzzle'];
+const SCRIPTS = ['parchis', 'path', 'domino', 'fleet', 'tower', 'twentyone', 'monopoly', 'culprit', 'room', 'golf', 'pool', 'sketch', 'cards', 'four', 'puzzle'];
 const GAMES = [...DUELS, ...SCRIPTS];
 const LIST = 'aniversario:mesas';
 const BEAT = 20000;

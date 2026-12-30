@@ -19,6 +19,10 @@ const SHELVES = {
   twentyone: 'veintiuno',
   monopoly: 'monopoly',
   culprit: 'descubre-al-asesino',
+  room: 'la-habitacion-cerrada',
+  golf: 'minigolf',
+  pool: 'billar-de-corazones',
+  sketch: 'tu-dibujas-yo-adivino',
 };
 const HEAVIEST = 3e5;
 const AT_ONCE = 8;

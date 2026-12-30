@@ -1,7 +1,7 @@
 import { raiseWalls, scatter, WALL } from './culprit-house.js';
-import { INDOOR, themeOf } from './culprit-indoor.js';
+import { INDOOR, themeOf } from '../base/model-indoor.js';
 import { OUTDOOR } from './culprit-outdoor.js';
-import { HALF } from './culprit-parts.js';
+import { HALF } from '../base/model-parts.js';
 import { KINDS } from './culprit-scenes.js';
 
 export const MAKERS = { ...INDOOR, ...OUTDOOR };

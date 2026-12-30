@@ -211,6 +211,10 @@ const COATS = {
   twentyone: ['#2f9c7c', '#0b4e40'],
   monopoly: ['#ffe1ee', '#f46bb4'],
   culprit: ['#f3dcff', '#a95fd0'],
+  room: ['#ffe2b8', '#d8735e'],
+  golf: ['#d8f5b0', '#57b35c'],
+  pool: ['#ffc4df', '#a02a72'],
+  sketch: ['#fff3d6', '#f3a4bd'],
 };
 
 function paintStill(name, lines, note) {

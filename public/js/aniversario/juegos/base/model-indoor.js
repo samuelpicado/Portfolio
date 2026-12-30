@@ -1,10 +1,10 @@
 import {
   box, chaos, cone, drum, HALF, hoop, mix, once, orb, pale, pillow, piping, spun, tint as shade, tube, tubeOf, web,
-} from './culprit-parts.js';
-import { rounded, slab, TAU, THREE } from '../base/table-set.js';
+} from './model-parts.js';
+import { rounded, slab, TAU, THREE } from './table-set.js';
 import {
   apple, berry, book, bottle, bow, BRASS, brass, candle, cloth, cup, felt, flame, flower, fringe, GREENS, heartOf, inTurn, IRON, knit, knob, leaf, marble, openBook, pick, plate, round, shiny, STEEL, stone, straw, stud, turnedLeg, vase, wine, wood, WOODS,
-} from './culprit-trinkets.js';
+} from './model-trinkets.js';
 
 const CORNERS = [[-1, -1], [1, -1], [-1, 1], [1, 1]];
 const on = (lean, base) => (x, y, up = 0) => [x, base[0] + y * Math.cos(lean) - up * Math.sin(lean), base[1] + y * Math.sin(lean) + up * Math.cos(lean)];

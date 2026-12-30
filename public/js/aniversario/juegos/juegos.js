@@ -40,7 +40,7 @@ const HEART = '<svg viewBox="-46 -44 92 84" aria-hidden="true"><path d="M0 34C-2
 const CROSS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg>';
 
 const WHO = (versus, team, solo = 'Tú contra la web.') => ({
-  name: 'mode', says: 'Quién juega', options: [['versus', 'Uno contra uno', versus], ...(team ? [['team', 'En equipo', team]] : []), ['solo', 'Solo yo', solo]],
+  name: 'mode', says: 'Quién juega', options: [...(versus ? [['versus', 'Uno contra uno', versus]] : []), ...(team ? [['team', 'En equipo', team]] : []), ['solo', 'Solo yo', solo]],
 });
 const LEVEL = {
   name: 'level', says: 'Cómo juega la web', isFor: ({ mode }) => mode !== 'versus', options: [['easy', 'Distraída'], ['normal', 'Atenta'], ['hard', 'Sin piedad']],
@@ -290,6 +290,73 @@ const GAMES = {
     defaults: { mode: 'team', place: 'here', level: 'easy', help: 'yes' },
     help: ['Cada persona tiene una pista de dónde estaba. Con las pistas se llega a un único lugar para cada una.', 'Hay exactamente una persona en cada fila y en cada columna.', 'Quien quedó a solas con la víctima en la misma zona es culpable.', 'Toca un retrato y luego el plano, o arrástralo hasta su lugar. Para quitar a alguien, tócalo dos veces.', 'Se puede estar sobre sillas, sofás, bancas, camas, alfombras, toallas, charcos, paja y dentro de la bañera. Los demás muebles estorban.', '«Junto a» es pegado por un lado, sin contar las diagonales, y en la misma zona.', 'Una esquina es donde se juntan dos paredes de la zona. Lo que hay en su fila o en su columna cuenta aunque haya paredes en medio.', 'Norte es hacia arriba del plano. «Al norte de Ana» es en cualquier fila más arriba que la de ella.', 'Con «Anotar» dejas letras de quién podría ir ahí y con «Tachar» marcas donde no va nadie. Puedes deslizar el dedo.'],
   },
+  room: {
+    name: 'La habitación cerrada',
+    lines: ['La habitación', 'cerrada'],
+    note: 'Dos cuartos y una puerta',
+    start: 'Entrar',
+    is3D: true,
+    fields: [
+      WHO(undefined, 'Cada quien ve lo que el otro necesita. La puerta se abre entre los dos.', 'Los dos cuartos para ti, yendo de uno al otro.'),
+      PLACE,
+      { name: 'level', says: 'Duración', options: [['short', 'Corta', 'Cuatro candados.'], ['normal', 'Normal', 'Seis candados.'], ['long', 'Larga', 'Ocho candados.']] },
+    ],
+    farModes: ['team'],
+    isTogether: ({ mode }) => mode === 'team',
+    defaults: { mode: 'team', place: 'here', level: 'normal' },
+    help: ['Son dos cuartos separados por una puerta. En dos pantallas cada quien está en uno; en la misma pantalla van de un cuarto al otro.', 'Cada candado tiene un dibujo. Su pista está en el otro cuarto, junto al mismo dibujo: cuéntense lo que ven.', 'Toca un mueble para verlo de cerca. Con «Ver todo», o tocando fuera, se ve otra vez todo el cuarto.', 'Al abrir un candado aparece algo que hace falta en otro lado. Lo que sirve en el otro cuarto se pasa por la ventanilla que hay junto a la puerta.', 'En la misma pantalla puedes tomar foto de una pista para verla desde el otro cuarto.', '«Pista» ayuda poco a poco: primero dice dónde mirar, luego cómo se lee y al final la solución.', 'Los dos últimos candados dan media llave cada uno. Van en el corazón de la puerta y se giran las dos a la vez.'],
+  },
+  golf: {
+    name: 'Minigolf',
+    lines: ['Minigolf'],
+    note: 'Doce hoyos en un jardín',
+    start: 'Salir al jardín',
+    is3D: true,
+    fields: [
+      WHO('Cada quien con su pelota, un golpe por turno. Gana quien termine con menos golpes.', 'Una sola pelota y un golpe cada uno: a ver si bajan del par.', 'Tú y los hoyos, sin prisa.'),
+      PLACE,
+      { name: 'holes', says: 'Hoyos', options: [['6', '6 hoyos', 'Seis de los doce, distintos cada vez.'], ['12', '12 hoyos', 'El jardín completo.']] },
+      { name: 'guide', says: 'Guía', options: [['long', 'Larga', 'Los puntos enseñan también el primer rebote.'], ['short', 'Corta', 'Los puntos solo enseñan la salida.']] },
+    ],
+    farModes: BOTH,
+    defaults: { mode: 'versus', place: 'here', holes: '6', guide: 'long' },
+    help: ['Arrastra hacia atrás desde cualquier parte y suelta. Cuanto más arrastres, más fuerte sale.', 'Si te arrepientes, vuelve al punto donde empezaste y suelta: no cuenta.', 'Si la pelota cae al agua, sumas un golpe y vuelve a donde estaba.', 'Puedes empujar la pelota del otro. Si la metes tú, a esa persona le cuenta como metida.', 'Al séptimo golpe sin meterla, se apunta un ocho y se pasa al siguiente hoyo.'],
+  },
+  pool: {
+    name: 'Billar de corazones',
+    lines: ['Billar de', 'corazones'],
+    note: 'Quince bolas y la 8 al final',
+    start: 'Armar el triángulo',
+    is3D: true,
+    fields: [
+      WHO('Cada quien con su grupo, lisas o rayadas, y al final la 8.', 'Los dos contra la web: un tiro cada uno con las mismas bolas.'),
+      PLACE, LEVEL,
+      { name: 'guide', says: 'Guía', options: [['long', 'Larga', 'La línea enseña adónde van las dos bolas y el primer rebote.'], ['short', 'Corta', 'La línea solo enseña el golpe.']] },
+      { name: 'call', says: 'La bola 8', options: [['free', 'Donde caiga', 'Vale en cualquier tronera.'], ['called', 'Cantada', 'Tiene que entrar en la tronera que marques.']] },
+      { name: 'cloth', says: 'Paño', options: [['rose', 'Rosa'], ['green', 'Verde'], ['night', 'Azul']] },
+    ],
+    farModes: BOTH,
+    defaults: { mode: 'versus', place: 'here', level: 'normal', guide: 'long', call: 'free', cloth: 'rose' },
+    help: ['En la computadora, mueve el ratón para apuntar, aprieta y jala hacia atrás: al soltar, tiras.', 'En el teléfono, gira el taco arrastrando el dedo por la mesa, y luego baja el corazón de la fuerza y suéltalo.', 'En la bola blanca del costado eliges dónde le pegas: arriba corre, abajo regresa y a los lados toma efecto.', 'La primera bola que metas después del saque decide tu grupo. Mientras metas de las tuyas, sigues tirando.', 'Si metes la blanca, no tocas primero una de las tuyas o ninguna bola llega a la banda, es falta: el otro pone la blanca donde quiera.', 'La 8 va al final. Si la metes antes de tiempo o junto con la blanca, pierdes.'],
+  },
+  sketch: {
+    name: 'Tú dibujas, yo adivino',
+    lines: ['Tú dibujas,', 'yo adivino'],
+    note: 'Una libreta para los dos',
+    start: 'Abrir la libreta',
+    fields: [
+      { name: 'mode', says: 'Quién juega', options: [['team', 'En equipo', 'Se turnan el lápiz y juntan corazones entre los dos.'], ['versus', 'Uno contra uno', 'Quien adivina gana hasta tres corazones; quien dibuja, uno si se entendió.']] },
+      PLACE,
+      { name: 'rounds', says: 'Dibujos', options: [['4', '4'], ['6', '6'], ['8', '8']] },
+      { name: 'time', says: 'Tiempo por dibujo', options: [['60', '1 minuto'], ['90', '1 minuto y medio'], ['120', '2 minutos'], ['0', 'Sin reloj']] },
+      { name: 'level', says: 'Palabras', options: [['easy', 'Fáciles', 'Cosas que se dibujan con cuatro trazos.'], ['normal', 'De todo', 'Una fácil y dos con más detalle en cada turno.'], ['hard', 'Difíciles', 'Ideas, momentos y cosas que no se dejan dibujar.']] },
+    ],
+    farModes: BOTH,
+    isTogether: () => true,
+    deal: (settings, first) => dealSketch(settings, first),
+    defaults: { mode: 'team', place: 'here', rounds: '6', time: '90', level: 'normal' },
+    help: ['Quien dibuja elige una de tres palabras y la dibuja sin letras ni números. El reloj empieza con el primer trazo.', 'En la misma pantalla se adivina en voz alta. En dos pantallas se ve el dibujo mientras nace y la respuesta se escribe; los acentos y las mayúsculas dan igual.', 'Cada palabra vale tres corazones. Se pierde uno por cada letra que se pida y otro si se tarda.', 'La acuarela pinta por dentro el hueco que toques. Al final están todos los dibujos, para verlos nacer otra vez y guardarlos.'],
+  },
 };
 
 const games = document.querySelector('.games');
@@ -297,7 +364,7 @@ const find = (query, from = games) => from.querySelector(query);
 const [padCanvas, shelf, boxesPlace, setup, seat, fields, relay, ending, duel, count, says, sign] = [
   '.games-pad', '.shelf', '.shelf-boxes', '.setup', '.setup-seat', '.setup-fields', '.relay', '.ending', '.duel', '.games-count', '.games-says', '.turn-sign',
 ].map((query) => find(query));
-const places = { puzzle: find('.table-puzzle'), cards: find('.table-cards'), four: find('.table-four'), board: find('.table-board') };
+const places = { puzzle: find('.table-puzzle'), cards: find('.table-cards'), four: find('.table-four'), board: find('.table-board'), sketch: find('.table-sketch') };
 const startButton = find('[type="submit"]', setup);
 const [resumeButton, dropButton, rejoinButton, partButton] = ['resume', 'drop', 'rejoin', 'part'].map((name) => find(`[data-act="${name}"]`));
 const [againButton, lookButton] = ['again', 'look'].map((name) => find(`[data-act="${name}"]`));
@@ -364,6 +431,21 @@ const view = createPhotoView(document.body, {
   },
   onClose() {},
 });
+
+let sketch;
+let bringing;
+function bringSketch() {
+  bringing ??= import('./dibujo/play-sketch.js').then(({ createSketch }) => {
+    sketch = createSketch(places.sketch, {
+      sound, reducedMotion, cheer, names: score.names, showTurn: showSketch, say: (text) => { says.textContent = text; },
+    });
+    return sketch;
+  }, (problem) => {
+    bringing = undefined;
+    throw problem;
+  });
+  return bringing;
+}
 
 const isTable = () => Boolean(GAMES[chosen]?.is3D);
 let playedWith;
@@ -576,6 +658,10 @@ function showPair({ note, away, values }) {
   showDuel({ values: values?.() ?? ['', ''], away });
   showProgress();
 }
+function showSketch({ who, note, away, values }) {
+  showDuel({ active: who, values, away });
+  count.textContent = note;
+}
 function runClock(value) {
   hasClock = value;
   clearInterval(ticking);
@@ -594,6 +680,7 @@ function stopAll() {
   [placedText, asideText] = ['', ''];
   cards.stop();
   four?.stop();
+  sketch?.stop();
   table?.stop();
   moving.stop();
   runClock(false);
@@ -949,6 +1036,7 @@ function choose(name) {
   count.textContent = '';
   setup.hidden = false;
   if (isTable()) rehearse(name);
+  else if (name === 'sketch') bringSketch().catch(() => {});
   else if (name === 'puzzle') wait(REHEARSING).then(() => { if (stage === 'setup' && chosen === name) puzzle.prepare(); });
   fillSetup();
   go('setup');
@@ -1464,6 +1552,52 @@ async function playFour(settings, kept) {
   if (own === running && stage === 'ending' && !view.isOpen) enliven(print);
 }
 
+const dealSketch = async (settings, first) => (await import('./dibujo/rules-sketch.js')).beginSketch(settings, first, data.palabras, Math.random);
+async function playSketch(settings, kept) {
+  running += 1;
+  const own = running;
+  const past = link ? undefined : kept;
+  const work = Promise.all([bringSketch(), past ?? (link ? undefined : dealSketch(settings, starter))]);
+  const [, flat] = (stage === 'setup' ? await openBox(work).catch((problem) => tellBroken(problem, own)) : await work) ?? [];
+  if (own !== running || !sketch) return;
+  begin('sketch', settings, kept);
+  const result = await untilBroken(sketch.play({ flat, tools: script?.tools, keep: (state) => keep('sketch', state) }));
+  if (own !== running || !result || isBroken(result)) return;
+  if (!link) keep('sketch');
+  showSketches(result, settings, kept);
+}
+function tellBroken(problem, own) {
+  console.error(problem);
+  if (own === running) backToSetup('El juego no se pudo abrir. Vuelve a intentarlo.');
+}
+function showSketches(result, settings, kept) {
+  const {
+    mode, winner, works, hits, rounds, total, points,
+  } = result;
+  const most = rounds * 3;
+  countWin('sketch', mode, winner, kept);
+  const { isNew, before } = mode === 'team' ? score.isBest(`sketch-${settings.level}-${settings.rounds}-${settings.time}`, most - total) : {};
+  const told = isNew ? 'Es su mejor marca.' : before === undefined ? '' : `Su mejor marca es ${most - before}.`;
+  finish({
+    title: mode === 'team' ? (hits === rounds ? 'Se entienden sin hablar' : hits ? 'Buen equipo' : 'Arte incomprendido') : winner === undefined ? 'Empate' : `Gana ${score.names[winner]}`,
+    text: mode === 'team' ? `${hits === rounds ? 'Adivinaron todos los dibujos' : `Adivinaron ${hits} de ${rounds} dibujos`} y juntaron ${many(total, 'corazón', 'corazones')} de ${most}. ${told}`.trim()
+      : winner === undefined ? `${many(points[0], 'corazón', 'corazones')} cada quien.` : `${many(points[winner], 'corazón', 'corazones')} contra ${points[1 - winner]}.`,
+    main: mode === 'team' ? 'Otra vez' : 'Revancha',
+    look: 'Ver los dibujos',
+    onAgain: () => (link ? rematch() : playSketch(settings)),
+    figures: sketch.prints(works),
+  });
+  waitRematch();
+  showDuel({ values: score.wins });
+  if (!reducedMotion.matches) {
+    [...prints.children].forEach((figure, i) => figure.animate(
+      { opacity: [0, 1], translate: ['0 22px', '0 0'], rotate: [`${(i % 3) * 5 - 5}deg`, '0deg'] },
+      { duration: 380, delay: 60 + i * 70, easing: 'cubic-bezier(.2, .8, .2, 1)', fill: 'backwards' },
+    ));
+  }
+  if (hits) celebrate(winner);
+}
+
 function begin(game, settings, kept) {
   playedWith = settings;
   if (!kept) {
@@ -1497,7 +1631,7 @@ async function playTable(settings, kept) {
   if (mark) {
     const { isNew, before } = score.isBest([game, mode, markOf].filter(Boolean).join('-'), -mark);
     const own = mode === 'solo' ? 'tu' : 'su';
-    text += isNew ? ` Es ${own} mejor marca.` : before ? ` ${own === 'tu' ? 'Tu' : 'Su'} mejor marca es ${-before}.` : '';
+    text += isNew ? ` Es ${own} mejor marca.` : before ? ` ${own === 'tu' ? 'Tu' : 'Su'} mejor marca es ${Math.abs(before)}.` : '';
   }
   if (result.time) {
     const isAlone = mode === 'solo';
@@ -1512,7 +1646,7 @@ async function playTable(settings, kept) {
     title: title ?? winnerTitle(mode, winner),
     text,
     main: result.again ?? 'Revancha',
-    look: 'Ver el tablero',
+    look: result.look ?? 'Ver el tablero',
     onAgain: () => (link ? rematch() : playTable(settings)),
   });
   waitRematch();
@@ -1575,7 +1709,7 @@ function playFar(match) {
   link = createLink(match);
   if ('base' in match) {
     script = (GAMES[match.game].isTogether?.(match.settings) ? createShared : createScript)(link, {
-      names: score.names, showTurn: { cards: showTurn, puzzle: showPair }[chosen] ?? showSideTurn, say: (text) => { says.textContent = text; }, sound, mode: match.settings.mode,
+      names: score.names, showTurn: { cards: showTurn, puzzle: showPair, sketch: showSketch }[chosen] ?? showSideTurn, say: (text) => { says.textContent = text; }, sound, mode: match.settings.mode,
     });
   }
   return (PLAYS[match.game] ?? playTable)(match.settings, match);
@@ -1585,7 +1719,7 @@ async function dealFar(game, settings, first, more) {
   const {
     deal, isOpen, isTogether, is3D,
   } = GAMES[game];
-  if (!DUELS.includes(game)) return { turn: isOpen?.(settings) || isTogether?.(settings) ? null : first, state: deal ? deal(settings, first, more) : is3D ? await table.deal(game, settings, first) : undefined };
+  if (!DUELS.includes(game)) return { turn: isOpen?.(settings) || isTogether?.(settings) ? null : first, state: deal ? await deal(settings, first, more) : is3D ? await table.deal(game, settings, first) : undefined };
   const { rules } = await table.prepare(game);
   const state = rules.begin({ first });
   return {
@@ -1672,7 +1806,9 @@ function celebrate(winner) {
   if (winner === undefined) cheer({ x, y, wide: 300, count: 20, force: 1.4, coat: 'chrome' });
 }
 
-const PLAYS = { puzzle: playPuzzle, cards: playCards, four: playFour };
+const PLAYS = {
+  puzzle: playPuzzle, cards: playCards, four: playFour, sketch: playSketch,
+};
 setup.addEventListener('submit', (event) => {
   event.preventDefault();
   if (stage !== 'setup') return;
@@ -1808,7 +1944,7 @@ back.addEventListener('click', (event) => {
   event.preventDefault();
   window.parent.dispatchEvent(new Event('room:leave'));
 });
-document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && !dialog.open && !catalog?.isOpen && !view.isOpen && stage !== 'shelf') leave(); });
+document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && !dialog.open && !catalog?.isOpen && !view.isOpen && !sketch?.isOpen && stage !== 'shelf') leave(); });
 
 ['pointerup', 'touchend', 'click', 'keydown'].forEach((name) => window.addEventListener(name, () => song?.wake(), { capture: true, passive: true }));
 window.addEventListener('room:rest', () => song?.follow(false, RESTING));

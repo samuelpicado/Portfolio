@@ -1,5 +1,5 @@
 import { FINE } from '../../comun/sharpness.js';
-import { TAU, THREE } from '../base/table-set.js';
+import { TAU, THREE } from './table-set.js';
 
 export const HALF = Math.PI / 2;
 const isSmall = FINE <= 2048;
@@ -10,6 +10,7 @@ export const GRAINS = {
 const MAPPED = new Set(['knit', 'hair', 'leaf', 'straw']);
 const REACH = 8192;
 const SHADES = 64;
+const SHORT = 7;
 
 const shapes = new Map();
 export function once(name, make) {
@@ -562,6 +563,18 @@ export function weather(material, { floor = 0.74 } = {}) {
   };
   material.customProgramCacheKey = () => `weather ${floor}`;
   return material;
+}
+export async function inTurns(stage, jobs, breath = 0) {
+  const waiting = [...jobs];
+  let since = 0;
+  while (waiting.length) {
+    if (performance.now() - since > SHORT) {
+      await stage.wait(breath);
+      since = performance.now();
+    }
+    const more = waiting.shift()();
+    if (Array.isArray(more)) waiting.unshift(...more);
+  }
 }
 export const skinsOf = (stage) => {
   const { envMap } = stage.coats.gold;

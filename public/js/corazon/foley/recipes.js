@@ -159,6 +159,91 @@ const RECIPES = {
     s.hiss(0, { length: 0.36, low: 900, high: 3400, level: 0.07, shape: (t) => t });
     return s.finish({ loud: 0.12 });
   }],
+  splat: [5, 0.62, (s) => {
+    s.hiss(0, { length: 0.3, low: 420, high: (t) => mix(3600, 1500, t), level: 0.42, shape: (t) => Math.sin(Math.PI * t ** 0.55) * (0.7 + 0.3 * Math.sin(t * 17)) });
+    s.thump(0.01, { from: s.some(168, 196), to: 92, length: 0.07, level: 0.3 });
+    for (let i = 0; i < 7; i += 1) s.bubble(0.05 + i * s.some(0.032, 0.062), { wide: s.some(1.6, 4.4), level: 0.34 * (1 - i * 0.1), rise: s.some(0.08, 0.3) });
+    return s.finish({ loud: 0.13 });
+  }],
+  cue: [5, 0.24, (s) => {
+    const tone = s.some(880, 980);
+    s.thump(0, { from: 240, to: 120, length: 0.04, level: 0.5 });
+    s.ring(0, wood(tone, { long: 1.3, dull: 0.42 }), { level: 0.55, hard: 0.5 });
+    s.ring(0.0012, [[tone * 2.6, 0.5, 0.014], [tone * 4.3, 0.24, 0.008]], { level: 0.4, hard: 0.66 });
+    s.hiss(0, { length: 0.012, low: 1100, high: 5200, level: 0.2, bend: 3 });
+    return s.finish({ loud: 0.18 });
+  }],
+  clack: [8, 0.16, (s) => {
+    const tone = s.some(2380, 2660);
+    s.ring(0, [[tone, 1, 0.017], [tone * 1.48, 0.74, 0.012], [tone * 2.12, 0.5, 0.008], [tone * 3.05, 0.26, 0.005]], { level: 0.72, hard: 0.86 });
+    s.ring(0.0004, [[s.some(960, 1080), 0.8, 0.014]], { level: 0.34, hard: 0.5 });
+    s.thump(0, { from: 420, to: 220, length: 0.018, level: 0.24 });
+    s.hiss(0, { length: 0.004, low: 3200, high: 11000, level: 0.24 });
+    return s.finish({ loud: 0.15 });
+  }],
+  cushion: [6, 0.3, (s) => {
+    s.thump(0, { from: 176, to: 84, length: 0.1, level: 0.72 });
+    s.ring(0.001, wood(s.some(236, 280), { long: 1.1, dull: 0.16 }), { level: 0.32, hard: 0.2 });
+    s.hiss(0, { length: 0.05, low: 260, high: 1700, level: 0.26, bend: 3 });
+    return s.finish({ loud: 0.17 });
+  }],
+  pocket: [5, 0.8, (s) => {
+    const tone = s.some(168, 196);
+    s.thump(0, { from: 190, to: 82, length: 0.09, level: 0.66 });
+    s.ring(0, wood(s.some(520, 600), { long: 1, dull: 0.3 }), { level: 0.34, hard: 0.4 });
+    s.ring(0.085, [...wood(tone, { long: 1.5, dull: 0.4 }), [tone * 2.7, 0.4, 0.05]], { level: 0.5, hard: 0.34 });
+    s.hiss(0.09, { length: 0.34, low: 240, high: 1500, level: 0.13, shape: (t) => (1 - t) * (0.6 + 0.4 * Math.sin(t * 60)) });
+    s.ring(0.4 + s.some(0, 0.05), [[s.some(1900, 2200), 0.7, 0.012], [s.some(3000, 3400), 0.4, 0.008]], { level: 0.13, hard: 0.6 });
+    return s.finish({ loud: 0.18 });
+  }],
+  putt: [6, 0.22, (s) => {
+    const tone = s.some(1720, 1900);
+    s.thump(0, { from: 260, to: 150, length: 0.03, level: 0.4 });
+    s.ring(0, [[tone, 1, 0.032], [tone * 1.52, 0.5, 0.02], [tone * 2.7, 0.3, 0.012]], { level: 0.55, hard: 0.7 });
+    s.ring(0.0006, wood(s.some(610, 700), { long: 1, dull: 0.3 }), { level: 0.42, hard: 0.4 });
+    s.hiss(0, { length: 0.006, low: 2200, high: 8000, level: 0.2 });
+    return s.finish({ loud: 0.18 });
+  }],
+  brick: [6, 0.2, (s) => {
+    const tone = s.some(420, 500);
+    s.thump(0, { from: 210, to: 110, length: 0.035, level: 0.5 });
+    s.ring(0, [[tone, 1, 0.03], [tone * 1.83, 0.6, 0.018], [tone * 3.4, 0.34, 0.01]], { level: 0.6, hard: 0.55 });
+    s.hiss(0, { length: 0.014, low: 900, high: 5200, level: 0.24, bend: 3 });
+    return s.finish({ loud: 0.16 });
+  }],
+  hole: [5, 0.95, (s) => {
+    let [at, level, tone] = [0, 1, s.some(300, 330)];
+    for (let i = 0; i < 6; i += 1) {
+      s.thump(at, { from: 190, to: 96, length: 0.04, level: 0.36 * level });
+      s.ring(at, [[tone, 1, 0.09], [tone * 1.94, 0.55, 0.05], [tone * 3.1, 0.3, 0.026], [tone * 5.2, 0.16, 0.012]], { level: 0.62 * level, hard: 0.5 });
+      s.hiss(at, { length: 0.012, low: 900, high: 5000, level: 0.14 * level });
+      at += (0.17 - i * 0.026) * s.some(0.9, 1.1);
+      level *= 0.6;
+      tone *= s.some(1.01, 1.05);
+    }
+    return s.finish({ loud: 0.2 });
+  }],
+  boing: [5, 0.62, (s) => {
+    const tone = s.some(262, 296);
+    s.thump(0, { from: 230, to: 120, length: 0.05, level: 0.5 });
+    for (let i = 0; i < 7; i += 1) s.ring(i * 0.042, [[tone * (1.5 - i * 0.05), 1, 0.055], [tone * (3.02 - i * 0.1), 0.3, 0.03]], { level: 0.5 * 0.74 ** i, hard: 0.35 });
+    s.ring(0, bell(s.some(1180, 1260), 0.3), { level: 0.2, hard: 0.5 });
+    return s.finish({ loud: 0.18 });
+  }],
+  pipe: [4, 0.9, (s) => {
+    const tone = s.some(176, 204);
+    s.ring(0, [[tone, 1, 0.2], [tone * 2.02, 0.6, 0.13], [tone * 3.05, 0.42, 0.09], [tone * 4.1, 0.24, 0.06]], { level: 0.6, hard: 0.4 });
+    s.through(0.01, 0.78, (push) => { for (let i = 0; i < push.length; i += 1) push[i] = (s.random() * 2 - 1) * (0.5 + 0.5 * Math.sin(i * 0.0052)) * Math.sin(Math.PI * (i / push.length) ** 0.6); }, [[tone * 2.2, 0.8, 0.05], [tone * 3.9, 0.5, 0.03], [tone * 6.4, 0.3, 0.02]], 0.5);
+    return s.finish({ loud: 0.13 });
+  }],
+  toot: [3, 0.72, (s) => {
+    [0, 0.26].forEach((at, i) => {
+      const long = i ? 0.36 : 0.16;
+      [[466, 1], [587, 0.8], [698, 0.6]].forEach(([tone, level]) => s.ring(at, [[tone, level, long * 0.8], [tone * 2, level * 0.3, long * 0.5], [tone * 3, level * 0.12, long * 0.3]], { level: 0.3, hard: 0.08 }));
+      s.hiss(at, { length: long, low: 900, high: 3600, level: 0.16, rise: 0.12, shape: (t) => Math.sin(Math.PI * t ** 0.5) ** 0.7 });
+    });
+    return s.finish({ loud: 0.1 });
+  }],
   'cork-pop': [4, 0.6, (s) => {
     const tone = s.some(330, 370);
     s.thump(0, { from: tone * 1.5, to: tone * 0.86, length: 0.06, level: 0.85 });
@@ -716,6 +801,31 @@ const LOOPS = {
     const s = createTake(seconds, 81);
     s.hiss(0, { length: seconds, low: 70, high: 330, level: 0.5, shape: () => 1 });
     for (let at = 0; at < seconds - 0.1; at += s.some(0.05, 0.13)) s.ring(at, wood(s.some(170, 420), { dull: 0.5 }), { level: s.some(0.06, 0.26), hard: s.some(0.2, 0.55) });
+    tape.set(s.tape);
+  }],
+  lapiz: [2.3, 0.3, (tape, random, seconds) => {
+    const s = createTake(seconds, 57);
+    s.drag(0, { length: seconds, pace: 390, grit: 0.82, level: 0.3, modes: [[1550, 0.5, 0.004], [2900, 0.9, 0.003], [4700, 0.7, 0.002], [7100, 0.3, 0.0015]], shape: () => 1 });
+    s.hiss(0, { length: seconds, low: 1700, high: 7800, level: 0.15, shape: () => 1 });
+    s.hiss(0, { length: seconds, low: 160, high: 520, level: 0.1, shape: () => 1 });
+    tape.set(s.tape);
+  }],
+  plumon: [2.1, 0.3, (tape, random, seconds) => {
+    const s = createTake(seconds, 58);
+    s.hiss(0, { length: seconds, low: 620, high: 3100, level: 0.3, shape: () => 1 });
+    s.drag(0, { length: seconds, pace: 860, grit: 0.3, level: 0.13, modes: [[1240, 0.9, 0.012], [2480, 0.6, 0.007], [3720, 0.3, 0.004]], shape: () => 1 });
+    tape.set(s.tape);
+  }],
+  crayon: [2.5, 0.3, (tape, random, seconds) => {
+    const s = createTake(seconds, 59);
+    s.drag(0, { length: seconds, pace: 230, grit: 0.7, level: 0.42, modes: [[620, 0.9, 0.007], [1380, 0.8, 0.005], [2600, 0.5, 0.003]], shape: () => 1 });
+    s.hiss(0, { length: seconds, low: 420, high: 2600, level: 0.2, shape: () => 1 });
+    tape.set(s.tape);
+  }],
+  goma: [2, 0.3, (tape, random, seconds) => {
+    const s = createTake(seconds, 60);
+    s.hiss(0, { length: seconds, low: 170, high: 1250, level: 0.44, shape: () => 1 });
+    s.drag(0, { length: seconds, pace: 118, grit: 0.4, level: 0.2, modes: [[310, 0.9, 0.012], [740, 0.6, 0.008]], shape: () => 1 });
     tape.set(s.tape);
   }],
   cordel: [1.8, 0.25, (tape, random, seconds) => {

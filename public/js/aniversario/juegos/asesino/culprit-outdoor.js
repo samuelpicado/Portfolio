@@ -1,11 +1,11 @@
 import {
   box, chaos, cone, drum, HALF, hoop, mix, once, orb, pale, piping, spun, tilted, tint as shade, tube, tubeOf, web,
-} from './culprit-parts.js';
+} from '../base/model-parts.js';
 import { slab, TAU, THREE } from '../base/table-set.js';
 import {
   apple, bottle, BRASS, brass, candle, cloth, flower, fringe, GREENS, heartOf, inTurn, IRON, leaf, marble, pick, rose, round, shiny, STEEL, stone, straw, stud, wood, WOODS,
-} from './culprit-trinkets.js';
-import { basket } from './culprit-indoor.js';
+} from '../base/model-trinkets.js';
+import { basket } from '../base/model-indoor.js';
 
 const profiled = (name, sides, points, ripple = () => 0) => web(name, [sides, (points.length - 1) * 2], (u, v) => {
   const at = v * (points.length - 1);

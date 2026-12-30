@@ -1,7 +1,7 @@
 import {
   box, cap, chaos, cone, drum, HALF, hoop, once, orb, pale, spun, tint, tube, tubeOf, web,
-} from './culprit-parts.js';
-import { slab, TAU, THREE } from '../base/table-set.js';
+} from './model-parts.js';
+import { slab, TAU, THREE } from './table-set.js';
 
 export const WOODS = {
   light: '#dba873', warm: '#bd7b4d', dark: '#80492f', red: '#97402e', pale: '#ecc99b',

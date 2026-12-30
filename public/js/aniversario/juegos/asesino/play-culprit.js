@@ -8,7 +8,9 @@ import {
 import {
   centerOf, furnish, raiseWalls, riseOf, scatter, seatsOf, signsOf, WALL,
 } from './culprit-props.js';
-import { createHeap, hoop, orb } from './culprit-parts.js';
+import {
+  createHeap, hoop, inTurns, orb,
+} from '../base/model-parts.js';
 import { PEOPLE } from './culprit-people.js';
 import { KINDS } from './culprit-scenes.js';
 import {
@@ -31,7 +33,6 @@ const MISSED = 2;
 const MANY = 80;
 const SHOWN = 2100;
 const OUT = -1;
-const SHORT = 7;
 const ASIDE = 3800;
 const LATE = 420;
 const HELD = 0.55;
@@ -56,19 +57,6 @@ async function takeCase({
     try { localStorage.setItem(PLACE, JSON.stringify({ ...past, [level]: [file.scene, ...known.filter((id) => id !== file.scene)].slice(0, 2) })); } catch {}
   }
   return file;
-}
-
-async function inTurns(stage, jobs) {
-  const waiting = [...jobs];
-  let since = 0;
-  while (waiting.length) {
-    if (performance.now() - since > SHORT) {
-      await stage.wait(0);
-      since = performance.now();
-    }
-    const more = waiting.shift()();
-    if (Array.isArray(more)) waiting.unshift(...more);
-  }
 }
 
 let made;

@@ -22,6 +22,9 @@ const GAMES = {
   twentyone: () => import('../tableros/play-twentyone.js'),
   monopoly: () => import('../monopoly/play-monopoly.js'),
   culprit: () => import('../asesino/play-culprit.js'),
+  room: () => import('../cuarto/play-room.js'),
+  golf: () => import('../golf/play-golf.js'),
+  pool: () => import('../billar/play-pool.js'),
 };
 
 export function createTable(section, {
@@ -35,10 +38,10 @@ export function createTable(section, {
   let head = 0;
   let listeners = [];
 
-  function setBar({ text = '', buttons = [] } = {}) {
+  function setBar({ text = '', buttons = [], body } = {}) {
     const line = document.createElement('p');
     line.textContent = text;
-    bar.replaceChildren(...(text ? [line] : []), ...buttons.map(({ id, label, isMain, isOff }) => {
+    bar.replaceChildren(...(body ? [body] : []), ...(text ? [line] : []), ...buttons.map(({ id, label, isMain, isOff }) => {
       const button = document.createElement('button');
       Object.assign(button, { type: 'button', className: isMain ? 'games-main' : 'games-plain', textContent: label, disabled: Boolean(isOff) });
       button.dataset.id = id;

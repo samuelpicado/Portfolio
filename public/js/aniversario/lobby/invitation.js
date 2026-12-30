@@ -2,7 +2,7 @@ import { seatPeople, tables } from '../comun/far-tables.js';
 import { readData } from '../comun/photos.js';
 
 const GAMES = {
-  chess: 'ajedrez', draughts: 'damas', reversi: 'reversi', mancala: 'mancala', parchis: 'parchís', path: 'Nuestro camino', domino: 'dominó', fleet: 'batalla naval', tower: 'jenga', twentyone: '21', monopoly: 'Monopoly', culprit: 'Descubre al asesino', cards: 'memorama', four: 'cuatro en línea', puzzle: 'rompecabezas',
+  chess: 'ajedrez', draughts: 'damas', reversi: 'reversi', mancala: 'mancala', parchis: 'parchís', path: 'Nuestro camino', domino: 'dominó', fleet: 'batalla naval', tower: 'jenga', twentyone: '21', monopoly: 'Monopoly', culprit: 'Descubre al asesino', room: 'La habitación cerrada', golf: 'minigolf', pool: 'billar de corazones', sketch: 'Tú dibujas, yo adivino', cards: 'memorama', four: 'cuatro en línea', puzzle: 'rompecabezas',
 };
 const LASTS = 14000;
 const ENTERING = { duration: 340, easing: 'cubic-bezier(.2, 0, 0, 1)', fill: 'backwards' };

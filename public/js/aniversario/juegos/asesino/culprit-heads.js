@@ -1,10 +1,10 @@
 import {
   box, chaos, dome, facingOut, HALF, hoop, mix, orb, pale, tint as shade, tube, tubeOf, web,
-} from './culprit-parts.js';
+} from '../base/model-parts.js';
 import { TAU } from '../base/table-set.js';
 import {
   BRASS, bow, brass, linen, felt, flower, heartOf, leaf, round, shiny, straw,
-} from './culprit-trinkets.js';
+} from '../base/model-trinkets.js';
 
 export const SKINS = ['#ffe0cf', '#f7c9a9', '#dda078', '#b57450', '#855334'];
 export const TINTS = {
