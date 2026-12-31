@@ -224,11 +224,15 @@ function paintDoodles(context, prints, seed, opens) {
 
 const middleOf = (left) => PAPER.width / 2 + (left ? -14 : 14);
 
+function firstPrint(photo) {
+  const ratio = Math.min(1.36, Math.max(0.78, photo.width / photo.height));
+  const height = ratio > 1 ? 730 / ratio : 640;
+  return { photo, width: height * ratio, height };
+}
+
 function paintFirst(context, { photo, years, count, from, to }, pictures, middle) {
   if (photo) {
-    const ratio = Math.min(1.36, Math.max(0.78, photo.width / photo.height));
-    const height = ratio > 1 ? 730 / ratio : 640;
-    const print = { photo, width: height * ratio, height };
+    const print = firstPrint(photo);
     context.save();
     context.translate(middle, 470);
     context.rotate(-0.045);
@@ -250,8 +254,9 @@ function paintFirst(context, { photo, years, count, from, to }, pictures, middle
   if (from && to) words(context, spanOf(from, to), middle, 1146, 28, { face: SANS, color: SOFT });
 }
 
+const HEART = { scale: 8.3, left: 42, top: 39, width: 84, height: 75 };
 function paintChapter(context, { chapter, photo, count, from, to }, pictures, middle) {
-  const scale = 8.3;
+  const { scale } = HEART;
   const [x, y] = [middle, 482];
   context.save();
   context.translate(x, y);
@@ -261,10 +266,11 @@ function paintChapter(context, { chapter, photo, count, from, to }, pictures, mi
   context.save();
   context.clip(heartPath(scale));
   const picture = pictures.get(photo);
-  if (picture) fit(context, picture, -42 * scale, -39 * scale, 84 * scale, 75 * scale);
+  const inside = [-HEART.left, -HEART.top, HEART.width, HEART.height].map((value) => value * scale);
+  if (picture) fit(context, picture, ...inside);
   else {
     context.fillStyle = '#f3bdd2';
-    context.fillRect(-42 * scale, -39 * scale, 84 * scale, 75 * scale);
+    context.fillRect(...inside);
   }
   context.restore();
   drawHeart(context, 0, 0, scale, { stroke: 'rgba(90, 20, 50, .24)', width: 5 });
@@ -372,6 +378,11 @@ export function paintMount() {
 }
 
 export const photosOf = (page) => (page.prints?.map(({ photo }) => photo) ?? [page.photo]).filter(Boolean);
+export function frameOf(page, photo) {
+  if (page.kind === 'chapter') return [HEART.width * HEART.scale, HEART.height * HEART.scale];
+  const { width, height } = page.kind === 'first' ? firstPrint(photo) : page.prints.find((print) => print.photo === photo);
+  return [width - EDGE * height * 2, height - EDGE * height * 2];
+}
 
 export function createBrush(width) {
   const papers = [false, true].map((left) => paintPaper(width, left));

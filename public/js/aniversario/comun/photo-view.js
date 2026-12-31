@@ -39,7 +39,7 @@ const PARTS = `
   </div>
   <div class="print-volume is-dark"></div>`;
 
-export function createPhotoView(host, { reducedMotion, sound, tilt, beside, onEdit, onClose }) {
+export function createPhotoView(host, { reducedMotion, sound, tilt, beside, near, onEdit, onClose }) {
   const dialog = document.createElement('dialog');
   dialog.className = 'print';
   dialog.setAttribute('aria-label', 'Una foto nuestra');
@@ -234,6 +234,15 @@ export function createPhotoView(host, { reducedMotion, sound, tilt, beside, onEd
     size(photo);
     write(photo);
     print.style.visibility = 'hidden';
+    bringNear();
+  }
+
+  let ahead = [];
+  async function bringNear() {
+    const own = print;
+    await picture.decode().catch(() => {});
+    if (own !== print || !dialog.open || !near) return;
+    ahead = near(own).map(({ source }) => Object.assign(new Image(), { fetchPriority: 'low', src: source }));
   }
 
   function turnLater(after) {
@@ -262,7 +271,7 @@ export function createPhotoView(host, { reducedMotion, sound, tilt, beside, onEd
 
   async function rehearse(photos) {
     for (const photo of photos) {
-      picture.src = photo.source;
+      picture.src = photo.small;
       picture.parentElement.style.backgroundImage = `url("${photo.small}")`;
       await Promise.race([picture.decode().catch(() => {}), pause(700)]);
       if (dialog.open) return;

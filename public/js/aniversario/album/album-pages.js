@@ -9,6 +9,7 @@ const GAP = 34;
 const MOST = 4;
 export const BIG = 5;
 const GREAT = 9;
+const MOST_PRINTS = 12;
 const mostOf = (count) => (count < GREAT ? 4 : count <= 20 ? 6 : count <= 54 ? 9 : 12);
 
 export const isLeft = (page) => page % 2 === 1;
@@ -67,32 +68,37 @@ function deal(items) {
     return cost;
   }
 
-  const ways = Array.from({ length: total + 1 }, () => new Map());
-  ways[0].set('0 0', { cost: 0 });
+  const ways = Array.from({ length: total + 1 }, () => []);
+  ways[0].push({ odd: false, count: 0, cost: 0 });
   for (let i = 0; i < total; i += 1) {
-    for (let count = 1; count <= 12 && i + count <= total; count += 1) {
-      const cost = ways[i].size ? costOf(i, count) : Infinity;
+    if (!ways[i].length) continue;
+    const most = Math.min(MOST_PRINTS, total - i);
+    for (let count = 1; count <= most; count += 1) {
+      const cost = costOf(i, count);
       if (cost === Infinity) continue;
-      ways[i].forEach((way, key) => {
-        const [odd, before] = key.split(' ').map(Number);
-        const now = way.cost + cost + (before === count && !crowd[i] ? 0.3 : 0);
-        const next = `${1 - odd} ${count}`;
-        if (now < (ways[i + count].get(next)?.cost ?? Infinity)) ways[i + count].set(next, { cost: now, from: i, key, count });
+      const there = ways[i + count];
+      ways[i].forEach((before) => {
+        const now = before.cost + cost + (before.count === count && !crowd[i] ? 0.3 : 0);
+        const known = there.find((way) => way.count === count && way.odd !== before.odd);
+        if (!known) there.push({ odd: !before.odd, count, cost: now, before });
+        else if (now < known.cost) Object.assign(known, { cost: now, before });
       });
     }
   }
-  const ends = [...ways[total]].sort((one, other) => one[1].cost - other[1].cost);
-  let [, way] = ends.find(([key]) => key[0] === '1') ?? ends[0];
-  const isEven = !ends.some(([key]) => key[0] === '1');
+  const ends = ways[total].sort((one, other) => one.cost - other.cost);
+  let way = ends.find(({ odd }) => odd) ?? ends[0];
+  const isEven = !way.odd;
   const counts = [];
   while (way.count) {
     counts.unshift(way.count);
-    way = ways[way.from].get(way.key);
+    way = way.before;
   }
   if (isEven) counts.push(0);
-  return counts.map((count, page) => {
-    const from = counts.slice(0, page).reduce((sum, value) => sum + value, 0);
-    return { items: items.slice(from, from + count), crowd: crowd[from] ?? 0, opens: count > 0 && startsGreat(from) };
+  let from = 0;
+  return counts.map((count) => {
+    const page = { items: items.slice(from, from + count), crowd: crowd[from] ?? 0, opens: count > 0 && startsGreat(from) };
+    from += count;
+    return page;
   });
 }
 

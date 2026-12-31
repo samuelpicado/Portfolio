@@ -106,13 +106,16 @@ function blend(from, to, amount) {
   return mixed.map((value) => value / length);
 }
 
-export function createTilt() {
+export function createTilt(onFirst) {
   let rest = null;
   let now = null;
   let listening = false;
 
   function onOrientation(event) {
-    if (event.beta !== null && event.gamma !== null) now = toQuaternion(event);
+    if (event.beta === null || event.gamma === null) return;
+    const isFirst = !now;
+    now = toQuaternion(event);
+    if (isFirst) onFirst?.();
   }
 
   function listen() {

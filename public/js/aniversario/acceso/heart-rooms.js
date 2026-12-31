@@ -1,4 +1,5 @@
 import { findWelcome, plainClick } from './heart-return.js';
+import { askAhead } from '../comun/server.js';
 
 const PATIENCE = 6000;
 const TIDYING = 1100;
@@ -21,9 +22,12 @@ export function setupRooms({ links, screen, film, lobby, inside }) {
   }).finished;
   const wait = (time) => new Promise((resolve) => { setTimeout(resolve, time); });
 
-  const enter = (link) => {
+  const enter = async (link, room) => {
     new Worker(new URL('./room-ahead.js', import.meta.url)).postMessage(link.href);
-    return lobby.enter(link.dataset.room);
+    const asked = askAhead();
+    const hasGrown = await lobby.enter(link.dataset.room);
+    room.asked = asked;
+    return hasGrown;
   };
 
   function lendVoice({ dataset }) {
@@ -63,7 +67,7 @@ export function setupRooms({ links, screen, film, lobby, inside }) {
       film.cover(true);
       mine.src = direct;
       document.body.append(mine);
-    } else if (link.closest('.beyond') && await enter(link)) {
+    } else if (link.closest('.beyond') && await enter(link, mine)) {
       if (frame !== mine) return;
       film.cover(true);
       mine.dataset.grown = '';

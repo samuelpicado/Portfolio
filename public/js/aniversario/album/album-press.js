@@ -1,13 +1,18 @@
 import * as THREE from '../../../assets/librerias/three.module.min.js';
 import { board } from '../lobby/lobby-paint.js';
-import { createBrush, photosOf } from './album-paint.js';
+import { createBrush, frameOf, photosOf } from './album-paint.js';
 import { PAPER } from './album-pages.js';
 
 const KEPT = 10;
 const ROUGH = 14;
 const PICTURES = 90;
 const SMALL = 380;
+const MINIS = 200;
+const MINI = 120;
+const FINE = 1.25;
 const SLICE = 4;
+const SOON = 140;
+const TOGETHER = 3;
 
 function createShelf(most, drop) {
   const items = new Map();
@@ -28,6 +33,7 @@ function createShelf(most, drop) {
       drop?.(old);
     },
     has: (key) => items.has(key),
+    forget: (key) => items.delete(key),
     clear() {
       items.forEach((item) => drop?.(item));
       items.clear();
@@ -35,28 +41,42 @@ function createShelf(most, drop) {
   };
 }
 
+const wait = (time) => new Promise((resolve) => { setTimeout(resolve, time); });
+async function bringFile(address, priority) {
+  const response = await fetch(address, { priority });
+  if (!response.ok) throw new Error(`Foto ${response.status}`);
+  return response.blob();
+}
+async function cut(file, photo, width, height) {
+  const isWide = photo.width / photo.height > width / height;
+  const side = isWide ? { resizeHeight: Math.ceil(height) } : { resizeWidth: Math.ceil(width) };
+  return createImageBitmap(file, { ...side, resizeQuality: 'high' })
+    .catch(() => createImageBitmap(file))
+    .catch(() => undefined);
+}
+const letGo = (picture) => picture.close();
+
 export function createPress(renderer, first, { anisotropy, calm, onReady }) {
   let pages = first;
   const pictures = createShelf(PICTURES);
+  const minis = createShelf(MINIS, (item) => {
+    item.isGone = true;
+    item.picture?.close();
+  });
   const small = createBrush(224);
+  const [sketch, pencil] = board(small.width, small.height);
   let brush;
   let canvas;
   let slots = [];
   let turn = 0;
   let wanted = [];
 
-  const load = (address) => {
+  const load = (address, isUrgent) => {
     if (!pictures.has(address)) {
-      const item = { picture: undefined };
-      const image = new Image();
-      image.decoding = 'async';
-      image.src = address;
-      const again = () => new Promise((resolve) => { setTimeout(resolve, 900); }).then(() => {
-        image.src = address;
-        return image.decode();
-      });
-      item.ready = image.decode().catch(again).then(() => { item.picture = image; }, () => {});
-      pictures.set(address, item);
+      const priority = isUrgent ? 'high' : 'low';
+      pictures.set(address, bringFile(address, priority)
+        .catch(() => wait(900).then(() => bringFile(address, priority)))
+        .catch(() => { pictures.forget(address); }));
     }
     return pictures.get(address);
   };
@@ -65,9 +85,33 @@ export function createPress(renderer, first, { anisotropy, calm, onReady }) {
     const print = page.prints?.find((some) => some.photo === photo);
     return print && (print.height / PAPER.width) * brush.width < SMALL * 1.1 ? photo.small : photo.medium;
   };
-  const chosen = (page, sharp) => new Map(photosOf(page).map((photo) => [
-    photo, (sharp && load(sharpOf(page, photo)).picture) || load(photo.small).picture,
-  ]));
+  const request = (number, sharp, isUrgent) => Promise.all(photosOf(pages[number]).map((photo) => (
+    load(sharp ? sharpOf(pages[number], photo) : photo.small, isUrgent)
+  )));
+  async function develop(number, sharp) {
+    const page = pages[number];
+    const grain = (brush.width / PAPER.width) * FINE;
+    const ready = new Map();
+    await Promise.all(photosOf(page).map(async (photo) => {
+      const file = (sharp && await load(sharpOf(page, photo))) || await load(photo.small);
+      const picture = file && await cut(file, photo, ...frameOf(page, photo).map((side) => side * grain));
+      if (picture) ready.set(photo, picture);
+    }));
+    return ready;
+  }
+  function miniOf(photo) {
+    const { small: address } = photo;
+    if (!minis.has(address)) {
+      const item = { picture: undefined };
+      minis.set(address, item);
+      load(address).then((file) => file && cut(file, photo, MINI, MINI)).then((picture) => {
+        if (!picture) minis.forget(address);
+        else if (item.isGone) letGo(picture);
+        else item.picture = picture;
+      });
+    }
+    return minis.get(address).picture;
+  }
 
   const newTexture = (image) => {
     const texture = new THREE.Texture(image);
@@ -89,19 +133,21 @@ export function createPress(renderer, first, { anisotropy, calm, onReady }) {
   function getRough(number) {
     const page = pages[number];
     const known = rough.get(number);
-    const now = photosOf(page).filter(({ small: address }) => load(address).picture).length;
-    if (known && known.pictures >= now) return known.texture;
-    if (painted && performance.now() - started > SLICE) {
+    const photos = photosOf(page);
+    const ready = new Map(photos.map((photo) => [photo, miniOf(photo)]).filter(([, picture]) => picture));
+    const time = performance.now();
+    if (known && (known.pictures >= ready.size || (ready.size < photos.length && time - known.time < SOON))) return known.texture;
+    if (painted && time - started > SLICE) {
       onReady(number);
       return known?.texture ?? empty[number % 2];
     }
     painted += 1;
-    const [picture, context] = known ? [known.canvas, known.canvas.getContext('2d')] : board(small.width, small.height);
-    small.paint(context, number, page, chosen(page));
-    const texture = known?.texture ?? newTexture(picture);
+    small.paint(pencil, number, page, ready);
+    const texture = known?.texture ?? newTexture(sketch);
     texture.needsUpdate = true;
-    if (known) known.pictures = now;
-    else rough.set(number, { texture, canvas: picture, pictures: now });
+    renderer.initTexture(texture);
+    if (known) Object.assign(known, { pictures: ready.size, time });
+    else rough.set(number, { texture, pictures: ready.size, time });
     return texture;
   }
 
@@ -116,35 +162,41 @@ export function createPress(renderer, first, { anisotropy, calm, onReady }) {
   }
 
   async function print(number, sharp, mine) {
-    await calm(number);
-    if (mine !== turn) return;
-    const slot = slotOf(number) ?? emptySlot();
-    if (!slot) return;
-    brush.paint(canvas.getContext('2d'), number, pages[number], chosen(pages[number], sharp));
+    const ready = await develop(number, sharp);
+    if (mine === turn) await calm(number);
+    const slot = mine === turn ? slotOf(number) ?? emptySlot() : undefined;
+    if (!slot) {
+      ready.forEach(letGo);
+      return;
+    }
+    brush.paint(canvas.getContext('2d'), number, pages[number], ready);
     slot.number = number;
-    slot.sharp = sharp;
+    slot.sharp = sharp && ready.size === photosOf(pages[number]).length;
     slot.used = performance.now();
     slot.texture.needsUpdate = true;
     renderer.initTexture(slot.texture);
+    ready.forEach(letGo);
     onReady(number);
   }
 
+  const isMissing = (number) => !slotOf(number)?.sharp;
+  async function bring(number, mine) {
+    if (!slotOf(number)) {
+      const isSharp = await Promise.race([request(number, true, true).then(() => true), request(number, false, true).then(() => false)]);
+      if (mine === turn && !isSharp) await print(number, false, mine);
+    }
+    if (mine === turn) await print(number, true, mine);
+  }
   async function run(mine) {
-    for (const [i, number] of wanted.entries()) {
-      const slot = slotOf(number);
-      if (slot) slot.used = performance.now();
-      if (slot?.sharp) continue;
-      const photos = photosOf(pages[number]);
-      const sharp = Promise.all(photos.map((photo) => load(sharpOf(pages[number], photo)).ready));
-      if (!slot && i < 2) {
-        const soon = await Promise.race([sharp.then(() => true), Promise.all(photos.map((photo) => load(photo.small).ready)).then(() => false)]);
-        if (mine !== turn) return;
-        if (!soon) await print(number, false, mine);
-      }
-      await sharp;
-      if (mine !== turn) return;
-      await print(number, true, mine);
-      if (mine !== turn) return;
+    wanted.map(slotOf).filter(Boolean).forEach((slot) => { slot.used = performance.now(); });
+    const seen = wanted.slice(0, 2).filter(isMissing);
+    const ahead = wanted.slice(2).filter(isMissing);
+    const now = seen.map((number) => bring(number, mine));
+    ahead.slice(0, TOGETHER - 1).forEach((number) => request(number, true));
+    await Promise.all(now);
+    for (let i = 0; i < ahead.length && mine === turn; i += 1) {
+      ahead.slice(i, i + TOGETHER).forEach((number) => request(number, true));
+      await print(ahead[i], true, mine);
     }
   }
 
@@ -165,6 +217,9 @@ export function createPress(renderer, first, { anisotropy, calm, onReady }) {
       wanted = next;
       turn += 1;
       run(turn);
+    },
+    expect(numbers) {
+      numbers.filter((number) => pages[number]).slice(0, TOGETHER).forEach((number) => request(number, true));
     },
     begin() {
       started = performance.now();

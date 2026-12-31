@@ -19,8 +19,9 @@ const ABOVE = 0.12;
 const BELOW = 98;
 
 const mix = (from, to, part) => from + (to - from) * part;
+const breathe = () => new Promise((resolve) => { setTimeout(resolve); });
 
-export function createAlbumScene(canvas, first, { calm, onReady }) {
+export async function createAlbumScene(canvas, first, { calm, onReady }) {
   let album = first;
   const renderer = new THREE.WebGLRenderer({
     canvas, alpha: true, antialias: true, powerPreference: 'high-performance',
@@ -47,7 +48,9 @@ export function createAlbumScene(canvas, first, { calm, onReady }) {
   sun.shadow.radius = 3.4;
   Object.assign(sun.shadow.camera, { near: 6, far: 14 });
   const kit = createKit(renderer, createStudio(renderer), toTexture);
+  await breathe();
   const press = createPress(renderer, album.pages, { anisotropy, calm, onReady });
+  await breathe();
 
   const stage = new THREE.Group();
   const book = new THREE.Group();
@@ -57,6 +60,7 @@ export function createAlbumScene(canvas, first, { calm, onReady }) {
   book.add(binding.back, binding.spine, binding.front, paper);
   stage.add(book);
   scene.add(stage);
+  await breathe();
 
   let piles = createPiles(album.sheets);
   const lines = toTexture(paintLines(true));
@@ -94,6 +98,7 @@ export function createAlbumScene(canvas, first, { calm, onReady }) {
     markers = [...tabs, mark];
   }
   placeMarkers();
+  await breathe();
 
   const shade = new THREE.Mesh(
     new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: toTexture(paintShade()), transparent: true, depthWrite: false }),

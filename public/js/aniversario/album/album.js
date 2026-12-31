@@ -22,6 +22,7 @@ const KEPT = 'album:page';
 const STAY = 240;
 const APPEAR = 0.24;
 const ARRIVE = 4;
+const STEADY = 0.01;
 
 const album = document.querySelector('.album');
 const canvas = album.querySelector('.album-canvas');
@@ -77,14 +78,14 @@ function spring(value, stiffness, damping) {
   };
 }
 
-function mount({ createAlbumScene }, book) {
+async function mount({ createAlbumScene }, book) {
   let { pages, chapters, places, sheets } = book;
   let last = pages.length - 1;
   const cover = spring(0, 27, 9.6);
   const side = spring(1, 58, 14.5);
   const look = [spring(0, 50, 14), spring(0, 50, 14)];
   const rise = spring(0, 190, 21);
-  const tilt = createTilt();
+  const tilt = createTilt(() => start());
 
   const leaves = new Map();
   let turned = 0;
@@ -136,13 +137,13 @@ function mount({ createAlbumScene }, book) {
     }));
   }
 
-  function prepare() {
+  function around() {
     const base = turned * 2;
-    const around = isSingle()
+    return isSingle()
       ? [0, 1, -1, 2, -2, 3, -3, 4].map((far) => page() + far)
       : [base, base - 1, base + 2, base + 1, base - 3, base - 2, base + 4, base + 3];
-    scene.press.want(around);
   }
+  const prepare = () => scene.press.want(around());
 
   let patient = [];
   const rested = () => new Promise((resolve) => {
@@ -152,7 +153,7 @@ function mount({ createAlbumScene }, book) {
     while (!inView().includes(number) && (!settled || grip)) await new Promise((resolve) => { patient.push(resolve); });
     await rested();
   }
-  const scene = createAlbumScene(canvas, book, { calm, onReady: () => invalidate() });
+  const scene = await createAlbumScene(canvas, book, { calm, onReady: () => invalidate() });
 
   function take(index, part) {
     let leaf = leaves.get(index);
@@ -313,6 +314,7 @@ function mount({ createAlbumScene }, book) {
   }
 
   const boxOf = ({ page: number, print }) => scene.boxOf(number, print);
+  const nextTo = (place, way) => places[(places.indexOf(place) + way + places.length) % places.length];
   const inHand = new Map();
   function printOf(place) {
     if (!inHand.has(place)) {
@@ -341,10 +343,11 @@ function mount({ createAlbumScene }, book) {
     sound,
     tilt: createTilt(),
     beside(print, way) {
-      const place = places[(places.indexOf(print.place) + way + places.length) % places.length];
+      const place = nextTo(print.place, way);
       goTo(place.page);
       return printOf(place);
     },
+    near: (print) => [1, -1].map((way) => nextTo(print.place, way).print.photo),
     onEdit: (chosen) => adding.edit(chosen),
     onClose() {
       raised = null;
@@ -573,7 +576,7 @@ function mount({ createAlbumScene }, book) {
     return 0;
   }
 
-  function draw() {
+  function pose() {
     scene.pose({
       cover: cover.value,
       leaves: inSight(),
@@ -585,7 +588,14 @@ function mount({ createAlbumScene }, book) {
       alive,
       breath: invite(),
     });
+  }
+  let isFresh = false;
+  const seenFrom = [0, 0];
+  function draw() {
+    pose();
     scene.render();
+    isFresh = true;
+    look.forEach(({ value }, i) => { seenFrom[i] = value; });
   }
 
   function rest() {
@@ -634,8 +644,10 @@ function mount({ createAlbumScene }, book) {
         nextAlive(450);
       }
     }
-    draw();
     const done = !isMoving() && cover.isCalm && side.isCalm && !grip?.leaf;
+    const isAsleep = isFresh && done && settled && isOpen() && hasTurned && rise.isCalm && !alive && !grip
+      && look.every(({ value }, i) => Math.abs(value - seenFrom[i]) < STEADY);
+    if (!isAsleep) draw();
     if (done && !settled) rest();
     if (wanted && isLying() && !busy()) {
       const place = wanted;
@@ -647,6 +659,7 @@ function mount({ createAlbumScene }, book) {
   }
 
   function start(goesOn) {
+    if (!goesOn) isFresh = false;
     if (frame || !visible || document.hidden) return;
     if (!goesOn) lastTime = 0;
     frame = requestAnimationFrame(tick);
@@ -1053,7 +1066,8 @@ function mount({ createAlbumScene }, book) {
     settled = false;
     tell();
   }
-  draw();
+  scene.press.expect(around());
+  pose();
   const isHidden = holder && 'grown' in holder.dataset;
   const all = places.map(({ print }) => print.photo);
   const shapes = [all.find(({ width, height }) => width > height), all.find(({ width, height }) => width <= height)].filter(Boolean);
@@ -1139,6 +1153,13 @@ function list(book) {
 }
 
 let onChange = () => {};
+const probe = document.createElement('canvas').getContext('webgl2');
+probe?.getExtension('WEBGL_lose_context')?.loseContext();
+const drawing = probe && Promise.all([
+  import('./album-scene.js'),
+  ...['italic 400 24px "Instrument Serif"', '400 24px "Archivo Black"', '600 24px Bricolage'].map((face) => document.fonts.load(face)),
+]);
+drawing?.catch(() => {});
 await requireInside();
 const data = await readData();
 const photos = await readPhotos(data.fotos);
@@ -1156,15 +1177,10 @@ addButton.addEventListener('click', () => {
   adding.open();
 });
 const book = arrange(photos, data);
-const probe = document.createElement('canvas').getContext('webgl2');
-probe?.getExtension('WEBGL_lose_context')?.loseContext();
 let has3d = false;
-if (probe) {
+if (drawing) {
   try {
-    const [scene] = await Promise.all([
-      import('./album-scene.js'),
-      ...['italic 400 24px "Instrument Serif"', '400 24px "Archivo Black"', '600 24px Bricolage'].map((face) => document.fonts.load(face)),
-    ]);
+    const [scene] = await drawing;
     album.classList.add('has-3d');
     await mount(scene, book);
     has3d = true;

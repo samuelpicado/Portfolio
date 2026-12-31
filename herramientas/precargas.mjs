@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const PAGES = [
+  { page: 'aniversario/album/index.html', starts: ['js/aniversario/album/album.js', 'js/aniversario/album/album-scene.js'] },
   { page: 'aniversario/mapa/index.html', starts: ['js/aniversario/mapa/mapa.js', 'js/aniversario/mapa/map-scene.js'] },
   { page: 'aniversario/frasco/index.html', starts: ['js/aniversario/frasco/frasco.js', 'js/aniversario/frasco/jar-scene.js'] },
 ];

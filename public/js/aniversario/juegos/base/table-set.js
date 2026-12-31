@@ -67,7 +67,7 @@ export function ringPart(inner, outer, from, to, depth, at = 0) {
   return slab(shape, depth, 0.012, { segments: 3, curve: 9 }).translate(0, 0, at);
 }
 
-export const heartPieces = [heartRelief, heartModel];
+export const heartPieces = [heartRelief, () => heartModel().small];
 
 export function trayPieces({ wide, tall, thick, rim = 0.5, radius = 0.45 }) {
   const [fullWide, fullTall] = [wide + rim * 2, tall + rim * 2];

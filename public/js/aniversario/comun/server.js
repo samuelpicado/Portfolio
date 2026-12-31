@@ -11,11 +11,19 @@ export class Refusal extends Error {
   }
 }
 
-export async function ask(path, body, isLasting = false) {
-  let response;
+export const askAhead = () => fetch(`${API}sesion/`).catch(() => undefined);
+function answerAhead() {
+  const frame = window.frameElement;
+  const answer = frame?.asked;
+  if (answer) delete frame.asked;
+  return answer;
+}
+
+export async function ask(path, body, isLasting = false, ahead = undefined) {
+  let response = await ahead;
   const text = body && JSON.stringify(body);
   try {
-    response = await fetch(`${API}${path}/`, body && {
+    response ??= await fetch(`${API}${path}/`, body && {
       method: 'POST', headers: { 'content-type': 'application/json' }, body: text, keepalive: isLasting && text.length < LIGHT,
     });
   } catch {
@@ -39,7 +47,7 @@ function welcome({ name, files, memories }) {
 
 let known;
 export function session() {
-  known ??= ask('sesion').then((answer) => (answer.name ? welcome(answer) : { name: null, hasServer: true }), (problem) => {
+  known ??= ask('sesion', undefined, false, answerAhead()).then((answer) => (answer.name ? welcome(answer) : { name: null, hasServer: true }), (problem) => {
     if (!AT_HOME || problem.status !== 404) throw problem;
     isOpen = true;
     open(null);

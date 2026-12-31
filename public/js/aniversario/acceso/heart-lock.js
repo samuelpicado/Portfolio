@@ -113,44 +113,48 @@ function inflate(outline, depth) {
 }
 
 const SHELL = 0.955;
+const RINGS = 40;
+const CENTER = [265, 268];
+
+function skinAt(outline, heightSquared, ring, i) {
+  const r = Math.sin((ring / RINGS) * Math.PI * 0.5);
+  const edge = ring === RINGS;
+  const inner = edge ? 0.985 : 1;
+  const step = Math.max(0.4, 3 * Math.min(1, (1 - r) * 40 + 0.02));
+  const dx = (outline[i][0] - CENTER[0]) * r;
+  const dy = (outline[i][1] - CENTER[1]) * r;
+  const x = CENTER[0] + dx;
+  const y = CENTER[1] + dy;
+  const sx = CENTER[0] + dx * inner;
+  const sy = CENTER[1] + dy * inner;
+  const z = edge ? 0 : Math.sqrt(Math.max(0, heightSquared(x, y, i)));
+  const gx = (heightSquared(sx + step, sy, i) - heightSquared(sx - step, sy, i)) / (2 * step);
+  const gy = (heightSquared(sx, sy + step, i) - heightSquared(sx, sy - step, i)) / (2 * step);
+  return [x, y, z, gx, gy, Math.hypot(gx, gy, 2 * z) || 1];
+}
+
+function onSkin([x, y, z, gx, gy, length], side, positions, normals) {
+  const point = onLock(x, y, z * side);
+  positions.push(point.x, point.y, point.z);
+  normals.push(-gx / length, gy / length, (2 * z * side) / length);
+}
 
 function createHeartGeometry(outline, heightSquared) {
   const segments = outline.length;
-  const rings = 40;
-  const center = [265, 268];
   const positions = [];
   const normals = [];
   const halves = [[], []];
 
   const front = [];
-  for (let ring = 0; ring <= rings; ring += 1) {
-    const r = Math.sin((ring / rings) * Math.PI * 0.5);
-    const edge = ring === rings;
-    const inner = edge ? 0.985 : 1;
-    const step = Math.max(0.4, 3 * Math.min(1, (1 - r) * 40 + 0.02));
-    for (let i = 0; i < segments; i += 1) {
-      const dx = (outline[i][0] - center[0]) * r;
-      const dy = (outline[i][1] - center[1]) * r;
-      const x = center[0] + dx;
-      const y = center[1] + dy;
-      const sx = center[0] + dx * inner;
-      const sy = center[1] + dy * inner;
-      const z = edge ? 0 : Math.sqrt(Math.max(0, heightSquared(x, y, i)));
-      const gx = (heightSquared(sx + step, sy, i) - heightSquared(sx - step, sy, i)) / (2 * step);
-      const gy = (heightSquared(sx, sy + step, i) - heightSquared(sx, sy - step, i)) / (2 * step);
-      front.push([x, y, z, gx, gy, Math.hypot(gx, gy, 2 * z) || 1]);
-    }
+  for (let ring = 0; ring <= RINGS; ring += 1) {
+    for (let i = 0; i < segments; i += 1) front.push(skinAt(outline, heightSquared, ring, i));
   }
 
   [1, -1].forEach((side, half) => {
     const start = positions.length / 3;
     const indices = halves[half];
-    for (const [x, y, z, gx, gy, length] of front) {
-      const point = onLock(x, y, z * side);
-      positions.push(point.x, point.y, point.z);
-      normals.push(-gx / length, gy / length, (2 * z * side) / length);
-    }
-    for (let ring = 0; ring < rings; ring += 1) {
+    front.forEach((spot) => onSkin(spot, side, positions, normals));
+    for (let ring = 0; ring < RINGS; ring += 1) {
       for (let i = 0; i < segments; i += 1) {
         const next = (i + 1) % segments;
         const a = start + ring * segments + i;
@@ -173,7 +177,7 @@ function createHeartGeometry(outline, heightSquared) {
     return geometry;
   });
 
-  const middle = onLock(...center).toArray();
+  const middle = onLock(...CENTER).toArray();
   const insides = [1, -1].map((side, half) => {
     const start = half * front.length;
     const points = [];
@@ -208,12 +212,13 @@ function createHeartGeometry(outline, heightSquared) {
   return { whole, door, back, insides };
 }
 
-function thinOut({ attributes }, segments) {
-  const rings = 40;
+function createSmallHeart(outline, heightSquared) {
+  const segments = outline.length;
   const indices = [];
+  const half = (RINGS + 1) * segments;
   for (const side of [0, 1]) {
-    const start = side * (rings + 1) * segments;
-    for (let ring = 0; ring < rings; ring += 5) {
+    const start = side * half;
+    for (let ring = 0; ring < RINGS; ring += 5) {
       for (let i = 0; i < segments; i += 8) {
         const a = start + ring * segments + i;
         const b = start + ring * segments + ((i + 8) % segments);
@@ -225,11 +230,15 @@ function thinOut({ attributes }, segments) {
   }
   const kept = [...new Set(indices)];
   const places = new Map(kept.map((vertex, i) => [vertex, i]));
-  const geometry = new THREE.BufferGeometry();
-  ['position', 'normal'].forEach((name) => {
-    const { array } = attributes[name];
-    geometry.setAttribute(name, new THREE.Float32BufferAttribute(kept.flatMap((vertex) => [...array.subarray(vertex * 3, vertex * 3 + 3)]), 3));
+  const positions = [];
+  const normals = [];
+  kept.forEach((vertex) => {
+    const spot = vertex % half;
+    onSkin(skinAt(outline, heightSquared, Math.floor(spot / segments), spot % segments), vertex < half ? 1 : -1, positions, normals);
   });
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
   geometry.setIndex(indices.map((vertex) => places.get(vertex)));
   return geometry;
 }
@@ -244,15 +253,22 @@ export function heartRelief() {
 }
 
 let model;
+let whole;
+let small;
 let painted;
 export function heartModel() {
   if (!model) {
     const { outline, heightSquared } = heartRelief();
-    const geometry = createHeartGeometry(outline, heightSquared);
     model = {
       heightSquared,
-      geometry,
-      small: thinOut(geometry.whole, outline.length),
+      get geometry() {
+        whole ??= createHeartGeometry(outline, heightSquared);
+        return whole;
+      },
+      get small() {
+        small ??= createSmallHeart(outline, heightSquared);
+        return small;
+      },
       get picture() {
         painted ??= paintHeart();
         return painted;
