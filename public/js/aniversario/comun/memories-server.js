@@ -4,6 +4,7 @@ const FILES = ['source', 'medium', 'small', 'live', 'video'];
 const AT_ONCE = 3;
 const TOGETHER = 20;
 const LONG = 30000;
+const ALMOST = 0.99;
 const TRIES = 3;
 const MANY_TRIES = 9;
 const LONGEST_REST = 20000;
@@ -62,7 +63,7 @@ async function keepFiles(memory, isPatient, onProgress) {
   const total = news.reduce((sum, name) => sum + memory[name].size, 0);
   const tell = (name, part) => {
     parts.set(name, memory[name].size * part);
-    onProgress([...parts.values()].reduce((sum, value) => sum + value, 0) / total);
+    onProgress(Math.min(ALMOST, [...parts.values()].reduce((sum, value) => sum + value, 0) / total));
   };
   if (!news.length) return files;
   await insist(async () => {

@@ -2,6 +2,7 @@ import { dropMemory, keepMemories, newId, readMemories } from '../comun/memories
 import { createMoving } from '../comun/moving.js';
 import { printRatio, readDay } from '../comun/photos.js';
 import { Refusal, session } from '../comun/server.js';
+import { createProgress } from './album-progress.js';
 
 const LEAVING = 200;
 const LANES = 2;
@@ -53,6 +54,7 @@ const PARTS = `
     </div>
   </div>
   <div class="memory-strip" role="group" aria-label="Fotos elegidas"></div>
+  <div class="memory-progress" hidden><div class="memory-bar" role="progressbar" aria-label="Fotos guardadas" aria-valuemin="0" aria-valuemax="100"><span></span></div><p></p><p></p></div>
   <p class="memory-told" role="status"></p>
   <footer class="memory-foot">
     <button class="memory-less" type="button"></button>
@@ -256,18 +258,12 @@ export function createAdding(host, { reducedMotion, sound, onKept }) {
     }));
   }
 
-  function keepingWords() {
-    const { total, parts, isOver, words } = keeping;
-    if (words) return words;
-    if (isOver) return 'Terminando…';
-    const sent = [...parts.values()].reduce((sum, value) => sum + value, 0);
-    if (!sent) return 'Guardando…';
-    return total > MANY ? `Guardando ${Math.floor(sent)} de ${total}` : `Guardando ${Math.min(99, Math.floor((sent / total) * 100))} %`;
-  }
+  const sayKeeping = () => { if (keeping) keepButton.textContent = keeping.words ?? (keeping.isOver ? 'Terminando…' : meter.words); };
+  const meter = createProgress(part('progress'), { sizeOf: (item) => weightOf(item), onDraw: () => sayKeeping() });
   function showFoot() {
     const good = items.filter((item) => !isLost(item));
     const isStuck = editing && items.some(isBusy);
-    if (keeping) keepButton.textContent = keepingWords();
+    if (keeping) sayKeeping();
     else if (isStuck) keepButton.textContent = 'Preparando…';
     else if (editing) keepButton.textContent = 'Guardar los cambios';
     else if (!good.length) keepButton.textContent = 'Cerrar';
@@ -275,10 +271,10 @@ export function createAdding(host, { reducedMotion, sound, onKept }) {
     else keepButton.textContent = good.length > 1 && hasVideo(good) ? `Guardar los ${good.length}` : `Guardar ${many(good.length, 'foto', 'fotos')}`;
     keepButton.setAttribute('aria-disabled', String(Boolean(keeping || isStuck)));
     const canStop = keeping?.total > 1;
-    [part('work'), strip, moreButton, ...folderButtons].forEach((element) => { element.inert = Boolean(keeping); });
+    [part('work'), strip].forEach((element) => { element.inert = Boolean(keeping); });
     lessButton.inert = Boolean(keeping && (!canStop || keeping.isOver));
     lessButton.textContent = canStop ? 'Parar' : editing ? 'Quitar del álbum' : 'Quitar';
-    [moreButton, ...folderButtons].forEach((button) => { button.hidden = Boolean(editing) || (button !== moreButton && !HAS_FOLDERS); });
+    [moreButton, ...folderButtons].forEach((button) => { button.hidden = Boolean(editing || keeping) || (button !== moreButton && !HAS_FOLDERS); });
   }
 
   function layOut() {
@@ -433,6 +429,7 @@ export function createAdding(host, { reducedMotion, sound, onKept }) {
   function progress(item, done) {
     item.done = done;
     if (item === chosen) showMotion();
+    if (keeping) meter.draw();
   }
 
   async function animate(item) {
@@ -496,6 +493,17 @@ export function createAdding(host, { reducedMotion, sound, onKept }) {
     work();
   }
   const ofId = (id) => items.find((item) => item.id === id);
+  function showSent(id, sent) {
+    keeping.parts.set(id, sent);
+    const item = ofId(id);
+    if (item && sent === 1) item.isSent = true;
+    const button = buttons.get(item);
+    if (button) {
+      button.style.setProperty('--sent', sent);
+      button.dataset.sent = sent === 1 ? 'whole' : 'part';
+    }
+    meter.draw();
+  }
   async function keepNew() {
     const known = new Set(items.filter(isLost));
     items.forEach((item) => { item.isTaken = false; });
@@ -503,15 +511,11 @@ export function createAdding(host, { reducedMotion, sound, onKept }) {
     work();
     await keepMemories(readyOnes(), {
       isPatient: keeping.total > MANY,
-      onSent(id, part) {
-        keeping.parts.set(id, part);
-        const item = part === 1 && ofId(id);
-        if (item) item.isSent = true;
-        showFoot();
-      },
+      onSent: showSent,
       onKept: letGo,
       onRefused(id, problem) {
         keeping.parts.delete(id);
+        delete buttons.get(ofId(id))?.dataset.sent;
         Object.assign(ofId(id), { state: 'failed', problem: problem.message });
         refresh(ofId(id));
       },
@@ -541,9 +545,6 @@ export function createAdding(host, { reducedMotion, sound, onKept }) {
   let lamp;
   const stayAwake = async () => { if (keeping && !document.hidden) lamp = await navigator.wakeLock?.request('screen').catch(() => undefined); };
   document.addEventListener('visibilitychange', stayAwake);
-  ['offline', 'online'].forEach((kind) => window.addEventListener(kind, () => {
-    if (keeping?.total > MANY) tell(kind === 'offline' ? 'No hay internet. Sigue solo en cuanto vuelva.' : 'Ya volvió el internet.');
-  }));
 
   async function keep() {
     if (keepButton.getAttribute('aria-disabled') === 'true') return;
@@ -551,20 +552,18 @@ export function createAdding(host, { reducedMotion, sound, onKept }) {
       goAway();
       return;
     }
-    keeping = { total: items.filter((item) => !isLost(item)).length, parts: new Map(), done: 0, still: 0, isOver: false };
+    const good = items.filter((item) => !isLost(item));
+    let isWhole = false;
+    keeping = { total: good.length, parts: new Map(), done: 0, still: 0, isOver: false };
+    meter.start(good, keeping.parts);
     showFoot();
     stayAwake();
     try {
-      let isWhole = true;
       if (editing) {
         const known = (await readMemories()).find(({ id }) => id === chosen.id);
-        await keepMemories([{ ...known, id: chosen.id, ...wordsOf(chosen), ...('live' in chosen ? { live: chosen.filmProblem ? null : chosen.live ?? null } : {}) }], {
-          onSent(id, part) {
-            keeping.parts.set(id, part);
-            showFoot();
-          },
-        });
+        await keepMemories([{ ...known, id: chosen.id, ...wordsOf(chosen), ...('live' in chosen ? { live: chosen.filmProblem ? null : chosen.live ?? null } : {}) }], { onSent: showSent });
         landed.push(chosen.id);
+        isWhole = true;
       } else isWhole = await keepNew();
       if (isWhole) await leave();
       sound.play('press', 0.4);
@@ -574,6 +573,8 @@ export function createAdding(host, { reducedMotion, sound, onKept }) {
       tell([done && `${many(done, 'ya está guardada', 'ya están guardadas')}. Falta lo que ves aquí.`, whyNot(problem)].filter(Boolean).join(' '));
     } finally {
       keeping = null;
+      meter.stop(isWhole);
+      items.forEach((item) => { delete buttons.get(item)?.dataset.sent; });
       lamp?.release().catch(() => {});
       lamp = undefined;
       hideAsk(false);
@@ -672,6 +673,7 @@ export function createAdding(host, { reducedMotion, sound, onKept }) {
     hideAsk(false);
     keeping.isOver = true;
     wake?.();
+    meter.finish();
     showFoot();
   }
   function askToLeave() {

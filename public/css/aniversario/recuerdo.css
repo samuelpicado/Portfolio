@@ -538,6 +538,26 @@
   filter: drop-shadow(0 0 2px rgb(48 12 38 / .9));
 }
 
+.memory-group button[data-sent]::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset: auto 3px 3px;
+  block-size: 5px;
+  background: linear-gradient(90deg, #bb2664 calc(var(--sent, 0) * 100%), rgb(255 253 249 / .85) 0);
+}
+
+.memory-group button[data-sent="whole"] img { opacity: .5; }
+
+.memory-group button[data-sent="whole"]::before {
+  inset: 50% auto auto 50%;
+  inline-size: 1.7rem;
+  block-size: 1.7rem;
+  border-radius: 50%;
+  background: #bb2664 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6.500 12.500 3.700 3.700 7.300-8'/%3E%3C/svg%3E") center / 100%;
+  translate: -50% -50%;
+}
+
 .memory-group button[data-state="failed"]::after {
   content: "!";
   position: absolute;
@@ -548,6 +568,46 @@
   color: #8c0f45;
   font-weight: 800;
 }
+
+.memory-progress {
+  display: grid;
+  flex: none;
+  grid-template-columns: auto 1fr;
+  gap: .45rem 1rem;
+  padding: .75rem 2.2rem .35rem;
+  font-variant-numeric: tabular-nums;
+  animation: memory-fade .25s ease-out;
+}
+
+.memory-progress[hidden] { display: none; }
+
+.memory-bar {
+  grid-column: 1 / -1;
+  block-size: .6rem;
+  overflow: clip;
+  border-radius: 999px;
+  background: #f3cfdd;
+}
+
+.memory-bar span {
+  --part: 0;
+  display: block;
+  block-size: 100%;
+  border-radius: inherit;
+  background: #bb2664;
+  translate: calc((var(--part) - 1) * 100%);
+  transition: translate .45s ease-out;
+}
+
+.memory-progress p { font-weight: 650; }
+
+.memory-progress p:last-child {
+  color: var(--ink);
+  font-weight: 400;
+  text-align: end;
+}
+
+.memory-progress:not([hidden]) + .memory-told { color: var(--ink); }
 
 .memory-told {
   flex: none;
@@ -619,7 +679,8 @@
 
   .memory-group button { block-size: 3.4rem; }
 
-  .memory-told { padding-inline: 1.2rem; }
+  .memory-told,
+  .memory-progress { padding-inline: 1.2rem; }
 
   .memory-foot,
   .memory-ask {
