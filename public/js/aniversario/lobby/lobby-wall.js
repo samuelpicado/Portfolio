@@ -29,15 +29,16 @@ function createRow(place, index, photos, { top, height }, moving) {
   }, 0);
   const startOf = (slot) => Math.floor(slot / photos.length) * cycle + starts[wrap(slot, photos.length)];
 
-  const duration = ((LANE * 2) / natural) * 1000;
+  const reach = Math.max(LANE, cycle);
+  const duration = ((reach * 2) / natural) * 1000;
   const motion = lane.animate(
-    [{ transform: `translateX(${-side * LANE}px)` }, { transform: `translateX(${side * LANE}px)` }],
+    [{ transform: `translateX(${-side * reach}px)` }, { transform: `translateX(${side * reach}px)` }],
     { duration, fill: 'both' },
   );
   motion.pause();
   motion.currentTime = duration / 2;
-  const at = () => side * ((motion.currentTime / duration) * 2 - 1) * LANE;
-  const go = (x) => { motion.currentTime = ((x * side) / LANE + 1) * 0.5 * duration; };
+  const at = () => side * ((motion.currentTime / duration) * 2 - 1) * reach;
+  const go = (x) => { motion.currentTime = ((x * side) / reach + 1) * 0.5 * duration; };
   go(-index * 137);
 
   let shown = new Map();
@@ -76,7 +77,7 @@ function createRow(place, index, photos, { top, height }, moving) {
 
   function fill(width, more = 0) {
     let x = at();
-    if (Math.abs(x) > LANE * 0.8) {
+    if (Math.abs(x) > reach * 0.8) {
       const turns = Math.round(x / cycle);
       x -= turns * cycle;
       go(x);
