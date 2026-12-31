@@ -64,6 +64,7 @@ export function createTable(section, {
     return press(...options.map(([id]) => String(id)));
   }
 
+  let settling = 0;
   let shut = nothing;
   async function showCard({
     title, text, note, picture, body: more, says, buttons, lasts, isQuiet,
@@ -324,9 +325,16 @@ export function createTable(section, {
     },
     empty: () => stage?.empty(),
     resize() {
-      if (!canvas.clientWidth || !stage) return;
-      stage.setInset(insets());
-      hands.refresh();
+      const fill = () => {
+        if (!canvas.clientWidth || !stage) return;
+        stage.setInset(insets());
+        hands.refresh();
+      };
+      fill();
+      clearTimeout(settling);
+      settling = setTimeout(() => {
+        if (stage && (canvas.clientWidth !== stage.view.width || canvas.clientHeight !== stage.view.height)) fill();
+      }, 60);
     },
     spotOf,
     get stage() { return stage; },
