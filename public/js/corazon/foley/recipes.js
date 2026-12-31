@@ -745,6 +745,22 @@ const RECIPES = {
 };
 
 const LOOPS = {
+  'roll-felt': [4, 0.5, (tape, random) => {
+    const [low, nap] = [createNoise(random), createNoise(random)];
+    low.tune(90, 420, 0.7);
+    nap.tune(900, 2600);
+    for (let i = 0; i < tape.length; i += 1) {
+      const time = i / RATE;
+      const turn = 0.5 + 0.5 * Math.sin(TAU * 13 * time + 0.8 * Math.sin(TAU * 1.5 * time));
+      tape[i] = low.next() * (0.62 + 0.38 * turn) + nap.next() * (0.07 + 0.05 * turn);
+    }
+  }],
+  'roll-rail': [4, 0.5, (tape, random, seconds) => {
+    const s = createTake(seconds, 41);
+    s.drag(0, { length: seconds, pace: 34, level: 0.7, grit: 0.22, shape: () => 1, modes: [[610, 1, 0.05], [1490, 0.5, 0.03], [2720, 0.26, 0.016]] });
+    s.hiss(0, { length: seconds, low: 300, high: 1900, level: 0.08, shape: () => 1 });
+    tape.set(s.tape);
+  }],
   barrio: [13, 1.5, (tape, random) => {
     const noise = createNoise(random);
     const late = random() * 6;

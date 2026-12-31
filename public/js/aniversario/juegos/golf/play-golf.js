@@ -9,7 +9,9 @@ import {
   BALL, CUP, edgeOf, isInside,
 } from './golf-ground.js';
 import { HOLES } from './golf-holes.js';
-import { createBall, createGuide, createPutter } from './golf-tools.js';
+import {
+  createBall, createGuide, createPutter, createTrail,
+} from './golf-tools.js';
 import {
   ballOf, begin, callOf, hit, holeOf, isFinished, LIMIT, nextHole, parOf, pickHoles, relative, tee, totalOf,
 } from './rules-golf.js';
@@ -23,7 +25,8 @@ const AWAY = 0.62;
 const TICK = Math.PI / 90;
 const MOVES = 1500;
 const BREATH = 12;
-const NOISES = ['putt', 'brick', 'hole', 'boing', 'pipe', 'toot', 'glass-tap', 'splash', 'step-sand', 'wood-knock', 'bead', 'cloth'];
+const ROLLS = [['roll-felt', 0.26], ['roll-rail', 0.2]];
+const NOISES = ['roll-felt', 'roll-rail', 'putt', 'brick', 'hole', 'boing', 'pipe', 'toot', 'glass-tap', 'splash', 'step-sand', 'wood-knock', 'bead', 'cloth'];
 const nothing = () => {};
 const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
 
@@ -105,12 +108,21 @@ async function play(ctx, kept) {
   const putters = (mode === 'solo' ? ['rose'] : ['rose', 'chrome']).map((coat) => createPutter(kit, tools, coat));
   const guide = createGuide(stage, tools);
   const spray = createSpray(stage, tools);
+  const trails = coats.map((coat) => createTrail(stage, tools, coat));
+  let quiet = 0;
+  function hum(speed = 0, isMetal = false) {
+    clearTimeout(quiet);
+    const force = clamp(speed / 5);
+    ROLLS.forEach(([name, most], i) => sound.hold(name, force > 0.015 && Number(isMetal) === i ? most * (0.1 + 0.9 * force ** 0.8) : 0, 0.72 + force * 0.62));
+    if (speed) quiet = setTimeout(hum, 140);
+  }
 
   let made;
   let coming;
   let time = state.clock;
   let rate = 1;
   let isRolling = false;
+  let isMoving = false;
   let isHandy = false;
   let shown = [];
 
@@ -118,7 +130,7 @@ async function play(ctx, kept) {
     guide.hide();
     putters.forEach((putter) => { putter.visible = false; });
   }
-  const topAt = (x, y) => made.ground.height(x, y);
+  const topAt = (x, y) => made.ground.height(x, y) + made.ground.sink(x, y);
   const ballAt = (i) => {
     const { x, y } = state.balls[i];
     return [x, y, topAt(x, y)];
@@ -151,15 +163,23 @@ async function play(ctx, kept) {
   }
   const isBusy = () => made.ground.movers.length > 0;
 
-  const poseOf = ({ frame: { size, at, tilts }, group }) => ({
-    size, at, tilts, center: [group.position.x * stage.view.scale, 0, 0],
-  });
+  const poseOf = ({ frame, group }) => ({ ...frame, center: [group.position.x * stage.view.scale, 0, 0] });
+  function light(x) {
+    const [c, s] = [Math.cos(stage.view.turn), Math.sin(stage.view.turn)];
+    stage.shine([SUN[0] * c - SUN[1] * s, SUN[0] * s + SUN[1] * c, SUN[2]], [x, 0]);
+  }
   function settle() {
     tools.position.x = made.group.position.x;
     made.group.visible = true;
     course.settle(made.slot);
-    stage.shine(SUN, [made.group.position.x, 0]);
+    made.face(stage.view.turn);
+    light(made.group.position.x);
   }
+  const session = stage.session;
+  window.addEventListener('resize', function again() {
+    if (session !== stage.session) window.removeEventListener('resize', again);
+    else setTimeout(() => { if (session === stage.session && made && !isMoving) settle(); }, 80);
+  });
 
   let stopTide = nothing;
   let stopRide = nothing;
@@ -381,11 +401,13 @@ async function play(ctx, kept) {
     const { kind, ball, force } = event;
     const [x, y, z] = frames[Math.min(frames.length - 1, event.at)][ball];
     const loud = clamp(force);
+    if (['wall', 'post', 'spinner', 'mill'].includes(kind) && loud > 0.45) spray.burst('spark', [x, y, z + BALL], { high: 1.5, wide: 0.55, count: 7, size: 0.013, long: 380 });
     if (kind === 'wall') hear(made.hole.coat === 'log' ? 'wood-knock' : 'brick', 0.14 + loud * 0.62, 0.94 + loud * 0.14);
     else if (kind === 'post') hear('brick', 0.16 + loud * 0.6, 0.8);
     else if (kind === 'knock') hear('glass-tap', 0.2 + loud * 0.7, 0.62);
     else if (kind === 'bumper') {
       hear('boing', 0.3 + loud * 0.5);
+      spray.ripple([x, y, z + 0.004], { wide: 0.34, color: '#ff9cc4' });
       const top = made.bumpers[event.round];
       if (top) stage.tween(260, (part) => {
         const push = Math.sin(part * Math.PI) * 0.16;
@@ -416,12 +438,14 @@ async function play(ctx, kept) {
     const { frames, events } = run;
     const last = frames.length - 1;
     const past = balls.map(({ root }) => [root.position.x, root.position.y]);
+    const deep = balls.map(({ root }) => root.position.z - BALL);
     let [spent, next] = [0, 0];
     let isSandy = false;
     isRolling = true;
     return new Promise((resolve) => {
       const stop = stage.live((passed) => {
         spent += passed;
+        let [fast, isMetal] = [0, false];
         const at = Math.min(last, spent / BEAT);
         const k = Math.min(last - 1, Math.floor(at));
         const part = at - k;
@@ -435,12 +459,18 @@ async function play(ctx, kept) {
             const isRound = loop && Math.abs(x - loop.x) < loop.radius + 0.02 && z > 0.02;
             const [ux, uz] = isRound ? [(loop.x - x) / loop.radius, (loop.radius - z) / loop.radius] : [0, 1];
             balls[i].set(x + ux * BALL, y, z + uz * BALL);
-          } else balls[i].set(x, y, z + BALL);
+          } else balls[i].set(x, y, z + BALL + (from[3] ? 0 : made.ground.sink(x, y)));
           if (from[3] === 2 || to[3] === 2) root.visible = false;
           else if (!events.some(({ kind, ball, at: when }) => kind === 'splash' && ball === i && when <= at)) root.visible = true;
+          const speed = passed ? Math.hypot(x - past[i][0], y - past[i][1], z - deep[i]) / passed : 0;
+          fast = Math.max(fast, root.visible ? speed : 0);
+          isMetal ||= root.visible && from[3] === 1;
+          if (!reducedMotion.matches) trails[i].step(passed, root.visible && speed > 0.9 && speed < 30 ? [x, y, root.position.z - BALL * 0.72] : undefined);
+          deep[i] = z;
           balls[i].roll(x - past[i][0], y - past[i][1]);
           past[i] = [x, y];
         });
+        hum(fast, isMetal);
         while (next < events.length && events[next].at <= at + 1) {
           heed(events[next], frames);
           next += 1;
@@ -458,6 +488,8 @@ async function play(ctx, kept) {
         if (isBusy()) made.update(time);
         if (spent < last * BEAT) return;
         stop();
+        hum();
+        trails.forEach((trail) => trail.clear());
         isRolling = false;
         resolve();
       });
@@ -543,6 +575,7 @@ async function play(ctx, kept) {
     }
     for (const { ball, isIn, shots } of fresh) {
       const text = callOf(shots, made.hole.par, isIn);
+      let isBig = false;
       const whose = mode === 'versus' ? `${names[ball]}: ` : '';
       showTurn({ mode, who: mode === 'versus' ? ball : who, note: isIn ? text : 'Siete golpes, a otra cosa' });
       say(`${whose}${text}.`);
@@ -551,14 +584,15 @@ async function play(ctx, kept) {
         spray.burst(shots <= made.hole.par ? 'spark' : 'rose', [x, y, z + 0.05], { high: 2.9, wide: 0.62, long: 900 });
         spray.ripple([x, y, z + 0.004], { wide: 0.5, color: shots <= made.hole.par ? '#ffe9a0' : '#ffd3e6' });
         if (shots <= made.hole.par) sound.play('charm', 0.4);
-        if (shots === 1 || shots <= made.hole.par - 1) cheer?.(spotOf([x + made.group.position.x, y, z]));
+        isBig = shots === 1 || shots < made.hole.par;
+        if (isBig) cheer?.(spotOf([x + made.group.position.x, y, z]));
       }
       const { root } = balls[ball];
       if (!isIn) {
         await stage.tween(300, (part) => root.scale.setScalar(Math.max(0.001, 1 - back(part))));
         root.visible = false;
       }
-      await stage.wait(reducedMotion.matches ? 300 : 900);
+      await stage.wait(reducedMotion.matches ? 300 : isBig ? 1750 : 900);
       root.visible = false;
       root.scale.setScalar(1);
     }
@@ -584,7 +618,9 @@ async function play(ctx, kept) {
     balls.forEach(({ root }) => { root.visible = false; });
     const old = made;
     made = await stage.bound(coming);
+    isMoving = true;
     made.group.visible = true;
+    made.face(made.frame.turns[Number(stage.view.width > stage.view.height)]);
     course.settle(old.slot, made.slot);
     time = state.clock;
     made.update(time);
@@ -598,9 +634,10 @@ async function play(ctx, kept) {
     sound.play('paper', 0.2, 0.6);
     await stage.glide(poseOf(made), MOVES, {
       ease: smooth,
-      onStep(part) { stage.shine(SUN, [old.group.position.x + (made.group.position.x - old.group.position.x) * part, 0]); },
+      onStep(part) { light(old.group.position.x + (made.group.position.x - old.group.position.x) * part); },
     });
     glides();
+    isMoving = false;
     settle();
     old.drop();
     course.settle(made.slot);

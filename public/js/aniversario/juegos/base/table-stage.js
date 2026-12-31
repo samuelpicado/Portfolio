@@ -235,7 +235,7 @@ export function createStage(canvas, tagsPlace, { reducedMotion }) {
     camera.updateProjectionMatrix();
     const [roomWide, roomTall] = [Math.max(80, width - inset[1] - inset[3]), Math.max(80, height - inset[0] - inset[2])];
     const edges = isRound ? ROUND : SQUARE;
-    const corners = edges.flatMap(([x, y]) => [-thick, top].map((z) => [at[0] + (x * wide) / 2, at[1] + (y * tall) / 2, z]));
+    const corners = view.hull ?? edges.flatMap(([x, y]) => [-thick, top].map((z) => [at[0] + (x * wide) / 2, at[1] + (y * tall) / 2, z]));
     const measure = () => {
       aim();
       const all = corners.map((corner) => project(...corner));
@@ -366,7 +366,7 @@ export function createStage(canvas, tagsPlace, { reducedMotion }) {
       isHeld = true;
       drawn = new Promise((resolve) => { tellDrawn = resolve; });
       Object.assign(view, {
-        size, at, thick, tilts: tilt, turns, inset, isRound, lift: 0, turn: 0, center: [0, 0, 0],
+        size, at, thick, tilts: tilt, turns, inset, isRound, hull: undefined, lift: 0, turn: 0, center: [0, 0, 0],
       });
       gliding = undefined;
       camera.fov = fov;
@@ -460,6 +460,7 @@ export function createStage(canvas, tagsPlace, { reducedMotion }) {
       const from = poseOf();
       Object.assign(view, next);
       if (view.tilts) view.tilt = view.tilts[Number(view.width > view.height)];
+      if (view.turns) view.turn = view.turns[Number(view.width > view.height)];
       world.updateMatrixWorld(true);
       fit();
       const to = poseOf();

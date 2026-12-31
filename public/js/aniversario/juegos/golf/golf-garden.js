@@ -116,6 +116,15 @@ export function tulip(put, [x, y, z = 0], seed, color, size = 0.13) {
 export function bed(put, spots, seed, colors) {
   spots.forEach(([x, y], i) => tulip(put, [x, y], seed + i, pick(colors, i + seed)));
 }
+export function heartBed(put, [x, y, z], size, seed) {
+  const some = chaos(seed * 19 + 4);
+  const at = (turn, part) => [x + size * part * Math.sin(turn) ** 3, y + (size * part * (13 * Math.cos(turn) - 5 * Math.cos(2 * turn) - 2 * Math.cos(3 * turn) - Math.cos(4 * turn))) / 16];
+  put(heartOf(size * 2.12, 0.03, 0.01), '#6b4a31', [x, y + size * 0.02, z + 0.012], { grain: 'crumb' });
+  round(30, (turn, i) => rock(put, [...at(turn, 1.05), z], some(0.034, 0.046), i, pick(['#f1e8db', '#ddd2c3', '#fffaf2'], i)));
+  round(20, (turn, i) => tulip(put, [...at(turn, 0.84), z + 0.02], i + seed, pick(['#ff5f9c', '#ff86b8'], i), 0.1), 0.1);
+  round(13, (turn, i) => tulip(put, [...at(turn, 0.54), z + 0.02], i + seed + 9, pick(['#ffffff', '#ffe1ec'], i), 0.1), 0.3);
+  round(6, (turn, i) => tulip(put, [...at(turn, 0.24), z + 0.02], i + seed + 5, '#f0326f', 0.105), 0.5);
+}
 export function lamp(put, [x, y], tall = 1.25) {
   const iron = { bin: 'metal', grain: 'brushed' };
   put(spun('golf lamp foot', [[0, 0], [0.13, 0], [0.13, 0.04], [0.09, 0.07], [0.06, 0.15], [0.036, 0.19], [0, 0.19]], 22, 0.006), IRON, [x, y, 0], iron);
@@ -165,13 +174,13 @@ export function heartStone(put, [x, y], size, color, lean = 0) {
   put(heartOf(0.3, 0.05, 0.016), color, [x, y, 0.0], { size, turn: [0, 0, lean], ...stone });
 }
 
-export function scatter(ground, put, seed, taken, { from = [-3.4, -4.2], to = [3.4, 4.1], many = 150 } = {}) {
+export function scatter(ground, put, seed, taken, { from = [-3.4, -4.2], to = [3.4, 4.1], many = 150, place = (x, y) => [x, y] } = {}) {
   const some = chaos(seed * 17 + 3);
   const { spots } = ground.lane;
   const isFree = (x, y, room) => !isInside(spots, x, y) && edgeOf(spots, x, y) > 0.13 + room && taken.every(([tx, ty, reach]) => Math.hypot(tx - x, ty - y) > reach + room);
   let placed = 0;
   for (let i = 0; i < many * 4 && placed < many; i += 1) {
-    const [x, y, kind] = [some(from[0], to[0]), some(from[1], to[1]), some()];
+    const [[x, y], kind] = [place(some(from[0], to[0]), some(from[1], to[1])), some()];
     if (!isFree(x, y, kind > 0.93 ? 0.13 : 0.075)) continue;
     placed += 1;
     if (kind < 0.62) tuft(put, [x, y, -0.02], i, some(0.08, 0.14), 6);

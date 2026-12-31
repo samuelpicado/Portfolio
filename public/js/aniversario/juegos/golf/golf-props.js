@@ -7,8 +7,10 @@ import {
 import { outlined } from '../../lobby/lobby-kit.js';
 import { slab, TAU, THREE } from '../base/table-set.js';
 import {
-  daisy, lantern, LEAVES, petalColors, rock, shrub, tulip,
+  daisy, lantern, LEAVES, petalColors, rock, shrub, tuft, tulip,
 } from './golf-garden.js';
+import { walkOf } from './golf-grass.js';
+import { isInside } from './golf-ground.js';
 
 export const boundsOf = (spots) => {
   const [xs, ys] = [spots.map(({ x }) => x), spots.map(({ y }) => y)];
@@ -95,18 +97,42 @@ export const BLOCKS = {
     lantern(put, [area.x, area.y, 0.248], 0.92);
   },
   loop(put, block) {
-    put(prism(block.spots, 0.13, 0.014), '#fff3ec', [0, 0, 0.052], wood);
-    put(prism(block.spots, 0.02, 0.008, 0.002), '#e8508e', [0, 0, 0.118], shiny);
-    put(prism(block.spots, 0.006, 0.002, -0.036), '#ffe6ef', [0, 0, 0.13], { grain: 'linen' });
     const area = boundsOf(block.spots);
-    if (area.deep < 0.6) return;
-    const inner = block.spots.filter(({ y }) => y > area.low);
-    if (!inner.length) return;
-    const [x, y] = [area.x, area.high - 0.36];
-    put(prism([[-0.4, -0.22], [0.4, -0.22], [0.4, 0.24], [-0.4, 0.24]].map(([dx, dy]) => ({ x: x + dx, y: y + dy, nx: 0, ny: 0 })), 0.05, 0.012), '#5c3d2a', [0, 0, 0.13], { grain: 'crumb' });
-    const color = petals(4);
+    const walk = walkOf(block.spots);
+    put(prism(block.spots, 0.12, 0.004, -0.012), '#fff6ee', [0, 0, 0.05], wood);
+    const panels = Math.round(walk.long / 0.12) * 2;
+    for (let i = 0; i < panels; i += 1) {
+      const spot = walk.at(((i + 0.5) / panels) * walk.long);
+      put(box(Number((walk.long / panels + 0.003).toFixed(4)), 0.016, 0.1, 0.002, 0.003), i % 2 ? '#fff6ee' : '#f2508f', [spot.x - spot.nx * 0.009, spot.y - spot.ny * 0.009, 0.046], { turn: [0, 0, Math.atan2(spot.ny, spot.nx) - HALF], ...wood });
+    }
+    put(prism(block.spots, 0.024, 0.009, 0.004), '#fffaf4', [0, 0, 0.106], shiny);
     const some = chaos(23);
-    for (let i = 0; i < 26; i += 1) daisy(put, [x - 0.325 + (i % 7) * 0.1 + (Math.floor(i / 7) % 2) * 0.045 + some(-0.018, 0.018), y - 0.155 + Math.floor(i / 7) * 0.115 + some(-0.024, 0.024), 0.15], i, { color: color(i), size: 0.05, tall: 0.07 });
+    const rows = Math.round((area.deep - 0.07) / 0.088);
+    for (let k = 0; k < rows; k += 1) {
+      const y = area.low + 0.035 + ((k + 0.5) / rows) * (area.deep - 0.07);
+      const half = (area.deep - 0.07) / rows / 2;
+      const isOn = (x) => [-1, 1].every((side) => isInside(block.spots, x, y + side * half));
+      const across = Array.from({ length: 105 }, (_, i) => area.left + 0.035 + (i / 104) * (area.wide - 0.07)).filter((x) => isOn(x + 0.03) && isOn(x - 0.03));
+      if (!across.length) continue;
+      const [from, to] = [across[0], across.at(-1)];
+      put(box(Number((to - from).toFixed(3)), Number((half * 2 - 0.007).toFixed(4)), 0.016, 0.004, 0.004), pick(['#f1cfa0', '#e9c28f', '#f6d9b0'], k * 2 + Math.floor(some(0, 3))), [(from + to) / 2, y, 0.121], wood);
+      [from + 0.022, to - 0.022].forEach((x) => put(orb(0.007, 7), '#c98d57', [x, y, 0.129], { size: [1, 1, 0.4] }));
+    }
+    const bulbs = Math.round(walk.long / 0.115);
+    for (let i = 0; i < bulbs; i += 1) {
+      const spot = walk.at((i / bulbs) * walk.long);
+      put(orb(0.0135, 9), i % 2 ? '#ffd23f' : '#ff7fb0', [spot.x - spot.nx * 0.016, spot.y - spot.ny * 0.016, 0.124], shiny);
+    }
+    if (area.deep < 0.6) return;
+    const [x, y, wide, deep] = [area.x, area.high - 0.31, 0.78, 0.4];
+    put(box(wide - 0.03, deep - 0.03, 0.05, 0.01, 0.006), '#5c3d2a', [x, y, 0.15], { grain: 'crumb' });
+    [[0, -1, wide, 0.034], [0, 1, wide, 0.034], [-1, 0, 0.034, deep], [1, 0, 0.034, deep]].forEach(([dx, dy, w, d]) => put(box(w, d, 0.075, 0.008, 0.007), '#f2508f', [x + dx * (wide / 2 - 0.017), y + dy * (deep / 2 - 0.017), 0.16], shiny));
+    const color = petals(4);
+    for (let i = 0; i < 28; i += 1) {
+      const [dx, dy] = [-0.315 + (i % 7) * 0.099 + (Math.floor(i / 7) % 2) * 0.036 + some(-0.012, 0.012), -0.13 + Math.floor(i / 7) * 0.086 + some(-0.012, 0.012)];
+      daisy(put, [x + dx, y + dy, 0.17], i, { color: color(i), size: 0.05, tall: some(0.05, 0.09) });
+      if (i % 2) tuft(put, [x + dx + 0.03, y + dy + 0.02, 0.165], i, 0.055, 4);
+    }
   },
   station(put, block) {
     const area = boundsOf(block.spots);

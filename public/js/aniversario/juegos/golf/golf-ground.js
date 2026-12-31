@@ -112,6 +112,10 @@ const MOVERS = {
   spinner({ at: [x, y], long, thick, speed, turn = 0, core }) {
     return {
       zone: (px, py) => reach(px - x, py - y) < long + thick + BALL - 0.002,
+      wayOut(px, py) {
+        const away = reach(px - x, py - y) || 1;
+        return [(px - x) / away, (py - y) / away];
+      },
       bodies(time) {
         const angle = turn + speed * time;
         const [dx, dy] = [cosine(angle) * long, sine(angle) * long];
@@ -127,6 +131,7 @@ const MOVERS = {
     const span = Math.sqrt(long * long - (hub - low) * (hub - low));
     return {
       zone: (px, py) => Math.abs(px - x) < span + wide * 0.5 && Math.abs(py - y) < BALL + 0.018,
+      wayOut: () => [0, -1],
       bodies(time) {
         const all = [];
         for (let i = 0; i < 4; i += 1) {
@@ -154,6 +159,7 @@ const MOVERS = {
     };
     return {
       zone: (px, py) => Math.abs(py - y) < wide + BALL + 0.01,
+      wayOut: (px, py) => [0, py < y ? -1 : 1],
       bodies(time) {
         const { x, pace } = placeAt(time);
         const [half, nose] = [long / 2, wide + 0.05];
@@ -202,6 +208,8 @@ function layRail({ line, mouth = 0.12, isHidden = false, isOneWay = false }) {
   return { long, at, ends, mouth, isHidden, spots };
 }
 
+export const dipOf = (away) => 0.06 * eased(away / 0.2);
+
 export function layGround(hole) {
   const lane = tracePath(hole.lane);
   const blocks = (hole.blocks ?? []).map((block) => ({ ...block, ...tracePath(block.lane) }));
@@ -235,6 +243,10 @@ export function layGround(hole) {
     slope: (x, y) => (lifts.length ? [(height(x + NEAR, y) - height(x - NEAR, y)) / (NEAR * 2), (height(x, y + NEAR) - height(x, y - NEAR)) / (NEAR * 2)] : [0, 0]),
     isWet: (x, y) => waters.length > 0 && covers(waters, x, y),
     isSandy: (x, y) => sands.length > 0 && covers(sands, x, y),
+    sink(x, y) {
+      const own = sands.find(({ spots }) => isInside(spots, x, y));
+      return own ? -dipOf(edgeOf(own.spots, x, y)) : 0;
+    },
     cup: [...hole.cup, height(...hole.cup)],
   };
 }

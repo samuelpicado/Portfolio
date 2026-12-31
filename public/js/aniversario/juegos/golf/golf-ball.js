@@ -284,6 +284,7 @@ export function strike(ground, start, who, {
         const touch = touchLine(ball, ax, ay, bx, by, thick);
         if (!touch) return;
         ball.isStill = false;
+        ball.isHit = true;
         const [x, y] = [ball.x - touch.nx * BALL - cx, ball.y - touch.ny * BALL - cy];
         bump(ball, touch, 0.45, { vx: vx - spin * y, vy: vy + spin * x, kind: mover.kind });
       });
@@ -332,6 +333,17 @@ export function strike(ground, start, who, {
     if (step % 240 === 0) {
       balls.forEach((ball, i) => {
         const mark = marks[i];
+        const mover = mark && ball.isHit && isLively(ball) && !ball.isCaught && !ball.rail && reach(ball.x - mark[0], ball.y - mark[1]) < 0.3 ? ground.movers.find(({ zone }) => zone(ball.x, ball.y)) : undefined;
+        ball.held = mover ? (ball.held ?? 0) + 1 : 0;
+        ball.isHit = false;
+        if (ball.held >= 3) {
+          const [ox, oy] = mover.wayOut(ball.x, ball.y);
+          ball.vx = ox * 0.9;
+          ball.vy = oy * 0.9;
+          ball.isStill = false;
+          ball.held = 0;
+          return;
+        }
         if (mark && isLively(ball) && !ball.isCaught && !ball.rail && reach(ball.x - mark[0], ball.y - mark[1]) < 0.02) {
           ball.isStill = true;
           ball.isAir = false;

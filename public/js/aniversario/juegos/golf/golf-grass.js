@@ -2,7 +2,9 @@ import { blank } from '../base/table-stage.js';
 import { TAU, THREE } from '../base/table-set.js';
 import { chaos } from '../base/model-parts.js';
 import { FINE } from '../../comun/sharpness.js';
-import { CUP, edgeOf, isInside } from './golf-ground.js';
+import {
+  CUP, dipOf, edgeOf, isInside,
+} from './golf-ground.js';
 
 export const GAP = 16;
 export const LAWN = -0.022;
@@ -148,15 +150,31 @@ export function createGrass(stage) {
   const lawn = stage.add(plane, lawnSkin, { at: [0, 0, LAWN], casts: false });
 
   const turfMap = map('turf', paintTurf);
-  const turfSkin = (cup) => {
+  const hollowOf = (sands) => {
+    const all = sands.flatMap(({ spots }) => spots);
+    const [left, low] = [Math.min(...all.map(({ x }) => x)) - 0.1, Math.min(...all.map(({ y }) => y)) - 0.1];
+    const [wide, tall] = [Math.max(...all.map(({ x }) => x)) + 0.1 - left, Math.max(...all.map(({ y }) => y)) + 0.1 - low];
+    const [cols, rows] = [Math.ceil(wide / 0.016), Math.ceil(tall / 0.016)];
+    const cells = new Uint8Array(cols * rows);
+    for (let i = 0; i < cells.length; i += 1) {
+      const [x, y] = [left + (((i % cols) + 0.5) / cols) * wide, low + ((Math.floor(i / cols) + 0.5) / rows) * tall];
+      const deep = Math.max(...sands.map(({ spots }) => edgeOf(spots, x, y) * (isInside(spots, x, y) ? 1 : -1)));
+      cells[i] = Math.round(Math.min(1, Math.max(0, 0.5 + deep * 5)) * 255);
+    }
+    const sheet = stage.keep(new THREE.DataTexture(cells, cols, rows, THREE.RedFormat));
+    Object.assign(sheet, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, unpackAlignment: 1, needsUpdate: true });
+    return { hollow: { value: sheet }, area: { value: new THREE.Vector4(left, low, wide, tall) } };
+  };
+  const turfSkin = (cup, sands) => {
     const own = { value: new THREE.Vector3(...cup.slice(0, 2), CUP) };
+    const hollow = sands.length ? hollowOf(sands) : undefined;
     const material = stage.keep(new THREE.MeshLambertMaterial({ map: turfMap, vertexColors: true }));
     material.onBeforeCompile = (shader) => {
-      shader.uniforms.cup = own;
+      Object.assign(shader.uniforms, { cup: own }, hollow);
       shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vSpot;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSpot = position.xy;');
-      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vSpot;\nuniform vec3 cup;').replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (distance(vSpot, cup.xy) < cup.z) discard;');
+      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vSpot;\nuniform vec3 cup;${hollow ? '\nuniform sampler2D hollow;\nuniform vec4 area;' : ''}`).replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\nif (distance(vSpot, cup.xy) < cup.z) discard;${hollow ? '\nvec2 inArea = (vSpot - area.xy) / area.zw;\nif (max(abs(inArea.x - 0.5), abs(inArea.y - 0.5)) < 0.5 && texture2D(hollow, inArea).r > 0.5) discard;' : ''}`);
     };
-    material.customProgramCacheKey = () => 'golf turf';
+    material.customProgramCacheKey = () => (hollow ? 'golf turf hollow' : 'golf turf');
     return material;
   };
   const sandMap = map('sand', paintSand);
@@ -172,7 +190,7 @@ export function createGrass(stage) {
   };
 }
 
-export function turfOf(ground, { tint, skip = () => false, paint }) {
+export function turfOf(ground, { tint, skip = () => false, sun = [0, 0] }) {
   const { spots } = ground.lane;
   const [xs, ys] = [spots.map(({ x }) => x), spots.map(({ y }) => y)];
   const [left, low] = [Math.floor(Math.min(...xs) / CELL) - 2, Math.floor(Math.min(...ys) / CELL) - 2];
@@ -190,8 +208,8 @@ export function turfOf(ground, { tint, skip = () => false, paint }) {
     const away = edgeOf(spots, x, y);
     const band = Math.sin((y * TAU) / 0.86) > 0 ? 1.035 : 0.965;
     const tone = band * (1 - 0.34 * Math.exp(-away / 0.055)) * (1 + Math.sin(x * 2.1 + 1) * Math.sin(y * 1.3) * 0.045);
-    own.copy(color).multiplyScalar(tone);
-    paint?.(own, x, y);
+    const relief = Math.min(0.3, Math.max(-0.34, -(gx * sun[0] + gy * sun[1]) * 0.95));
+    own.copy(color).multiplyScalar(tone * (1 + relief));
     places.push(x, y, ground.height(x, y));
     ways.push(-gx / size, -gy / size, 1 / size);
     tones.push(own.r, own.g, own.b);
@@ -213,21 +231,55 @@ export function turfOf(ground, { tint, skip = () => false, paint }) {
   return geometry;
 }
 
-export function fillOf({ spots }, tile, toneAt = () => [1, 1, 1], z = 0) {
+export function arrowsOf(ground, places) {
+  const [spots, ways, index] = [[], [], []];
+  places.forEach(([cx, cy]) => {
+    const [gx, gy] = ground.slope(cx, cy);
+    const steep = Math.hypot(gx, gy) || 1;
+    const [dx, dy] = [-gx / steep, -gy / steep];
+    [-1, 1].forEach((side) => {
+      const from = spots.length / 3;
+      for (let i = 0; i <= 5; i += 1) {
+        [0, 0.05].forEach((thick) => {
+          const [along, across] = [0.07 - (i / 5) * 0.12 - thick, (i / 5) * 0.12 * side];
+          const [x, y] = [cx + dx * along - dy * across, cy + dy * along + dx * across];
+          spots.push(x, y, ground.height(x, y) + 0.0022);
+          const [sx, sy] = ground.slope(x, y);
+          const size = Math.hypot(sx, sy, 1);
+          ways.push(-sx / size, -sy / size, 1 / size);
+        });
+      }
+      for (let i = 0; i < 5; i += 1) {
+        const [a, b, c, d] = [0, 1, 3, 2].map((k) => from + i * 2 + k);
+        index.push(...(side > 0 ? [a, d, c, a, c, b] : [a, c, d, a, b, c]));
+      }
+    });
+  });
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(spots, 3));
+  geometry.setAttribute('normal', new THREE.Float32BufferAttribute(ways, 3));
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((spots.length / 3) * 2), 2));
+  geometry.setIndex(index);
+  return geometry;
+}
+
+export function fillOf({ spots }, tile, toneAt = () => [1, 1, 1], highAt = () => 0) {
   const outline = spots.map(({ x, y }) => new THREE.Vector2(x, y));
   const middle = spots.reduce(([x, y], spot) => [x + spot.x / spots.length, y + spot.y / spots.length], [0, 0]);
-  const rings = [0, 0.05, 0.12, 0.25, 0.5];
+  const rings = [0, 0.04, 0.09, 0.15, 0.22, 0.32, 0.45, 0.6, 0.8];
   const [places, ways, tones, map, index] = [[], [], [], [], []];
   rings.forEach((part) => outline.forEach(({ x, y }) => {
     const [px, py] = [x + (middle[0] - x) * part, y + (middle[1] - y) * part];
-    places.push(px, py, z);
+    const away = part ? edgeOf(spots, px, py) : 0;
+    places.push(px, py, highAt(away));
     ways.push(0, 0, 1);
-    tones.push(...toneAt(edgeOf(spots, px, py), px, py));
+    tones.push(...toneAt(away, px, py));
     map.push(px / tile, py / tile);
   }));
-  places.push(...middle, z);
+  const deepest = edgeOf(spots, ...middle);
+  places.push(...middle, highAt(deepest));
   ways.push(0, 0, 1);
-  tones.push(...toneAt(edgeOf(spots, ...middle), ...middle));
+  tones.push(...toneAt(deepest, ...middle));
   map.push(middle[0] / tile, middle[1] / tile);
   const many = outline.length;
   for (let k = 0; k < rings.length; k += 1) {
@@ -244,6 +296,34 @@ export function fillOf({ spots }, tile, toneAt = () => [1, 1, 1], z = 0) {
   return geometry;
 }
 
+export function bunkerOf(sand, sun) {
+  const { spots } = sand;
+  return fillOf(sand, 0.9, (away, x, y) => {
+    const near = spots.reduce((best, spot) => (Math.hypot(spot.x - x, spot.y - y) < Math.hypot(best.x - x, best.y - y) ? spot : best));
+    const facing = -(near.nx * sun[0] + near.ny * sun[1]);
+    const lip = 1 - Math.min(1, away / 0.16);
+    const tone = 1 + (facing > 0 ? 0.08 : 0.34) * facing * lip - 0.24 * Math.exp(-away / 0.02);
+    return [tone, tone * (1 - lip * 0.03), tone * (1 - lip * 0.08)];
+  }, (away) => -0.008 - dipOf(away));
+}
+export function lipOf(ground, { spots }, tint) {
+  const walk = walkOf(spots);
+  const count = Math.round(walk.long / 0.045);
+  const [turf, earth] = [new THREE.Color(tint), new THREE.Color('#8d6a3f')];
+  const [edge, low] = [turf.clone().multiplyScalar(1.22), turf.clone().multiplyScalar(0.62)];
+  const some = chaos(Math.round(walk.long * 53));
+  const rows = Array.from({ length: count }, (_, i) => {
+    const spot = walk.at((i / count) * walk.long);
+    const [jag, shade] = [some(-0.006, 0.006), some(0.94, 1.06)];
+    return {
+      along: (i / count) * walk.long,
+      tones: [low, earth, low, edge, turf].map(({ r, g, b }) => [r * shade, g * shade, b * shade]),
+      line: [[-0.022, -0.05], [-0.018, -0.012], [-0.012 + jag * 0.4, 0.002], [0.006 + jag * 0.5, 0.009], [0.05 + jag, 0.0006]].map(([out, z]) => [spot.x + spot.nx * out, spot.y + spot.ny * out, ground.height(spot.x, spot.y) + z]),
+    };
+  });
+  return sweep(rows, true);
+}
+
 const BLOCKS = {
   brick: { long: 0.215, colors: ['#b5533a', '#c4654a', '#a34630', '#bd5c41', '#ad4d38', '#cb7355'], mortar: '#cdbba6', rough: 0.004, grain: 'brick' },
   stone: { long: 0.27, vary: 0.34, colors: ['#b9b2a8', '#a59e97', '#c9c1b3', '#968f8b', '#bcb0a0', '#d3cabb'], mortar: '#6c675f', rough: 0.014, grain: 'stone', round: 0.03 },
@@ -255,10 +335,10 @@ const BLOCKS = {
 function sweep(rows, isLoop) {
   const [spots, uv, tones, index] = [[], [], [], []];
   const across = rows[0].line.length;
-  rows.forEach(({ line, tone, along }) => line.forEach(([x, y, z], k) => {
+  rows.forEach(({ line, tone, tones: own, along }) => line.forEach(([x, y, z], k) => {
     spots.push(x, y, z);
     uv.push(along, k * 0.03);
-    tones.push(...tone);
+    tones.push(...(own?.[k] ?? tone));
   }));
   const many = isLoop ? rows.length : rows.length - 1;
   for (let j = 0; j < many; j += 1) {

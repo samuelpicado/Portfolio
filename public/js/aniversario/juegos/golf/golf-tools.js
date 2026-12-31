@@ -108,6 +108,54 @@ export function createPutter(kit, parent, coat) {
   return hinge;
 }
 
+const TAIL = 20;
+export function createTrail(stage, parent, coat) {
+  const sheet = new THREE.BufferGeometry();
+  const [spots, tones] = [new Float32Array(TAIL * 6), new Float32Array(TAIL * 8)];
+  const [place, tone] = [new THREE.BufferAttribute(spots, 3), new THREE.BufferAttribute(tones, 4)];
+  sheet.setAttribute('position', place);
+  sheet.setAttribute('color', tone);
+  sheet.setIndex(Array.from({ length: TAIL - 1 }, (_, i) => [i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2]).flat());
+  const mesh = new THREE.Mesh(sheet, stage.keep(new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide })));
+  mesh.frustumCulled = false;
+  mesh.visible = false;
+  mesh.renderOrder = 3;
+  parent.add(mesh);
+  const color = new THREE.Color(HUES[coat].ball).lerp(new THREE.Color('#ffffff'), 0.62);
+  let past = [];
+  return {
+    clear() {
+      past = [];
+      mesh.visible = false;
+    },
+    step(passed, spot) {
+      past.forEach((one) => { one.age += passed; });
+      past = past.filter(({ age }) => age < 0.34);
+      const last = past.at(-1);
+      if (spot && (!last || Math.hypot(spot[0] - last.x, spot[1] - last.y) > 0.03)) {
+        past.push({ x: spot[0], y: spot[1], z: spot[2], age: 0 });
+        if (past.length > TAIL - 1) past.shift();
+      }
+      const line = spot ? [...past, { x: spot[0], y: spot[1], z: spot[2], age: 0 }] : past;
+      mesh.visible = line.length > 2;
+      if (!mesh.visible) return;
+      for (let i = 0; i < TAIL; i += 1) {
+        const own = line[Math.min(i, line.length - 1)];
+        const [from, to] = [line[clamp(i - 1, 0, line.length - 2)], line[clamp(i + 1, 1, line.length - 1)]];
+        const [dx, dy] = [to.x - from.x, to.y - from.y];
+        const long = Math.hypot(dx, dy) || 1;
+        const part = Math.min(i, line.length - 1) / (line.length - 1);
+        const wide = BALL * (0.12 + 0.7 * part);
+        spots.set([own.x - (dy / long) * wide, own.y + (dx / long) * wide, own.z, own.x + (dy / long) * wide, own.y - (dx / long) * wide, own.z], i * 6);
+        const force = 0.5 * part ** 1.6 * (1 - own.age / 0.34);
+        tones.set([color.r, color.g, color.b, force, color.r, color.g, color.b, force], i * 8);
+      }
+      place.needsUpdate = true;
+      tone.needsUpdate = true;
+    },
+  };
+}
+
 const DOTS = 44;
 export function createGuide(stage, parent) {
   const sheet = stage.keep(new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, depthWrite: false }));
