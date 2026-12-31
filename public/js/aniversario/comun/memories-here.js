@@ -26,9 +26,13 @@ async function use(mode, act) {
 
 export const readMemories = () => use('readonly', (shelf) => shelf.getAll()).then((all) => all ?? [], () => []);
 
-export async function keepMemories(memories) {
+export async function keepMemories(memories, { onSent, onKept } = {}) {
   navigator.storage?.persist?.().catch(() => {});
-  await use('readwrite', (shelf) => { memories.forEach((memory) => shelf.put(memory)); });
+  for await (const memory of memories) {
+    await use('readwrite', (shelf) => shelf.put(memory));
+    onSent?.(memory.id, 1);
+    onKept?.([memory.id]);
+  }
 }
 
 export const dropMemory = (id) => use('readwrite', (shelf) => shelf.delete(id));

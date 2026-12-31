@@ -387,7 +387,7 @@ async function save() {
     if (!isTrial) {
       await keepMemories([{
         id: now.id, origin: 'hoy', date: own.date, title: now.photo ? now.photo.title : now.title, text: now.photo?.text, favorite: true, width, height, source, medium, small, live: own.clip ?? null, video: null,
-      }], (some) => { if (stage === 'words' && isSaving) says.textContent = `Guardando la foto… ${Math.min(99, Math.floor(some * 100))} %`; });
+      }], { onSent: (_id, some) => { if (stage === 'words' && isSaving) says.textContent = `Guardando la foto… ${Math.min(99, Math.floor(some * 100))} %`; } });
       photos = await readPhotos(data.fotos);
       tellLobby();
     }

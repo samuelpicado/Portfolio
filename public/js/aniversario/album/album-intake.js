@@ -1,6 +1,7 @@
 import { dayInName, dayOfPhoto, isHeic } from '../comun/media-day.js';
 import { decodeHeic } from '../comun/media-heic.js';
 import { readFilm, shrinkFilm } from '../comun/media-film.js';
+import { folderOf, lastFolder, readTold, sift, surestDay } from './album-folder.js';
 
 const SOURCE = 1600;
 const MEDIUM = 900;
@@ -9,28 +10,12 @@ const LIVE = 960;
 const VIDEO = 1280;
 const HEAVY = 60e6;
 const MINUTE = 61;
+const AT_ONCE = 6;
 
 const PHOTOS = /\.(jpe?g|png|webp|hei[cf]|avif|gif|bmp)$/i;
 const FILMS = /\.(mov|mp4|m4v|webm|3gp)$/i;
 export const isPhoto = ({ name, type }) => PHOTOS.test(name) || (type.startsWith('image/') && !type.includes('svg'));
 export const isFilm = ({ name, type }) => FILMS.test(name) || type.startsWith('video/');
-
-export async function filesOf(files, entries) {
-  const open = async (entry) => {
-    if (entry.isFile) return [await new Promise((resolve, reject) => { entry.file(resolve, reject); })];
-    const reader = entry.createReader();
-    const inside = [];
-    for (;;) {
-      const some = await new Promise((resolve, reject) => { reader.readEntries(resolve, reject); });
-      if (!some.length) break;
-      inside.push(...some);
-    }
-    return (await Promise.all(inside.map(open))).flat();
-  };
-  if (!entries.some(({ isDirectory }) => isDirectory)) return files;
-  const all = (await Promise.all(entries.map((entry) => open(entry).catch(() => [])))).flat();
-  return all.filter(({ name }) => !/^(\.|desktop\.ini$|thumbs\.db$)/i.test(name));
-}
 
 async function markOf(file) {
   const piece = 1 << 16;
@@ -45,25 +30,67 @@ async function markOf(file) {
 
 export const nameOf = ({ name }) => name.replace(/\.[^.]+$/, '').toLowerCase();
 const CLOSE = 90e3;
-export const areApart = (one, other) => one?.length > 10 && other?.length > 10 && Math.abs(new Date(one) - new Date(other)) > CLOSE;
+const hasClock = (day) => day?.length > 10;
+export const areApart = (one, other) => hasClock(one) && hasClock(other) && Math.abs(new Date(one) - new Date(other)) > CLOSE;
 
-export async function sortOut(files) {
-  const strange = files.filter((file) => !isPhoto(file) && !isFilm(file)).map(({ name }) => name);
-  const photos = await Promise.all(files.filter(isPhoto).map(async (photo) => (
-    { photo, day: await dayOfPhoto(photo), mark: await markOf(photo) }
-  )));
-  const films = await Promise.all(files.filter((file) => !isPhoto(file) && isFilm(file)).map(async (film) => {
-    const known = await readFilm(film).catch(() => undefined);
-    return { film, known, day: known?.day ?? dayInName(film.name), mark: await markOf(film) };
+async function inTurns(list, act) {
+  const queue = [...list.entries()];
+  const all = [];
+  await Promise.all(Array.from({ length: AT_ONCE }, async () => {
+    while (queue.length) {
+      const [i, one] = queue.shift();
+      all[i] = await act(one);
+    }
   }));
-  const alone = [];
-  films.forEach((some) => {
-    const own = photos.find(({ photo, film, day }) => !film && nameOf(photo) === nameOf(some.film) && !areApart(day, some.day));
-    if (own) Object.assign(own, { film: some.film, known: some.known, day: own.day ?? some.day });
-    else alone.push(some);
+  return all;
+}
+
+async function meet(file, told) {
+  try {
+    const mark = file.size ? await markOf(file) : undefined;
+    if (!mark) return { broken: file.name };
+    const known = isPhoto(file) ? undefined : await readFilm(file).catch(() => undefined);
+    const own = isPhoto(file) ? await dayOfPhoto(file) : known?.day ?? dayInName(file.name);
+    const { day, text, favorite } = told.get(file) ?? {};
+    return {
+      ...(isPhoto(file) ? { photo: file } : { film: file, known }), mark, text, favorite, day: surestDay(own, day) ?? dayInName(lastFolder(file) ?? ''),
+    };
+  } catch {
+    return { broken: file.name };
+  }
+}
+
+function joinFilms(photos, films) {
+  const named = new Map();
+  photos.forEach((some) => {
+    const name = nameOf(some.photo);
+    named.set(name, [...(named.get(name) ?? []), some]);
   });
-  const all = [...photos, ...alone].sort((a, b) => (a.day ?? '9').localeCompare(b.day ?? '9'));
-  return { all, strange };
+  return films.filter((some) => {
+    const same = (named.get(nameOf(some.film)) ?? []).filter(({ film, day }) => !film && !areApart(day, some.day));
+    const near = same.find(({ photo }) => folderOf(photo) === folderOf(some.film));
+    const far = same.find(({ day }) => hasClock(day) && hasClock(some.day)) ?? (same.length === 1 ? same[0] : undefined);
+    const own = near ?? far;
+    if (own) Object.assign(own, { film: some.film, known: some.known, day: own.day ?? some.day, text: own.text ?? some.text, favorite: own.favorite || some.favorite });
+    return !own;
+  });
+}
+
+export async function sortOut(given, onProgress = () => {}) {
+  const { files, told } = sift(given);
+  const media = files.filter((file) => isPhoto(file) || isFilm(file));
+  const strange = files.filter((file) => !media.includes(file)).map(({ name }) => name);
+  const notes = await readTold(told, media);
+  let seen = 0;
+  const met = await inTurns(media, async (file) => {
+    const some = await meet(file, notes);
+    seen += 1;
+    onProgress(seen, media.length);
+    return some;
+  });
+  const photos = met.filter(({ photo }) => photo);
+  const all = [...photos, ...joinFilms(photos, met.filter(({ film }) => film))].sort((a, b) => (a.day ?? '9').localeCompare(b.day ?? '9'));
+  return { all, strange, broken: met.flatMap(({ broken }) => broken ?? []) };
 }
 
 async function openPhoto(file) {

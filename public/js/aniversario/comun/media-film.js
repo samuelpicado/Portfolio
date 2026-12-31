@@ -10,7 +10,15 @@ const MINUTE = 60;
 const VIDEO = ['hvc1', 'hev1', 'avc1'];
 const RAW = ['sowt', 'lpcm', 'twos'];
 
-const pause = () => new Promise((resolve) => { setTimeout(resolve, 4); });
+const roomIn = (...coders) => new Promise((resolve) => {
+  const heard = new AbortController();
+  const go = () => {
+    heard.abort();
+    resolve();
+  };
+  coders.forEach((coder) => coder.addEventListener?.('dequeue', go, { signal: heard.signal }));
+  setTimeout(go, 'ondequeue' in coders[0] ? 60 : 4);
+});
 
 function table(view, stbl, type, each) {
   const own = find(view, stbl, type);
@@ -340,7 +348,7 @@ export async function shrinkFilm(blob, { most, known, onProgress }) {
   });
   decoder.configure(reading);
   for (const { from, to, time, key } of samples) {
-    while (!problem && (decoder.decodeQueueSize > WAITING || encoder.encodeQueueSize > WAITING)) await pause();
+    while (!problem && (decoder.decodeQueueSize > WAITING || encoder.encodeQueueSize > WAITING)) await roomIn(decoder, encoder);
     if (problem) break;
     decoder.decode(new EncodedVideoChunk({ type: key ? 'key' : 'delta', timestamp: Math.round(((time - start) / ticks) * 1e6), data: await blob.slice(from, to).arrayBuffer() }));
   }

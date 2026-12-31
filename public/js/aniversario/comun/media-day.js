@@ -2,6 +2,9 @@ import { nameAt, read } from './media-boxes.js';
 import { readHeicNotes } from './media-heic.js';
 
 const [IMAGE_NOTES, TAKEN, CHANGED] = [0x8769, 0x9003, 0x0132];
+const HEAD = 1 << 18;
+const FEW = 40;
+const WRITTEN = /(?:DateTimeOriginal|DateCreated|CreateDate)(?:="|>)((?:19|20)\d\d-\d\d-\d\d)(?:T(\d\d:\d\d)(:\d\d)?)?/;
 
 function dayIn(notes) {
   const small = notes.getUint16(0) === 0x4949;
@@ -25,9 +28,7 @@ function dayIn(notes) {
   return at && written(at);
 }
 
-async function jpegNotes(blob) {
-  const view = await read(blob, 0, Math.min(blob.size, 1 << 18));
-  if (view.getUint16(0) !== 0xffd8) return null;
+function jpegNotes(view) {
   for (let at = 2; at + 10 < view.byteLength && view.getUint8(at) === 0xff;) {
     const [kind, size] = [view.getUint8(at + 1), view.getUint16(at + 2)];
     if (kind === 0xe1 && nameAt(view, at + 4) === 'Exif') return new DataView(view.buffer, at + 10, size - 8);
@@ -35,6 +36,52 @@ async function jpegNotes(blob) {
     at += 2 + size;
   }
   return null;
+}
+
+function pngNotes(view) {
+  for (let at = 8; at + 12 <= view.byteLength;) {
+    const [size, kind] = [view.getUint32(at), nameAt(view, at + 4)];
+    if (kind === 'eXIf' && at + 8 + size <= view.byteLength) return new DataView(view.buffer, at + 8, size);
+    if (kind === 'IDAT') break;
+    at += 12 + size;
+  }
+  return null;
+}
+
+async function webpNotes(blob) {
+  for (let at = 12, turn = 0; at + 8 <= blob.size && turn < FEW; turn += 1) {
+    const head = await read(blob, at, at + 8);
+    const size = head.getUint32(4, true);
+    if (nameAt(head, 0) === 'EXIF') {
+      const notes = await read(blob, at + 8, at + 8 + size);
+      return nameAt(notes, 0) === 'Exif' ? new DataView(notes.buffer, 6) : notes;
+    }
+    at += 8 + size + (size % 2);
+  }
+  return null;
+}
+
+function dayInWords(view) {
+  const [, date, clock, seconds = ':00'] = new TextDecoder('latin1').decode(view).match(WRITTEN) ?? [];
+  return date && (clock ? `${date}T${clock}${seconds}` : date);
+}
+
+const safely = async (find) => {
+  try {
+    return await find();
+  } catch {
+    return undefined;
+  }
+};
+const dayOfNotes = (notes) => (notes ? dayIn(notes) : undefined);
+
+async function dayInside(file) {
+  if (await isHeic(file)) return safely(async () => dayOfNotes(await readHeicNotes(file)));
+  const view = await read(file, 0, Math.min(file.size, HEAD));
+  const notesOf = {
+    0xffd8: () => jpegNotes(view), 0x8950: () => pngNotes(view), 0x5249: () => webpNotes(file),
+  }[view.getUint16(0)];
+  return notesOf && (await safely(async () => dayOfNotes(await notesOf())) ?? dayInWords(view));
 }
 
 export const isHeic = async (blob) => {
@@ -53,11 +100,6 @@ function dayInName(name) {
 }
 
 export async function dayOfPhoto(file) {
-  try {
-    const notes = await isHeic(file) ? await readHeicNotes(file) : await jpegNotes(file);
-    const day = notes && dayIn(notes);
-    if (day) return day;
-  } catch {}
-  return dayInName(file.name ?? '');
+  return await safely(() => dayInside(file)) ?? dayInName(file.name ?? '');
 }
 export { dayInName };

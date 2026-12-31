@@ -4,6 +4,10 @@ import { printRatio, readDay } from '../comun/photos.js';
 import { Refusal, session } from '../comun/server.js';
 
 const LEAVING = 200;
+const LANES = 2;
+const MANY = 8;
+const HELD = 120e6;
+const HAS_FOLDERS = 'webkitdirectory' in HTMLInputElement.prototype;
 const ACCEPT = 'image/*,video/*,.heic,.heif,.mov';
 
 const ICON = (line) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${line}"/></svg>`;
@@ -16,8 +20,11 @@ const PARTS = `
   <div class="memory-empty">
     <div class="memory-spot">
       <p class="memory-lead">Suelta aquí las fotos</p>
-      <button class="memory-pick memory-main" type="button">Elegir fotos</button>
-      <p>Si alguna es una foto en vivo, elige también su archivo .mov y se moverá en el álbum.</p>
+      <div class="memory-picks">
+        <button class="memory-pick memory-main" type="button">Elegir fotos</button>
+        <button class="memory-folder" type="button">Elegir una carpeta</button>
+      </div>
+      <p class="memory-hint">Si alguna es una foto en vivo, elige también su archivo .mov y se moverá en el álbum.</p>
     </div>
     <p class="memory-where"></p>
   </div>
@@ -50,10 +57,12 @@ const PARTS = `
   <footer class="memory-foot">
     <button class="memory-less" type="button"></button>
     <button class="memory-more" type="button">Elegir más</button>
+    <button class="memory-folder" type="button">Otra carpeta</button>
     <button class="memory-keep memory-main" type="button"></button>
   </footer>
   <div class="memory-ask" hidden><p></p><button class="memory-stay" type="button">Seguir aquí</button><button class="memory-go memory-main" type="button"></button></div>
   <input class="memory-files" type="file" accept="${ACCEPT}" multiple hidden>
+  <input class="memory-whole" type="file" webkitdirectory multiple hidden>
   <input class="memory-film" type="file" accept="video/*,.mov" hidden>`;
 
 const many = (count, one, more) => `${count} ${count === 1 ? one : more}`;
@@ -61,6 +70,7 @@ const dayOf = (date) => date?.slice(0, 10) ?? '';
 const say = (date, options) => readDay(dayOf(date))?.toLocaleDateString('es', options);
 const LONG = { day: 'numeric', month: 'long', year: 'numeric' };
 const SHORT = { day: 'numeric', month: 'short', year: 'numeric' };
+const LIST = new Intl.ListFormat('es');
 const inSeconds = (length) => many(length.toLocaleString('es', { maximumFractionDigits: length < 10 ? 1 : 0 }), 'segundo', 'segundos');
 
 export function createAdding(host, { reducedMotion, sound, onKept }) {
@@ -75,11 +85,18 @@ export function createAdding(host, { reducedMotion, sound, onKept }) {
   const note = dialog.querySelector('#memory-day-note');
   const favorite = dialog.querySelector('.memory-favorite input');
   const [dayToo, wordsToo] = ['day', 'words'].map((name) => dialog.querySelector(`[data-too="${name}"]`));
-  const [picker, filmPicker] = ['files', 'film'].map(part);
+  const [picker, folderPicker, filmPicker] = ['files', 'whole', 'film'].map(part);
   const [keepButton, lessButton, moreButton] = ['keep', 'less', 'more'].map(part);
+  const folderButtons = [...dialog.querySelectorAll('.memory-folder')];
   const [askWords, stayButton, goButton] = ask.children;
   const moving = createMoving();
-  if (matchMedia('(hover: none)').matches) part('lead').textContent = 'Elige las fotos';
+  const isTouch = matchMedia('(hover: none)').matches;
+  folderButtons.forEach((button) => { button.hidden = !HAS_FOLDERS; });
+  if (HAS_FOLDERS) {
+    part('hint').textContent = 'De una carpeta entran todas las fotos y los videos, cada uno en su día. Las fotos en vivo se unen solas con su archivo .mov.';
+    if (!isTouch) part('lead').textContent = 'Suelta aquí fotos o carpetas';
+  }
+  if (isTouch) part('lead').textContent = 'Elige las fotos';
   session().then(({ hasServer }) => {
     part('where').textContent = hasServer ? 'Se guardan en privado: solo ustedes dos las ven.' : 'Se guardan solo en este navegador.';
   }, () => {});
@@ -88,8 +105,9 @@ export function createAdding(host, { reducedMotion, sound, onKept }) {
   let chosen;
   let editing = null;
   let reading = 0;
-  let working = false;
-  let keeping = false;
+  let lanes = 0;
+  let keeping = null;
+  let wake;
   let closing = false;
   let turn = 0;
   let onYes;
@@ -105,7 +123,10 @@ export function createAdding(host, { reducedMotion, sound, onKept }) {
     return address;
   };
 
-  const isBusy = (item) => item.state === 'waiting' || item.state === 'working' || item.making;
+  const isLost = ({ state }) => state === 'failed';
+  const isWaiting = ({ state, wants, making }) => state === 'waiting' || (state === 'ready' && wants && !making);
+  const isBusy = (item) => isWaiting(item) || item.state === 'working' || item.making;
+  const hasVideo = (some) => some.some(({ isVideo }) => isVideo);
   const sameDay = (item) => items.filter((other) => other !== item && dayOf(other.date) === dayOf(item.date));
 
   function showPrint() {
@@ -181,7 +202,8 @@ export function createAdding(host, { reducedMotion, sound, onKept }) {
     });
     isMoved = false;
     bring();
-    play(false);
+    if (!keeping) play(false);
+    if (isWaiting(item)) work();
   }
 
   function dressSmall(button) {
@@ -189,7 +211,7 @@ export function createAdding(host, { reducedMotion, sound, onKept }) {
     const { small, state, width } = item;
     const picture = button.firstElementChild;
     button.dataset.state = state;
-    button.toggleAttribute('data-busy', Boolean(isBusy(item)));
+    button.toggleAttribute('data-busy', Boolean(state === 'working' || item.making));
     button.toggleAttribute('data-moves', Boolean(item.film && !item.filmProblem));
     if (width) button.style.setProperty('--ratio', printRatio(item));
     bring();
@@ -198,13 +220,15 @@ export function createAdding(host, { reducedMotion, sound, onKept }) {
       item.title || item.name || 'Foto', say(item.date, LONG) ?? 'sin día', state === 'failed' && item.problem,
     ].filter(Boolean).join(', '));
   }
+  let buttons = new Map();
   function showStrip() {
-    strip.hidden = items.length < 2;
+    const old = buttons;
+    buttons = new Map();
+    strip.hidden = items.length < 2 && !keeping;
     if (strip.hidden) {
       strip.replaceChildren();
       return;
     }
-    const old = new Map([...strip.querySelectorAll('button')].map((button) => [button.item, button]));
     const days = new Map();
     items.forEach((item) => {
       const key = dayOf(item.date);
@@ -225,26 +249,36 @@ export function createAdding(host, { reducedMotion, sound, onKept }) {
           button.addEventListener('click', () => show(button.item));
         }
         dressSmall(button);
+        buttons.set(item, button);
         return button;
       }));
       return group;
     }));
   }
-  const smallOf = (item) => [...strip.querySelectorAll('button')].find((button) => button.item === item);
 
+  function keepingWords() {
+    const { total, parts, isOver, words } = keeping;
+    if (words) return words;
+    if (isOver) return 'Terminando…';
+    const sent = [...parts.values()].reduce((sum, value) => sum + value, 0);
+    if (!sent) return 'Guardando…';
+    return total > MANY ? `Guardando ${Math.floor(sent)} de ${total}` : `Guardando ${Math.min(99, Math.floor((sent / total) * 100))} %`;
+  }
   function showFoot() {
-    const ready = items.filter(({ state }) => state === 'ready');
-    const left = items.filter(isBusy).length;
-    if (keeping) keepButton.textContent = 'Guardando…';
-    else if (left) keepButton.textContent = items.length > 1 ? `Preparando ${items.length - left + 1}/${items.length}` : 'Preparando…';
+    const good = items.filter((item) => !isLost(item));
+    const isStuck = editing && items.some(isBusy);
+    if (keeping) keepButton.textContent = keepingWords();
+    else if (isStuck) keepButton.textContent = 'Preparando…';
     else if (editing) keepButton.textContent = 'Guardar los cambios';
+    else if (!good.length) keepButton.textContent = 'Cerrar';
     else if (items.length === 1) keepButton.textContent = 'Guardar';
-    else keepButton.textContent = ready.length > 1 && ready.some(({ isVideo }) => isVideo) ? `Guardar los ${ready.length}` : `Guardar ${many(ready.length, 'foto', 'fotos')}`;
-    const off = Boolean(keeping || left || !ready.length);
-    keepButton.setAttribute('aria-disabled', String(off));
-    [part('work'), strip, lessButton, moreButton].forEach((element) => { element.inert = keeping; });
-    lessButton.textContent = editing ? 'Quitar del álbum' : 'Quitar';
-    moreButton.hidden = Boolean(editing);
+    else keepButton.textContent = good.length > 1 && hasVideo(good) ? `Guardar los ${good.length}` : `Guardar ${many(good.length, 'foto', 'fotos')}`;
+    keepButton.setAttribute('aria-disabled', String(Boolean(keeping || isStuck)));
+    const canStop = keeping?.total > 1;
+    [part('work'), strip, moreButton, ...folderButtons].forEach((element) => { element.inert = Boolean(keeping); });
+    lessButton.inert = Boolean(keeping && (!canStop || keeping.isOver));
+    lessButton.textContent = canStop ? 'Parar' : editing ? 'Quitar del álbum' : 'Quitar';
+    [moreButton, ...folderButtons].forEach((button) => { button.hidden = Boolean(editing) || (button !== moreButton && !HAS_FOLDERS); });
   }
 
   function layOut() {
@@ -255,8 +289,24 @@ export function createAdding(host, { reducedMotion, sound, onKept }) {
     showFoot();
   }
 
+  function sayFolders(names, added) {
+    if (!added.length) return '';
+    const videos = added.filter(({ isVideo }) => isVideo).length;
+    const photos = added.length - videos;
+    const days = added.map(({ date }) => dayOf(date)).filter(Boolean);
+    const [from, to] = [days[0], days.at(-1)].map((date) => say(date, SHORT));
+    const lost = added.length - days.length;
+    return [
+      `De ${names.length === 1 ? `«${names[0]}»` : `${names.length} carpetas`} ${added.length === 1 ? 'entra' : 'entran'} ${[photos && many(photos, 'foto', 'fotos'), videos && many(videos, 'video', 'videos')].filter(Boolean).join(' y ')}`,
+      days.length && (from === to ? `, del ${from}` : `, del ${from} al ${to}`),
+      '.',
+      lost && days.length && ` ${lost === 1 ? 'Una va' : `${lost} van`} al final, sin día.`,
+      lost && !days.length && ' No se sabe de qué día.',
+    ].filter(Boolean).join('');
+  }
+
   async function receive(files) {
-    if (!files.length || keeping) return;
+    if (keeping) return;
     if (editing) {
       const { isFilm } = await intake();
       const film = files.find(isFilm);
@@ -267,18 +317,23 @@ export function createAdding(host, { reducedMotion, sound, onKept }) {
     reading += 1;
     dialog.toggleAttribute('data-reading', true);
     tell(files.length > 3 ? 'Mirando los archivos…' : '');
-    const [{ sortOut, nameOf, areApart }, kept] = await Promise.all([intake(), readMemories().catch(() => [])]);
-    const { all, strange } = await sortOut(files);
+    const [{ sortOut, nameOf, areApart }, { topFolders }, kept] = await Promise.all([intake(), import('./album-folder.js'), readMemories().catch(() => [])]);
+    const names = topFolders(files);
+    const { all, strange, broken } = await sortOut(files, (seen, total) => {
+      if (mine === turn && total > MANY) tell(`Mirando los archivos, ${seen} de ${total}`);
+    });
     if (mine !== turn) return;
     reading -= 1;
     dialog.toggleAttribute('data-reading', reading > 0);
     const known = new Set([...kept.map(({ origin }) => origin), ...items.map(({ origin }) => origin)]);
     let again = 0;
+    let joined = 0;
     const added = [];
-    all.forEach(({ photo, film, known: notes, day: taken, mark }) => {
+    all.forEach(({ photo, film, known: notes, day: taken, mark, text: story, favorite: liked }) => {
       const own = !photo && items.find((item) => !item.film && !item.isVideo && item.source && nameOf(item.source) === nameOf(film) && !areApart(item.taken, taken));
       if (own) {
         attach(own, film, notes);
+        joined += 1;
         return;
       }
       if (known.has(mark)) {
@@ -287,12 +342,12 @@ export function createAdding(host, { reducedMotion, sound, onKept }) {
       }
       known.add(mark);
       const item = {
-        id: newId(), origin: mark, name: (photo ?? film).name, source: photo, film, notes, taken, date: taken, isVideo: !photo, state: 'waiting',
+        id: newId(), origin: mark, name: (photo ?? film).name, source: photo, film, notes, taken, date: taken, text: story, favorite: liked, isVideo: !photo, state: 'waiting',
       };
       const lone = photo && !film ? items.findIndex((other) => other.isVideo && nameOf(other.film) === nameOf(photo) && !areApart(other.taken, taken)) : -1;
       if (lone >= 0) {
-        const [{ film: own2, notes: notes2, title: name, text: story }] = items.splice(lone, 1);
-        Object.assign(item, { film: own2, notes: notes2, title: name, text: story });
+        const [other] = items.splice(lone, 1);
+        Object.assign(item, { film: other.film, notes: other.notes, title: other.title, text: other.text ?? story });
       }
       added.push(item);
     });
@@ -301,51 +356,73 @@ export function createAdding(host, { reducedMotion, sound, onKept }) {
     layOut();
     if (added.length && (!chosen || !items.includes(chosen))) show(added[0]);
     else if (chosen) show(chosen);
+    const out = [...strange, ...broken];
+    const isEmpty = !all.length && !out.length;
     news = [
+      isEmpty && (names.length === 1 ? `En «${names[0]}» no hay fotos ni videos.` : 'Ahí no hay fotos ni videos.'),
+      names.length && sayFolders(names, added),
+      joined && `${joined === 1 ? 'Un .mov se unió a su foto' : `${joined} .mov se unieron a sus fotos`}.`,
       again && `${again === 1 ? 'Una ya estaba y no se repite' : `${again} ya estaban y no se repiten`}.`,
-      strange.length && `No ${strange.length === 1 ? 'es una foto ni un video' : 'son fotos ni videos'}: ${strange.slice(0, 3).join(', ')}${strange.length > 3 ? ` y ${strange.length - 3} más` : ''}.`,
+      out.length && `Se ${out.length === 1 ? 'queda' : 'quedan'} fuera ${LIST.format([...out.slice(0, 3), out.length > 3 && `${out.length - 3} más`].filter(Boolean))}.`,
     ].filter(Boolean).join(' ');
     tell(news);
     if (added.length) sound.play('paper', 0.3, 0.42);
     work();
   }
 
-  async function work() {
-    if (working) return;
-    working = true;
-    const { develop, developVideo } = await intake();
-    for (;;) {
-      const mine = turn;
-      const item = chosen?.state === 'waiting' ? chosen : items.find(({ state }) => state === 'waiting');
-      if (!item) break;
-      item.state = 'working';
-      if (item === chosen) showPrint();
-      showFoot();
-      try {
-        if (item.isVideo) {
-          item.making = true;
-          Object.assign(item, { files: await developVideo(item.film, item.notes, (done) => progress(item, done)), making: false });
-          item.length = item.files.length;
-          item.address = addressOf(item.files.video);
-        } else item.files = await develop(item.source);
-        if (mine !== turn) continue;
-        const { width, height, medium, small } = item.files;
-        Object.assign(item, { width, height, big: addressOf(medium), small: addressOf(small), state: 'ready' });
-      } catch (problem) {
-        console.warn(problem);
-        Object.assign(item, { state: 'failed', making: false, problem: /^(Est|El |Falt)/.test(problem.message) ? problem.message : 'Esta foto no se puede abrir' });
-      }
-      refresh(item);
-      if (item.state === 'ready' && item.film && !item.isVideo) await animate(item);
+  const weightOf = ({ files, live }) => [files?.source, files?.medium, files?.small, files?.video, live].reduce((sum, file) => sum + (file?.size ?? 0), 0);
+  const isFull = () => items.reduce((sum, item) => sum + (item.isSent ? 0 : weightOf(item)), 0) > HELD;
+  function nextItem() {
+    if (chosen && isWaiting(chosen)) return chosen;
+    return isFull() ? undefined : items.find(isWaiting);
+  }
+
+  function work() {
+    while (lanes < LANES) {
+      lanes += 1;
+      runLane();
     }
-    working = false;
-    const lost = items.filter(({ state }) => state === 'failed').length;
-    if (lost && items.length > 1) tell(`${news && `${news} `}${many(lost, 'archivo no se puede', 'archivos no se pueden')} abrir y ${lost === 1 ? 'se queda' : 'se quedan'} fuera.`);
+  }
+  async function runLane() {
+    const tools = await intake();
+    for (let item = nextItem(); item; item = nextItem()) {
+      if (item.state === 'waiting') await prepare(item, tools);
+      if (item.state === 'ready' && item.wants && !item.making) await animate(item);
+    }
+    lanes -= 1;
+    const lost = items.filter(isLost).length;
+    if (!lanes && !keeping && lost && items.length > 1) tell(`${news && `${news} `}${many(lost, 'archivo no se puede', 'archivos no se pueden')} abrir y ${lost === 1 ? 'se queda' : 'se quedan'} fuera.`);
+  }
+
+  async function prepare(item, { develop, developVideo }) {
+    const mine = turn;
+    item.state = 'working';
+    if (item === chosen) showPrint();
+    const small = buttons.get(item);
+    if (small) dressSmall(small);
+    showFoot();
+    try {
+      let length;
+      if (item.isVideo) item.making = true;
+      const files = item.isVideo ? await developVideo(item.film, item.notes, (done) => progress(item, done)) : await develop(item.source);
+      if (mine !== turn || !items.includes(item)) return;
+      if (item.isVideo) length = files.length;
+      const { width, height } = files;
+      Object.assign(item, {
+        files, length, width, height, making: false, big: addressOf(files.medium), small: addressOf(files.small), ...(files.video ? { address: addressOf(files.video) } : {}), state: 'ready',
+      });
+      item.wants = Boolean(item.film && !item.isVideo);
+    } catch (problem) {
+      console.warn(problem);
+      Object.assign(item, { state: 'failed', making: false, problem: /^(Est|El |Falt)/.test(problem.message) ? problem.message : 'Esta foto no se puede abrir' });
+    }
+    refresh(item);
   }
 
   function refresh(item) {
+    wake?.();
     if (!items.includes(item)) return;
-    const button = smallOf(item);
+    const button = buttons.get(item);
     if (button) dressSmall(button);
     if (item === chosen) {
       showPrint();
@@ -361,7 +438,7 @@ export function createAdding(host, { reducedMotion, sound, onKept }) {
   async function animate(item) {
     const mine = turn;
     const { film, notes } = item;
-    Object.assign(item, { making: true, done: 0, filmProblem: undefined });
+    Object.assign(item, { making: true, wants: false, done: 0, filmProblem: undefined });
     refresh(item);
     try {
       const { developLive } = await intake();
@@ -378,43 +455,129 @@ export function createAdding(host, { reducedMotion, sound, onKept }) {
     if (item === chosen) play(false);
   }
   function attach(item, film, notes) {
-    Object.assign(item, { film, notes, live: undefined, address: undefined });
-    if (item.state === 'ready') animate(item);
+    Object.assign(item, { film, notes, live: undefined, address: undefined, filmProblem: undefined, making: false, wants: true });
+    refresh(item);
+    work();
   }
 
   const clean = (words) => words?.trim() || undefined;
+  const wordsOf = ({ date, title: name, text: story, favorite: liked }) => ({ date: date || undefined, title: clean(name), text: clean(story), favorite: Boolean(liked) });
+  function toMemory(item) {
+    const { width, height, source, medium, small, video } = item.files;
+    return { id: item.id, origin: item.origin, ...wordsOf(item), width, height, source, medium, small, ...(video ? { video } : {}), ...(item.live && !item.filmProblem ? { live: item.live } : {}) };
+  }
+
+  async function* readyOnes() {
+    while (!keeping.isOver) {
+      const item = items.find((some) => some.state === 'ready' && !isBusy(some) && !some.isTaken);
+      if (item) {
+        item.isTaken = true;
+        show(item);
+        yield toMemory(item);
+      } else if (items.some(isBusy)) await new Promise((resolve) => { wake = resolve; });
+      else return;
+    }
+  }
+  function letGo(ids) {
+    const gone = new Set(ids);
+    items.filter(({ id }) => gone.has(id)).forEach((item) => {
+      const { big, small, address, filmProblem } = item;
+      if (filmProblem) keeping.still += 1;
+      const button = buttons.get(item);
+      const group = button?.parentElement;
+      button?.remove();
+      buttons.delete(item);
+      if (group && !group.querySelector('button')) group.remove();
+      if (item !== chosen) [big, small, address].filter((one) => urls.delete(one)).forEach((one) => URL.revokeObjectURL(one));
+    });
+    items = items.filter(({ id }) => !gone.has(id));
+    landed.push(...ids);
+    keeping.done += ids.length;
+    work();
+  }
+  const ofId = (id) => items.find((item) => item.id === id);
+  async function keepNew() {
+    const known = new Set(items.filter(isLost));
+    items.forEach((item) => { item.isTaken = false; });
+    if (keeping.total > MANY) tell('Deja esta página abierta hasta que termine. Si se cierra, elige la misma carpeta y sigue por donde iba.');
+    work();
+    await keepMemories(readyOnes(), {
+      isPatient: keeping.total > MANY,
+      onSent(id, part) {
+        keeping.parts.set(id, part);
+        const item = part === 1 && ofId(id);
+        if (item) item.isSent = true;
+        showFoot();
+      },
+      onKept: letGo,
+      onRefused(id, problem) {
+        keeping.parts.delete(id);
+        Object.assign(ofId(id), { state: 'failed', problem: problem.message });
+        refresh(ofId(id));
+      },
+    });
+    const lost = items.filter((item) => isLost(item) && !known.has(item));
+    const left = items.filter((item) => !isLost(item));
+    const { done, still } = keeping;
+    if (!lost.length && !left.length && !still) return true;
+    if (items.length) {
+      layOut();
+      show(items[0]);
+    } else rest();
+    tell([
+      done ? `${many(done, 'recuerdo ya está', 'recuerdos ya están')} en el álbum.` : 'Todavía no se ha guardado ninguno.',
+      left.length && `${left.length === 1 ? 'Falta uno' : `Faltan ${left.length}`}.`,
+      lost.length && `${lost.length === 1 ? 'Uno se queda' : `${lost.length} se quedan`} fuera.`,
+      still && `${still === 1 ? 'Una foto se guardó quieta' : `${still} fotos se guardaron quietas`} porque su .mov no se puede leer.`,
+    ].filter(Boolean).join(' '));
+    return false;
+  }
+  function rest() {
+    moving.stop();
+    chosen = undefined;
+    layOut();
+  }
+
+  let lamp;
+  const stayAwake = async () => { if (keeping && !document.hidden) lamp = await navigator.wakeLock?.request('screen').catch(() => undefined); };
+  document.addEventListener('visibilitychange', stayAwake);
+  ['offline', 'online'].forEach((kind) => window.addEventListener(kind, () => {
+    if (keeping?.total > MANY) tell(kind === 'offline' ? 'No hay internet. Sigue solo en cuanto vuelva.' : 'Ya volvió el internet.');
+  }));
+
   async function keep() {
     if (keepButton.getAttribute('aria-disabled') === 'true') return;
-    keeping = true;
+    if (!editing && items.every(isLost)) {
+      goAway();
+      return;
+    }
+    keeping = { total: items.filter((item) => !isLost(item)).length, parts: new Map(), done: 0, still: 0, isOver: false };
     showFoot();
-    const words = ({ date, title: name, text: story, favorite: liked }) => ({ date: date || undefined, title: clean(name), text: clean(story), favorite: Boolean(liked) });
+    stayAwake();
     try {
-      let some;
+      let isWhole = true;
       if (editing) {
         const known = (await readMemories()).find(({ id }) => id === chosen.id);
-        some = [{ ...known, id: chosen.id, ...words(chosen), ...('live' in chosen ? { live: chosen.filmProblem ? null : chosen.live ?? null } : {}) }];
-      } else {
-        some = items.filter(({ state }) => state === 'ready').map((item) => {
-          const { width, height, source, medium, small, video } = item.files;
-          return { id: item.id, origin: item.origin, ...words(item), width, height, source, medium, small, ...(video ? { video } : {}), ...(item.live && !item.filmProblem ? { live: item.live } : {}) };
+        await keepMemories([{ ...known, id: chosen.id, ...wordsOf(chosen), ...('live' in chosen ? { live: chosen.filmProblem ? null : chosen.live ?? null } : {}) }], {
+          onSent(id, part) {
+            keeping.parts.set(id, part);
+            showFoot();
+          },
         });
-      }
-      await keepMemories(some, (part) => { keepButton.textContent = `Guardando ${Math.min(99, Math.floor(part * 100))} %`; });
-      landed.push(...some.map(({ id }) => id));
-      await leave();
+        landed.push(chosen.id);
+      } else isWhole = await keepNew();
+      if (isWhole) await leave();
       sound.play('press', 0.4);
     } catch (problem) {
-      const { kept = [] } = problem;
-      if (kept.length) {
-        landed.push(...kept);
-        items = items.filter(({ id }) => !kept.includes(id));
-        layOut();
-        show(items[0]);
-      }
-      tell([kept.length && `${many(kept.length, 'ya está guardada', 'ya están guardadas')}. Falta lo que ves aquí.`, whyNot(problem)].filter(Boolean).join(' '));
+      const { done } = keeping;
+      if (done && items.length) show(items[0]);
+      tell([done && `${many(done, 'ya está guardada', 'ya están guardadas')}. Falta lo que ves aquí.`, whyNot(problem)].filter(Boolean).join(' '));
     } finally {
-      keeping = false;
-      if (dialog.open) showFoot();
+      keeping = null;
+      lamp?.release().catch(() => {});
+      lamp = undefined;
+      hideAsk(false);
+      if (dialog.open) layOut();
     }
     if (!dialog.open) await arrive();
   }
@@ -432,9 +595,8 @@ export function createAdding(host, { reducedMotion, sound, onKept }) {
   async function takeAway() {
     const { id } = editing;
     hideAsk(false);
-    keeping = true;
+    keeping = { total: 1, words: 'Quitando…' };
     showFoot();
-    keepButton.textContent = 'Quitando…';
     try {
       const known = (await readMemories()).find((memory) => memory.id === id);
       if (known?.source) await dropMemory(id);
@@ -443,7 +605,7 @@ export function createAdding(host, { reducedMotion, sound, onKept }) {
       tell(whyNot(problem));
       return;
     } finally {
-      keeping = false;
+      keeping = null;
       showFoot();
     }
     await leave();
@@ -458,6 +620,8 @@ export function createAdding(host, { reducedMotion, sound, onKept }) {
     items = [];
     chosen = undefined;
     editing = null;
+    news = '';
+    wake?.();
     picker.value = '';
     dialog.removeAttribute('data-reading');
     dialog.removeAttribute('data-over');
@@ -504,12 +668,20 @@ export function createAdding(host, { reducedMotion, sound, onKept }) {
   const isChanged = () => editing && (
     (chosen.title ?? '') !== (editing.title ?? '') || (chosen.text ?? '') !== (editing.text ?? '')
     || (chosen.date ?? '') !== (editing.date ?? '') || Boolean(chosen.favorite) !== Boolean(editing.favorite) || 'live' in chosen);
+  function stopKeeping() {
+    hideAsk(false);
+    keeping.isOver = true;
+    wake?.();
+    showFoot();
+  }
   function askToLeave() {
-    if (keeping) return;
     if (!ask.hidden) hideAsk();
+    else if (keeping) {
+      if (keeping.total > 1 && !keeping.isOver) showAsk('Todavía se están guardando. ¿Parar aquí?', 'Parar', stopKeeping);
+    }
     else if (editing && isChanged()) showAsk('¿Salir sin guardar los cambios?', 'Salir', goAway);
-    else if (!editing && items.length) {
-      const [one, all] = items.some(({ isVideo }) => isVideo) ? ['el video', `los ${items.length} recuerdos`] : ['la foto', `las ${items.length} fotos`];
+    else if (!editing && !items.every(isLost)) {
+      const [one, all] = hasVideo(items) ? ['el video', `los ${items.length} recuerdos`] : ['la foto', `las ${items.length} fotos`];
       showAsk(`¿Salir sin guardar ${items.length === 1 ? one : all}?`, 'Salir', goAway);
     } else goAway();
   }
@@ -518,6 +690,12 @@ export function createAdding(host, { reducedMotion, sound, onKept }) {
 
   part('pick').addEventListener('click', () => picker.click());
   moreButton.addEventListener('click', () => picker.click());
+  folderButtons.forEach((button) => button.addEventListener('click', () => folderPicker.click()));
+  folderPicker.addEventListener('change', () => {
+    const files = [...folderPicker.files];
+    folderPicker.value = '';
+    receive(files);
+  });
   picker.addEventListener('change', () => {
     const files = [...picker.files];
     picker.value = '';
@@ -534,7 +712,7 @@ export function createAdding(host, { reducedMotion, sound, onKept }) {
       return;
     }
     moving.stop();
-    Object.assign(chosen, { film: undefined, live: undefined, address: undefined, length: undefined, filmProblem: undefined });
+    Object.assign(chosen, { film: undefined, live: undefined, address: undefined, length: undefined, filmProblem: undefined, wants: false });
     refresh(chosen);
   });
   print.addEventListener('pointerenter', ({ pointerType }) => { if (pointerType === 'mouse') play(true); });
@@ -573,6 +751,10 @@ export function createAdding(host, { reducedMotion, sound, onKept }) {
   favorite.addEventListener('change', () => { chosen.favorite = favorite.checked; });
 
   lessButton.addEventListener('click', () => {
+    if (keeping) {
+      stopKeeping();
+      return;
+    }
     if (editing) {
       showAsk('¿Quitar este recuerdo del álbum? No se puede deshacer.', 'Quitar', takeAway);
       return;
@@ -582,8 +764,7 @@ export function createAdding(host, { reducedMotion, sound, onKept }) {
     layOut();
     if (items.length) show(items[Math.min(i, items.length - 1)]);
     else {
-      moving.stop();
-      chosen = undefined;
+      rest();
       tell('');
       part('pick').focus();
     }
@@ -634,7 +815,7 @@ export function createAdding(host, { reducedMotion, sound, onKept }) {
     const { dataTransfer } = event;
     const files = [...dataTransfer.files];
     const entries = [...dataTransfer.items].map((item) => item.webkitGetAsEntry?.()).filter(Boolean);
-    const { filesOf } = await intake();
+    const { filesOf } = await import('./album-folder.js');
     receive(await filesOf(files, entries));
   });
 
