@@ -1,6 +1,8 @@
 import { boxesIn, find, nameAt, read } from './media-boxes.js';
 
 const BIG = 16000;
+const TURNED = 0x0112;
+const WAYS = { 2: [0, 1], 3: [2, -1], 4: [0, 0], 5: [1, 0], 6: [3, -1], 7: [1, 1], 8: [1, -1] };
 
 const hex = (value) => value.toString(16).toUpperCase();
 
@@ -96,18 +98,38 @@ async function readItems(blob) {
 
 const property = ({ properties }, type) => properties.find((some) => some.type === type);
 
-export async function readHeicNotes(blob) {
-  const { items, bytesOf } = await readItems(blob);
+async function notesIn({ items, bytesOf }) {
   const own = [...items.values()].find(({ type }) => type === 'Exif');
   if (!own) return null;
   const bytes = await bytesOf(own);
   const skip = new DataView(bytes.buffer).getUint32(0) + 4;
   return new DataView(bytes.buffer, skip);
 }
+export const readHeicNotes = async (blob) => notesIn(await readItems(blob));
+
+function writtenWay(notes) {
+  const small = notes.getUint16(0) === 0x4949;
+  const at = notes.getUint32(4, small);
+  const count = notes.getUint16(at, small);
+  const own = Array.from({ length: count }, (_, i) => at + 2 + i * 12).find((from) => notes.getUint16(from, small) === TURNED);
+  return own && WAYS[notes.getUint16(own + 8, small)];
+}
+async function wayOf(photo) {
+  const { view, main } = photo;
+  const [turn, mirror] = ['irot', 'imir'].map((type) => property(main, type));
+  if (turn || mirror) return [turn ? view.getUint8(turn.from) % 4 : 0, mirror ? view.getUint8(mirror.from) % 2 : -1];
+  const notes = await notesIn(photo).catch(() => null);
+  try {
+    return (notes && writtenWay(notes)) ?? [0, -1];
+  } catch {
+    return [0, -1];
+  }
+}
 
 export async function decodeHeic(blob, most) {
   if (!('VideoDecoder' in window)) throw new Error('Este navegador no abre fotos HEIC');
-  const { view, items, main, bytesOf } = await readItems(blob);
+  const photo = await readItems(blob);
+  const { view, items, main, bytesOf } = photo;
   const sizeOf = (own) => {
     const { from } = property(own, 'ispe');
     return [view.getUint32(from + 4), view.getUint32(from + 8)];
@@ -137,8 +159,7 @@ export async function decodeHeic(blob, most) {
   const { supported } = await VideoDecoder.isConfigSupported(config).catch(() => ({}));
   if (!supported) throw new Error('Este navegador no abre fotos HEIC');
 
-  const quarter = property(main, 'irot') ? view.getUint8(property(main, 'irot').from) % 4 : 0;
-  const flip = property(main, 'imir') ? view.getUint8(property(main, 'imir').from) % 2 : -1;
+  const [quarter, flip] = await wayOf(photo);
   const scale = Math.min(1, most / Math.max(width, height));
   const [wide, tall] = [Math.round(width * scale), Math.round(height * scale)];
   const canvas = document.createElement('canvas');

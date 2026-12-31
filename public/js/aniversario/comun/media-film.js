@@ -96,31 +96,32 @@ function pictureOf(view, track) {
   const crop = clap ? { width: part(0), height: part(1) } : { width: wide, height: tall };
   crop.x = (wide - crop.width) / 2 + part(2);
   crop.y = (tall - crop.height) / 2 + part(3);
-  const [a, b] = [view.getInt32(matrix) / 65536, view.getInt32(matrix + 4) / 65536];
-  const turn = Math.atan2(b, a);
-  const lies = Math.abs(b) > 0.5;
+  const [a, b, c, d] = [0, 4, 12, 16].map((at) => view.getInt32(matrix + at));
+  const [first, second] = [Math.hypot(a, b), Math.hypot(c, d)];
+  const way = first && second ? [a / first, b / first, c / second, d / second] : [1, 0, 0, 1];
+  const lies = Math.abs(way[1]) > 0.5;
   const setup = find(view, inside, 'hvcC') ?? find(view, inside, 'avcC');
   const codec = entry.type === 'avc1'
     ? `avc1.${[1, 2, 3].map((i) => view.getUint8(setup.from + i).toString(16).padStart(2, '0')).join('')}` : setup && hevcName(view, setup.from);
   return {
-    wide, tall, crop, turn, codec, setup, width: lies ? crop.height : crop.width, height: lies ? crop.width : crop.height,
+    wide, tall, crop, way, lies, codec, setup, width: lies ? crop.height : crop.width, height: lies ? crop.width : crop.height,
   };
 }
 
+const localTime = (date) => new Date(date - date.getTimezoneOffset() * 60000).toISOString().slice(0, 19);
 function dayOf(view, moov) {
   const notes = new Uint8Array(view.buffer, view.byteOffset + moov.from, moov.to - moov.from);
   const mvhd = find(view, moov, 'mvhd');
   const meta = find(view, moov, 'meta');
   if (meta) {
     const found = new TextDecoder('latin1').decode(notes.subarray(meta.from - moov.from, meta.to - moov.from))
-      .match(/(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(?:[+-]\d\d:?\d\d|Z)/);
-    if (found) return found[1];
+      .match(/(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)([+-]\d\d:?\d\d|Z)/);
+    if (found) return found[2] === 'Z' ? localTime(new Date(`${found[1]}Z`)) : found[1];
   }
   const long = view.getUint8(mvhd.from) === 1;
   const seconds = long ? Number(view.getBigUint64(mvhd.from + 4)) : view.getUint32(mvhd.from + 4);
   const date = new Date((seconds - 2082844800) * 1000);
-  if (date.getFullYear() < 1995) return undefined;
-  return new Date(date - date.getTimezoneOffset() * 60000).toISOString().slice(0, 19);
+  return date.getFullYear() < 1995 ? undefined : localTime(date);
 }
 
 export async function readFilm(blob) {
@@ -283,7 +284,9 @@ export async function shrinkFilm(blob, { most, known, onProgress }) {
   const { view, film, sound, width, height, length } = known ?? await readFilm(blob);
   if (length > MINUTE + 1) throw new Error('El video dura más de un minuto');
   const { samples } = samplesOf(view, film.stbl);
-  const { setup, codec, crop, turn, scale: ticks, start } = film;
+  const {
+    setup, codec, crop, way, lies, scale: ticks, start,
+  } = film;
   const reading = {
     codec, codedWidth: film.wide, codedHeight: film.tall, description: new Uint8Array(view.buffer.slice(view.byteOffset + setup.from, view.byteOffset + setup.to)),
   };
@@ -299,7 +302,6 @@ export async function shrinkFilm(blob, { most, known, onProgress }) {
   [canvas.width, canvas.height] = [wide, tall];
   const context = canvas.getContext('2d', { alpha: false });
   context.imageSmoothingQuality = 'high';
-  const lies = Math.abs(Math.sin(turn)) > 0.5;
   const [across, along] = lies ? [tall, wide] : [wide, tall];
   let poster;
   let problem;
@@ -327,8 +329,7 @@ export async function shrinkFilm(blob, { most, known, onProgress }) {
         return;
       }
       last = time;
-      context.setTransform(1, 0, 0, 1, wide / 2, tall / 2);
-      context.rotate(turn);
+      context.setTransform(...way, wide / 2, tall / 2);
       const inside = frame.visibleRect;
       context.drawImage(frame, inside.x + crop.x, inside.y + crop.y, crop.width, crop.height, -across / 2, -along / 2, across, along);
       frame.close();

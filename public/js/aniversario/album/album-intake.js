@@ -60,21 +60,23 @@ async function meet(file, told) {
   }
 }
 
-function joinFilms(photos, films) {
+const plainName = (file) => nameOf(file).replace(/\(\d+\)$/, '');
+function joinBy(photos, films, naming, isSure) {
   const named = new Map();
   photos.forEach((some) => {
-    const name = nameOf(some.photo);
+    const name = naming(some.photo);
     named.set(name, [...(named.get(name) ?? []), some]);
   });
   return films.filter((some) => {
-    const same = (named.get(nameOf(some.film)) ?? []).filter(({ film, day }) => !film && !areApart(day, some.day));
-    const near = same.find(({ photo }) => folderOf(photo) === folderOf(some.film));
-    const far = same.find(({ day }) => hasClock(day) && hasClock(some.day)) ?? (same.length === 1 ? same[0] : undefined);
-    const own = near ?? far;
+    const same = (named.get(naming(some.film)) ?? []).filter(({ film, day }) => !film && !areApart(day, some.day));
+    const timed = same.filter(({ day }) => hasClock(day) && hasClock(some.day));
+    const near = (isSure ? timed : same).find(({ photo }) => folderOf(photo) === folderOf(some.film));
+    const own = near ?? timed[0] ?? (!isSure && same.length === 1 ? same[0] : undefined);
     if (own) Object.assign(own, { film: some.film, known: some.known, day: own.day ?? some.day, text: own.text ?? some.text, favorite: own.favorite || some.favorite });
     return !own;
   });
 }
+const joinFilms = (photos, films) => joinBy(photos, joinBy(photos, films, nameOf), plainName, true);
 
 export async function sortOut(given, onProgress = () => {}) {
   const { files, told } = sift(given);
