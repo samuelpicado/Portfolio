@@ -59,7 +59,7 @@ export const BLOCKS = {
     [[0, -1, area.wide + 0.02, 0.06], [0, 1, area.wide + 0.02, 0.06], [-1, 0, 0.06, area.deep + 0.02], [1, 0, 0.06, area.deep + 0.02]].forEach(([dx, dy, w, d]) => put(box(w, d, 0.034, 0.012, 0.008), '#e2d9c8', [area.x + dx * (area.wide / 2 - 0.02), area.y + dy * (area.deep / 2 - 0.02), 0.205], stone));
     soil(put, block.spots, 0.186);
     shrub(put, [area.x, area.y + 0.02, 0.17], 0.12, 3, LEAVES.lime, { count: 40, size: 0.075 });
-    [[-0.09, -0.12], [0.09, -0.11], [0.1, 0.12], [-0.1, 0.11], [0, -0.13]].forEach(([dx, dy], i) => tulip(put, [area.x + dx, area.y + dy, 0.19], i + 3, pick(['#ff5f9c', '#ffd23f', '#ff86b8'], i), 0.1));
+    [[-0.09, -0.12], [0.09, -0.11], [0.1, 0.12], [-0.1, 0.11], [0, -0.13]].forEach(([dx, dy], i) => tulip(put, [area.x + dx, area.y + dy, 0.19], i + 3, pick(['#f47f6a', '#ffd23f', '#f6bf8f'], i), 0.1));
   },
   hedge(put, block, { seed = 1 } = {}) {
     const area = boundsOf(block.spots);
@@ -103,7 +103,7 @@ export const BLOCKS = {
     const panels = Math.round(walk.long / 0.12) * 2;
     for (let i = 0; i < panels; i += 1) {
       const spot = walk.at(((i + 0.5) / panels) * walk.long);
-      put(box(Number((walk.long / panels + 0.003).toFixed(4)), 0.016, 0.1, 0.002, 0.003), i % 2 ? '#fff6ee' : '#f2508f', [spot.x - spot.nx * 0.009, spot.y - spot.ny * 0.009, 0.046], { turn: [0, 0, Math.atan2(spot.ny, spot.nx) - HALF], ...wood });
+      put(box(Number((walk.long / panels + 0.003).toFixed(4)), 0.016, 0.1, 0.002, 0.003), i % 2 ? '#fff6ee' : '#ea6e58', [spot.x - spot.nx * 0.009, spot.y - spot.ny * 0.009, 0.046], { turn: [0, 0, Math.atan2(spot.ny, spot.nx) - HALF], ...wood });
     }
     put(prism(block.spots, 0.024, 0.009, 0.004), '#fffaf4', [0, 0, 0.106], shiny);
     const some = chaos(23);
@@ -121,12 +121,12 @@ export const BLOCKS = {
     const bulbs = Math.round(walk.long / 0.115);
     for (let i = 0; i < bulbs; i += 1) {
       const spot = walk.at((i / bulbs) * walk.long);
-      put(orb(0.0135, 9), i % 2 ? '#ffd23f' : '#ff7fb0', [spot.x - spot.nx * 0.016, spot.y - spot.ny * 0.016, 0.124], shiny);
+      put(orb(0.0135, 9), i % 2 ? '#ffd23f' : '#f5bb89', [spot.x - spot.nx * 0.016, spot.y - spot.ny * 0.016, 0.124], shiny);
     }
     if (area.deep < 0.6) return;
     const [x, y, wide, deep] = [area.x, area.high - 0.31, 0.78, 0.4];
     put(box(wide - 0.03, deep - 0.03, 0.05, 0.01, 0.006), '#5c3d2a', [x, y, 0.15], { grain: 'crumb' });
-    [[0, -1, wide, 0.034], [0, 1, wide, 0.034], [-1, 0, 0.034, deep], [1, 0, 0.034, deep]].forEach(([dx, dy, w, d]) => put(box(w, d, 0.075, 0.008, 0.007), '#f2508f', [x + dx * (wide / 2 - 0.017), y + dy * (deep / 2 - 0.017), 0.16], shiny));
+    [[0, -1, wide, 0.034], [0, 1, wide, 0.034], [-1, 0, 0.034, deep], [1, 0, 0.034, deep]].forEach(([dx, dy, w, d]) => put(box(w, d, 0.075, 0.008, 0.007), '#ea6e58', [x + dx * (wide / 2 - 0.017), y + dy * (deep / 2 - 0.017), 0.16], shiny));
     const color = petals(4);
     for (let i = 0; i < 28; i += 1) {
       const [dx, dy] = [-0.315 + (i % 7) * 0.099 + (Math.floor(i / 7) % 2) * 0.036 + some(-0.012, 0.012), -0.13 + Math.floor(i / 7) * 0.086 + some(-0.012, 0.012)];
@@ -169,7 +169,7 @@ export const BLOCKS = {
     [-1, 1].forEach((side) => {
       const at = area.x + side * (area.wide / 2 - 0.09);
       put(box(0.1, 0.075, 0.075, 0.01, 0.007), side > 0 ? '#c98a4a' : '#8f5a9a', [at, y - 0.06, 0.183], { grain: 'hide' });
-      put(box(0.075, 0.06, 0.05, 0.008, 0.006), side > 0 ? '#d4577f' : '#e0a94a', [at + 0.006, y - 0.055, 0.246], { turn: [0, 0, 0.2], grain: 'hide' });
+      put(box(0.075, 0.06, 0.05, 0.008, 0.006), side > 0 ? '#c55c65' : '#e0a94a', [at + 0.006, y - 0.055, 0.246], { turn: [0, 0, 0.2], grain: 'hide' });
       put(tubeOf([[at - 0.018, y - 0.06, 0.222], [at, y - 0.06, 0.234], [at + 0.018, y - 0.06, 0.222]], 0.004, { sides: 5, steps: 5 }), '#5c3d2a');
     });
   },
@@ -183,7 +183,7 @@ export const BLOCKS = {
     [[-1.2, 0.2], [-0.52, -0.36], [0.5, -0.38], [1.22, 0.24], [-0.5, 0.38], [0.44, 0.38], [1.28, -0.3], [-1.26, -0.32]].forEach(([dx, dy], i) => shrub(put, [area.x + dx, area.y + dy, 0.17], some(0.075, 0.11), i, i % 3 === 1 ? LEAVES.bloom : LEAVES.lime, { count: 30, size: 0.06 }));
     for (let i = 0; i < 34; i += 1) {
       const [dx, dy] = [some(-1.36, 1.36), some(-0.48, 0.48)];
-      daisy(put, [area.x + dx, area.y + dy, 0.18], i, { color: pick(['#ffffff', '#ffd23f', '#ff86b8'], i), size: 0.032, tall: 0.045 });
+      daisy(put, [area.x + dx, area.y + dy, 0.18], i, { color: pick(['#ffffff', '#ffd23f', '#f6bf8f'], i), size: 0.032, tall: 0.045 });
     }
   },
 };
@@ -192,7 +192,7 @@ const petal = petals(1);
 export const ROUNDS = {
   urn(put, { at: [x, y], r }) {
     put(spun(`golf urn ${r}`, [[0, 0], [r, 0], [r, 0.045], [r * 0.72, 0.06], [r * 0.5, 0.1], [r * 0.56, 0.13], [r * 0.9, 0.2], [r * 0.98, 0.27], [r * 0.9, 0.31], [r * 1.0, 0.325], [r * 1.0, 0.35], [r * 0.82, 0.35], [r * 0.8, 0.32], [0, 0.32]], 40, 0.007), '#e4dccd', [x, y, 0], stone);
-    shrub(put, [x, y, 0.29], r * 0.86, 6, LEAVES.box, { count: 44, size: 0.08, flat: 0.8, flowers: { count: 15, colors: ['#ff5f9c', '#ffffff', '#ffd23f', '#ff86b8'], size: 0.046 } });
+    shrub(put, [x, y, 0.29], r * 0.86, 6, LEAVES.box, { count: 44, size: 0.08, flat: 0.8, flowers: { count: 15, colors: ['#f47f6a', '#ffffff', '#ffd23f', '#f6bf8f'], size: 0.046 } });
   },
   rock(put, { at: [x, y], r }) {
     rock(put, [x, y, 0], r * 1.04, 3, '#b3a79c');
@@ -204,19 +204,19 @@ export const ROUNDS = {
 export function bumperOf(kit, parent, { at: [x, y], r, look }) {
   kit.part(parent, (put) => {
     put(drum(r * 0.98, r * 0.98, 0.034, 40, 0.008), '#ffffff', [x, y, 0.014], shiny);
-    put(drum(r * 0.86, r * 0.86, 0.12, 40, 0.01), '#7c1f4d', [x, y, 0.06]);
+    put(drum(r * 0.86, r * 0.86, 0.12, 40, 0.01), '#6b262b', [x, y, 0.06]);
   });
   const top = kit.group(parent, { at: [x, y, 0] });
   kit.part(top, (put) => {
-    put(hoop(r * 0.88, r * 0.13, 40), '#ff4f93', [0, 0, 0.085], shiny);
+    put(hoop(r * 0.88, r * 0.13, 40), '#f3725b', [0, 0, 0.085], shiny);
     if (look === 'heart') {
-      put(drum(r * 0.86, r * 0.82, 0.03, 40, 0.01), '#fff1f5', [0, 0, 0.118], shiny);
-      put(heartOf(Number((r * 1.24).toFixed(3)), 0.05, 0.018), '#e3174f', [0, 0, 0.152], shiny);
+      put(drum(r * 0.86, r * 0.82, 0.03, 40, 0.01), '#fef8f2', [0, 0, 0.118], shiny);
+      put(heartOf(Number((r * 1.24).toFixed(3)), 0.05, 0.018), '#c62a37', [0, 0, 0.152], shiny);
       return;
     }
-    put(spun(`golf bumper ${r}`, [[0, 0.075], [r * 0.3, 0.07], [r * 0.62, 0.045], [r * 0.84, 0], [0, 0]], 40, 0.004), '#fff1f5', [0, 0, 0.108], shiny);
-    round(8, (angle, i) => put(orb(0.013, 9), i % 2 ? '#ffd23f' : '#ff4f93', [Math.cos(angle) * r * 0.62, Math.sin(angle) * r * 0.62, 0.158], { size: [1, 1, 0.7], ...shiny }));
-    put(orb(0.03, 12), '#ff4f93', [0, 0, 0.182], { size: [1, 1, 0.7], ...shiny });
+    put(spun(`golf bumper ${r}`, [[0, 0.075], [r * 0.3, 0.07], [r * 0.62, 0.045], [r * 0.84, 0], [0, 0]], 40, 0.004), '#fef8f2', [0, 0, 0.108], shiny);
+    round(8, (angle, i) => put(orb(0.013, 9), i % 2 ? '#ffd23f' : '#f3725b', [Math.cos(angle) * r * 0.62, Math.sin(angle) * r * 0.62, 0.158], { size: [1, 1, 0.7], ...shiny }));
+    put(orb(0.03, 12), '#f3725b', [0, 0, 0.182], { size: [1, 1, 0.7], ...shiny });
   });
   return top;
 }

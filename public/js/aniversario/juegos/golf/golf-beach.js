@@ -41,12 +41,12 @@ function palm(put, [x, y, size, lean]) {
 function parasol(put, [x, y], lean) {
   const at = (part) => [x + Math.cos(lean) * 0.16 * part, y + Math.sin(lean) * 0.16 * part, part * 0.78];
   put(tubeOf([at(-0.05), at(0.5), at(1.06)], 0.0135, { sides: 8, steps: 4 }), '#fffaf2', [0, 0, 0], shiny);
-  put(orb(0.022, 12), '#ff4f93', at(1.09), shiny);
+  put(orb(0.022, 12), '#f3725b', at(1.09), shiny);
   put(web('golf parasol', [48, 7], (u, v) => {
     const angle = u * TAU;
     const reach = Math.sin(v * 1.24) * 0.43 * (1 - 0.035 * v * (0.5 - 0.5 * Math.cos(angle * 8)));
     return [Math.cos(angle) * reach, Math.sin(angle) * reach, (Math.cos(v * 1.24) - 1) * 0.24 - (v > 0.9 ? 0.02 * (0.5 + 0.5 * Math.cos(angle * 16)) : 0)];
-  }, { isRound: true, tone: (u) => (Math.floor(u * 8) % 2 ? [1, 1, 1] : [0.95, 0.24, 0.5]) }), '#fffaf4', at(1.04), { turn: [-Math.sin(lean) * 0.2, Math.cos(lean) * 0.2, 0], ...linen });
+  }, { isRound: true, tone: (u) => (Math.floor(u * 8) % 2 ? [1, 1, 1] : [0.09, 0.58, 0.62]) }), '#fffaf4', at(1.04), { turn: [-Math.sin(lean) * 0.2, Math.cos(lean) * 0.2, 0], ...linen });
 }
 
 function towel(put, spot, lean, colors) {
@@ -67,7 +67,7 @@ function castle(put, [x, y]) {
   [[0, -0.09, 0.14, 0.05], [0, 0.09, 0.14, 0.05], [-0.1, 0, 0.05, 0.13], [0.1, 0, 0.05, 0.13]].forEach(([dx, dy, w, d]) => put(box(w, d, 0.09, 0.004, 0.005), '#e6ca8e', [x + dx, y + dy, 0.06], grain));
   put(tower, '#f2daa6', [x, y, 0.06], { size: [1.15, 1.15, 1.3], ...grain });
   put(drum(0.004, 0.004, 0.13, 6, 0.001), '#9a6239', [x, y, 0.31]);
-  put(web('golf pennant', [2, 3], (u, v) => [v * 0.085, 0.004 * Math.sin(v * 5), (u - 0.5) * 0.055 * (1 - v)]), '#ff4f93', [x, y, 0.345]);
+  put(web('golf pennant', [2, 3], (u, v) => [v * 0.085, 0.004 * Math.sin(v * 5), (u - 0.5) * 0.055 * (1 - v)]), '#f3725b', [x, y, 0.345]);
   put(box(0.036, 0.012, 0.05, 0.01, 0.003), '#7c5a33', [x, y - 0.115, 0.045]);
 }
 
@@ -77,8 +77,8 @@ function bucket(put, [x, y], lean) {
   put(hoop(0.066, 0.006, 24), '#ffd23f', [x, y, 0.05], shiny);
   put(tubeOf([[-0.08, 0, 0.132], [-0.09, 0.05, 0.17], [0, 0.1, 0.19], [0.09, 0.05, 0.17], [0.08, 0, 0.132]].map((spot) => inTurn([x, y, 0], lean, spot)), 0.005, { sides: 5, steps: 14 }), '#fffaf2', [0, 0, 0], shiny);
   const at = (spot) => inTurn([x, y, 0], lean, spot);
-  put(tubeOf([at([0.12, -0.1, 0.012]), at([0.22, -0.13, 0.022])], 0.008, { sides: 7, steps: 3 }), '#ff4f93', [0, 0, 0], shiny);
-  put(box(0.075, 0.056, 0.012, 0.02, 0.005), '#ff4f93', at([0.27, -0.145, 0.014]), { turn: [0, 0.06, lean - 0.29], ...shiny });
+  put(tubeOf([at([0.12, -0.1, 0.012]), at([0.22, -0.13, 0.022])], 0.008, { sides: 7, steps: 3 }), '#f3725b', [0, 0, 0], shiny);
+  put(box(0.075, 0.056, 0.012, 0.02, 0.005), '#f3725b', at([0.27, -0.145, 0.014]), { turn: [0, 0.06, lean - 0.29], ...shiny });
 }
 
 function starfish(put, [x, y], size, lean, color) {
@@ -100,7 +100,7 @@ function beachBall(put, [x, y], size) {
   put(web('golf beach ball', [48, 14], (u, v) => {
     const [a, b] = [u * TAU, v * Math.PI];
     return [Math.cos(a) * Math.sin(b), Math.sin(a) * Math.sin(b), -Math.cos(b)];
-  }, { isRound: true, tone: (u) => [[1, 1, 1], [0.95, 0.24, 0.48], [1, 1, 1], [0.2, 0.62, 0.84], [1, 1, 1], [1, 0.78, 0.2]][Math.floor(u * 5.999)] }), '#ffffff', [x, y, size * 0.98], { size, turn: [0.5, 0.35, 0], ...shiny });
+  }, { isRound: true, tone: (u) => [[1, 1, 1], [0.94, 0.34, 0.22], [1, 1, 1], [0.2, 0.62, 0.84], [1, 1, 1], [1, 0.78, 0.2]][Math.floor(u * 5.999)] }), '#ffffff', [x, y, size * 0.98], { size, turn: [0.5, 0.35, 0], ...shiny });
 }
 
 export function furnish(put) {
@@ -110,13 +110,13 @@ export function furnish(put) {
     [0.4, 2.1, 3.9, 5.2].forEach((angle, i) => tuft(put, [spot[0] + Math.cos(angle) * 0.13, spot[1] + Math.sin(angle) * 0.13, -0.022], i + 3, 0.13, 6));
   });
   parasol(put, [x + 0.22, y + 0.26], 2.7);
-  towel(put, [x + 0.05, y + 0.22, -0.006], 1.32, ['#ff86b8', '#fffaf2']);
+  towel(put, [x + 0.05, y + 0.22, -0.006], 1.32, ['#f6bf8f', '#fffaf2']);
   castle(put, [x - 0.33, y - 0.3]);
   bucket(put, [x + 0.02, y - 0.42], 0.5);
   beachBall(put, [x + 0.43, y - 0.2], 0.105);
   starfish(put, [x - 0.4, y + 0.14], 0.085, 0.4, '#ff8a5b');
-  starfish(put, [x - 0.2, y - 0.62], 0.062, 1.3, '#ff6fa6');
-  [[-0.24, 0.5, '#ffc9d8'], [-0.52, -0.08, '#fff1de'], [0.24, -0.06, '#ffd9a8'], [0.12, -0.63, '#ffd6e4']].forEach(([dx, dy, color], i) => shell(put, [x + dx, y + dy], 0.05, i * 1.7, color));
+  starfish(put, [x - 0.2, y - 0.62], 0.062, 1.3, '#f58c79');
+  [[-0.24, 0.5, '#fbe2cd'], [-0.52, -0.08, '#fff1de'], [0.24, -0.06, '#ffd9a8'], [0.12, -0.63, '#fce9d9']].forEach(([dx, dy, color], i) => shell(put, [x + dx, y + dy], 0.05, i * 1.7, color));
   const some = chaos(77);
   shoreOf().spots.forEach((spot, i) => {
     if (i % 2) return;

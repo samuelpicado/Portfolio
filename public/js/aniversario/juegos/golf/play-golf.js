@@ -407,7 +407,7 @@ async function play(ctx, kept) {
     else if (kind === 'knock') hear('glass-tap', 0.2 + loud * 0.7, 0.62);
     else if (kind === 'bumper') {
       hear('boing', 0.3 + loud * 0.5);
-      spray.ripple([x, y, z + 0.004], { wide: 0.34, color: '#ff9cc4' });
+      spray.ripple([x, y, z + 0.004], { wide: 0.34, color: '#f8cba3' });
       const top = made.bumpers[event.round];
       if (top) stage.tween(260, (part) => {
         const push = Math.sin(part * Math.PI) * 0.16;
@@ -582,7 +582,7 @@ async function play(ctx, kept) {
       if (isIn) {
         const [x, y, z] = made.ground.cup;
         spray.burst(shots <= made.hole.par ? 'spark' : 'rose', [x, y, z + 0.05], { high: 2.9, wide: 0.62, long: 900 });
-        spray.ripple([x, y, z + 0.004], { wide: 0.5, color: shots <= made.hole.par ? '#ffe9a0' : '#ffd3e6' });
+        spray.ripple([x, y, z + 0.004], { wide: 0.5, color: shots <= made.hole.par ? '#ffe9a0' : '#fce8d6' });
         if (shots <= made.hole.par) sound.play('charm', 0.4);
         isBig = shots === 1 || shots < made.hole.par;
         if (isBig) cheer?.(spotOf([x + made.group.position.x, y, z]));

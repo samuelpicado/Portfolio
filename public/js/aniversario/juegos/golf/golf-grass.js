@@ -329,7 +329,7 @@ const BLOCKS = {
   stone: { long: 0.27, vary: 0.34, colors: ['#b9b2a8', '#a59e97', '#c9c1b3', '#968f8b', '#bcb0a0', '#d3cabb'], mortar: '#6c675f', rough: 0.014, grain: 'stone', round: 0.03 },
   rock: { long: 0.24, vary: 0.4, colors: ['#5d4d52', '#6c5a5d', '#4c3f46', '#76625f', '#574850'], mortar: '#2c2328', rough: 0.03, grain: 'stone', round: 0.034 },
   log: { long: 0.84, vary: 0.22, colors: ['#a8764a', '#b98656', '#97673f', '#c19263'], mortar: '#5b3b24', rough: 0.008, grain: 'straw', round: 0.058 },
-  rose: { long: 0.24, colors: ['#e85a94', '#fff4f2'], mortar: '#c9a3b4', rough: 0.003, grain: 'plain', isStriped: true },
+  rose: { long: 0.24, colors: ['#e17461', '#fff4f2'], mortar: '#c9a3b4', rough: 0.003, grain: 'plain', isStriped: true },
 };
 
 function sweep(rows, isLoop) {

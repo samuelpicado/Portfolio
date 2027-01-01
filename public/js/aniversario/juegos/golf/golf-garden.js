@@ -10,10 +10,10 @@ import { edgeOf, isInside } from './golf-ground.js';
 export const LEAVES = {
   box: ['#3f8a3c', '#4f9d43', '#62b04c', '#357a38'],
   tree: ['#4b9440', '#5daa48', '#74bd54', '#3e8240'],
-  bloom: ['#f49ac0', '#ffb9d3', '#ee7fae', '#ffd3e2'],
+  bloom: ['#edc4a1', '#fadabe', '#e89485', '#fce8d6'],
   lime: ['#86bb48', '#9bcc56', '#74aa40', '#b0da68'],
 };
-const PETALS = ['#ff5f9c', '#ffd23f', '#ffffff', '#ff8a5b', '#b77bff', '#ff86b8', '#f0426b'];
+const PETALS = ['#f47f6a', '#ffd23f', '#ffffff', '#ff8a5b', '#b77bff', '#f6bf8f', '#e7624b'];
 
 const lump = (seed) => web(`golf lump ${seed}`, [16, 10], (u, v) => {
   const [a, b] = [u * TAU, v * Math.PI];
@@ -121,9 +121,9 @@ export function heartBed(put, [x, y, z], size, seed) {
   const at = (turn, part) => [x + size * part * Math.sin(turn) ** 3, y + (size * part * (13 * Math.cos(turn) - 5 * Math.cos(2 * turn) - 2 * Math.cos(3 * turn) - Math.cos(4 * turn))) / 16];
   put(heartOf(size * 2.12, 0.03, 0.01), '#6b4a31', [x, y + size * 0.02, z + 0.012], { grain: 'crumb' });
   round(30, (turn, i) => rock(put, [...at(turn, 1.05), z], some(0.034, 0.046), i, pick(['#f1e8db', '#ddd2c3', '#fffaf2'], i)));
-  round(20, (turn, i) => tulip(put, [...at(turn, 0.84), z + 0.02], i + seed, pick(['#ff5f9c', '#ff86b8'], i), 0.1), 0.1);
-  round(13, (turn, i) => tulip(put, [...at(turn, 0.54), z + 0.02], i + seed + 9, pick(['#ffffff', '#ffe1ec'], i), 0.1), 0.3);
-  round(6, (turn, i) => tulip(put, [...at(turn, 0.24), z + 0.02], i + seed + 5, '#f0326f', 0.105), 0.5);
+  round(20, (turn, i) => tulip(put, [...at(turn, 0.84), z + 0.02], i + seed, pick(['#f47f6a', '#f6bf8f'], i), 0.1), 0.1);
+  round(13, (turn, i) => tulip(put, [...at(turn, 0.54), z + 0.02], i + seed + 9, pick(['#ffffff', '#fdefe3'], i), 0.1), 0.3);
+  round(6, (turn, i) => tulip(put, [...at(turn, 0.24), z + 0.02], i + seed + 5, '#db3c4a', 0.105), 0.5);
 }
 export function lamp(put, [x, y], tall = 1.25) {
   const iron = { bin: 'metal', grain: 'brushed' };

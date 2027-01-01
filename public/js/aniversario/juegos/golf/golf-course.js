@@ -54,25 +54,25 @@ function paintSign({ name, par }, number) {
       brush.fillStyle = `rgba(178, 122, 70, ${some(0.02, 0.08)})`;
       brush.fillRect(some(-200, 500), some(0, 640), some(300, 900), some(1, 5));
     }
-    brush.strokeStyle = '#e8508e';
+    brush.strokeStyle = '#e06c58';
     brush.lineWidth = 18;
     brush.beginPath();
     brush.roundRect(26, 26, 972, 588, 54);
     brush.stroke();
     brush.textAlign = 'center';
     brush.textBaseline = 'middle';
-    brush.fillStyle = '#5a2340';
+    brush.fillStyle = '#4f362e';
     let size = 214;
     do {
       size -= 4;
       brush.font = `700 ${size}px Bricolage, sans-serif`;
     } while (brush.measureText(name).width > 872);
     brush.fillText(name, 512, 214);
-    drawHeart(brush, 262, 446, 282, '#ef3f82');
+    drawHeart(brush, 262, 446, 282, '#dc4854');
     brush.fillStyle = '#fff8f2';
     brush.font = '700 150px Bricolage, sans-serif';
     brush.fillText(number, 262, 432);
-    brush.fillStyle = '#b8386f';
+    brush.fillStyle = '#a4424a';
     brush.font = '700 176px Bricolage, sans-serif';
     brush.fillText(`Par ${par}`, 672, 440);
   });
@@ -292,7 +292,7 @@ export function createCourse(stage, { isUpright = false } = {}) {
     find(0.17, (x, y) => lamp(put, [x, y], 1.2), { close: 0.5, tall: 1.3 });
     find(0.52, (x, y) => bench(put, [x, y], turn + (x > middle[0] ? -0.35 : 0.35)), { close: 0.7, tall: 0.6 });
     [0, 1, 2].forEach((k) => find(0.23, (x, y) => {
-      bed(put, Array.from({ length: 8 }, (_, i) => [x + Math.cos(i * 2.4) * 0.066 * Math.sqrt(i), y + Math.sin(i * 2.4) * 0.066 * Math.sqrt(i)]), i3(index, k), [['#ff5f9c', '#ffb3d1'], ['#ffd23f', '#ff9d4a'], ['#ffffff', '#ff86b8']][(k + index) % 3]);
+      bed(put, Array.from({ length: 8 }, (_, i) => [x + Math.cos(i * 2.4) * 0.066 * Math.sqrt(i), y + Math.sin(i * 2.4) * 0.066 * Math.sqrt(i)]), i3(index, k), [['#f47f6a', '#f9d7b9'], ['#ffd23f', '#ff9d4a'], ['#ffffff', '#f6bf8f']][(k + index) % 3]);
     }, { close: 0.5, tall: 0.2 }));
     for (let i = 0; i < 9; i += 1) {
       const size = some(0.15, 0.29);
@@ -300,10 +300,10 @@ export function createCourse(stage, { isUpright = false } = {}) {
       find(size * 1.34, (x, y) => shrub(put, [x, y, LAWN], size, i + index, LEAVES[kind], { count: Math.round(size * 260), size: 0.09, flowers: i % 2 ? undefined : { count: 7, colors: [pick(petalColors, i + index), '#ffffff'], size: 0.042 } }), { close: 0.7, tall: size * 1.8 });
     }
     [0, 1].forEach((k) => find(0.16, (x, y) => {
-      gnomeHat(put, [x, y, LAWN], pick(['#ef4a7b', '#ff9340', '#8a63d6'], index + k), 1);
-      gnomeHat(put, [...beside(x, y, 0.12, -0.07), LAWN], pick(['#ef4a7b', '#ff9340', '#8a63d6'], index + k), 0.58);
+      gnomeHat(put, [x, y, LAWN], pick(['#e76952', '#ff9340', '#8a63d6'], index + k), 1);
+      gnomeHat(put, [...beside(x, y, 0.12, -0.07), LAWN], pick(['#e76952', '#ff9340', '#8a63d6'], index + k), 0.58);
     }, { close: 0.4, tall: 0.2 }));
-    find(0.17, (x, y) => heartStone(put, [x, y], 1, '#ef8fb1', turn + some(-0.3, 0.3)), { close: 0.4 });
+    find(0.17, (x, y) => heartStone(put, [x, y], 1, '#e8bc96', turn + some(-0.3, 0.3)), { close: 0.4 });
     for (let i = 0; i < 4; i += 1) find(0.15, (x, y) => {
       rock(put, [x, y, LAWN], some(0.1, 0.15), i + index);
       rock(put, [...beside(x, y, 0.14, -0.02), LAWN], 0.06, i + 2);
@@ -358,7 +358,7 @@ export function createCourse(stage, { isUpright = false } = {}) {
       kit.part(root, (put) => {
         planks(put, ground, 0.46, -1.2, 1.16);
         [-0.36, 0.36].forEach((x) => [-0.45, 0, 0.42].forEach((y) => put(drum(0.04, 0.04, 0.4, 12, 0.006), '#80522f', [x, y, ground.height(0, y) - 0.25], wood)));
-        [[-1.18, 0.42, 0.14, '#ff9cc4'], [-0.82, 0.52, 0.1], [-1.24, -0.4, 0.11], [1.2, -0.46, 0.14, '#fff0f6'], [0.86, -0.56, 0.1], [1.26, 0.5, 0.12], [0.95, 0.3, 0.08]].forEach(([x, y, size, bloom], i) => lily(put, [x, y, SURF], size, i, bloom));
+        [[-1.18, 0.42, 0.14, '#f8cba3'], [-0.82, 0.52, 0.1], [-1.24, -0.4, 0.11], [1.2, -0.46, 0.14, '#fef7f1'], [0.86, -0.56, 0.1], [1.26, 0.5, 0.12], [0.95, 0.3, 0.08]].forEach(([x, y, size, bloom], i) => lily(put, [x, y, SURF], size, i, bloom));
       });
       [[-0.92, -0.1], [1.02, 0.02]].forEach(([x, y], i) => {
         const swim = kit.group(root, { at: [x, y, SURF] });
@@ -429,7 +429,7 @@ export function createCourse(stage, { isUpright = false } = {}) {
       kit.part(root, (put) => {
         put(box(0.44, 0.3, 0.006, 0.05, 0.002), '#f7f3ea', [tx, ty, ground.height(tx, ty) + 0.0005], { grain: 'felt' });
         put(box(0.405, 0.265, 0.006, 0.04, 0.002), '#2f7f4c', [tx, ty, ground.height(tx, ty) + 0.0014], { grain: 'felt' });
-        put(heartOf(0.075, 0.003, 0.001), '#ffd3e4', [tx, ty + 0.0, ground.height(tx, ty) + 0.0046], { turn: [0, 0, turn] });
+        put(heartOf(0.075, 0.003, 0.001), '#fce8d6', [tx, ty + 0.0, ground.height(tx, ty) + 0.0046], { turn: [0, 0, turn] });
         if (hole.arrows) put(arrowsOf(ground, hole.arrows), '#a5dc96', [0, 0, 0], { grain: 'felt' });
       });
       own = features(kit, root, ground, updates, calm, sun);
@@ -446,12 +446,12 @@ export function createCourse(stage, { isUpright = false } = {}) {
       kit.part(post, (put) => {
         [-0.375, 0.375].forEach((dx) => {
           put(box(0.055, 0.055, 0.46, 0.01, 0.008), '#9a6239', [dx, 0.07, 0.17], wood);
-          put(orb(0.032, 14), '#ff6fa6', [dx, 0.13, 0.565], shiny);
+          put(orb(0.032, 14), '#f58c79', [dx, 0.13, 0.565], shiny);
         });
       });
       kit.part(board, (put) => {
         put(box(wide + 0.05, tall + 0.05, 0.034, 0.045, 0.012), '#b0743f', [0, 0, -0.02], wood);
-        [-1, 1].forEach((x) => [-1, 1].forEach((y) => put(orb(0.012, 10), '#ff6fa6', [x * (wide / 2 - 0.045), y * (tall / 2 - 0.045), 0.001], { size: [1, 1, 0.6], ...shiny })));
+        [-1, 1].forEach((x) => [-1, 1].forEach((y) => put(orb(0.012, 10), '#f58c79', [x * (wide / 2 - 0.045), y * (tall / 2 - 0.045), 0.001], { size: [1, 1, 0.6], ...shiny })));
       });
       kit.decal(board, kit.print(paintSign(hole, slot + 1)), [wide, tall], { at: [0, 0, 0.0012] });
     });

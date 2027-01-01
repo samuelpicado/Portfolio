@@ -6,9 +6,9 @@ import { clamp, smooth } from '../base/model-kit.js';
 import { BALL, CUP, DEPTH } from './golf-ground.js';
 
 export const HUES = {
-  rose: { ball: '#ff4a96', mark: '#fff4f8', grip: '#d4146a' },
-  chrome: { ball: '#fbfaff', mark: '#e8307c', grip: '#5b4a78' },
-  gold: { ball: '#ff4a96', mark: '#fff4f8', grip: '#d4146a' },
+  rose: { ball: '#ee4250', mark: '#fff8f0', grip: '#b81f33' },
+  chrome: { ball: '#fbfaff', mark: '#d43a47', grip: '#5b4a78' },
+  gold: { ball: '#f26e57', mark: '#fef9f5', grip: '#b82532' },
 };
 const [turnBy, axis] = [new THREE.Quaternion(), new THREE.Vector3()];
 
@@ -26,7 +26,7 @@ function paintBall({ ball, mark }) {
     brush.fillRect(0, 0, 1024, 512);
     dimples(512, (x, y, r, wide) => {
       [0, -1024, 1024].forEach((shift) => {
-        brush.fillStyle = 'rgba(70, 20, 60, .13)';
+        brush.fillStyle = 'rgba(30, 50, 60, .13)';
         brush.beginPath();
         brush.ellipse(x + shift, y, r * Math.min(wide, 8), r, 0, 0, TAU);
         brush.fill();
@@ -175,7 +175,7 @@ export function createGuide(stage, parent) {
   [ring.renderOrder, base.renderOrder] = [6, 5];
   ring.scale.x = -1;
   const place = new THREE.Object3D();
-  const [weak, middle, strong, now] = ['#c8f06a', '#ffd23f', '#ff3d7f', '#ffffff'].map((color) => new THREE.Color(color));
+  const [weak, middle, strong, now] = ['#c8f06a', '#ffd23f', '#f1644b', '#ffffff'].map((color) => new THREE.Color(color));
   return {
     colorOf(power) {
       if (power < 0.5) return now.copy(weak).lerp(middle, power * 2);
@@ -219,14 +219,14 @@ export function createGuide(stage, parent) {
 function paintFlag(number) {
   return blank(512, 340, (brush) => {
     const coat = brush.createLinearGradient(0, 0, 512, 0);
-    [[0, '#f0327c'], [0.5, '#ff5f9e'], [1, '#e82a72']].forEach(([stop, color]) => coat.addColorStop(stop, color));
+    [[0, '#db3c4a'], [0.5, '#f47f6a'], [1, '#d33542']].forEach(([stop, color]) => coat.addColorStop(stop, color));
     brush.fillStyle = coat;
     brush.fillRect(0, 0, 512, 340);
     brush.fillStyle = 'rgba(255, 255, 255, .9)';
     brush.fillRect(0, 22, 512, 9);
     brush.fillRect(0, 309, 512, 9);
-    drawHeart(brush, 176, 172, 214, '#fff6fa');
-    brush.fillStyle = '#e02a70';
+    drawHeart(brush, 176, 172, 214, '#fefaf7');
+    brush.fillStyle = '#cc3441';
     brush.font = '700 128px Bricolage, sans-serif';
     brush.textAlign = 'center';
     brush.textBaseline = 'middle';
@@ -239,7 +239,7 @@ export function createFlag(kit, parent, [x, y, z], number) {
   const tall = 1.02;
   kit.part(root, (put) => {
     put(drum(0.0125, 0.0105, tall, 12, 0.002), '#fbf7f2', [0, 0, tall / 2 - DEPTH], shiny);
-    [0.08, 0.3].forEach((at) => put(drum(0.0135, 0.0135, 0.075, 12, 0.002), '#ef2f79', [0, 0, at], shiny));
+    [0.08, 0.3].forEach((at) => put(drum(0.0135, 0.0135, 0.075, 12, 0.002), '#da3a47', [0, 0, at], shiny));
     put(orb(0.024, 12), BRASS, [0, 0, tall - DEPTH + 0.012], brass);
   });
   const [wide, high, across] = [0.4, 0.25, 14];
