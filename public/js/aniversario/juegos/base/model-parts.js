@@ -285,7 +285,7 @@ function orderOf(geometry, size) {
 }
 const CHUNK = isSmall ? 4000 : 14000;
 export function createHeap() {
-  const bins = { matte: [], metal: [], gloss: [] };
+  const bins = { matte: [], metal: [], gloss: [], glow: [] };
   const cuts = [];
   let base = new THREE.Matrix4();
   let count = 0;
@@ -576,16 +576,17 @@ export async function inTurns(stage, jobs, breath = 0) {
     if (Array.isArray(more)) waiting.unshift(...more);
   }
 }
-export const skinsOf = (stage) => {
+export const skinsOf = (stage, gleam = 1) => {
   const { envMap } = stage.coats.gold;
   const skin = (name, options) => stage.keep(weather(stage.kit[name]({ color: '#ffffff', vertexColors: true, ...options })));
   return {
     matte: skin('shiny', {
-      side: THREE.DoubleSide, roughness: 0.66, clearcoat: 0.08, clearcoatRoughness: 0.45, envMapIntensity: 0.16, specularIntensity: 0.4,
+      side: THREE.DoubleSide, roughness: 0.66, clearcoat: 0.08, clearcoatRoughness: 0.45, envMapIntensity: 0.16 * gleam, specularIntensity: 0.4,
     }),
     gloss: skin('shiny', {
-      side: THREE.DoubleSide, roughness: 0.14, clearcoat: 0.9, envMap, envMapIntensity: 0.52,
+      side: THREE.DoubleSide, roughness: 0.14, clearcoat: 0.9, envMap, envMapIntensity: 0.52 * gleam,
     }),
-    metal: skin('metal', { side: THREE.DoubleSide, envMap, roughness: 0.22, envMapIntensity: 1.1 }),
+    metal: skin('metal', { side: THREE.DoubleSide, envMap, roughness: 0.22, envMapIntensity: 1.1 * gleam }),
+    glow: stage.keep(new THREE.MeshBasicMaterial({ vertexColors: true })),
   };
 };

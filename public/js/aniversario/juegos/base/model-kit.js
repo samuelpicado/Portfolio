@@ -1,7 +1,7 @@
 import { THREE } from './table-set.js';
 import { createHeap, skinsOf } from './model-parts.js';
 
-const BINS = ['matte', 'metal', 'gloss'];
+const BINS = ['matte', 'metal', 'gloss', 'glow'];
 export const clamp = (value, low = 0, high = 1) => Math.min(high, Math.max(low, value));
 export const smooth = (part) => part * part * (3 - 2 * part);
 export const back = (part) => 1 + 2.2 * (part - 1) ** 3 + 1.2 * (part - 1) ** 2;

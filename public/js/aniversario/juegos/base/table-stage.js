@@ -74,9 +74,10 @@ function shineFrom(sun, place) {
   sun.intensity = Math.PI / (sun.position.z / sun.position.length());
 }
 
+const ROOM = [0.46, 0.455, 0.47];
+const DAY = { sky: ROOM, sun: ROOM.map((value) => 1.06 - value) };
 function light(scene) {
-  const room = new THREE.Color().setRGB(0.46, 0.455, 0.47);
-  const sun = new THREE.DirectionalLight(new THREE.Color().setRGB(1.06 - room.r, 1.06 - room.g, 1.06 - room.b), 1);
+  const sun = new THREE.DirectionalLight(new THREE.Color().setRGB(...DAY.sun), 1);
   shineFrom(sun, SUN);
   sun.castShadow = true;
   sun.shadow.mapSize.set(SHADOW, SHADOW);
@@ -84,9 +85,9 @@ function light(scene) {
   sun.shadow.normalBias = 0.012;
   sun.shadow.radius = SHADOW / 760;
   Object.assign(sun.shadow.camera, { near: 2, far: 20 });
-  const sky = new THREE.AmbientLight(room, Math.PI);
+  const sky = new THREE.AmbientLight(new THREE.Color().setRGB(...DAY.sky), Math.PI);
   scene.add(sun, sun.target, sky);
-  return sun;
+  return { sun, sky };
 }
 
 function surround(renderer) {
@@ -152,7 +153,7 @@ export function createStage(canvas, tagsPlace, { reducedMotion }) {
     texture.anisotropy = anisotropy;
     return texture;
   };
-  const sun = light(scene);
+  const { sun, sky } = light(scene);
   const kit = createKit(renderer, undefined, toTexture);
   const around = surround(renderer);
   const enamel = (color, edge, options) => deepen(kit.shiny({ color, envMap: around, envMapIntensity: 0.62, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.06, ...options }), edge);
@@ -362,6 +363,7 @@ export function createStage(canvas, tagsPlace, { reducedMotion }) {
       size, at = [0, 0], thick = 0.4, tilt = [0.42, 0.62], inset = [0, 0, 0, 0], span = SPAN, from = SUN, isRound = false, isBare = false, shaded = SHADED, fov = FOV, turns,
     }) {
       stage.close();
+      stage.mood();
       clearTimeout(resting);
       isOpen = true;
       isHeld = true;
@@ -489,6 +491,11 @@ export function createStage(canvas, tagsPlace, { reducedMotion }) {
       }, { ease });
     },
     spread([wide, tall]) { shade.scale.set(wide * view.scale * 1.32, tall * view.scale * 1.32, 1); },
+    mood({ sun: warm = DAY.sun, sky: soft = DAY.sky } = {}) {
+      sun.color.setRGB(...warm);
+      sky.color.setRGB(...soft);
+      stir();
+    },
     shine(place, [x, y] = [0, 0]) {
       shineFrom(sun, place);
       const target = sun.target.position.set(x * view.scale, y * view.scale, 0);
