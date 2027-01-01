@@ -1,152 +1,38 @@
 import {
-  begin, choose, draw, ends, layOut, moves, pass, play, verdict,
+  begin, choose, draw, ends, layOut, moves, pass, play, sumOf, verdict,
 } from './rules-domino.js';
-import { FINE } from '../../comun/sharpness.js';
+import { createSpray } from '../base/table-spray.js';
+import { THREE } from '../base/table-set.js';
 import {
-  ball, drawHeart, joined, rounded, scatter, sheet, slab, THREE, tray, trayPieces,
-} from '../base/table-set.js';
-import { blank } from '../base/table-stage.js';
+  createTable, createWash, leanOn, lipsOf, pieces, pileSpot, topOf, zonesOf,
+} from './domino-table.js';
+import { buildTile, HALF, SET } from './domino-tiles.js';
 
 const WEB = 2;
-const HALF = 0.22;
-const APART = 1.07;
-const CELL = [320, 160];
-const CLOSE = 1.6;
-const INKS = ['', '#e0008f', '#7a35c9', '#0b8580', '#cc3d2e', '#2a61cc', '#4a1443'];
-const DOTS = {
-  2: [[-1, 1], [1, -1]],
-  3: [[-1, 1], [0, 0], [1, -1]],
-  4: [[-1, 1], [1, 1], [-1, -1], [1, -1]],
-  5: [[-1, 1], [1, 1], [0, 0], [-1, -1], [1, -1]],
-  6: [[-1, 1], [0, 1], [1, 1], [-1, -1], [0, -1], [1, -1]],
-};
+const APART = 1.04;
+const NOISES = ['tile-set', 'tile-rack', 'tile-slide', 'tile-turn', 'tile-wash'];
 const keyOf = ([one, other]) => (one < other ? `${one}${other}` : `${other}${one}`);
-const SET = Array.from({ length: 7 }, (_, one) => Array.from({ length: 7 - one }, (_ignored, more) => [one, one + more])).flat();
-
-function paintSet() {
-  const [wide, tall] = CELL;
-  return blank(wide * 7 * CLOSE, tall * 5 * CLOSE, (brush) => {
-    brush.scale(CLOSE, CLOSE);
-    const dent = (x, y, radius, color) => {
-      brush.fillStyle = color;
-      brush.beginPath();
-      brush.arc(x, y, radius, 0, Math.PI * 2);
-      brush.fill();
-      const deep = brush.createLinearGradient(x - radius * 0.7, y - radius * 0.7, x + radius * 0.7, y + radius * 0.7);
-      deep.addColorStop(0, 'rgba(30, 0, 26, .5)');
-      deep.addColorStop(0.55, 'rgba(30, 0, 26, 0)');
-      deep.addColorStop(1, 'rgba(255, 255, 255, .38)');
-      brush.fillStyle = deep;
-      brush.fill();
-    };
-    SET.forEach((tile, i) => {
-      const [left, top] = [(i % 7) * wide, Math.floor(i / 7) * tall];
-      const coat = brush.createLinearGradient(left, top, left + wide * 0.4, top + tall);
-      coat.addColorStop(0, '#fffdf8');
-      coat.addColorStop(1, '#ffeee6');
-      brush.fillStyle = coat;
-      brush.fillRect(left, top, wide, tall);
-      const middle = left + wide / 2;
-      brush.fillStyle = 'rgba(94, 28, 74, .34)';
-      brush.fillRect(middle - 3, top + 20, 6, tall - 40);
-      brush.fillStyle = 'rgba(255, 255, 255, .9)';
-      brush.fillRect(middle + 3, top + 20, 2.5, tall - 40);
-      tile.forEach((value, k) => {
-        const [x, y] = [left + wide * (k ? 0.75 : 0.25), top + tall / 2];
-        if (value === 1) {
-          drawHeart(brush, x, y + 3, 62, INKS[1]);
-          drawHeart(brush, x + 2, y + 6, 50, 'rgba(255, 120, 200, .35)');
-        } else DOTS[value]?.forEach(([across, up]) => dent(x + across * 40, y - up * 40, 16.5, INKS[value]));
-      });
-    });
-    const top = tall * 4;
-    const back = brush.createLinearGradient(0, top, wide * 0.5, top + tall);
-    back.addColorStop(0, '#f0189f');
-    back.addColorStop(1, '#c4007c');
-    brush.fillStyle = back;
-    brush.fillRect(0, top, wide, tall);
-    brush.strokeStyle = 'rgba(255, 214, 238, .75)';
-    brush.lineWidth = 3;
-    brush.beginPath();
-    brush.roundRect(16, top + 16, wide - 32, tall - 32, 16);
-    brush.stroke();
-    drawHeart(brush, wide / 2, top + tall / 2 + 3, 66, '#ffd9ee');
-    drawHeart(brush, wide * 0.25, top + tall / 2 + 2, 26, 'rgba(255, 217, 238, .6)');
-    drawHeart(brush, wide * 0.75, top + tall / 2 + 2, 26, 'rgba(255, 217, 238, .6)');
-    ['#fff1e8', '#d3007f', '#e9b44c'].forEach((color, i) => {
-      brush.fillStyle = color;
-      brush.fillRect(wide * (i + 1), top, wide, tall);
-    });
-  });
-}
-
-const cellAt = (index, u, v) => [((index % 7) + 0.004 + u * 0.992) / 7, 1 - (Math.floor(index / 7) + 0.004 + (1 - v) * 0.992) / 5];
-function covered(geometry, index, isPlain) {
-  const { uv } = geometry.attributes;
-  for (let i = 0; i < uv.count; i += 1) uv.setXY(i, ...cellAt(index, isPlain ? 0.5 : uv.getX(i), isPlain ? 0.5 : uv.getY(i)));
-  return geometry;
-}
-function buildTile(index) {
-  const front = covered(slab(rounded(1.96, 0.95, 0.11), 0.16, 0.05, { segments: 4, curve: 9 }), 29, true);
-  const back = covered(slab(rounded(1.96, 0.95, 0.11), 0.1, 0.04, { segments: 4, curve: 9 }), 30, true);
-  const pin = covered(ball(0.062, [0, 0, 0], 20), 31, true);
-  return joined([
-    [front, [0, 0, HALF - 0.13]], [back, [0, 0, 0.09 - HALF]], [pin, [0, 0, HALF - 0.022]],
-    [covered(new THREE.PlaneGeometry(1.8, 0.8), index), [0, 0, HALF + 0.002]],
-    [covered(new THREE.PlaneGeometry(1.8, 0.8).rotateY(Math.PI), 28), [0, 0, -HALF - 0.002]],
-  ]);
-}
-
-function paintCloth(wide, tall) {
-  const unit = Math.min(144, FINE / Math.max(wide, tall));
-  return blank(Math.round(wide * unit), Math.round(tall * unit), (brush, width, height) => {
-    const coat = brush.createRadialGradient(width * 0.42, height * 0.4, unit, width / 2, height / 2, Math.max(width, height) * 0.62);
-    coat.addColorStop(0, '#9b3a86');
-    coat.addColorStop(1, '#6b1f5f');
-    brush.fillStyle = coat;
-    brush.fillRect(0, 0, width, height);
-    for (let i = 0; i < 9000; i += 1) {
-      brush.fillStyle = i % 2 ? 'rgba(255, 190, 232, .05)' : 'rgba(30, 0, 28, .06)';
-      brush.fillRect(Math.random() * width, Math.random() * height, unit * (0.01 + Math.random() * 0.052), unit * 0.0125);
-    }
-    brush.strokeStyle = 'rgba(255, 205, 232, .42)';
-    brush.lineWidth = unit * 0.045;
-    brush.beginPath();
-    brush.roundRect(unit * 0.32, unit * 0.32, width - unit * 0.64, height - unit * 0.64, unit * 0.5);
-    brush.stroke();
-  });
-}
-
-const zonesOf = (width, height) => {
-  const isUpright = height > width;
-  if (isUpright) {
-    const [wide, tall] = [11.8, Math.min(21, Math.max(16.5, (11.8 * height * 1.02) / width))];
-    return { isUpright, wide, tall };
-  }
-  const tall = 13.2;
-  return { isUpright, wide: Math.min(27, Math.max(20, ((tall * width) / height) * 0.84)), tall };
-};
-
-const tileOf = (stage, i) => stage.model(`tile-${i}`, () => buildTile(i));
-const trayOf = (wide, tall) => ({ wide, tall, thick: 0.7, rim: 0.45, radius: 0.8 });
-const railOf = (wide) => slab(rounded(wide - 0.9, 0.34, 0.15), 0.26, 0.05, { segments: 4, curve: 12 });
+const tileOf = (stage, i) => stage.model(`tile-${i}`, () => buildTile(stage.kit, SET[i]));
+const mixed = (list) => list.map((some) => [Math.random(), some]).sort(([one], [other]) => one - other).map(([, some]) => some);
 
 export default {
-  thick: 0.7,
+  thick: 0.56,
   tilt: [0.3, 0.6],
   frame(width, height) {
     const { wide, tall } = zonesOf(width, height);
     return { size: [wide + 1, tall + 1, 1.2], at: [0, 0] };
   },
   pieces(stage, size) {
-    const { wide, tall } = zonesOf(...size);
-    return [...trayPieces(trayOf(wide, tall)), () => railOf(wide), ...SET.map((_, i) => () => tileOf(stage, i))];
+    return [...pieces(zonesOf(...size)), ...SET.map((_, i) => () => tileOf(stage, i))];
   },
 
   async play({
     stage, hands, sound, pictures, mode, level, settings, names, setBar, press, say, showTurn, showCard, keep, seat, decide, random, expect,
   }, kept) {
-    const { isUpright, wide, tall } = zonesOf(stage.view.width, stage.view.height);
+    const zones = zonesOf(stage.view.width, stage.view.height);
+    const { isUpright, wide, tall } = zones;
+    sound.stock(NOISES);
+    const hear = (name, level, rate, late) => sound.foley?.([[name, { level, rate, late }]]);
     const goal = Number(settings.goal ?? 0);
     let state = kept?.state ?? begin({ random });
     const isPassed = mode === 'versus' && seat === undefined;
@@ -159,26 +45,34 @@ export default {
       return words[0].toUpperCase() + words.slice(1);
     };
 
-    tray(stage, trayOf(wide, tall));
-    sheet(stage, stage.painting(`cloth-${wide}-${tall}`, () => paintCloth(wide, tall)), wide, tall, { gloss: false });
-    scatter(stage, pictures, [wide * (isUpright ? 1 : 0.86), tall]);
-    const skin = stage.keep(stage.kit.shiny({ map: stage.painting('tiles', paintSet), color: '#f8f1f5', roughness: 0.5, envMapIntensity: 0.12, clearcoat: 0.22, clearcoatRoughness: 0.3, specularIntensity: 0.4 }));
+    const lips = lipsOf(zones);
+    const chainRoom = (handRows) => {
+      const [left, right] = [-wide / 2 + 0.55, isUpright ? wide / 2 - 0.55 : wide / 2 - 4.75];
+      return [left, right, topOf(lips.near[handRows - 1]) + 0.3, isUpright ? tall / 2 - 3.75 : lips.far - 0.62];
+    };
+    const [fromX, toX, fromY, toY] = chainRoom(1);
+    const racks = createTable(stage, zones, { middle: [(fromX + toX) / 2, (fromY + toY) / 2], pictures });
+    const skin = stage.keep(stage.kit.shiny({
+      color: '#fcf7f4', vertexColors: true, roughness: 0.42, envMapIntensity: 0.2, clearcoat: 0.3, clearcoatRoughness: 0.28, specularIntensity: 0.45,
+    }));
     const tiles = Object.fromEntries(SET.map((tile, i) => [keyOf(tile), stage.add(tileOf(stage, i), skin)]));
-    const rail = railOf(wide);
-    const rows = isUpright ? 2 : 1;
-    const lines = Array.from({ length: rows }, (_, row) => -tall / 2 + 1.5 + row * 2.5);
-    const rails = lines.map((y) => stage.add(rail, stage.coats.gold, { at: [0, y + 0.5, 0.18] }));
+    const spray = createSpray(stage, stage.world);
+    const wash = createWash(zones);
+    const rows = lips.near.length;
     const pileTag = stage.tag('', [0, 0, 0.6], 'is-pit');
 
     let front = mode === 'versus' ? seat ?? state.side : 0;
     let isOpen = !isPassed;
     let isShown = false;
+    let last;
+    const sums = [0, 1].map(() => {
+      const tag = stage.tag('', [0, 0, 0], 'is-pit');
+      tag.element.hidden = true;
+      return tag;
+    });
 
     function chainPlaces(chain, handRows) {
-      const left = -wide / 2 + 0.55;
-      const right = isUpright ? wide / 2 - 0.55 : wide / 2 - 4.7;
-      const low = isUpright ? lines[handRows - 1] + 1.5 : -tall / 2 + 3;
-      const high = isUpright ? tall / 2 - 3.65 : tall / 2 - 1.75;
+      const [left, right, low, high] = chainRoom(handRows);
       const [roomWide, roomTall] = [right - left, high - low];
       const spots = layOut(chain, roomWide);
       if (!spots.length) return [];
@@ -189,7 +83,7 @@ export default {
       const [x, y] = [(left + right) / 2 + slip(toLeft, toRight, roomWide), (low + high) / 2 + slip(toLow, toHigh, roomTall)];
       return spots.map((spot, i) => {
         const [one, other] = chain[i].tile;
-        return { at: [x + spot.x * scale, y + spot.y * scale, HALF * scale], turn: [0, 0, spot.turn + (one > other ? Math.PI : 0)], scale };
+        return { at: [x + spot.x * scale, y + spot.y * scale, HALF * scale + 0.004], turn: [0, 0, spot.turn + (one > other ? Math.PI : 0)], scale };
       });
     }
     const rowsOf = (count) => Math.min(rows, Math.max(1, Math.ceil(count / 8)));
@@ -200,27 +94,22 @@ export default {
         const deep = rowsOf(count);
         const per = Math.max(Math.ceil(count / deep), 1);
         const scale = Math.min(1.22, (wide - 1) / (per * APART));
-        const tip = isOpen ? 0.42 : 0.3;
         return hand.map((tile, i) => {
           const row = deep - 1 - Math.floor(i / per);
           const inRow = Math.min(per, count - Math.floor(i / per) * per);
-          const isUp = able?.has(i);
-          return {
-            at: [((i % per) - (inRow - 1) / 2) * scale * APART, lines[row] + (isUp ? 0.34 : 0), (Math.sin(tip) + HALF) * scale + (isUp ? 0.3 : 0)], turn: [tip, isOpen ? 0 : Math.PI, Math.PI / 2], scale,
-          };
+          const { tip, y, z } = leanOn(lips.near[row], zones, scale, able?.has(i) ? 0.34 : 0);
+          return { at: [((i % per) - (inRow - 1) / 2) * scale * APART, y, z], turn: [tip, isOpen ? 0 : Math.PI, Math.PI / 2], scale };
         });
       }
-      const scale = isUpright ? 0.72 : 0.92;
-      const step = Math.min(scale * APART, (wide - 1.2 - scale) / Math.max(1, count - 1));
-      const tip = isShown ? 0.35 : 1.05;
-      return hand.map((tile, i) => ({ at: [(i - (count - 1) / 2) * step, tall / 2 - (isShown ? 1.15 : 0.7), Math.sin(tip) * scale + HALF * scale * Math.cos(tip)], turn: [tip, isShown ? 0 : Math.PI, Math.PI / 2], scale }));
+      const scale = Math.min(isUpright ? 0.72 : 0.92, (wide - 1) / (count * APART));
+      const { tip, y, z } = leanOn(lips.far, { ...zones, isFar: true }, scale);
+      return hand.map((tile, i) => ({ at: [(i - (count - 1) / 2) * scale * APART, y, z], turn: [tip, isShown ? 0 : Math.PI, Math.PI / 2], scale }));
     }
     function pilePlaces() {
       return state.pile.map((tile, i) => {
-        const back = state.pile.length - 1 - i;
-        const lean = Math.sin(tile[0] * 12.9 + tile[1] * 7.7) * 0.05;
-        if (isUpright) return { at: [-wide / 2 + 0.95 + back * 0.755, tall / 2 - 2.62, HALF * 0.7], turn: [0, Math.PI, Math.PI / 2 + lean], scale: 0.7 };
-        return { at: [wide / 2 - 3.35 + (back % 2) * 2, tall / 2 - 2.9 - Math.floor(back / 2) * 1.06, HALF * 0.92], turn: [0, Math.PI, lean], scale: 0.92 };
+        const { x, y, scale } = pileSpot(zones, state.pile.length - 1 - i);
+        const lean = Math.sin(tile[0] * 12.9 + tile[1] * 7.7) * 0.035;
+        return { at: [x, y, HALF * scale + 0.004], turn: [0, Math.PI, (isUpright ? Math.PI / 2 : 0) + lean], scale };
       });
     }
     function places(able) {
@@ -259,35 +148,62 @@ export default {
         piece.scale.setScalar(begun.scale + (place.scale - begun.scale) * part);
       }, { delay });
     }
+    let shownRacks = 1;
+    racks.forEach((rack, i) => { rack.visible = !i; });
+    function setRacks(many) {
+      if (many === shownRacks) return;
+      racks.forEach((rack, i) => {
+        if ((i < many) === (i < shownRacks)) return;
+        rack.visible = true;
+        const isIn = i < many;
+        stage.tween(300, (part) => {
+          rack.position.z = (isIn ? 1 - part : part) * 3.2;
+          rack.scale.setScalar(isIn ? 0.4 + part * 0.6 : 1 - part * 0.6);
+          if (part >= 1) rack.visible = i < shownRacks;
+        });
+      });
+      shownRacks = many;
+    }
+    const markLast = () => {
+      const place = last && chainPlaces(state.chain, rowsOf(state.hands[front].length))[state.chain.findIndex(({ tile }) => keyOf(tile) === last)];
+      return place ? [{ x: place.at[0], y: place.at[1], kind: 'last', size: 2.9 * place.scale }] : [];
+    };
     function arrange({ able, duration = 300, delayOf = () => 0, arcOf = () => 0 } = {}) {
       const all = places(able);
       const deep = rowsOf(state.hands[front].length);
-      rails.forEach((some, i) => { some.visible = i < deep; });
+      setRacks(deep);
       pileTag.set(state.pile.length || '');
       pileTag.element.hidden = !state.pile.length;
-      const [last, next] = pilePlaces().slice(0, 2);
-      if (last) pileTag.at = isUpright ? [last.at[0] + 0.95, last.at[1], 0.2] : [wide / 2 - 2.35, last.at[1] - (next && next.at[1] !== last.at[1] ? 1.25 : 1.15), 0.1];
+      const [next] = pilePlaces();
+      if (next) pileTag.at = isUpright ? [next.at[0] + 0.98, next.at[1], 0.2] : [wide / 2 - 2.33, next.at[1] - 0.88, 0.1];
       return Promise.all(Object.entries(all).map(([tile, place]) => pose(tile, place, { duration, delay: delayOf(tile, place), arc: arcOf(tile, place) })));
     }
 
-    async function deal() {
+    async function deal(isNew) {
       const { hands: held, pile } = state;
       state = { ...state, hands: [[], []], pile: [...held.flat(), ...pile] };
       const wasOpen = isOpen;
       isOpen = false;
-      const stack = (tile) => {
-        const seed = Math.sin(tile[0] * 91.7 + tile[1] * 47.3);
-        return { at: [seed * wide * 0.24, Math.cos(tile[0] * 53.1 + tile[1] * 31.9) * tall * 0.2, HALF + 0.02], turn: [0, Math.PI, seed * 9], scale: 0.9 };
-      };
       pileTag.element.hidden = true;
-      sound.play('spill', 700);
-      await Promise.all(SET.map((tile) => pose(keyOf(tile), stack(tile), { duration: 520, arc: 0.6 })));
+      sums.forEach((tag) => { tag.element.hidden = true; });
+      last = undefined;
+      stage.mark([]);
+      setRacks(1);
+      const order = mixed(SET);
+      const ring = (tile, time) => wash(order.indexOf(tile), time);
+      if (isNew) SET.forEach((tile) => pose(keyOf(tile), ring(tile, 0), { duration: 0 }));
+      else {
+        hear('tile-slide', 0.5);
+        await Promise.all(SET.map((tile, i) => pose(keyOf(tile), ring(tile, 0), { duration: 460, arc: 0.8 + (i % 7) * 0.34, delay: (i % 4) * 30 })));
+      }
+      hear('tile-wash', 0.62);
+      await stage.tween(980, (part) => SET.forEach((tile) => pose(keyOf(tile), ring(tile, part), { duration: 0 })));
       state = { ...state, hands: held, pile };
-      sound.play('deal', 14, 45);
-      const order = Object.fromEntries([...held[0].flatMap((tile, i) => [tile, held[1][i]]), ...pile].map((tile, i) => [keyOf(tile), i]));
-      await arrange({ duration: 420, delayOf: (tile) => order[tile] * 32, arcOf: () => 1.2 });
+      const turns = Object.fromEntries([...held[0].flatMap((tile, i) => [tile, held[1][i]]), ...pile].map((tile, i) => [keyOf(tile), i]));
+      for (let i = 0; i < 14; i += 1) hear('tile-rack', 0.24 + (i % 2) * 0.08, 0.94 + ((i * 5) % 7) * 0.02, 0.36 + i * 0.032);
+      await arrange({ duration: 420, delayOf: (tile) => turns[tile] * 32, arcOf: () => 1.7 });
       isOpen = wasOpen;
-      sound.play('flip', true);
+      if (isOpen) hear('tile-turn', 0.5);
       await arrange({ duration: 320, delayOf: (tile, { kind, at }) => (kind === 'front' ? (at[0] + wide / 2) * 12 : 0), arcOf: (tile, { kind }) => (kind === 'front' ? 0.7 : 0) });
     }
 
@@ -313,7 +229,7 @@ export default {
         targetsOf: (i) => [0, 1].map((end) => targets[`${i}/${end}`]).filter(Boolean),
         pieceOf: (i) => tiles[keyOf(hand[i])],
         rise: 0.7,
-        marksFor: (option, goals) => (option ? goals.map(({ x, y }) => ({ x, y, z: 0.45, kind: 'goal', size: 1.7 })) : []),
+        marksFor: (option, goals) => [...markLast(), ...(option ? goals.map(({ x, y }) => ({ x, y, z: 0.45, kind: 'goal', size: 1.7 })) : [])],
         auto: (goals) => (goals.length === 1 ? goals[0] : undefined),
       });
       hands.heed();
@@ -340,9 +256,15 @@ export default {
       state = next;
       const own = keyOf(tile);
       const isDouble = tile[0] === tile[1];
+      last = own;
+      stage.mark([]);
       await arrange({ duration: 380, arcOf: (some) => (some === own ? 1.6 : 0) });
-      sound.play('clack', isDouble ? 1.3 : 1);
-      if (isDouble) navigator.vibrate?.(20);
+      hear('tile-set', isDouble ? 1 : 0.74, isDouble ? 0.9 : 1);
+      stage.mark(markLast());
+      if (!isDouble) return;
+      navigator.vibrate?.(20);
+      const [x, y] = tiles[own].userData.home;
+      spray.ripple([x, y, 0.02], { wide: 1.7, color: '#ffd9ee' });
     }
 
     async function drawUntil(side) {
@@ -352,35 +274,47 @@ export default {
         const own = keyOf(state.pile[0]);
         state = draw(state);
         taken += 1;
-        sound.play('pick');
+        hear('tile-slide', 0.5);
         await arrange({ duration: isHidden ? 300 : 360, arcOf: (some) => (some === own ? 1.5 : 0) });
-        sound.play('clack', 0.35);
+        hear('tile-rack', 0.46);
+        stage.mark(markLast());
         if (seat === undefined) keep({ state, turns });
       }
       return taken;
     }
 
     async function closeRound(over) {
-      const { winner, won, why, sums } = over;
+      const { winner, won, why, sums: left } = over;
       isShown = true;
       isOpen = true;
-      sound.play('flip', true);
+      stage.mark([]);
+      hear('tile-turn', 0.6);
       await arrange({ duration: 420, arcOf: (tile, { kind }) => (kind === 'back' || kind === 'front' ? 0.8 : 0) });
+      sums.forEach((tag, side) => {
+        const isNear = side === front;
+        const held = handPlaces(side);
+        tag.element.hidden = !held.length;
+        tag.set(sumOf(state.hands[side]));
+        tag.element.setAttribute('aria-label', `${sumOf(state.hands[side])} puntos en la mano`);
+        const edge = Math.max(0, ...held.map(({ at, scale }) => at[0] + scale * 0.5));
+        tag.at = [Math.min(wide / 2 - 0.5, edge + 0.62), isNear ? lips.near[0] + 1.1 : lips.far + 0.7, 0.6];
+      });
+      stage.stir();
       if (winner !== undefined) state = { ...state, points: state.points.map((sum, side) => sum + (side === winner ? won : 0)) };
       await stage.wait(stage.isStill ? 400 : 1300);
       const dots = (sum) => `${sum} ${sum === 1 ? 'punto' : 'puntos'}`;
       const other = mode === 'versus' ? names[1 - winner] : winner ? (mode === 'team' ? 'ustedes' : 'ti') : 'la web';
       const text = why === 'out'
         ? `${phrase(winner, 'se quedó sin fichas', 'te quedaste sin fichas', 'se quedaron sin fichas')}. A ${other} ${mode === 'versus' || !winner ? 'le' : mode === 'team' ? 'les' : 'te'} ${won === 1 ? 'quedaba' : 'quedaban'} ${dots(won)} en la mano.`
-        : winner === undefined ? `El juego se cerró con ${dots(sums[0])} en cada mano.` : `El juego se cerró: ${dots(sums[winner])} contra ${sums[1 - winner]}.`;
+        : winner === undefined ? `El juego se cerró con ${dots(left[0])} en cada mano.` : `El juego se cerró: ${dots(left[winner])} contra ${left[1 - winner]}.`;
       return text;
     }
 
     if (kept) await arrange({ duration: 0 });
     else {
-      SET.forEach((tile, i) => pose(keyOf(tile), { at: [((i % 7) - 3) * 1.1, (Math.floor(i / 7) - 1.5) * 1.1, HALF], turn: [0, Math.PI, 0], scale: 0.5 }, { duration: 0 }));
+      SET.forEach((tile, i) => pose(keyOf(tile), wash(i, 0), { duration: 0 }));
       await stage.bound(stage.drawn);
-      await deal();
+      await deal(true);
     }
     stage.render();
     let note = '';
@@ -398,18 +332,18 @@ export default {
         if (front !== side) {
           if (isOpen) {
             isOpen = false;
-            sound.play('flip', false);
+            hear('tile-turn', 0.5, 0.92);
             await arrange({ duration: 260, arcOf: (tile, { kind }) => (kind === 'front' ? 0.6 : 0) });
           }
           front = side;
-          sound.play('paper', 0.4, 0.6);
+          hear('tile-slide', 0.5);
           await arrange({ duration: 460, arcOf: (tile, { kind }) => (kind === 'front' ? 1.4 : kind === 'back' ? 0.5 : 0) });
         }
         setBar({ text: `Solo ${names[side]} puede mirar`, buttons: [{ id: 'see', label: 'Ver mis fichas', isMain: true }] });
         await press('see');
         setBar();
         isOpen = true;
-        sound.play('flip', true);
+        hear('tile-turn', 0.55);
         await arrange({ duration: 300, arcOf: (tile, { kind }) => (kind === 'front' ? 0.6 : 0) });
       }
       let list = moves(state);
@@ -418,7 +352,7 @@ export default {
         else {
           await decide(who, 'draw', async () => {
             setBar({ text: 'Ninguna ficha va', buttons: [{ id: 'draw', label: 'Robar del pozo', isMain: true }] });
-            await Promise.race([hands.pick([{ id: 'draw', x: isUpright ? -wide / 2 + 2 : wide / 2 - 2.35, y: isUpright ? tall / 2 - 2.62 : tall / 2 - 3.4, r: 2, label: 'Robar del pozo' }]), press('draw')]);
+            await Promise.race([hands.pick([{ id: 'draw', x: pilePlaces()[0].at[0], y: pilePlaces()[0].at[1], r: 1.2, label: 'Robar del pozo' }]), press('draw')]);
             hands.end();
             setBar();
             return true;
@@ -436,7 +370,7 @@ export default {
         note = phrase(side, 'pasa', 'pasas', 'pasan');
         showTurn({ mode, who, note });
         say(`${note}.`);
-        sound.play('clack', 0.4);
+        hear('tile-rack', 0.5, 0.8);
         await stage.wait(stage.isStill ? 300 : 1100);
         state = pass(state);
       } else {
