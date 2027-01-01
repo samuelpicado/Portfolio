@@ -4,11 +4,12 @@ import { neat, reach } from '../base/steady.js';
 import { THREE } from '../base/table-set.js';
 import { createSpray } from '../base/table-spray.js';
 import { BEAT, strike } from './golf-ball.js';
-import { createCourse } from './golf-course.js';
+import { createCourse, readyScenes } from './golf-course.js';
 import {
   BALL, CUP, edgeOf, isInside,
 } from './golf-ground.js';
 import { HOLES } from './golf-holes.js';
+import { hitOf, OBSTACLES } from './golf-sounds.js';
 import {
   createBall, createGuide, createPutter, createTrail,
 } from './golf-tools.js';
@@ -25,16 +26,17 @@ const AWAY = 0.62;
 const TICK = Math.PI / 90;
 const MOVES = 1500;
 const BREATH = 12;
+const VEIL = 260;
 const ROLLS = [['roll-felt', 0.26], ['roll-rail', 0.2]];
-const NOISES = ['roll-felt', 'roll-rail', 'putt', 'brick', 'hole', 'boing', 'pipe', 'toot', 'glass-tap', 'splash', 'step-sand', 'wood-knock', 'bead', 'cloth'];
+const NOISES = ['roll-felt', 'roll-rail', 'putt', 'brick', 'hole', 'boing', 'pipe', 'toot', 'glass-tap', 'splash', 'step-sand', 'wood-knock', 'bead', 'cloth', 'leaf'];
 const nothing = () => {};
 const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
 
 let waiting;
-function takeHoles(count, random, isRehearsal) {
-  const isReady = waiting?.count === count && !isRehearsal;
-  const holes = isReady ? waiting.holes : pickHoles(count, random);
-  waiting = isRehearsal ? { count, holes } : undefined;
+function takeHoles(map, count, random, isRehearsal) {
+  const isReady = waiting?.map === map && waiting.count === count && !isRehearsal;
+  const holes = isReady ? waiting.holes : pickHoles(map, count, random);
+  waiting = isRehearsal ? { map, count, holes } : undefined;
   return holes;
 }
 
@@ -91,14 +93,16 @@ async function play(ctx, kept) {
   const {
     stage, hands, sound, mode, say, showTurn, showCard, setBar, press, keep, reducedMotion, isRehearsal, isUpright, isFar, seat: mine, names, first, settings, coatsOf, cheer, spotOf, decide, random, expect,
   } = ctx;
+  const map = settings?.map ?? 'garden';
   const count = Number(settings?.holes ?? 6);
   const isLong = settings?.guide !== 'short';
-  let state = kept?.state ?? begin({ mode, holes: takeHoles(count, random, isRehearsal), first });
+  let state = kept?.state ?? begin({ mode, holes: takeHoles(map, count, random, isRehearsal), first });
   const hear = isRehearsal ? nothing : (name, loud = 0.5, rate, late) => sound.foley([[name, { level: loud, rate, late }]]);
   const rosters = mode === 'versus' ? names : [mode === 'team' ? 'Ustedes' : 'Tú'];
 
   stage.view.scale = 6 / 6.6;
   stage.world.scale.setScalar(stage.view.scale);
+  await stage.bound(readyScenes(state.holes.map((hole) => HOLES[hole].map)));
   const course = createCourse(stage, { isUpright });
   const tools = new THREE.Group();
   stage.world.add(tools);
@@ -401,12 +405,11 @@ async function play(ctx, kept) {
     const { kind, ball, force } = event;
     const [x, y, z] = frames[Math.min(frames.length - 1, event.at)][ball];
     const loud = clamp(force);
-    if (['wall', 'post', 'spinner', 'mill'].includes(kind) && loud > 0.45) spray.burst('spark', [x, y, z + BALL], { high: 1.5, wide: 0.55, count: 7, size: 0.013, long: 380 });
-    if (kind === 'wall') hear(made.hole.coat === 'log' ? 'wood-knock' : 'brick', 0.14 + loud * 0.62, 0.94 + loud * 0.14);
-    else if (kind === 'post') hear('brick', 0.16 + loud * 0.6, 0.8);
-    else if (kind === 'knock') hear('glass-tap', 0.2 + loud * 0.7, 0.62);
+    if (['wall', 'post', 'spinner', 'mill', 'gate'].includes(kind) && loud > 0.45) spray.burst('spark', [x, y, z + BALL], { high: 1.5, wide: 0.55, count: 7, size: 0.013, long: 380 });
+    if (['wall', 'post', 'shuttle', 'gate'].includes(kind) || (event.look && kind !== 'train')) hitOf(event, made.hole.coat).forEach((some) => hear(...some));
+    if (kind === 'knock') hear('glass-tap', 0.2 + loud * 0.7, 0.62);
     else if (kind === 'bumper') {
-      hear('boing', 0.3 + loud * 0.5);
+      if (!event.look) hear('boing', 0.3 + loud * 0.5);
       spray.ripple([x, y, z + 0.004], { wide: 0.34, color: '#f8cba3' });
       const top = made.bumpers[event.round];
       if (top) stage.tween(260, (part) => {
@@ -414,7 +417,7 @@ async function play(ctx, kept) {
         top.scale.set(1 + push, 1 + push, 1 - push * 0.8);
       }, { ease: (part) => 1 - (1 - part) ** 2 });
       navigator.vibrate?.(8);
-    } else if (kind === 'mill' || kind === 'spinner') hear('wood-knock', 0.2 + loud * 0.6, 0.86);
+    } else if ((kind === 'mill' || kind === 'spinner') && !event.look) hear('wood-knock', 0.2 + loud * 0.6, 0.86);
     else if (kind === 'train') {
       hear('brick', 0.2 + loud * 0.5, 1.2);
       hear('toot', 0.34, 1, 0.06);
@@ -478,8 +481,8 @@ async function play(ctx, kept) {
         const own = frames[Math.max(0, k)][ballOf(state)];
         const inSand = !own[3] && made.ground.isSandy(own[0], own[1]);
         if (inSand && !isSandy) {
-          hear('step-sand', 0.6);
-          spray.burst('sand', [own[0], own[1], 0], { high: 1.1, wide: 0.5, count: 16, size: 0.016, long: 460 });
+          hear(made.hole.sands[0].look === 'leaves' ? 'leaf' : 'step-sand', 0.6);
+          if (!made.hole.sands[0].look) spray.burst('sand', [own[0], own[1], 0], { high: 1.1, wide: 0.5, count: 16, size: 0.016, long: 460 });
         }
         isSandy = inSand;
         const cup = made.hole.cup;
@@ -611,6 +614,10 @@ async function play(ctx, kept) {
     isOpen = false;
   }
 
+  async function veil(from, to) {
+    if (reducedMotion.matches) return;
+    await stage.bound(stage.renderer.domElement.animate({ opacity: [from, to] }, { duration: VEIL, easing: 'ease-out', fill: 'forwards' }).finished.catch(nothing));
+  }
   async function travel() {
     showTurn({ mode });
     setBar();
@@ -619,6 +626,11 @@ async function play(ctx, kept) {
     const old = made;
     made = await stage.bound(coming);
     isMoving = true;
+    const isFarOff = made.hole.map !== old.hole.map;
+    if (isFarOff) {
+      sound.play('paper', 0.2, 0.6);
+      await veil(1, 0);
+    }
     made.group.visible = true;
     made.face(made.frame.turns[Number(stage.view.width > stage.view.height)]);
     course.settle(old.slot, made.slot);
@@ -631,16 +643,26 @@ async function play(ctx, kept) {
       made.drift(passed, now);
       old.drift(passed, now);
     });
-    sound.play('paper', 0.2, 0.6);
-    await stage.glide(poseOf(made), MOVES, {
-      ease: smooth,
-      onStep(part) { light(old.group.position.x + (made.group.position.x - old.group.position.x) * part); },
-    });
+    if (isFarOff) {
+      stage.glide(poseOf(made));
+      settle();
+    } else {
+      sound.play('paper', 0.2, 0.6);
+      await stage.glide(poseOf(made), MOVES, {
+        ease: smooth,
+        onStep(part) { light(old.group.position.x + (made.group.position.x - old.group.position.x) * part); },
+      });
+    }
     glides();
     isMoving = false;
     settle();
     old.drop();
     course.settle(made.slot);
+    if (isFarOff) {
+      await stage.wait(60);
+      await veil(0, 1);
+      stage.renderer.domElement.getAnimations().forEach((some) => some.cancel());
+    }
     awaken();
     prepare();
   }
@@ -659,7 +681,7 @@ async function play(ctx, kept) {
   awaken();
   await stage.compile();
   if (isRehearsal) return new Promise(nothing);
-  sound.stock(NOISES);
+  sound.stock([...new Set([...NOISES, ...OBSTACLES])]);
   watchBar();
   prepare();
   barNow();
@@ -700,7 +722,7 @@ async function play(ctx, kept) {
     const total = totalOf(state);
     const isGood = total <= par;
     return {
-      winner: isGood ? 0 : undefined, title: isGood ? '¡Campo superado!' : 'Campo terminado', text: `${mode === 'team' ? 'Lo terminaron' : 'Lo terminaste'} en ${total} golpes, ${relative(total - par).toLowerCase()}.`, at, mark: -total, markOf: state.holes.length === 12 ? 'doce' : undefined, again: 'Otra ronda', look: 'Ver el jardín',
+      winner: isGood ? 0 : undefined, title: isGood ? '¡Campo superado!' : 'Campo terminado', text: `${mode === 'team' ? 'Lo terminaron' : 'Lo terminaste'} en ${total} golpes, ${relative(total - par).toLowerCase()}.`, at, mark: -total, markOf: [map === 'garden' ? '' : map, state.holes.length === 12 ? 'doce' : ''].filter(Boolean).join('-') || undefined, again: 'Otra ronda', look: 'Ver el campo',
     };
   }
 }

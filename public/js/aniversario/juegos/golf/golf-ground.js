@@ -106,10 +106,27 @@ const LIFTS = {
   mound({ at, inner, outer, by }) {
     return (x, y) => by * eased((outer - reach(x - at[0], y - at[1])) / (outer - inner));
   },
+  ramp({ from, to, by, wide }) {
+    const [dx, dy] = [to[0] - from[0], to[1] - from[1]];
+    const long = reach(dx, dy);
+    return (x, y) => {
+      const part = ((x - from[0]) * dx + (y - from[1]) * dy) / (long * long);
+      const aside = ((y - from[1]) * dx - (x - from[0]) * dy) / long;
+      return part <= 0 || part > 1 || Math.abs(aside) > wide / 2 ? 0 : by * part * part;
+    };
+  },
 };
+function cliffsOf({ from, to, by, wide }) {
+  const [dx, dy] = [to[0] - from[0], to[1] - from[1]];
+  const long = reach(dx, dy);
+  const [nx, ny] = [(-dy / long) * (wide / 2), (dx / long) * (wide / 2)];
+  const corner = ([x, y], side) => [neat(x + nx * side), neat(y + ny * side)];
+  return [[corner(to, 1), corner(to, -1), by, by], [corner(from, 1), corner(to, 1), 0, by], [corner(from, -1), corner(to, -1), 0, by]].map(([one, other, low, high]) => ({ from: one, to: other, low, high }));
+}
 
+const phaseOf = (time, period, phase) => time / period + phase - Math.floor(time / period + phase);
 const MOVERS = {
-  spinner({ at: [x, y], long, thick, speed, turn = 0, core }) {
+  spinner({ at: [x, y], long, thick, speed, turn = 0, core, arms = 1 }) {
     return {
       zone: (px, py) => reach(px - x, py - y) < long + thick + BALL - 0.002,
       wayOut(px, py) {
@@ -117,11 +134,13 @@ const MOVERS = {
         return [(px - x) / away, (py - y) / away];
       },
       bodies(time) {
-        const angle = turn + speed * time;
-        const [dx, dy] = [cosine(angle) * long, sine(angle) * long];
-        return [{
-          ax: x - dx, ay: y - dy, bx: x + dx, by: y + dy, thick, cx: x, cy: y, vx: 0, vy: 0, spin: speed,
-        }];
+        return Array.from({ length: arms }, (_, i) => {
+          const angle = turn + speed * time + (i * Math.PI) / arms;
+          const [dx, dy] = [cosine(angle) * long, sine(angle) * long];
+          return {
+            ax: x - dx, ay: y - dy, bx: x + dx, by: y + dy, thick, cx: x, cy: y, vx: 0, vy: 0, spin: speed,
+          };
+        });
       },
       angleAt: (time) => turn + speed * time,
       core,
@@ -174,6 +193,73 @@ const MOVERS = {
       placeAt,
     };
   },
+  shuttle({ from, to, long, wide, period, rest, phase = 0 }) {
+    const far = reach(to[0] - from[0], to[1] - from[1]);
+    const [dx, dy] = [neat((to[0] - from[0]) / far), neat((to[1] - from[1]) / far)];
+    const run = 0.5 - rest / period;
+    const placeAt = (time) => {
+      const now = phaseOf(time, period, phase);
+      const isBack = now >= 0.5;
+      const part = Math.min(1, (now - (isBack ? 0.5 : 0)) / run);
+      const away = (isBack ? 1 - part : part) * far;
+      return {
+        x: from[0] + dx * away, y: from[1] + dy * away, pace: part < 1 ? ((isBack ? -1 : 1) * far) / (run * period) : 0, isBack, part,
+      };
+    };
+    return {
+      way: [dx, dy],
+      holds(px, py, time) {
+        const { x, y } = placeAt(time);
+        return Math.abs((px - x) * dx + (py - y) * dy) < long / 2 && Math.abs((py - y) * dx - (px - x) * dy) < wide;
+      },
+      zone(px, py) {
+        const [x, y] = [px - from[0], py - from[1]];
+        const along = x * dx + y * dy;
+        return Math.abs(y * dx - x * dy) < wide + BALL + 0.01 && along > -long / 2 - BALL && along < far + long / 2 + BALL;
+      },
+      wayOut(px, py) {
+        const side = (py - from[1]) * dx - (px - from[0]) * dy < 0 ? -1 : 1;
+        return [-dy * side, dx * side];
+      },
+      bodies(time) {
+        const { x, y, pace } = placeAt(time);
+        const [half, cut] = [long / 2, Math.min(wide * 0.7, long * 0.3)];
+        const corners = [[half, -wide + cut], [half, wide - cut], [half - cut, wide], [-half + cut, wide], [-half, wide - cut], [-half, -wide + cut], [-half + cut, -wide], [half - cut, -wide]]
+          .map(([along, aside]) => [x + along * dx - aside * dy, y + along * dy + aside * dx]);
+        return corners.map(([ax, ay], i) => {
+          const [bx, by] = corners[(i + 1) % corners.length];
+          return {
+            ax, ay, bx, by, thick: 0.012, cx: x, cy: y, vx: pace * dx, vy: pace * dy, spin: 0,
+          };
+        });
+      },
+      placeAt,
+    };
+  },
+  gate({ from, to, period, open, phase = 0, thick = 0.03 }) {
+    const long = reach(to[0] - from[0], to[1] - from[1]);
+    const [dx, dy] = [(to[0] - from[0]) / long, (to[1] - from[1]) / long];
+    const isOpen = (time) => phaseOf(time, period, phase) < open;
+    return {
+      zone(px, py) {
+        const [x, y] = [px - from[0], py - from[1]];
+        const along = x * dx + y * dy;
+        return Math.abs(y * dx - x * dy) < thick + BALL && along > -BALL && along < long + BALL;
+      },
+      wayOut(px, py) {
+        const side = (py - from[1]) * dx - (px - from[0]) * dy < 0 ? -1 : 1;
+        return [-dy * side, dx * side];
+      },
+      bodies: (time) => (isOpen(time) ? [] : [{
+        ax: from[0], ay: from[1], bx: to[0], by: to[1], thick, cx: from[0], cy: from[1], vx: 0, vy: 0, spin: 0,
+      }]),
+      liftAt(time) {
+        const now = phaseOf(time, period, phase) * period;
+        const shut = open * period;
+        return now < shut ? Math.min(1, now / 0.16 + 0.35, (shut - now) / 0.3 + 0.2) : Math.max(0, 0.35 - (now - shut) / 0.12, 1 - (period - now) / 0.2);
+      },
+    };
+  },
 };
 
 function layRail({ line, mouth = 0.12, isHidden = false, isOneWay = false }) {
@@ -217,6 +303,10 @@ export function layGround(hole) {
   const zones = (list = []) => list.map((zone) => ({ ...zone, ...(zone.lane ? tracePath(zone.lane) : {}) }));
   const waters = zones(hole.waters);
   const sands = zones(hole.sands);
+  const dips = sands.filter(({ look }) => look !== 'leaves');
+  const [ices, flows] = [zones(hole.ices), zones(hole.flows)];
+  const discs = hole.discs ?? [];
+  const cliffs = (hole.lifts ?? []).filter(({ kind }) => kind === 'ramp').flatMap(cliffsOf);
   const covers = (list, x, y) => list.some(({ round, spots }) => (round ? reach(x - round[0], y - round[1]) < round[2] : isInside(spots, x, y)));
   const height = (x, y) => {
     let sum = 0;
@@ -234,17 +324,30 @@ export function layGround(hole) {
     blocks,
     waters,
     sands,
+    ices,
+    flows,
+    discs,
+    cliffs,
     movers,
     rounds,
     rails: (hole.rails ?? []).map(layRail),
-    lines: [lane, ...blocks].flatMap(({ lines }) => lines),
-    arcs: [lane, ...blocks].flatMap(({ arcs }) => arcs),
+    lines: [...lane.lines, ...blocks.flatMap(({ lines, kind }) => lines.map((line) => ({ ...line, look: kind })))],
+    arcs: [...lane.arcs, ...blocks.flatMap(({ arcs, kind }) => arcs.map((arc) => ({ ...arc, look: kind })))],
     height,
-    slope: (x, y) => (lifts.length ? [(height(x + NEAR, y) - height(x - NEAR, y)) / (NEAR * 2), (height(x, y + NEAR) - height(x, y - NEAR)) / (NEAR * 2)] : [0, 0]),
+    slope(x, y) {
+      if (!lifts.length) return [0, 0];
+      if (!cliffs.length) return [(height(x + NEAR, y) - height(x - NEAR, y)) / (NEAR * 2), (height(x, y + NEAR) - height(x, y - NEAR)) / (NEAR * 2)];
+      const here = height(x, y);
+      const calm = (ahead, behind) => (Math.abs(ahead - here) < Math.abs(here - behind) ? ahead - here : here - behind) / NEAR;
+      return [calm(height(x + NEAR, y), height(x - NEAR, y)), calm(height(x, y + NEAR), height(x, y - NEAR))];
+    },
     isWet: (x, y) => waters.length > 0 && covers(waters, x, y),
     isSandy: (x, y) => sands.length > 0 && covers(sands, x, y),
+    isSlick: (x, y) => ices.length > 0 && covers(ices, x, y),
+    flowAt: (x, y) => (flows.length ? flows.find((flow) => covers([flow], x, y))?.push : undefined),
+    discAt: (x, y) => (discs.length ? discs.find(({ at, r }) => reach(x - at[0], y - at[1]) < r) : undefined),
     sink(x, y) {
-      const own = sands.find(({ spots }) => isInside(spots, x, y));
+      const own = dips.find(({ spots }) => isInside(spots, x, y));
       return own ? -dipOf(edgeOf(own.spots, x, y)) : 0;
     },
     cup: [...hole.cup, height(...hole.cup)],

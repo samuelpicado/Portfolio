@@ -1,6 +1,6 @@
 import { neat, reach } from '../base/steady.js';
 import { BALL, edgeOf, isInside } from './golf-ground.js';
-import { HOLES } from './golf-holes.js';
+import { HOLES, MAPS } from './golf-holes.js';
 import { strike } from './golf-ball.js';
 
 export const LIMIT = 7;
@@ -17,12 +17,20 @@ export const parOf = (state, upTo = state.holes.length) => state.holes.slice(0, 
 export const totalOf = (state, who = 0) => state.card[who].reduce((sum, shots) => sum + shots, 0);
 export const ballOf = (state) => (state.balls.length > 1 ? state.side : 0);
 
-export function pickHoles(count, random) {
-  const all = HOLES.map((_, i) => i);
-  if (count >= all.length) return all;
-  const bag = [...all];
-  const some = Array.from({ length: count }, () => bag.splice(Math.floor(random() * bag.length), 1)[0]);
-  return some.sort((one, other) => one - other);
+const holesOf = (map) => HOLES.flatMap((hole, i) => (hole.map === map ? [i] : []));
+export function pickHoles(map, count, random) {
+  const draw = (bag) => bag.splice(Math.floor(random() * bag.length), 1)[0];
+  if (map !== 'mix') {
+    const bag = holesOf(map);
+    if (count >= bag.length) return bag;
+    return Array.from({ length: count }, () => draw(bag)).sort((one, other) => one - other);
+  }
+  const left = [...MAPS];
+  const maps = Array.from({ length: Math.min(count, left.length) }, () => draw(left));
+  return maps.flatMap((name, i) => {
+    const bag = holesOf(name);
+    return Array.from({ length: Math.floor(count / maps.length) + Number(i < count % maps.length) }, () => draw(bag));
+  });
 }
 
 export function begin({ mode, holes, first }) {

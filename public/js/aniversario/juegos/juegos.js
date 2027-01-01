@@ -309,18 +309,28 @@ const GAMES = {
   golf: {
     name: 'Minigolf',
     lines: ['Minigolf'],
-    note: 'Doce hoyos en un jardín',
-    start: 'Salir al jardín',
+    note: 'Un campo para cada lugar',
+    start: 'Salir al campo',
     is3D: true,
     fields: [
       WHO('Cada quien con su pelota, un golpe por turno. Gana quien termine con menos golpes.', 'Una sola pelota y un golpe cada uno: a ver si bajan del par.', 'Tú y los hoyos, sin prisa.'),
       PLACE,
-      { name: 'holes', says: 'Hoyos', options: [['6', '6 hoyos', 'Seis de los doce, distintos cada vez.'], ['12', '12 hoyos', 'El jardín completo.']] },
+      {
+        name: 'map', says: 'Campo', options: [
+          ['garden', 'Jardín', 'El molino, el tren, los estanques y doce hoyos entre flores.'],
+          ['beach', 'Playa', 'Muelles, castillos de arena, cangrejos y la marea.'],
+          ['mix', 'Todos', 'Cada hoyo en un lugar distinto.'],
+        ],
+      },
+      {
+        name: 'holes', says: 'Hoyos', isFor: ({ map }) => map === 'garden' || map === 'mix', options: [['6', '6 hoyos'], ['12', '12 hoyos']],
+        tell: ({ map, holes }) => (map === 'mix' ? 'Los lugares salen en un orden distinto cada vez.' : holes === '12' ? 'El jardín completo.' : 'Seis de los doce, distintos cada vez.'),
+      },
       { name: 'guide', says: 'Guía', options: [['long', 'Larga', 'Los puntos enseñan también el primer rebote.'], ['short', 'Corta', 'Los puntos solo enseñan la salida.']] },
     ],
     farModes: BOTH,
-    defaults: { mode: 'versus', place: 'here', holes: '6', guide: 'long' },
-    help: ['Arrastra hacia atrás desde cualquier parte y suelta. Cuanto más arrastres, más fuerte sale.', 'Si te arrepientes, vuelve al punto donde empezaste y suelta: no cuenta.', 'Si la pelota cae al agua, sumas un golpe y vuelve a donde estaba.', 'Puedes empujar la pelota del otro. Si la metes tú, a esa persona le cuenta como metida.', 'Al séptimo golpe sin meterla, se apunta un ocho y se pasa al siguiente hoyo.'],
+    defaults: { mode: 'versus', place: 'here', map: 'garden', holes: '6', guide: 'long' },
+    help: ['Arrastra hacia atrás desde cualquier parte y suelta. Cuanto más arrastres, más fuerte sale.', 'Si te arrepientes, vuelve al punto donde empezaste y suelta: no cuenta.', 'Si la pelota cae al agua, sumas un golpe y vuelve a donde estaba.', 'Puedes empujar la pelota del otro. Si la metes tú, a esa persona le cuenta como metida.', 'Al séptimo golpe sin meterla, se apunta un ocho y se pasa al siguiente hoyo.', 'El jardín tiene doce hoyos y los demás campos, seis. En «Todos» cada hoyo es de un lugar distinto.'],
   },
   pool: {
     name: 'Billar de corazones',

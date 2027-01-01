@@ -8,6 +8,8 @@ const PULL = 11;
 const ROLL = (PULL * 5) / 7;
 const TURF = 1.25;
 const SAND = 7.5;
+const ICE = 0.3;
+const FLING = 1.5;
 const DRAG = 0.16;
 const WALL = 0.8;
 const LONGEST = 16;
@@ -65,7 +67,9 @@ export function strike(ground, start, who, {
   };
   const note = () => frames.push(balls.map((ball) => [ball.x, ball.y, ball.z, ball.rail ? (ball.rail.own.isHidden ? 2 : 1) : 0]));
 
-  function bump(ball, touch, bounce, { vx = 0, vy = 0, kind = 'wall', kick = 0 } = {}) {
+  function bump(ball, touch, bounce, {
+    vx = 0, vy = 0, kind = 'wall', kick = 0, look,
+  } = {}) {
     ball.x += touch.nx * touch.deep;
     ball.y += touch.ny * touch.deep;
     const force = meet(ball, touch.nx, touch.ny, bounce, vx, vy);
@@ -73,7 +77,7 @@ export function strike(ground, start, who, {
       ball.vx += touch.nx * kick;
       ball.vy += touch.ny * kick;
     }
-    if (force > 0.12) tell(kind, ball, force / 4);
+    if (force > 0.12) tell(kind, ball, force / 4, { look });
     return force;
   }
 
@@ -199,15 +203,28 @@ export function strike(ground, start, who, {
       ball.vz -= PULL * STEP;
     } else {
       const [gx, gy] = ground.slope(ball.x, ball.y);
-      const hold = ground.isSandy(ball.x, ball.y) ? SAND : TURF;
+      const hold = ground.isSandy(ball.x, ball.y) ? SAND : ground.isSlick(ball.x, ball.y) ? ICE : TURF;
+      const flow = ground.flowAt(ball.x, ball.y);
+      const disc = ground.discAt(ball.x, ball.y);
       ball.vx -= ROLL * gx * STEP;
       ball.vy -= ROLL * gy * STEP;
+      if (flow) {
+        ball.vx += flow[0] * STEP;
+        ball.vy += flow[1] * STEP;
+      }
+      if (disc) {
+        ball.vx += ((ball.x - disc.at[0]) / disc.r) * FLING * STEP;
+        ball.vy += ((ball.y - disc.at[1]) / disc.r) * FLING * STEP;
+      }
+      const [sx, sy] = disc ? [-disc.spin * (ball.y - disc.at[1]), disc.spin * (ball.x - disc.at[0])] : [0, 0];
+      ball.vx -= sx;
+      ball.vy -= sy;
       const pace = reach(ball.vx, ball.vy);
       const less = (hold + DRAG * pace) * STEP;
       if (pace <= less) {
         ball.vx = 0;
         ball.vy = 0;
-        if (ROLL * reach(gx, gy) <= hold) {
+        if (!disc && !flow && ROLL * reach(gx, gy) <= hold) {
           ball.isStill = true;
           return;
         }
@@ -215,6 +232,8 @@ export function strike(ground, start, who, {
         ball.vx -= (ball.vx / pace) * less;
         ball.vy -= (ball.vy / pace) * less;
       }
+      ball.vx += sx;
+      ball.vy += sy;
     }
     ball.x += ball.vx * STEP;
     ball.y += ball.vy * STEP;
@@ -261,23 +280,43 @@ export function strike(ground, start, who, {
   function clash(ball, time) {
     if (ball.rail || ball.isCaught || ball.isWet || board(ball)) return;
     for (let i = 0; i < ground.lines.length; i += 1) {
-      const { from, to } = ground.lines[i];
+      const { from, to, look } = ground.lines[i];
       const touch = touchLine(ball, from[0], from[1], to[0], to[1], 0);
-      if (touch) bump(ball, touch, WALL);
+      if (touch) bump(ball, touch, WALL, { look });
     }
     for (let i = 0; i < ground.arcs.length; i += 1) {
       const touch = touchArc(ball, ground.arcs[i]);
-      if (touch) bump(ball, touch, WALL);
+      if (touch) bump(ball, touch, WALL, { look: ground.arcs[i].look });
     }
-    ground.rounds.forEach(({ at: [x, y], r, kick }, i) => {
+    ground.cliffs.forEach(({ from, to, low, high }) => {
+      if (ball.z > high - 0.012) return;
+      const touch = touchLine(ball, from[0], from[1], to[0], to[1], 0);
+      if (!touch) return;
+      const [dx, dy] = [to[0] - from[0], to[1] - from[1]];
+      const part = Math.max(0, Math.min(1, ((ball.x - from[0]) * dx + (ball.y - from[1]) * dy) / (dx * dx + dy * dy)));
+      if (ball.z > low + (high - low) * part * part - 0.012) return;
+      bump(ball, { ...touch, deep: Math.min(0.006, touch.deep) }, WALL);
+    });
+    ground.rounds.forEach(({
+      at: [x, y], r, kick, look,
+    }, i) => {
       const [dx, dy] = [ball.x - x, ball.y - y];
       const away = reach(dx, dy);
       if (away >= r + BALL || away < 1e-9) return;
-      const force = bump(ball, { nx: dx / away, ny: dy / away, deep: r + BALL - away }, kick ? 0.85 : 0.6, { kind: kick ? 'bumper' : 'post', kick });
+      const force = bump(ball, { nx: dx / away, ny: dy / away, deep: r + BALL - away }, kick ? 0.85 : 0.6, { kind: kick ? 'bumper' : 'post', kick, look });
       if (kick && force > 0.12) events.at(-1).round = i;
     });
     ground.movers.forEach((mover) => {
       if (!mover.zone(ball.x, ball.y)) return;
+      if (mover.holds?.(ball.x, ball.y, time)) {
+        const [ox, oy] = mover.wayOut(ball.x, ball.y);
+        ball.x += ox * 0.008;
+        ball.y += oy * 0.008;
+        ball.vx = ox * 0.9;
+        ball.vy = oy * 0.9;
+        ball.isStill = false;
+        return;
+      }
       mover.bodies(time).forEach(({
         ax, ay, bx, by, thick, cx, cy, vx, vy, spin,
       }) => {
@@ -286,7 +325,14 @@ export function strike(ground, start, who, {
         ball.isStill = false;
         ball.isHit = true;
         const [x, y] = [ball.x - touch.nx * BALL - cx, ball.y - touch.ny * BALL - cy];
-        bump(ball, touch, 0.45, { vx: vx - spin * y, vy: vy + spin * x, kind: mover.kind });
+        bump(ball, touch, 0.45, { vx: vx - spin * y, vy: vy + spin * x, kind: mover.kind, look: mover.look });
+        if (!mover.way) return;
+        const [ox, oy] = mover.wayOut(ball.x, ball.y);
+        const want = 0.35 + reach(vx, vy) * 0.6;
+        const more = want - (ball.vx * ox + ball.vy * oy);
+        if (more <= 0) return;
+        ball.vx += ox * more;
+        ball.vy += oy * more;
       });
     });
   }
@@ -316,6 +362,7 @@ export function strike(ground, start, who, {
     if (into > 0.06) tell('knock', one, into / 4);
   }
 
+  const crossing = (ball) => ground.movers.find((mover) => mover.placeAt && mover.zone(ball.x, ball.y));
   const isLively = (ball) => ball.isOn && !ball.isDown && !ball.isWet;
   let time = clock;
   let marks = [];
@@ -336,6 +383,15 @@ export function strike(ground, start, who, {
         const mover = mark && ball.isHit && isLively(ball) && !ball.isCaught && !ball.rail && reach(ball.x - mark[0], ball.y - mark[1]) < 0.3 ? ground.movers.find(({ zone }) => zone(ball.x, ball.y)) : undefined;
         ball.held = mover ? (ball.held ?? 0) + 1 : 0;
         ball.isHit = false;
+        ball.wait = ball.isStill && isLively(ball) && !ball.isCaught && crossing(ball) ? (ball.wait ?? 0) + 1 : 0;
+        if (ball.wait >= 2) {
+          const [ox, oy] = crossing(ball).wayOut(ball.x, ball.y);
+          ball.vx = ox * 0.9;
+          ball.vy = oy * 0.9;
+          ball.isStill = false;
+          ball.wait = 0;
+          return;
+        }
         if (ball.held >= 3) {
           const [ox, oy] = mover.wayOut(ball.x, ball.y);
           ball.vx = ox * 0.9;

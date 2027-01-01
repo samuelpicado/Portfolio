@@ -8,7 +8,7 @@ import { outlined } from '../../lobby/lobby-kit.js';
 import { slab, TAU, THREE } from '../base/table-set.js';
 import {
   daisy, lantern, LEAVES, petalColors, rock, shrub, tuft, tulip,
-} from './golf-garden.js';
+} from './adornos/garden.js';
 import { walkOf } from './golf-grass.js';
 import { isInside } from './golf-ground.js';
 
@@ -221,23 +221,69 @@ export function bumperOf(kit, parent, { at: [x, y], r, look }) {
   return top;
 }
 
-export function planks(put, ground, half, from, to) {
+export function planks(put, ground, half, from, to, { x = 0, colors = ['#c08a58', '#cc9867', '#b67f4e', '#d0a071'] } = {}) {
   const count = Math.round((to - from) / 0.092);
   const own = (to - from) / count;
   const some = chaos(4);
   for (let i = 0; i < count; i += 1) {
     const y = from + (i + 0.5) * own;
-    const [, slope] = ground.slope(0, y);
-    put(box(half * 2, Number((own - 0.008).toFixed(4)), 0.03, 0.006, 0.006), pick(['#c08a58', '#cc9867', '#b67f4e', '#d0a071'], i * 3 + Math.floor(some(0, 4))), [some(-0.004, 0.004), y, ground.height(0, y) - 0.0155], { turn: [Math.atan(slope), 0, 0], ...wood });
-    [-1, 1].forEach((side) => put(orb(0.0075, 7), IRON, [side * (half - 0.05), y, ground.height(0, y)], { size: [1, 1, 0.35], bin: 'metal' }));
+    const [, slope] = ground.slope(x, y);
+    put(box(half * 2, Number((own - 0.008).toFixed(4)), 0.03, 0.006, 0.006), pick(colors, i * 3 + Math.floor(some(0, 4))), [x + some(-0.004, 0.004), y, ground.height(x, y) - 0.0155], { turn: [Math.atan(slope), 0, 0], ...wood });
+    [-1, 1].forEach((side) => put(orb(0.0075, 7), IRON, [x + side * (half - 0.05), y, ground.height(x, y)], { size: [1, 1, 0.35], bin: 'metal' }));
   }
   [-1, 1].forEach((side) => {
     const line = Array.from({ length: 19 }, (_, i) => {
       const y = from + ((to - from) * i) / 18;
-      return [side * (half - 0.02), y, ground.height(0, y) - 0.052];
+      return [x + side * (half - 0.02), y, ground.height(x, y) - 0.052];
     });
     put(tubeOf(line, 0.028, { sides: 7, steps: 36 }), '#94623b', [0, 0, 0], wood);
   });
+}
+
+export function rampOf(put, { from, to, by, wide }, colors = ['#c08a58', '#cc9867', '#b67f4e', '#d0a071'], mark = '#fff3df') {
+  const [dx, dy] = [to[0] - from[0], to[1] - from[1]];
+  const long = Math.hypot(dx, dy);
+  const lean = Math.atan2(dy, dx);
+  const at = (along, aside, z) => [from[0] + (dx * along - dy * aside) / long, from[1] + (dy * along + dx * aside) / long, z];
+  const high = (along) => by * (along / long) ** 2;
+  const count = Math.round(long / 0.1);
+  const own = long / count;
+  const turned = (along) => ({ turn: [0, -Math.atan((2 * by * along) / (long * long)), lean, 'ZYX'], ...wood });
+  for (let i = 0; i < count; i += 1) {
+    const along = (i + 0.5) * own;
+    put(box(Number((own - 0.006).toFixed(4)), wide - 0.05, 0.022, 0.004, 0.005), pick(colors, i * 3 + (i % 2)), at(along, 0, high(along) - 0.0115), turned(along));
+  }
+  put(box(0.07, wide + 0.15, 0.02, 0.004, 0.004), colors[0], at(-0.034, 0, -0.0092), { turn: [0, 0, lean], ...wood });
+  [-1, 1].forEach((way) => put(box(Number((long + 0.02).toFixed(3)), 0.07, 0.02, 0.004, 0.004), colors[3], at(long / 2 + 0.01, way * (wide / 2 + 0.04), -0.0094), { turn: [0, 0, lean], ...wood }));
+  const skirt = new THREE.Shape();
+  skirt.moveTo(-0.05, -0.02);
+  skirt.lineTo(long + 0.02, -0.02);
+  skirt.lineTo(long + 0.02, by + 0.006);
+  for (let i = 12; i >= 0; i -= 1) skirt.lineTo((i / 12) * long, high((i / 12) * long) + 0.006);
+  skirt.lineTo(-0.05, 0.003);
+  skirt.closePath();
+  const side = upright(skirt, 0.034, 0.006);
+  [-1, 1].forEach((way) => put(side, colors[2], at(0, way * (wide / 2 - 0.004), 0), { turn: [HALF, 0, lean, 'ZYX'], ...wood }));
+  put(box(0.034, wide, by, 0.006, 0.006), colors[2], at(long + 0.012, 0, by / 2 - 0.006), { turn: [0, 0, lean], ...wood });
+  [-0.22, 0.22].forEach((share) => [0.42, 0.66].forEach((part) => [-1, 1].forEach((way) => {
+    const along = part * long;
+    put(box(0.15, 0.03, 0.006, 0.004, 0.002), mark, at(along - 0.035, share * wide + way * 0.045, high(along - 0.035) + 0.002), { turn: [0, -Math.atan((2 * by * along) / (long * long)), lean - way * 0.72, 'ZYX'] });
+  })));
+}
+
+export function deckOf(put, [x0, y0, x1, y1], [cx, cy], colors = ['#c08a58', '#cc9867', '#b67f4e', '#d0a071']) {
+  const count = Math.round((y1 - y0) / 0.11);
+  const own = (y1 - y0) / count;
+  const some = chaos(Math.round(x0 * 7 + y1 * 13 + 40));
+  for (let i = 0; i < count; i += 1) {
+    const y = y0 + (i + 0.5) * own;
+    const isCut = cx > x0 && cx < x1 && Math.abs(y - cy) < 0.2;
+    (isCut ? [[x0, cx - 0.19], [cx + 0.19, x1]] : [[x0, x1]]).forEach(([from, to]) => put(box(Number((to - from).toFixed(3)), Number((own - 0.009).toFixed(4)), 0.034, 0.006, 0.006), pick(colors, i * 3 + Math.floor(some(0, 4))), [(from + to) / 2, y, -0.0215], wood));
+  }
+  const [wide, deep] = [x1 - x0, y1 - y0];
+  [[x0, 1], [x1, -1]].forEach(([x, way]) => put(box(0.05, deep, 0.07, 0.01, 0.008), '#7c5434', [x + way * 0.05, (y0 + y1) / 2, -0.07], wood));
+  for (let k = 0; k <= Math.round(deep / 0.8); k += 1) [x0 + 0.06, x1 - 0.06].forEach((x) => put(drum(0.045, 0.045, 0.4, 12, 0.006), '#6b482c', [x, y0 + 0.08 + (k / Math.round(deep / 0.8)) * (deep - 0.16), -0.24], wood));
+  return wide;
 }
 
 export function duck(put) {

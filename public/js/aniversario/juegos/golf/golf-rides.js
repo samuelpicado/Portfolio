@@ -1,5 +1,5 @@
 import {
-  box, chaos, cone, drum, HALF, hoop, orb, spun, tint, tubeOf, web,
+  box, chaos, drum, HALF, hoop, orb, spun, tubeOf, web,
 } from '../base/model-parts.js';
 import {
   BRASS, brass, heartOf, IRON, pick, round, shiny, stone, wood,
@@ -7,7 +7,7 @@ import {
 import { TAU, THREE } from '../base/table-set.js';
 import { bricks, upright } from './golf-props.js';
 import { BALL } from './golf-ground.js';
-import { daisy, tulip } from './golf-garden.js';
+import { daisy, tulip } from './adornos/garden.js';
 
 const REDS = ['#b5533a', '#c4654a', '#a34630', '#bd5c41', '#cb7355'];
 const iron = { bin: 'metal', grain: 'brushed' };
@@ -290,32 +290,3 @@ export function railOf({ kit, root }, rail, { coat }) {
   if (rail.isHidden) pipe(kit, root, rail, coat);
   else track(kit, root, rail);
 }
-
-const RIPPLES = `
-float drift(vec2 p) { return sin(p.x * 1.7 + sin(p.y * 1.9 + tide * 0.7) * 1.2 + tide * 0.8) * sin(p.y * 2.1 + sin(p.x * 1.6 - tide * 0.5) * 1.3 - tide * 0.6); }
-float net(vec2 p) {
-  float a = drift(p * 2.6);
-  float b = drift(p.yx * 3.7 + 4.0);
-  return pow(1.0 - abs(a * 0.6 + b * 0.4), 9.0);
-}`;
-export function waterOf(stage, { spots }, tide) {
-  const outline = new THREE.Shape(spots.map(({ x, y }) => new THREE.Vector2(x, y)));
-  const material = stage.keep(new THREE.MeshLambertMaterial({ color: '#ffffff' }));
-  const { left, right, low, high } = spots.reduce((all, { x, y }) => ({ left: Math.min(all.left, x), right: Math.max(all.right, x), low: Math.min(all.low, y), high: Math.max(all.high, y) }), { left: 9, right: -9, low: 9, high: -9 });
-  const area = { value: new THREE.Vector4((left + right) / 2, (low + high) / 2, (right - left) / 2, (high - low) / 2) };
-  material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, { tide, area });
-    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vSpot;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSpot = position.xy;');
-    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vSpot;\nuniform float tide;\nuniform vec4 area;\n${RIPPLES}`).replace('#include <color_fragment>', `#include <color_fragment>
-      vec2 away = area.zw - abs(vSpot - area.xy);
-      float shore = 1.0 - smoothstep(0.0, 0.34, min(away.x, away.y));
-      float glint = net(vSpot * 1.3);
-      vec3 water = mix(vec3(0.03, 0.29, 0.47), vec3(0.12, 0.56, 0.66), shore * 0.8 + drift(vSpot * 1.4) * 0.1 + 0.1);
-      water += vec3(0.42, 0.62, 0.6) * glint * 0.5;
-      water = mix(water, vec3(0.93, 1.0, 1.0), smoothstep(0.86, 0.99, shore + sin(tide * 1.1 + (vSpot.x + vSpot.y) * 9.0) * 0.03) * 0.42);
-      diffuseColor.rgb = water;`);
-  };
-  material.customProgramCacheKey = () => 'golf water';
-  return { geometry: new THREE.ShapeGeometry(outline), material };
-}
-export { cone, tint };

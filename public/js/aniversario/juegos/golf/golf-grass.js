@@ -1,7 +1,7 @@
 import { blank } from '../base/table-stage.js';
 import { TAU, THREE } from '../base/table-set.js';
 import { chaos } from '../base/model-parts.js';
-import { FINE } from '../../comun/sharpness.js';
+import { paintTurf, SOILS } from './golf-soils.js';
 import {
   CUP, dipOf, edgeOf, isInside,
 } from './golf-ground.js';
@@ -10,144 +10,78 @@ export const GAP = 16;
 export const LAWN = -0.022;
 export const CURB = { wide: 0.13, tall: 0.1 };
 const CELL = 0.06;
-const PITS = 8;
-const TILE = { lawn: 2, turf: 0.8, sand: 1 };
-
-const tileOf = (size, draw) => blank(size, size, (brush) => {
-  const wrapped = (x, y, reach, stroke) => {
-    const [across, down] = [x, y].map((at) => [0, ...(at < reach ? [size] : []), ...(at > size - reach ? [-size] : [])]);
-    across.forEach((dx) => down.forEach((dy) => stroke(x + dx, y + dy)));
-  };
-  draw(brush, wrapped, size);
-});
-
-function paintLawn() {
-  const size = FINE > 2048 ? 1536 : 1024;
-  return tileOf(size, (brush, wrapped) => {
-    const some = chaos(41);
-    const unit = size / 1024;
-    brush.fillStyle = '#4c8a35';
-    brush.fillRect(0, 0, size, size);
-    for (let i = 0; i < 190; i += 1) {
-      const reach = some(40, 130) * unit;
-      const tone = i % 2 ? '96, 160, 62' : '46, 104, 44';
-      wrapped(some(0, size), some(0, size), reach, (x, y) => {
-        const glow = brush.createRadialGradient(x, y, 0, x, y, reach);
-        glow.addColorStop(0, `rgba(${tone}, .2)`);
-        glow.addColorStop(1, `rgba(${tone}, 0)`);
-        brush.fillStyle = glow;
-        brush.fillRect(x - reach, y - reach, reach * 2, reach * 2);
-      });
-    }
-    brush.lineCap = 'round';
-    const greens = ['#2f6b2c', '#3b7a30', '#4d8f38', '#5fa541', '#74b84c', '#8cc95a', '#a5d86c'];
-    for (let i = 0; i < 15000; i += 1) {
-      const layer = i / 15000;
-      const [long, lean, bend] = [some(11, 25) * unit, some(-0.75, 0.75), some(-0.5, 0.5)];
-      brush.strokeStyle = greens[Math.min(6, Math.floor(layer * 5.2 + some(0, 1.9)))];
-      brush.globalAlpha = 0.5 + layer * 0.45;
-      brush.lineWidth = some(1.3, 2.7) * unit;
-      wrapped(some(0, size), some(0, size), 30 * unit, (x, y) => {
-        brush.beginPath();
-        brush.moveTo(x, y);
-        brush.quadraticCurveTo(x + Math.sin(lean) * long * 0.5, y - Math.cos(lean) * long * 0.5, x + Math.sin(lean + bend) * long, y - Math.cos(lean + bend) * long);
-        brush.stroke();
-      });
-    }
-    brush.globalAlpha = 1;
-  });
-}
-
-function paintTurf() {
-  const size = FINE > 2048 ? 1024 : 768;
-  return tileOf(size, (brush, wrapped) => {
-    const some = chaos(17);
-    const unit = size / 1024;
-    brush.fillStyle = '#e4ebe0';
-    brush.fillRect(0, 0, size, size);
-    brush.lineCap = 'round';
-    for (let i = 0; i < 26000; i += 1) {
-      const light = Math.round(some(186, 255));
-      brush.strokeStyle = `rgb(${light - 8}, ${light}, ${light - 16})`;
-      brush.globalAlpha = 0.62;
-      brush.lineWidth = some(1.7, 3.2) * unit;
-      const [long, lean] = [some(5, 12) * unit, some(-0.6, 0.6)];
-      wrapped(some(0, size), some(0, size), 14 * unit, (x, y) => {
-        brush.beginPath();
-        brush.moveTo(x, y);
-        brush.lineTo(x + Math.sin(lean) * long, y - Math.cos(lean) * long);
-        brush.stroke();
-      });
-    }
-    brush.globalAlpha = 1;
-  });
-}
-
-function paintSand() {
-  const size = FINE > 2048 ? 1024 : 768;
-  return tileOf(size, (brush, wrapped) => {
-    const some = chaos(29);
-    brush.fillStyle = '#efd8a4';
-    brush.fillRect(0, 0, size, size);
-    brush.lineWidth = size / 62;
-    for (let row = 0; row < 12; row += 1) {
-      const y = ((row + 0.5) / 12) * size;
-      [[0, 'rgba(176, 132, 74, .3)'], [size / 58, 'rgba(255, 246, 214, .5)']].forEach(([shift, color]) => {
-        brush.strokeStyle = color;
-        brush.beginPath();
-        for (let i = 0; i <= 48; i += 1) {
-          const x = (i / 48) * size;
-          brush[i ? 'lineTo' : 'moveTo'](x, y + shift + Math.sin((i / 48) * TAU * 2 + row * 1.7) * size * 0.012 + Math.sin((i / 48) * TAU * 5 + row) * size * 0.004);
-        }
-        brush.stroke();
-      });
-    }
-    const grains = ['#fff3d0', '#d9b878', '#c49a5c', '#fbe6b4', '#b98d54'];
-    for (let i = 0; i < 26000; i += 1) {
-      brush.fillStyle = grains[Math.floor(some(0, 5))];
-      brush.globalAlpha = some(0.25, 0.8);
-      const wide = (some(0.8, 2.2) * size) / 1024;
-      wrapped(some(0, size), some(0, size), 4, (x, y) => brush.fillRect(x, y, wide, wide));
-    }
-    brush.globalAlpha = 1;
-  });
-}
+const TILE = 0.8;
+const MASK = [4.2, 7];
 
 const waved = (x, y) => Math.sin((x * TAU) / GAP + 1.3) * Math.sin(y * 0.74 + 0.4) * 0.5 + Math.sin((x * TAU * 3) / GAP + y * 1.1) * 0.3 + Math.sin((x * TAU * 5) / GAP - y * 1.7 + 2) * 0.2;
 
 export function createGrass(stage) {
+  const maps = new Map();
   const map = (name, paint) => {
+    if (maps.has(name)) return maps.get(name);
     const texture = stage.painting(`golf ${name}`, paint);
     texture.wrapS = THREE.RepeatWrapping;
     texture.wrapT = THREE.RepeatWrapping;
     texture.repeat.setScalar(1);
+    maps.set(name, texture);
     return texture;
   };
-  const pits = { value: Array.from({ length: PITS }, () => new THREE.Vector4(0, 0, -1, -1)) };
-  const lawnSkin = stage.keep(new THREE.MeshLambertMaterial({ map: map('lawn', paintLawn), vertexColors: true }));
-  lawnSkin.onBeforeCompile = (shader) => {
-    shader.uniforms.pits = pits;
-    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vSpot;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSpot = position.xy;');
-    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vSpot;\nuniform vec4 pits[${PITS}];`).replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-      for (int i = 0; i < ${PITS}; i++) {
-        vec2 away = abs(vSpot - pits[i].xy) - pits[i].zw;
-        if (max(away.x, away.y) < 0.0) discard;
-      }`);
-  };
-  lawnSkin.customProgramCacheKey = () => 'golf lawn';
-
+  const empty = stage.picture(blank(4, 4, (brush) => brush.clearRect(0, 0, 4, 4)));
+  const holes = [0, 1].map(() => ({ shape: { value: empty }, at: { value: 1e4 } }));
+  const lawns = new Map();
   const [wide, tall, across, down] = [GAP * 4, 22, 128, 44];
-  const plane = new THREE.PlaneGeometry(wide, tall, across, down);
-  const { position, uv } = plane.attributes;
-  const tones = new Float32Array(position.count * 3);
-  for (let i = 0; i < position.count; i += 1) {
-    const [x, y] = [position.getX(i), position.getY(i)];
-    uv.setXY(i, x / TILE.lawn, y / TILE.lawn);
-    const swell = waved(x, y);
-    tones.set([1.02 + swell * 0.16, 1 + swell * 0.09, 0.92 - swell * 0.06], i * 3);
+  function lawnOf(name) {
+    if (lawns.has(name)) return lawns.get(name);
+    const { paint, tile, toneAt } = SOILS[name];
+    const skin = stage.keep(new THREE.MeshLambertMaterial({ map: map(`soil ${name}`, paint), vertexColors: true }));
+    skin.onBeforeCompile = (shader) => {
+      Object.assign(shader.uniforms, { shapeA: holes[0].shape, shapeB: holes[1].shape, atA: holes[0].at, atB: holes[1].at });
+      shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vSpot;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSpot = position.xy;');
+      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>
+        varying vec2 vSpot;
+        uniform sampler2D shapeA;
+        uniform sampler2D shapeB;
+        uniform float atA;
+        uniform float atB;
+        bool isCut(sampler2D shape, float at) {
+          vec2 spot = (vSpot - vec2(at, 0.0)) / vec2(${MASK.map((value) => value.toFixed(2)).join(', ')}) + 0.5;
+          return max(abs(spot.x - 0.5), abs(spot.y - 0.5)) < 0.5 && texture2D(shape, spot).a > 0.5;
+        }`).replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (isCut(shapeA, atA) || isCut(shapeB, atB)) discard;');
+    };
+    skin.customProgramCacheKey = () => 'golf lawn';
+    const plane = new THREE.PlaneGeometry(wide, tall, across, down);
+    const { position, uv } = plane.attributes;
+    const tones = new Float32Array(position.count * 3);
+    for (let i = 0; i < position.count; i += 1) {
+      const [x, y] = [position.getX(i), position.getY(i)];
+      uv.setXY(i, x / tile, y / tile);
+      tones.set(toneAt(waved(x, y)), i * 3);
+    }
+    plane.setAttribute('color', new THREE.BufferAttribute(tones, 3));
+    const lawn = stage.add(plane, skin, { at: [0, 0, LAWN], casts: false });
+    lawn.visible = false;
+    lawns.set(name, lawn);
+    return lawn;
   }
-  plane.setAttribute('color', new THREE.BufferAttribute(tones, 3));
-  const lawn = stage.add(plane, lawnSkin, { at: [0, 0, LAWN], casts: false });
+  function shapeOf({ lane }, pools) {
+    const [high, unit] = [1024, 1024 / MASK[1]];
+    const shape = stage.picture(blank(Math.round(MASK[0] * unit), high, (brush, width, height) => {
+      brush.clearRect(0, 0, width, height);
+      brush.fillStyle = '#000000';
+      brush.strokeStyle = '#000000';
+      brush.lineJoin = 'round';
+      [[lane, 0.09], ...pools.map((pool) => [pool, 0])].forEach(([{ spots }, more]) => {
+        brush.beginPath();
+        spots.forEach(({ x, y }, i) => brush[i ? 'lineTo' : 'moveTo'](width / 2 + x * unit, height / 2 - y * unit));
+        brush.closePath();
+        brush.fill();
+        if (!more) return;
+        brush.lineWidth = more * unit;
+        brush.stroke();
+      });
+    }));
+    return shape;
+  }
 
   const turfMap = map('turf', paintTurf);
   const hollowOf = (sands) => {
@@ -177,16 +111,20 @@ export function createGrass(stage) {
     material.customProgramCacheKey = () => (hollow ? 'golf turf hollow' : 'golf turf');
     return material;
   };
-  const sandMap = map('sand', paintSand);
 
   return {
-    lawn,
     turfSkin,
-    sandSkin: () => stage.keep(new THREE.MeshLambertMaterial({ map: sandMap, vertexColors: true })),
-    setPits(list) {
-      pits.value.forEach((pit, i) => pit.set(...(list[i] ?? [0, 0, -1, -1])));
+    lawnOf,
+    shapeOf,
+    soilSkin: (name = 'sand') => stage.keep(new THREE.MeshLambertMaterial({ map: map(`soil ${name}`, SOILS[name].paint), vertexColors: true })),
+    settle(name, slot, list) {
+      lawns.forEach((lawn, key) => { lawn.visible = key === name; });
+      lawns.get(name).position.x = slot * GAP;
+      holes.forEach(({ shape, at }, i) => {
+        shape.value = list[i]?.shape ?? empty;
+        at.value = list[i] ? (list[i].slot - slot) * GAP : 1e4;
+      });
     },
-    move(turn) { lawn.position.x = turn * GAP; },
   };
 }
 
@@ -213,7 +151,7 @@ export function turfOf(ground, { tint, skip = () => false, sun = [0, 0] }) {
     places.push(x, y, ground.height(x, y));
     ways.push(-gx / size, -gy / size, 1 / size);
     tones.push(own.r, own.g, own.b);
-    map.push(x / TILE.turf, y / TILE.turf);
+    map.push(x / TILE, y / TILE);
     known.set(key, places.length / 3 - 1);
     return places.length / 3 - 1;
   };
@@ -330,6 +268,17 @@ const BLOCKS = {
   rock: { long: 0.24, vary: 0.4, colors: ['#5d4d52', '#6c5a5d', '#4c3f46', '#76625f', '#574850'], mortar: '#2c2328', rough: 0.03, grain: 'stone', round: 0.034 },
   log: { long: 0.84, vary: 0.22, colors: ['#a8764a', '#b98656', '#97673f', '#c19263'], mortar: '#5b3b24', rough: 0.008, grain: 'straw', round: 0.058 },
   rose: { long: 0.24, colors: ['#e17461', '#fff4f2'], mortar: '#c9a3b4', rough: 0.003, grain: 'plain', isStriped: true },
+  drift: { long: 0.92, vary: 0.24, colors: ['#cdb896', '#bda682', '#d9c7a6', '#b09a78'], mortar: '#7a6546', rough: 0.01, grain: 'straw', round: 0.058 },
+  shore: { long: 0.27, vary: 0.34, colors: ['#d8c49c', '#c8b184', '#e4d3ae', '#bca474'], mortar: '#8a744c', rough: 0.013, grain: 'stone', round: 0.032 },
+  snow: { long: 0.3, vary: 0.3, colors: ['#f4f8ff', '#dfeaf8', '#e9f1fc', '#d2e1f4'], mortar: '#9fb6d6', rough: 0.012, grain: 'plain', round: 0.048 },
+  candy: { long: 0.15, colors: ['#d9363a', '#fffaf4'], mortar: '#e7c9c0', rough: 0.001, grain: 'plain', isStriped: true, round: 0.05 },
+  gold: { long: 0.3, colors: ['#e2ab41', '#2f7d5b'], mortar: '#8a5f22', rough: 0.003, grain: 'plain', isStriped: true, round: 0.03 },
+  icing: { long: 0.24, vary: 0.1, colors: ['#fff8ea', '#ffe3a1', '#a9e0d0', '#ffcf9f'], mortar: '#dcbf92', rough: 0.006, grain: 'plain', round: 0.056 },
+  wafer: { long: 0.34, vary: 0.05, colors: ['#dda25a', '#e7b26c', '#d2944c'], mortar: '#8c5526', rough: 0.003, grain: 'crumb', round: 0.022 },
+  truss: { long: 0.5, colors: ['#5a5b78', '#66678a', '#515270'], mortar: '#1c1c2c', rough: 0.002, grain: 'brushed', round: 0.014 },
+  hull: { long: 0.46, vary: 0.1, colors: ['#e4e6f2', '#cdd1e4', '#f3f4fa', '#8d97c6'], mortar: '#565c80', rough: 0.003, grain: 'brushed', round: 0.03 },
+  timber: { long: 0.74, vary: 0.2, colors: ['#8a5c38', '#9a6a42', '#7b5030', '#a5744a'], mortar: '#3c2515', rough: 0.008, grain: 'wood', round: 0.05 },
+  fence: { long: 0.6, vary: 0.12, colors: ['#f4ead6', '#e9dcc2', '#fff6e6'], mortar: '#8f7a58', rough: 0.005, grain: 'wood', round: 0.018 },
 };
 
 function sweep(rows, isLoop) {
@@ -424,7 +373,7 @@ export function curbOf(ground, coat, { skip = () => false } = {}) {
       const inset = isJoint ? 0.013 : 0;
       const top = high - inset + (isNear ? -0.002 : 0);
       const wide = CURB.wide + slip - inset;
-      const profile = [[inset * 0.4, -0.05], [inset * 0.4, top - round], [round * 0.3 + inset * 0.4, top - round * 0.3], [round + inset * 0.4, top], [wide - round, top], [wide - round * 0.3, top - round * 0.3], [wide, top - round], [wide, -0.09]];
+      const profile = [[inset * 0.4, -0.05], [inset * 0.4, top - round], [round * 0.3 + inset * 0.4, top - round * 0.3], [round + inset * 0.4, top], [wide - round, top], [wide - round * 0.3, top - round * 0.3], [wide, top - round], [wide, Math.min(-0.09, -0.09 - base)]];
       rows.push({
         along: at,
         tone: isJoint ? [dark.r, dark.g, dark.b] : [color.r * shade, color.g * shade, color.b * shade],
