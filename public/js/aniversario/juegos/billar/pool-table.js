@@ -7,7 +7,7 @@ import {
 } from './pool-bed.js';
 
 export const CLOTHS = {
-  rose: { base: '#d95d92', high: '#e87aa8', line: '#fff0f6' },
+  lagoon: { base: '#1f86a0', high: '#36a2ba', line: '#effafc' },
   green: { base: '#17906f', high: '#25a883', line: '#eafff7' },
   night: { base: '#3b5fc4', high: '#5578dc', line: '#eef3ff' },
 };
@@ -44,7 +44,7 @@ const paintFelt = () => blank(PILE, PILE, (brush) => {
   brush.lineCap = 'round';
   for (let i = 0; i < 11000; i += 1) {
     const [x, y, lean, long] = [some(0, PILE), some(0, PILE), some(-0.5, 0.5) + (i % 3 ? 0 : 1.4), some(7, 26)];
-    brush.strokeStyle = i % 2 ? 'rgba(255, 255, 255, .15)' : 'rgba(70, 16, 48, .034)';
+    brush.strokeStyle = i % 2 ? 'rgba(255, 255, 255, .15)' : 'rgba(6, 40, 52, .034)';
     brush.lineWidth = some(1.4, 3);
     everywhere(x, y, 28, (px, py) => {
       brush.beginPath();
@@ -55,7 +55,7 @@ const paintFelt = () => blank(PILE, PILE, (brush) => {
   }
 });
 const paintNet = () => blank(256, 256, (brush, size) => {
-  brush.fillStyle = '#3a1532';
+  brush.fillStyle = '#3a2316';
   brush.fillRect(0, 0, size, size);
   const rope = (wide, color) => {
     brush.strokeStyle = color;
@@ -67,9 +67,9 @@ const paintNet = () => blank(256, 256, (brush, size) => {
       brush.stroke();
     }));
   };
-  [[34, 'rgba(14, 2, 12, .55)'], [22, '#a8527f'], [13, '#d98fb4'], [5, '#f7cfe1']].forEach(([wide, color]) => rope(wide, color));
+  [[34, 'rgba(16, 8, 2, .55)'], [22, '#8d5d33'], [13, '#cb9c5a'], [5, '#f4dfae']].forEach(([wide, color]) => rope(wide, color));
   [[0, 0], [256, 0], [0, 256], [256, 256], [128, 128]].forEach(([x, y]) => {
-    [[21, '#8c3c68'], [15, '#e8a3c4'], [7, '#ffe3ef']].forEach(([r, color]) => {
+    [[21, '#7a4c26'], [15, '#dcb26a'], [7, '#fbeecb']].forEach(([r, color]) => {
       brush.fillStyle = color;
       brush.beginPath();
       brush.arc(x, y, r, 0, TAU);
@@ -78,13 +78,13 @@ const paintNet = () => blank(256, 256, (brush, size) => {
   });
 });
 const paintGrain = () => blank(1024, 512, (brush, wide, tall) => {
-  brush.fillStyle = '#5a1a46';
+  brush.fillStyle = '#5b3823';
   brush.fillRect(0, 0, wide, tall);
   const some = chaos(41);
   for (let i = 0; i < 260; i += 1) {
     const y = some(0, tall);
     const [thick, wave, shift] = [some(0.6, 4.4), some(2, 9), some(0, TAU)];
-    brush.strokeStyle = ['rgba(30, 4, 26, .3)', 'rgba(150, 58, 112, .2)', 'rgba(210, 110, 150, .1)', 'rgba(20, 2, 18, .2)'][i % 4];
+    brush.strokeStyle = ['rgba(30, 14, 4, .3)', 'rgba(150, 98, 58, .2)', 'rgba(214, 160, 104, .1)', 'rgba(20, 8, 2, .2)'][i % 4];
     brush.lineWidth = thick;
     [-tall, 0, tall].forEach((up) => {
       brush.beginPath();
@@ -93,7 +93,7 @@ const paintGrain = () => blank(1024, 512, (brush, wide, tall) => {
     });
   }
   for (let i = 0; i < 1500; i += 1) {
-    brush.fillStyle = i % 2 ? 'rgba(20, 2, 18, .22)' : 'rgba(230, 140, 180, .09)';
+    brush.fillStyle = i % 2 ? 'rgba(20, 8, 2, .22)' : 'rgba(232, 184, 130, .09)';
     brush.fillRect(some(0, wide), some(0, tall), some(8, 34), 1.2);
   }
 });
@@ -255,7 +255,7 @@ const roundLine = (inset) => {
 };
 
 export function createBed(stage, coat) {
-  const { base, high, line } = CLOTHS[coat] ?? CLOTHS.rose;
+  const { base, high, line } = CLOTHS[coat] ?? CLOTHS.lagoon;
   const root = new THREE.Group();
   stage.world.add(root);
   const add = (geometry, material, options) => stage.add(geometry, material, { parent: root, ...options });
@@ -297,7 +297,7 @@ export function createBed(stage, coat) {
     const grain = stage.painting('pool grain', paintGrain);
     [grain.wrapS, grain.wrapT] = [THREE.RepeatWrapping, THREE.RepeatWrapping];
     sheets.wood = stage.keep(stage.kit.shiny({
-      map: grain, color: '#ffffff', envMap: stage.coats.rose.envMap, envMapIntensity: 0.34, roughness: 0.34, clearcoat: 0.7, clearcoatRoughness: 0.14, specularIntensity: 0.6, specularColor: '#ffb8dc',
+      map: grain, color: '#ffffff', envMap: stage.coats.rose.envMap, envMapIntensity: 0.34, roughness: 0.34, clearcoat: 0.7, clearcoatRoughness: 0.14, specularIntensity: 0.6, specularColor: '#ffe2bc',
     }));
   });
   railShapes().forEach((rail) => jobs.push(() => add(railOf(rail), sheets.wood)));
@@ -324,8 +324,8 @@ export function createBed(stage, coat) {
     const net = stage.painting('pool net', paintNet);
     [net.wrapS, net.wrapT] = [THREE.RepeatWrapping, THREE.RepeatWrapping];
     const bag = stage.keep(new THREE.MeshBasicMaterial({ map: net, vertexColors: true, side: THREE.DoubleSide }));
-    const hole = stage.keep(new THREE.MeshBasicMaterial({ color: '#0c0209' }));
-    const hide = stage.keep(stage.kit.shiny({ color: '#3d1034', roughness: 0.46, clearcoat: 0.5, clearcoatRoughness: 0.3, envMap: stage.coats.rose.envMap, envMapIntensity: 0.3 }));
+    const hole = stage.keep(new THREE.MeshBasicMaterial({ color: '#080706' }));
+    const hide = stage.keep(stage.kit.shiny({ color: '#2c1c14', roughness: 0.46, clearcoat: 0.5, clearcoatRoughness: 0.3, envMap: stage.coats.rose.envMap, envMapIntensity: 0.3 }));
     const { gold, rose } = stage.coats;
     POCKETS.forEach(({ x, y, r, isSide }) => {
       const isMouth = (angle) => Math.abs(x + Math.cos(angle) * r) < LONG + DEEP - 0.004 && Math.abs(y + Math.sin(angle) * r) < WIDE + DEEP - 0.004;
@@ -370,7 +370,7 @@ export function createBed(stage, coat) {
       });
     });
   });
-  const warm = new THREE.Color('#ff2f9a');
+  const warm = new THREE.Color('#ffb02e');
   return {
     root,
     jobs,

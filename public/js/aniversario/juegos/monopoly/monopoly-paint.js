@@ -6,7 +6,7 @@ import { blank } from '../base/table-stage.js';
 
 export const [CORNER, SIDE] = [1.6, 12.2];
 export const NOTES = [500, 100, 50, 20, 10, 5, 1];
-const INK = '#4a1244';
+const INK = '#1f3540';
 const PAPER = '#fff8f3';
 const TURN = Math.PI / 2;
 const BLACK = '"Archivo Black", Bricolage, sans-serif';
@@ -44,29 +44,29 @@ const shape = (brush, path, fill) => {
 
 const ICONS = {
   train(brush) {
-    box(brush, -30, -40, 60, 66, 14, '#e0008f');
-    box(brush, -22, -30, 44, 24, 6, '#fff3f8');
+    box(brush, -30, -40, 60, 66, 14, '#128270');
+    box(brush, -22, -30, 44, 24, 6, '#f4faf7');
     box(brush, -30, 0, 60, 8, 0, '#ffd27a');
-    [-17, 17].forEach((x) => disc(brush, x, 16, 5.5, '#fff3f8'));
+    [-17, 17].forEach((x) => disc(brush, x, 16, 5.5, '#f4faf7'));
     line(brush, [[-20, 28], [-32, 44]], 5, INK);
     line(brush, [[20, 28], [32, 44]], 5, INK);
     line(brush, [[-27, 37], [27, 37]], 4, INK);
-    drawHeart(brush, 0, -17, 14, '#e0008f');
+    drawHeart(brush, 0, -17, 14, '#128270');
   },
   plane(brush) {
     brush.save();
     brush.rotate(0.6);
     shape(brush, 'M0-46C7-46 9-36 9-26L9-12L46 12L46 22L9 11L7 30L18 39L18 46L0 41L-18 46L-18 39L-7 30L-9 11L-46 22L-46 12L-9-12L-9-26C-9-36-7-46 0-46Z', '#8a3bd8');
-    drawHeart(brush, 0, -4, 13, '#fff3f8');
+    drawHeart(brush, 0, -4, 13, '#f4faf7');
     brush.restore();
   },
   ship(brush) {
-    shape(brush, 'M-44 8L44 8L32 34L-32 34Z', '#4a1244');
+    shape(brush, 'M-44 8L44 8L32 34L-32 34Z', '#1f3540');
     box(brush, -24, -12, 48, 18, 3, '#fff');
     line(brush, [[-24, -12], [24, -12], [24, 6], [-24, 6]], 3, INK, true);
     [-13, 0, 13].forEach((x) => disc(brush, x, -3, 3.4, '#2f57c4'));
-    box(brush, -12, -36, 11, 24, 2, '#e0008f');
-    box(brush, 4, -36, 11, 24, 2, '#e0008f');
+    box(brush, -12, -36, 11, 24, 2, '#128270');
+    box(brush, 4, -36, 11, 24, 2, '#128270');
     [[-30, 42], [0, 42], [30, 42]].forEach(([x, y]) => arc(brush, x, y - 6, 12, 0.3, Math.PI - 0.3, 4, '#2f57c4'));
   },
   cable(brush) {
@@ -83,8 +83,8 @@ const ICONS = {
     [[-12, 28, 24, 6], [-10, 36, 20, 6]].forEach((some) => box(brush, ...some, 3, INK));
   },
   signal(brush) {
-    [[40, 9], [26, 9], [12, 8]].forEach(([radius, width], i) => arc(brush, 0, 22, radius + 8, -Math.PI * 0.76, -Math.PI * 0.24, width, ['#c5a2f0', '#8a3bd8', '#e0008f'][i]));
-    drawHeart(brush, 0, 24, 19, '#e0008f');
+    [[40, 9], [26, 9], [12, 8]].forEach(([radius, width], i) => arc(brush, 0, 22, radius + 8, -Math.PI * 0.76, -Math.PI * 0.24, width, ['#c5a2f0', '#8a3bd8', '#128270'][i]));
+    drawHeart(brush, 0, 24, 19, '#be1825');
   },
   tax(brush) {
     [[14, 0], [4, -2], [-6, 2]].forEach(([y, x]) => {
@@ -100,12 +100,12 @@ const ICONS = {
     brush.scale(1, 0.42);
     drawHeart(brush, 0, 2, 30, '#d89a35');
     brush.restore();
-    line(brush, [[0, -44], [0, -18]], 6, '#e0008f');
-    line(brush, [[-10, -27], [0, -16], [10, -27]], 6, '#e0008f');
+    line(brush, [[0, -44], [0, -18]], 6, '#128270');
+    line(brush, [[-10, -27], [0, -16], [10, -27]], 6, '#128270');
   },
   gift(brush) {
-    box(brush, -32, -8, 64, 46, 5, '#e0008f');
-    box(brush, -37, -20, 74, 17, 5, '#ff62c4');
+    box(brush, -32, -8, 64, 46, 5, '#128270');
+    box(brush, -37, -20, 74, 17, 5, '#45b8a3');
     box(brush, -6, -20, 12, 58, 0, '#ffd27a');
     [-1, 1].forEach((way) => {
       brush.save();
@@ -133,16 +133,16 @@ function envelope(brush, x, y, wide) {
   const tall = wide * 0.66;
   brush.save();
   brush.translate(x, y);
-  brush.shadowColor = 'rgba(90, 10, 70, .35)';
+  brush.shadowColor = 'rgba(20, 44, 50, .35)';
   brush.shadowBlur = wide * 0.1;
   brush.shadowOffsetY = wide * 0.04;
   box(brush, -wide / 2, -tall / 2, wide, tall, wide * 0.05, '#fff');
   brush.shadowColor = 'transparent';
-  line(brush, [[-wide / 2, -tall / 2 + wide * 0.03], [0, tall * 0.12], [wide / 2, -tall / 2 + wide * 0.03]], wide * 0.03, '#e6b9d2');
-  brush.strokeStyle = '#e6b9d2';
+  line(brush, [[-wide / 2, -tall / 2 + wide * 0.03], [0, tall * 0.12], [wide / 2, -tall / 2 + wide * 0.03]], wide * 0.03, '#bcd2c9');
+  brush.strokeStyle = '#bcd2c9';
   brush.lineWidth = wide * 0.022;
   brush.strokeRect(-wide / 2, -tall / 2, wide, tall);
-  drawHeart(brush, 0, tall * 0.1, wide * 0.32, '#e0008f');
+  drawHeart(brush, 0, tall * 0.1, wide * 0.32, '#128270');
   brush.restore();
 }
 
@@ -184,7 +184,7 @@ function paintSlot(brush, cell, name) {
     kind, group, price, icon, amount,
   } = CELLS[cell];
   const [wide, tall] = [100, CORNER * 100];
-  shade(brush, -wide / 2, -tall / 2, wide, tall, PAPER, '#ffecf0');
+  shade(brush, -wide / 2, -tall / 2, wide, tall, PAPER, '#f3eddc');
   if (kind === 'street') {
     const { color } = GROUPS[group];
     brush.fillStyle = color;
@@ -192,7 +192,7 @@ function paintSlot(brush, cell, name) {
     const gloss = brush.createLinearGradient(0, -tall / 2, 0, -tall / 2 + 36);
     gloss.addColorStop(0, 'rgba(255, 255, 255, .3)');
     gloss.addColorStop(0.5, 'rgba(255, 255, 255, 0)');
-    gloss.addColorStop(1, 'rgba(60, 0, 40, .16)');
+    gloss.addColorStop(1, 'rgba(20, 30, 30, .16)');
     brush.fillStyle = gloss;
     brush.fillRect(-wide / 2, -tall / 2, wide, 36);
     brush.fillStyle = INK;
@@ -203,10 +203,10 @@ function paintSlot(brush, cell, name) {
     write(brush, name, 0, -60, { size: 18.5, weight: 800 });
     brush.save();
     brush.translate(0, 14);
-    brush.shadowColor = 'rgba(120, 0, 74, .35)';
+    brush.shadowColor = 'rgba(20, 44, 50, .35)';
     brush.shadowBlur = 12;
     brush.shadowOffsetY = 4;
-    drawHeart(brush, 0, 0, 84, '#e0008f');
+    drawHeart(brush, 0, 0, 84, '#be1825');
     brush.restore();
     write(brush, '?', 0, 11, { size: 48, weight: 400, face: BLACK, color: '#fff' });
   } else if (kind === 'mail') {
@@ -221,25 +221,25 @@ function paintSlot(brush, cell, name) {
 
 const CORNERS = {
   go(brush) {
-    shade(brush, -80, -80, 160, 160, '#ffe3f1', '#ffc0df');
-    write(brush, 'Salida', 0, -44, { size: 41, weight: 400, face: BLACK, color: '#c0007c' });
+    shade(brush, -80, -80, 160, 160, '#dff0e9', '#a9d6c6');
+    write(brush, 'Salida', 0, -44, { size: 41, weight: 400, face: BLACK, color: '#0c6a5c' });
     write(brush, 'Al pasar, cobra $200', 0, -10, { size: 14, weight: 700 });
     brush.save();
     brush.translate(4, 38);
-    brush.fillStyle = '#e0008f';
+    brush.fillStyle = '#128270';
     brush.beginPath();
     [[-66, 0], [-34, -26], [-34, -11], [58, -11], [58, 11], [-34, 11], [-34, 26]].forEach(([x, y], i) => brush[i ? 'lineTo' : 'moveTo'](x, y));
     brush.closePath();
     brush.lineJoin = 'round';
     brush.lineWidth = 6;
-    brush.strokeStyle = '#e0008f';
+    brush.strokeStyle = '#128270';
     brush.stroke();
     brush.fill();
-    [-14, 12, 38].forEach((x) => drawHeart(brush, x, 1, 14, '#ffd9ec'));
+    [-14, 12, 38].forEach((x) => drawHeart(brush, x, 1, 14, '#d8ede5'));
     brush.restore();
   },
   jail(brush) {
-    shade(brush, -80, -80, 160, 160, PAPER, '#ffe6ee');
+    shade(brush, -80, -80, 160, 160, PAPER, '#efe6cf');
     shade(brush, -36, -80, 116, 116, '#ffb35c', '#f0862f');
     brush.strokeStyle = INK;
     brush.lineWidth = 2;
@@ -275,8 +275,8 @@ const CORNERS = {
 function paintHeartland(brush, spots) {
   const half = (SIDE / 2 - CORNER) * 100;
   const coat = brush.createRadialGradient(0, 0, 60, 0, 0, half * 1.4);
-  coat.addColorStop(0, '#fff1f6');
-  coat.addColorStop(1, '#ffc9e0');
+  coat.addColorStop(0, '#fbf4e2');
+  coat.addColorStop(1, '#ecd9b2');
   brush.fillStyle = coat;
   brush.fillRect(-half, -half, half * 2, half * 2);
   brush.save();
@@ -284,21 +284,21 @@ function paintHeartland(brush, spots) {
   brush.rect(-half, -half, half * 2, half * 2);
   brush.clip();
   for (let row = -8; row <= 8; row += 1) {
-    for (let column = -8; column <= 8; column += 1) drawHeart(brush, column * 62 + (Math.abs(row) % 2) * 31, row * 58, 22, 'rgba(224, 0, 143, .075)');
+    for (let column = -8; column <= 8; column += 1) drawHeart(brush, column * 62 + (Math.abs(row) % 2) * 31, row * 58, 22, 'rgba(150, 104, 30, .085)');
   }
   brush.restore();
-  brush.strokeStyle = 'rgba(192, 0, 124, .5)';
+  brush.strokeStyle = 'rgba(120, 82, 24, .5)';
   brush.lineWidth = 2.4;
   brush.strokeRect(-half + 15, -half + 15, half * 2 - 30, half * 2 - 30);
   brush.save();
   brush.rotate(-0.1);
-  brush.shadowColor = 'rgba(110, 0, 70, .45)';
+  brush.shadowColor = 'rgba(16, 44, 46, .45)';
   brush.shadowBlur = 40;
   brush.shadowOffsetY = 12;
   box(brush, -392, -86, 784, 172, 34, '#fff');
   brush.shadowColor = 'transparent';
   const band = brush.createLinearGradient(0, -76, 0, 76);
-  [[0, '#ff46c6'], [0.28, '#e0008f'], [0.72, '#b8007a'], [1, '#ea1a9b']].forEach(([stop, color]) => band.addColorStop(stop, color));
+  [[0, '#2fa793'], [0.28, '#128270'], [0.72, '#0b6456'], [1, '#189180']].forEach(([stop, color]) => band.addColorStop(stop, color));
   box(brush, -382, -76, 764, 152, 26, band);
   brush.strokeStyle = 'rgba(255, 210, 122, .95)';
   brush.lineWidth = 4;
@@ -308,7 +308,7 @@ function paintHeartland(brush, spots) {
   brush.font = `400 112px ${BLACK}`;
   brush.letterSpacing = '4px';
   const width = brush.measureText('Monopoly').width;
-  Object.assign(brush, { textAlign: 'center', textBaseline: 'middle', fillStyle: '#fff', shadowColor: 'rgba(90, 0, 60, .5)', shadowBlur: 10, shadowOffsetY: 5 });
+  Object.assign(brush, { textAlign: 'center', textBaseline: 'middle', fillStyle: '#fff', shadowColor: 'rgba(4, 44, 38, .5)', shadowBlur: 10, shadowOffsetY: 5 });
   brush.save();
   brush.scale(Math.min(1, 690 / width), 1);
   brush.fillText('Monopoly', 2, -8);
@@ -317,14 +317,14 @@ function paintHeartland(brush, spots) {
   spots.forEach(({ at: [x, y], name }) => {
     brush.save();
     brush.translate(x * 100, -y * 100);
-    brush.strokeStyle = 'rgba(150, 0, 100, .5)';
+    brush.strokeStyle = 'rgba(120, 82, 24, .5)';
     brush.lineWidth = 2.4;
     brush.setLineDash([9, 8]);
     brush.beginPath();
     brush.roundRect(-116, -80, 232, 160, 12);
     brush.stroke();
     brush.restore();
-    write(brush, name, x * 100, -y * 100 + 101, { size: 25, weight: 800, color: '#9b0068' });
+    write(brush, name, x * 100, -y * 100 + 101, { size: 25, weight: 800, color: '#0b5f53' });
   });
 }
 
@@ -366,7 +366,7 @@ export const paintDeeds = (names) => blank(TILE[0] * DEEDS[0], TILE[1] * DEEDS[1
   };
   LOTS.forEach((cell, i) => tile(i, () => {
     const { group, price, icon } = CELLS[cell];
-    shade(brush, 0, 0, wide, tall, '#fffdfb', '#ffeef3');
+    shade(brush, 0, 0, wide, tall, '#fffdfb', '#f2ecdb');
     const { color } = GROUPS[group];
     if (icon) {
       drawIcon(brush, icon, wide / 2, 74, 104);
@@ -377,7 +377,7 @@ export const paintDeeds = (names) => blank(TILE[0] * DEEDS[0], TILE[1] * DEEDS[1
       write(brush, names[cell], wide / 2, 142, { size: 31, room: wide - 26 });
     }
     write(brush, `$${price}`, wide / 2, tall - 29, { size: 30, weight: 800 });
-    brush.strokeStyle = 'rgba(74, 18, 68, .55)';
+    brush.strokeStyle = 'rgba(31, 53, 64, .55)';
     brush.lineWidth = 5;
     brush.strokeRect(6, 6, wide - 12, tall - 12);
   }));
@@ -395,7 +395,7 @@ export const paintDeeds = (names) => blank(TILE[0] * DEEDS[0], TILE[1] * DEEDS[1
 });
 
 const NOTE = [300, 150];
-const NOTE_INKS = ['#c98a1b', '#d3006f', '#6a2bb0', '#1f8a57', '#2f66c9', '#c9552a', '#7b6e87'];
+const NOTE_INKS = ['#c98a1b', '#c8402a', '#6a2bb0', '#1f8a57', '#2f66c9', '#c9552a', '#6b7a80'];
 export const notePlace = (kind) => [(kind % 2) / 2, 1 - (Math.floor(kind / 2) + 1) / 4, 1 / 2, 1 / 4];
 export const PLAIN_NOTE = notePlace(NOTES.length);
 export const paintNotes = () => blank(NOTE[0] * 2, NOTE[1] * 4, (brush) => {
@@ -428,20 +428,20 @@ export const paintNotes = () => blank(NOTE[0] * 2, NOTE[1] * 4, (brush) => {
     [[42, 36], [wide - 42, tall - 36]].forEach(([x, y]) => write(brush, String(value), x, y, { size: 27, weight: 800, color: ink }));
     brush.restore();
   });
-  brush.fillStyle = '#f7e9ee';
+  brush.fillStyle = '#ece9dc';
   brush.fillRect(wide, tall * 3, wide, tall);
 });
 
 export const paintDeck = (kind) => blank(440, 296, (brush, wide, tall) => {
   const isLuck = kind === 'luck';
-  shade(brush, 0, 0, wide, tall, isLuck ? '#ff5cc6' : '#fff7fb', isLuck ? '#b30074' : '#ffd0e4');
-  brush.strokeStyle = isLuck ? 'rgba(255, 226, 164, .9)' : 'rgba(192, 0, 124, .6)';
+  shade(brush, 0, 0, wide, tall, isLuck ? '#ffb347' : '#f8fbf9', isLuck ? '#d2691e' : '#c6dfd6');
+  brush.strokeStyle = isLuck ? 'rgba(255, 226, 164, .9)' : 'rgba(12, 106, 92, .6)';
   brush.lineWidth = 5;
   brush.beginPath();
   brush.roundRect(15, 15, wide - 30, tall - 30, 14);
   brush.stroke();
   if (isLuck) {
     drawHeart(brush, wide / 2, tall / 2, 196, '#fff');
-    write(brush, '?', wide / 2, tall / 2 - 8, { size: 118, weight: 400, face: BLACK, color: '#d10083' });
+    write(brush, '?', wide / 2, tall / 2 - 8, { size: 118, weight: 400, face: BLACK, color: '#0c6a5c' });
   } else envelope(brush, wide / 2, tall / 2, 236);
 });

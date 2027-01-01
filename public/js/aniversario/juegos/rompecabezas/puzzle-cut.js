@@ -77,7 +77,7 @@ function weave(context) {
     thread.fillRect(0, 3, 6, 1);
     thread.fillRect(0, 0, 1, 6);
     thread.fillRect(3, 0, 1, 6);
-    thread.fillStyle = 'rgba(48, 8, 36, .05)';
+    thread.fillStyle = 'rgba(20, 30, 40, .05)';
     thread.fillRect(1, 1, 1, 1);
     thread.fillRect(4, 4, 1, 1);
   }
@@ -106,7 +106,7 @@ export function castShadow(context, { density, blur, drop, color }, trace) {
   context.restore();
 }
 
-const LYING = { blur: 5, drop: 2.6, color: 'rgba(92, 16, 64, .46)' };
+const LYING = { blur: 5, drop: 2.6, color: 'rgba(22, 44, 66, .46)' };
 
 export function carve(piece, { wide, tall, unit, picture, width, height, density, options }) {
   const margin = Math.ceil(unit * MARGIN) + 8;
@@ -130,7 +130,7 @@ export function carve(piece, { wide, tall, unit, picture, width, height, density
   const deep = Math.max(1.3, Math.min(2.4, unit * 0.026));
   context.lineJoin = 'round';
   context.lineWidth = deep * 1.5;
-  context.strokeStyle = 'rgba(48, 8, 36, .5)';
+  context.strokeStyle = 'rgba(20, 30, 40, .5)';
   context.translate(-deep * 0.42, -deep * 0.62);
   context.stroke(piece.path);
   context.strokeStyle = 'rgba(255, 255, 255, .62)';
@@ -139,7 +139,7 @@ export function carve(piece, { wide, tall, unit, picture, width, height, density
   context.stroke(piece.path);
   context.restore();
   context.lineWidth = 0.7;
-  context.strokeStyle = 'rgba(64, 12, 48, .42)';
+  context.strokeStyle = 'rgba(24, 36, 48, .42)';
   context.stroke(piece.path);
   return { face: canvas, board, margin };
 }

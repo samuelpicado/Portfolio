@@ -141,13 +141,13 @@ export function buildBoard(stage, names) {
   const [jailX, jailY] = placeOf(10, [0.22, 0.22]);
   stage.add(modelOf(stage, 'cage'), coats.chrome, { at: [jailX, jailY, 0] });
   const print = (map, options) => stage.keep(kit.shiny({
-    map, color: '#fbf6f8', roughness: 0.55, envMapIntensity: 0.1, clearcoat: 0.12, specularIntensity: 0.4, ...options,
+    map, color: '#f8f8f4', roughness: 0.55, envMapIntensity: 0.1, clearcoat: 0.12, specularIntensity: 0.4, ...options,
   }));
   const paper = stage.keep(kit.shiny({ color: '#fff4ee', roughness: 0.7, envMapIntensity: 0.1, clearcoat: 0, specularIntensity: 0.3 }));
   const notes = print(stage.painting('monopoly-notes', paintNotes), { side: THREE.DoubleSide });
   const deeds = print(stage.painting('monopoly-deeds', () => paintDeeds(names)));
   const green = stage.keep(kit.shiny({ color: '#18a566', roughness: 0.32, envMapIntensity: 0.5, clearcoat: 0.8, clearcoatRoughness: 0.12 }));
-  const red = stage.keep(kit.shiny({ color: '#e01f3d', roughness: 0.32, envMapIntensity: 0.5, clearcoat: 0.8, clearcoatRoughness: 0.12 }));
+  const red = stage.keep(kit.shiny({ color: '#c5303d', roughness: 0.32, envMapIntensity: 0.5, clearcoat: 0.8, clearcoatRoughness: 0.12 }));
 
   const decks = Object.fromEntries(Object.entries(DECKS).map(([name, { at }]) => {
     const face = print(stage.painting(`monopoly-${name}`, () => paintDeck(name)));

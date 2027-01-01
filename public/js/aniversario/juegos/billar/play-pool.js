@@ -457,7 +457,7 @@ async function play(ctx, kept) {
     hear('pocket', 0.26 + clamp(event.force / 12) * 0.5, 0.96 + (ball % 3) * 0.04);
     if (ball) {
       tray.sink(ball);
-      stage.wait(120).then(() => spray.ripple([px, py, TOP + 0.02], { wide: r * 1.7, color: '#ffd3ea' }));
+      stage.wait(120).then(() => spray.ripple([px, py, TOP + 0.02], { wide: r * 1.7, color: '#d4f0f6' }));
       stage.tween(760, (part) => bed.glow(pocket, Math.max(lit === pocket ? 1 : 0, 1 - part)), { ease: (part) => part });
     }
     navigator.vibrate?.(14);

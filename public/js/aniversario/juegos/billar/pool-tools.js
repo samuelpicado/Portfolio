@@ -4,10 +4,10 @@ import { drawHeart, TAU, THREE } from '../base/table-set.js';
 import { blank } from '../base/table-stage.js';
 import { BALL } from './pool-bed.js';
 
-export const HUES = ['#fffaf2', '#ffc21f', '#1f5fe0', '#e3262f', '#6d2bb0', '#ff7d16', '#0f9b58', '#8c1436', '#17121c'];
+export const HUES = ['#fffaf2', '#ffc21f', '#1f5fe0', '#e3262f', '#6d2bb0', '#ff7d16', '#0f9b58', '#781e25', '#17121c'];
 export const hueOf = (ball) => HUES[ball > 8 ? ball - 8 : ball];
 const IVORY = '#fffaf0';
-const GRIPS = { rose: '#e0147f', chrome: '#56487a', gold: '#d99a22' };
+const GRIPS = { rose: '#c42236', chrome: '#56487a', gold: '#d99a22' };
 const [WIDTH, HEIGHT] = [768, 384];
 
 function paintBall(ball) {
@@ -17,9 +17,9 @@ function paintBall(ball) {
     brush.fillStyle = isStriped || !ball ? IVORY : hue;
     brush.fillRect(0, 0, WIDTH, HEIGHT);
     if (!ball) {
-      [0, 1, 2, 3, 4].forEach((i) => drawHeart(brush, i * 192, 196, 62, '#ff2f8c'));
+      [0, 1, 2, 3, 4].forEach((i) => drawHeart(brush, i * 192, 196, 62, '#e73d4b'));
       [40, 344].forEach((y) => {
-        brush.fillStyle = '#ff3f97';
+        brush.fillStyle = '#f2654c';
         brush.fillRect(0, y > 192 ? HEIGHT - 9 : 0, WIDTH, 9);
       });
       return;
@@ -49,7 +49,7 @@ function paintBall(ball) {
 
 const paintShade = () => blank(128, 128, (brush) => {
   const coat = brush.createRadialGradient(64, 64, 8, 64, 64, 64);
-  [[0, 0.72], [0.42, 0.6], [0.66, 0.24], [1, 0]].forEach(([stop, alpha]) => coat.addColorStop(stop, `rgba(44, 6, 32, ${alpha})`));
+  [[0, 0.72], [0.42, 0.6], [0.66, 0.24], [1, 0]].forEach(([stop, alpha]) => coat.addColorStop(stop, `rgba(8, 30, 38, ${alpha})`));
   brush.fillStyle = coat;
   brush.fillRect(0, 0, 128, 128);
 });
@@ -105,7 +105,7 @@ export function createCue(kit, parent, coat) {
     piece('ring a', 2.62, 2.67, BRASS, brass, 0.003);
     piece('joint', 2.67, 2.73, '#fff3ea', shiny, 0.002);
     piece('ring b', 2.73, 2.77, BRASS, brass, 0.003);
-    piece('fore', 2.77, 3.5, tint(grip, 0.34, '#2a0620'), shiny);
+    piece('fore', 2.77, 3.5, tint(grip, 0.34, '#1d1410'), shiny);
     [0, 1, 2, 3].forEach((i) => {
       const turn = (i / 4) * TAU + HALF / 2;
       const away = at(3.1 / LONG) + 0.0005;
@@ -115,9 +115,9 @@ export function createCue(kit, parent, coat) {
     piece('wrap', 3.54, 4.42, pale(grip, 0.06), { grain: 'hide' }, 0.002);
     for (let i = 0; i < 21; i += 1) piece(`cord ${i}`, 3.56 + i * 0.0408, 3.568 + i * 0.0408, tint(grip, 0.3), {}, 0.0035);
     piece('ring d', 4.42, 4.46, BRASS, brass, 0.004);
-    piece('butt', 4.46, 4.84, tint(grip, 0.34, '#2a0620'), shiny);
+    piece('butt', 4.46, 4.84, tint(grip, 0.34, '#1d1410'), shiny);
     piece('ring e', 4.84, 4.88, BRASS, brass, 0.003);
-    put(drum(at(1), at(1) * 0.86, 0.12, 24, 0.012), '#2a1428', [0, 0, 4.94]);
+    put(drum(at(1), at(1) * 0.86, 0.12, 24, 0.012), '#231c1a', [0, 0, 4.94]);
   });
   root.visible = false;
   return {
@@ -228,7 +228,7 @@ export function createSight(stage, parent) {
       bar.visible = Boolean(ghost && isWrong);
       if (ghost) bar.position.set(ghost[0], ghost[1], high + 0.003);
       bar.scale.setScalar(BALL);
-      ringSheet.color.set(isWrong ? '#ff2f4f' : '#ffffff');
+      ringSheet.color.set(isWrong ? '#e73d4b' : '#ffffff');
       stage.stir();
     },
     aim(spot, r = 0.24) {

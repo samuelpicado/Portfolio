@@ -1,13 +1,13 @@
 export const GROUPS = {
   brown: { cells: [1, 3], cost: 50, color: '#9b5a3a', pull: 1 },
   sky: { cells: [6, 8, 9], cost: 50, color: '#7cc8f0', pull: 1.5 },
-  pink: { cells: [11, 13, 14], cost: 100, color: '#dd3f97', pull: 1.5 },
+  pink: { cells: [11, 13, 14], cost: 100, color: '#cb4752', pull: 1.5 },
   orange: { cells: [16, 18, 19], cost: 100, color: '#f28a2e', pull: 1.9 },
   red: { cells: [21, 23, 24], cost: 150, color: '#dc2f3c', pull: 1.6 },
   yellow: { cells: [26, 27, 29], cost: 150, color: '#f4cf35', pull: 1.5 },
   green: { cells: [31, 32, 34], cost: 200, color: '#2a9f60', pull: 1.2 },
   blue: { cells: [37, 39], cost: 200, color: '#2f57c4', pull: 1.5 },
-  ride: { cells: [5, 15, 25, 35], color: '#4b2350', pull: 1.2 },
+  ride: { cells: [5, 15, 25, 35], color: '#25404c', pull: 1.2 },
   service: { cells: [12, 28], color: '#a99bb6', pull: 0.8 },
 };
 

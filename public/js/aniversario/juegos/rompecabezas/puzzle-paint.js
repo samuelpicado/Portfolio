@@ -72,8 +72,8 @@ void main() {
   float light = dot(way, vec2(-.52, -.854));
   float swell = edge * edge * (3. - 2. * edge);
   color = mix(color, vec3(1., .985, .97), max(light, 0.) * swell * .58);
-  color = mix(color, vec3(.17, .03, .13), max(-light, 0.) * swell * .56);
-  color = mix(color, vec3(.2, .05, .16), smoothstep(.72, 1., edge) * .34);
+  color = mix(color, vec3(.06, .1, .15), max(-light, 0.) * swell * .56);
+  color = mix(color, vec3(.08, .12, .18), smoothstep(.72, 1., edge) * .34);
   color += glow.x * .035;
   color = mix(color, vec3(1.), glow.y * (.16 + .8 * swell));
   ink = vec4(color, 1.);
@@ -102,7 +102,7 @@ out vec4 ink;
 void main() {
   vec2 mask = texture(masks, at).rg;
   float dark = mix(mask.r * .52, mask.g * .5, lift);
-  ink = vec4(vec3(.34, .05, .24) * dark, dark);
+  ink = vec4(vec3(.08, .17, .2) * dark, dark);
 }`];
 
 const BOARD = [`${HEAD}
@@ -143,20 +143,20 @@ void main() {
     float band = where > 0. ? 0. : smoothstep(-1., -.35, where) * (1. - smoothstep(-.35, 0., where)) * .85;
     float cover = 1. - smoothstep(0., pixel, inside);
     float whole = shown + band * (1. - shown);
-    ink = vec4(mix(color * shown, vec3(1., .97, .985) * max(whole, band), band), whole) * cover;
+    ink = vec4(mix(color * shown, vec3(.985, 1., .99) * max(whole, band), band), whole) * cover;
     return;
   }
   float outside = box(at, board * .5 + rim, 5.);
   float under = box(at - vec2(0., 8.), board * .5 + rim, 5.);
   float dark = .34 * (1. - smoothstep(-14., 26., under));
-  ink = vec4(vec3(.36, .06, .25) * dark, dark);
+  ink = vec4(vec3(.08, .17, .2) * dark, dark);
   float solid = 1. - smoothstep(-pixel * .5, pixel * .5, outside);
-  vec3 color = mix(vec3(1., .982, .962), vec3(.86, .66, .74), smoothstep(-1.6 * pixel, 0., outside) * .5);
-  vec3 bed = vec3(.957, .737, .824);
+  vec3 color = mix(vec3(1., .982, .962), vec3(.68, .78, .75), smoothstep(-1.6 * pixel, 0., outside) * .5);
+  vec3 bed = vec3(.74, .835, .81);
   bed += (sin(world.x * 1.3) * sin(world.y * 1.3)) * .012 * (1. - smoothstep(.3, .9, pixel * 1.3));
   bed = mix(bed, texture(photo, clamp(world / board, 0., 1.)).rgb, .58 * peek);
   float above = min(at.y + board.y * .5, min(at.x + board.x * .5, board.x * .5 - at.x) * 1.6);
-  bed = mix(bed, vec3(.5, .13, .34), .5 * exp(-max(above, 0.) / 5.));
+  bed = mix(bed, vec3(.12, .3, .3), .5 * exp(-max(above, 0.) / 5.));
   color = mix(color, bed, 1. - smoothstep(-pixel * .5, pixel * .5, inside));
   ink = mix(ink, vec4(color, 1.), solid);
 }`];
@@ -187,12 +187,12 @@ void main() {
   float span = isLow ? area.w - area.y : area.z - area.x;
   if (spread > 0.) {
     float dark = deep > 0. ? 0. : .26 * pow(1. + deep / spread, 2.);
-    ink = vec4(vec3(.36, .06, .25) * dark, dark);
+    ink = vec4(vec3(.08, .17, .2) * dark, dark);
     return;
   }
-  vec3 color = mix(vec3(.93, .66, .77), vec3(.97, .79, .87), clamp(deep / span, 0., 1.));
-  color = mix(color, vec3(.55, .14, .37), .5 * exp(-max(deep - 6., 0.) / 7.));
-  color = mix(vec3(1., .965, .975), color, smoothstep(5.2, 6.2, deep));
+  vec3 color = mix(vec3(.66, .78, .75), vec3(.78, .87, .84), clamp(deep / span, 0., 1.));
+  color = mix(color, vec3(.12, .32, .32), .5 * exp(-max(deep - 6., 0.) / 7.));
+  color = mix(vec3(.99, 1., .985), color, smoothstep(5.2, 6.2, deep));
   ink = vec4(color, 1.);
 }`];
 

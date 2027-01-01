@@ -252,9 +252,9 @@ export const figureOf = (stage, name) => stage.model(`monopoly-${name}`, () => T
 
 export function buildFigure(stage, name, coat) {
   const root = new THREE.Group();
-  const parts = figureOf(stage, name).map(([geometry, part]) => [stage.add(geometry.clone(), stage.coats.plum, { parent: root }), part]);
+  const parts = figureOf(stage, name).map(([geometry, part]) => [stage.add(geometry.clone(), stage.coats.walnut, { parent: root }), part]);
   const coatOf = (part, body) => {
-    if (part === 'velvet') return body === 'rose' ? 'deep' : 'plum';
+    if (part === 'velvet') return body === 'rose' ? 'deep' : 'walnut';
     return part === 'body' ? body : part === body ? SPARE[part] ?? part : part;
   };
   root.userData = { name, dress: (body) => parts.forEach(([mesh, part]) => { mesh.material = stage.coats[coatOf(part, body)]; }) };

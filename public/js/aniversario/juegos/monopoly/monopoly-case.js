@@ -28,7 +28,7 @@ export function openCase(stage, coat) {
   const root = new THREE.Group();
   world.add(root);
   const [body, edge] = casePieces.map((make) => make());
-  stage.add(body, coats.plum, { at: [0, 0, LOW], parent: root });
+  stage.add(body, coats.walnut, { at: [0, 0, LOW], parent: root });
   stage.add(edge, coats.gold, { at: [0, 0, LOW + 0.13], parent: root });
 
   const spots = NAMES.map((_, i) => [((i % ACROSS) - 1) * STEP, (1 - Math.floor(i / ACROSS)) * DOWN - 0.46]);
@@ -42,7 +42,7 @@ export function openCase(stage, coat) {
   });
   const disc = lathe([[0, -0.16], [DISC - 0.05, -0.16], [DISC, 0], [0, 0]], { segments: 56, bevel: 0.035 });
   const hoop = new THREE.TorusGeometry(DISC - 0.09, 0.022, 8, 72);
-  stage.add(joined(places.map((place) => [disc, place])), coats.blush, { parent: root });
+  stage.add(joined(places.map((place) => [disc, place])), coats.cream, { parent: root });
   stage.add(joined(places.map((place) => [hoop, place])), coats.gold, { parent: root });
 
   let now = coat;

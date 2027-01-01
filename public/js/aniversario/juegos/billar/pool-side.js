@@ -163,9 +163,9 @@ export function createSide({ onSpin, onPull, onRelease, onStart }) {
       brush.textAlign = 'center';
       brush.textBaseline = 'middle';
       brush.fillText(ball, x, y + r * 0.04);
-    } else drawHeart(brush, x, y, r * 0.7, '#ff3f97');
+    } else drawHeart(brush, x, y, r * 0.7, '#f2654c');
     const glow = brush.createRadialGradient(x - r * 0.35, y - r * 0.4, 0, x, y, r);
-    [[0, 'rgba(255, 255, 255, .7)'], [0.3, 'rgba(255, 255, 255, .1)'], [0.7, 'rgba(50, 10, 40, 0)'], [1, 'rgba(50, 10, 40, .38)']].forEach(([stop, color]) => glow.addColorStop(stop, color));
+    [[0, 'rgba(255, 255, 255, .7)'], [0.3, 'rgba(255, 255, 255, .1)'], [0.7, 'rgba(10, 34, 42, 0)'], [1, 'rgba(10, 34, 42, .38)']].forEach(([stop, color]) => glow.addColorStop(stop, color));
     brush.fillStyle = glow;
     brush.fillRect(x - r, y - r, r * 2, r * 2);
     brush.restore();
@@ -206,7 +206,7 @@ export function createSide({ onSpin, onPull, onRelease, onStart }) {
       drawBall(x * r, y * r, r, ball);
       drawBall(-x * r, -y * r, r, 0);
       if (isWrong) {
-        brush.strokeStyle = '#ff2f4f';
+        brush.strokeStyle = '#e73d4b';
         brush.lineWidth = 9;
         brush.beginPath();
         brush.arc(0, 0, 90, 0, TAU);

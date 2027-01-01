@@ -283,7 +283,7 @@ async function play(ctx, kept) {
   }
 
   const dice = DICE.map(([x, y, lean], i) => {
-    const die = createDie(stage, { size: 0.66, sound, coat: i ? 'ivory' : 'blush' });
+    const die = createDie(stage, { size: 0.66, sound, coat: i ? 'ivory' : 'cream' });
     die.put(state.dice[i], [x, y, 0.01], lean);
     return die;
   });

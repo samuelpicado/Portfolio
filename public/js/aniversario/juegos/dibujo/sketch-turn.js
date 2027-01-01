@@ -38,8 +38,8 @@ export function turnPage(leaf, front) {
     const low = top + Math.max(...rows.map(([y]) => y)) * side;
     const deep = side * (0.05 + 0.16 * Math.sin(part * Math.PI));
     const shade = brush.createLinearGradient(0, low - 2, 0, low + deep);
-    shade.addColorStop(0, `rgba(84, 30, 60, ${0.3 * (1 - part)})`);
-    shade.addColorStop(1, 'rgba(84, 30, 60, 0)');
+    shade.addColorStop(0, `rgba(24, 48, 56, ${0.3 * (1 - part)})`);
+    shade.addColorStop(1, 'rgba(24, 48, 56, 0)');
     brush.fillStyle = shade;
     brush.fillRect(left, low - 2, side, Math.max(0, Math.min(deep, top + side - low) + 2));
     for (let i = 0; i < STRIPS; i += 1) {
@@ -51,7 +51,7 @@ export function turnPage(leaf, front) {
       const slope = 1 - Math.abs(Math.cos(angle));
       if (to > from) {
         brush.drawImage(front, ...cut);
-        brush.fillStyle = `rgba(84, 30, 60, ${slope * 0.3})`;
+        brush.fillStyle = `rgba(24, 48, 56, ${slope * 0.3})`;
       } else {
         const alpha = brush.globalAlpha;
         brush.fillStyle = '#fbf3ea';
@@ -62,7 +62,7 @@ export function turnPage(leaf, front) {
         brush.scale(1, -1);
         brush.drawImage(front, ...cut);
         brush.restore();
-        brush.fillStyle = `rgba(84, 30, 60, ${0.05 + slope * 0.24})`;
+        brush.fillStyle = `rgba(24, 48, 56, ${0.05 + slope * 0.24})`;
       }
       brush.fillRect(x, y, wide, tall);
     }
