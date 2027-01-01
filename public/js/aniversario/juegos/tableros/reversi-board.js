@@ -1,4 +1,5 @@
 import { FINE } from '../../comun/sharpness.js';
+import { paintFuzz } from '../base/table-carve.js';
 import { rackedBoard, toned, tonedCoat } from '../base/table-racks.js';
 import {
   drawHeart, joined, lathe, TAU, THREE,
@@ -22,21 +23,6 @@ function faceOf(stage) {
 }
 export const pieces = (stage) => [...BOARD.pieces(stage), () => faceOf(stage)];
 
-function paintFuzz(side) {
-  return blank(side, side, (brush) => {
-    for (let i = 0; i < 5200; i += 1) {
-      const [x, y, lean, long] = [Math.random() * side, Math.random() * side, Math.random() * 0.9 - 0.45, 2 + Math.random() * 4];
-      brush.strokeStyle = i % 2 ? 'rgba(255, 194, 236, .06)' : 'rgba(36, 0, 32, .075)';
-      brush.lineWidth = 1.1;
-      [0, x + long > side ? -side : 0].forEach((shift) => {
-        brush.beginPath();
-        brush.moveTo(x + shift, y);
-        brush.lineTo(x + shift + long * Math.cos(lean), y + long * Math.sin(lean));
-        brush.stroke();
-      });
-    }
-  });
-}
 function paintWell(cell) {
   return blank(cell, cell, (brush) => {
     const pad = cell * 0.026;

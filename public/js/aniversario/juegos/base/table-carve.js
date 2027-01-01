@@ -2,6 +2,7 @@ import { dice } from '../../comun/dice.js';
 import {
   rounded, slab, TAU, THREE,
 } from './table-set.js';
+import { blank } from './table-stage.js';
 
 export function trough(profile, long, segments = 64) {
   const half = segments / 2;
@@ -113,4 +114,20 @@ export function paintSeats(brush, { wide, tall }, seats) {
     brush.stroke();
   });
   brush.restore();
+}
+
+export function paintFuzz(side) {
+  return blank(side, side, (brush) => {
+    for (let i = 0; i < 5200; i += 1) {
+      const [x, y, lean, long] = [Math.random() * side, Math.random() * side, Math.random() * 0.9 - 0.45, 2 + Math.random() * 4];
+      brush.strokeStyle = i % 2 ? 'rgba(255, 194, 236, .06)' : 'rgba(36, 0, 32, .075)';
+      brush.lineWidth = 1.1;
+      [0, x + long > side ? -side : 0].forEach((shift) => {
+        brush.beginPath();
+        brush.moveTo(x + shift, y);
+        brush.lineTo(x + shift + long * Math.cos(lean), y + long * Math.sin(lean));
+        brush.stroke();
+      });
+    }
+  });
 }
