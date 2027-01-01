@@ -306,7 +306,9 @@
   z-index: 2;
   inset: 0;
   display: grid;
-  padding-block: calc(var(--top) + .6rem) min(12.2rem, 34svh);
+  --pad: min(62svh, 68vw, 520px);
+  --pad-room: calc(var(--pad) * .4 + clamp(2rem, 5svh, 3.4rem));
+  padding-block: calc(var(--top) + .6rem) var(--pad-room);
   align-content: safe center;
   justify-items: center;
   gap: clamp(1rem, 3.4svh, 2.1rem);
@@ -1858,6 +1860,10 @@
 
 .setup-help li::marker { color: #d10090; }
 
+@media (max-aspect-ratio: 17/20) {
+  .shelf { --pad-room: calc(var(--pad) * .7 + clamp(2rem, 5svh, 3.4rem)); }
+}
+
 @media (max-width: 47.99rem) and (min-height: 28rem), (max-width: 35.99rem) {
   .games {
     --top: 4.2rem;
@@ -1906,7 +1912,6 @@
   .duel-name { max-inline-size: calc((100vw - 13.4rem) / 2); }
 
   .shelf {
-    padding-block-end: min(48vw, 34svh);
     gap: 1.5rem;
   }
 
