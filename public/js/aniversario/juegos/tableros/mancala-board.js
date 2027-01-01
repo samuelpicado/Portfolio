@@ -1,5 +1,8 @@
 import { dice } from '../../comun/dice.js';
 import { FINE } from '../../comun/sharpness.js';
+import {
+  band, lipOf, paintSeats, paintWood, stadium, trough,
+} from '../base/table-carve.js';
 import { blank } from '../base/table-stage.js';
 import {
   drawHeart, flat, joined, rounded, slab, TAU, THREE,
@@ -18,67 +21,16 @@ export const spotOf = (pit) => {
 };
 export const longOf = (pit) => (pit % 7 === 6 ? LONG : 0);
 
-function trough(profile, long, segments = 64) {
-  const half = segments / 2;
-  const loop = [];
-  [[0, 1], [half, -1]].forEach(([from, side]) => {
-    for (let i = 0; i <= half; i += 1) {
-      const angle = ((from + i) / segments) * TAU;
-      loop.push([Math.cos(angle), Math.sin(angle), side * long, (from + i) / segments]);
-    }
-  });
-  loop.push([1, 0, long, 1]);
-  const [places, normals, uvs, faces] = [[], [], [], []];
-  profile.forEach(([radius, height], i) => {
-    const [before, after] = [profile[Math.max(0, i - 1)], profile[Math.min(profile.length - 1, i + 1)]];
-    const [x, z] = [before[1] - after[1], after[0] - before[0]];
-    const size = Math.hypot(x, z) || 1;
-    loop.forEach(([cos, sin, shift, turn]) => {
-      places.push(radius * cos, radius * sin + shift, height);
-      normals.push((x / size) * cos, (x / size) * sin, z / size);
-      uvs.push(turn, i / (profile.length - 1));
-    });
-  });
-  for (let i = 0; i < profile.length - 1; i += 1) {
-    for (let k = 0; k < loop.length - 1; k += 1) {
-      const [a, b] = [i * loop.length + k, (i + 1) * loop.length + k];
-      faces.push(a, b, b + 1, a, b + 1, a + 1);
-    }
-  }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(places, 3));
-  geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
-  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-  geometry.setIndex(faces);
-  return geometry;
-}
-
 const BOWL = Array.from({ length: 29 }, (_, i) => (1 - (1 - i / 28) ** 1.9) * PIT).map((away) => [away, floorAt(away)]);
-const LIP = Array.from({ length: 15 }, (_, i) => {
-  const angle = Math.PI * (1 - i / 14);
-  return [PIT + 0.032 + Math.cos(angle) * 0.07, Math.sin(angle) * 0.055 - 0.004];
-});
-const lipsOf = (pits) => joined(pits.map((pit) => [trough(LIP, longOf(pit), 96), [...spotOf(pit), 0]]));
+const lipsOf = (pits) => joined(pits.map((pit) => [trough(lipOf(PIT), longOf(pit), 96), [...spotOf(pit), 0]]));
 
 function pierced(wide, tall, radius, grow) {
   const shape = rounded(wide, tall, radius);
   PITS.forEach((pit) => {
-    const [[x, y], long] = [spotOf(pit), longOf(pit)];
-    const hole = new THREE.Path();
-    if (long) {
-      hole.absarc(x, y + long, PIT + grow, 0, Math.PI, false);
-      hole.absarc(x, y - long, PIT + grow, Math.PI, TAU, false);
-    } else hole.absarc(x, y, PIT + grow, 0, TAU, false);
-    shape.holes.push(hole);
+    shape.holes.push(stadium(...spotOf(pit), PIT + grow, longOf(pit)));
   });
   return shape;
 }
-function band(wide, tall, radius, width, depth) {
-  const shape = rounded(wide, tall, radius);
-  shape.holes.push(rounded(wide - width * 2, tall - width * 2, radius - width, THREE.Path));
-  return slab(shape, depth, 0.012, { segments: 3, curve: 40 });
-}
-
 function pebble([wide, tall, high], dents) {
   const geometry = new THREE.SphereGeometry(1, 34, 24);
   const { position } = geometry.attributes;
@@ -116,60 +68,6 @@ export const PARTS = {
   stone1: () => pebble([0.94, 1, FLAT * 0.94], 2.1),
   stone2: () => pebble([1, 0.88, FLAT], 4.3),
 };
-
-function grain(brush, width, height, unit) {
-  const random = dice(23);
-  const coat = brush.createLinearGradient(0, 0, width * 0.1, height);
-  [[0, '#6f2c66'], [0.5, '#5f2157'], [1, '#521a4b']].forEach(([at, color]) => coat.addColorStop(at, color));
-  brush.fillStyle = coat;
-  brush.fillRect(0, 0, width, height);
-  const knots = [[-3.1, 0.35, 0.5], [2.4, -0.2, 0.42], [5.6, 2.3, 0.5], [-5.2, -2.4, 0.45]];
-  const bend = (x, y) => {
-    let now = y + Math.sin(x * 0.42 + 1) * 0.16 + Math.sin(x * 1.1 + y * 0.6) * 0.045;
-    knots.forEach(([kx, ky, size]) => {
-      const near = Math.exp(-(((x - kx) / (size * 2.2)) ** 2) - ((y - ky) / (size * 1.3)) ** 2);
-      now += Math.sign(y - ky || 1) * near * size * 0.42;
-    });
-    return now;
-  };
-  for (let i = 0; i < 190; i += 1) {
-    const y = ((i + random()) / 190 - 0.5) * (TALL + 0.5);
-    const [from, to] = random() < 0.45 ? [random(-8.2, 2), random(-2, 8.2)] : [-8.2, 8.2];
-    if (to - from < 1) continue;
-    brush.strokeStyle = i % 3 ? `rgba(30, 2, 28, ${random(0.07, 0.24).toFixed(3)})` : `rgba(255, 168, 226, ${random(0.03, 0.1).toFixed(3)})`;
-    brush.lineWidth = unit * random(0.008, 0.034);
-    brush.lineCap = 'round';
-    brush.beginPath();
-    for (let x = from; x <= to; x += 0.16) brush.lineTo((x + WIDE / 2) * unit, (bend(x, y) + TALL / 2) * unit);
-    brush.stroke();
-  }
-  for (let i = 0; i < 1500; i += 1) {
-    const [x, y] = [random(-8, 8), random(-3, 3)];
-    brush.strokeStyle = `rgba(26, 0, 24, ${random(0.08, 0.26).toFixed(3)})`;
-    brush.lineWidth = unit * 0.008;
-    brush.beginPath();
-    brush.moveTo((x + WIDE / 2) * unit, (bend(x, y) + TALL / 2) * unit);
-    brush.lineTo((x + random(0.05, 0.2) + WIDE / 2) * unit, (bend(x + 0.12, y) + TALL / 2) * unit);
-    brush.stroke();
-  }
-}
-
-function seats(brush, unit) {
-  brush.save();
-  brush.strokeStyle = 'rgba(24, 0, 24, .5)';
-  brush.shadowColor = 'rgba(20, 0, 22, .8)';
-  brush.shadowBlur = unit * 0.13;
-  brush.lineWidth = unit * 0.16;
-  PITS.forEach((pit) => {
-    const [[x, y], long] = [spotOf(pit), longOf(pit)];
-    brush.beginPath();
-    brush.arc((x + WIDE / 2) * unit, (TALL / 2 - y - long) * unit, (PIT + 0.05) * unit, Math.PI, TAU);
-    brush.arc((x + WIDE / 2) * unit, (TALL / 2 - y + long) * unit, (PIT + 0.05) * unit, 0, Math.PI);
-    brush.closePath();
-    brush.stroke();
-  });
-  brush.restore();
-}
 
 const LEAF = new Path2D('M0 0C.05-.1.17-.13.34-.03C.2.06.07.07 0 0Z');
 function vine(brush, unit) {
@@ -213,10 +111,11 @@ function vine(brush, unit) {
   });
 }
 
-export const paintTop = () => blank(FINE, Math.round((FINE * TALL) / WIDE), (brush, width, height) => {
+export const paintTop = () => blank(FINE, Math.round((FINE * TALL) / WIDE), (brush, width) => {
   const unit = width / WIDE;
-  grain(brush, width, height, unit);
-  seats(brush, unit);
+  const board = { wide: WIDE, tall: TALL };
+  paintWood(brush, { ...board, knots: [[-3.1, 0.35, 0.5], [2.4, -0.2, 0.42], [5.6, 2.3, 0.5], [-5.2, -2.4, 0.45]] });
+  paintSeats(brush, board, PITS.map((pit) => [...spotOf(pit), PIT + 0.05, longOf(pit)]));
   vine(brush, unit);
 });
 
