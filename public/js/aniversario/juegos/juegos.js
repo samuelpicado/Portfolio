@@ -1,7 +1,7 @@
 import { createHeartSound } from '../../corazon/heart-sound.js';
 import { createVolumeButton } from '../../corazon/volume-button.js';
 import { fetchPicture, Trouble, writeCredit } from './rompecabezas/catalog.js';
-import { paintLid } from './base/game-boxes.js';
+import { paintLid, sideOf } from './base/game-boxes.js';
 import { choosePairs, createCards, hasMoment, layCards, winnerOf } from './tableros/game-cards.js';
 import { createCheer } from './base/game-cheer.js';
 import { createLink } from './base/far-link.js';
@@ -175,7 +175,7 @@ const GAMES = {
     start: 'Poner las fichas',
     is3D: true,
     fields: [
-      WHO('Cada quien lleva un color.', 'Rosa y plata contra dos colores de la web. Ganan cuando los dos terminan, y quien acaba primero ayuda al otro.'),
+      WHO('Cada quien lleva un color.', 'Rojo y plata contra dos colores de la web. Ganan cuando los dos terminan, y quien acaba primero ayuda al otro.'),
       PLACE,
       { name: 'each', says: 'Fichas', options: [['2', '2, rápido'], ['4', '4, completo']] },
       LEVEL,
@@ -333,10 +333,10 @@ const GAMES = {
       PLACE, LEVEL,
       { name: 'guide', says: 'Guía', options: [['long', 'Larga', 'La línea enseña adónde van las dos bolas y el primer rebote.'], ['short', 'Corta', 'La línea solo enseña el golpe.']] },
       { name: 'call', says: 'La bola 8', options: [['free', 'Donde caiga', 'Vale en cualquier tronera.'], ['called', 'Cantada', 'Tiene que entrar en la tronera que marques.']] },
-      { name: 'cloth', says: 'Paño', options: [['rose', 'Rosa'], ['green', 'Verde'], ['night', 'Azul']] },
+      { name: 'cloth', says: 'Paño', options: [['lagoon', 'Turquesa'], ['green', 'Verde'], ['night', 'Azul']] },
     ],
     farModes: BOTH,
-    defaults: { mode: 'versus', place: 'here', level: 'normal', guide: 'long', call: 'free', cloth: 'rose' },
+    defaults: { mode: 'versus', place: 'here', level: 'normal', guide: 'long', call: 'free', cloth: 'lagoon' },
     help: ['En la computadora, mueve el ratón para apuntar, aprieta y jala hacia atrás: al soltar, tiras.', 'En el teléfono, gira el taco arrastrando el dedo por la mesa, y luego baja el corazón de la fuerza y suéltalo.', 'En la bola blanca del costado eliges dónde le pegas: arriba corre, abajo regresa y a los lados toma efecto.', 'La primera bola que metas después del saque decide tu grupo. Mientras metas de las tuyas, sigues tirando.', 'Si metes la blanca, no tocas primero una de las tuyas o ninguna bola llega a la banda, es falta: el otro pone la blanca donde quiera.', 'La 8 va al final. Si la metes antes de tiempo o junto con la blanca, pierdes.'],
   },
   sketch: {
@@ -867,7 +867,8 @@ function fillSetup() {
     const group = document.createElement('fieldset');
     const legend = document.createElement('legend');
     legend.textContent = field.says;
-    const now = score.choice(chosen, field.name) ?? game.defaults[field.name];
+    const last = score.choice(chosen, field.name);
+    const now = field.options?.some(([value]) => value === last) || (last && !field.options) ? last : game.defaults[field.name];
     group.dataset.field = field.name;
     group.append(legend);
     if (field.isPhotos) {
@@ -1970,6 +1971,7 @@ async function buildBoxes(pictures) {
     box.type = 'button';
     box.className = 'box';
     box.dataset.game = name;
+    box.style.setProperty('--coat', sideOf(name));
     box.setAttribute('aria-label', title);
     box.innerHTML = `<span class="box-body">
       <span class="box-tray"></span>

@@ -15,7 +15,7 @@
 
 [data-game="room"] .board-card {
   z-index: 6;
-  background: radial-gradient(34rem 26rem at 50% 50%, rgb(255 217 233 / .8), transparent);
+  background: radial-gradient(34rem 26rem at 50% 50%, rgb(214 231 224 / .8), transparent);
 }
 
 .pocket {
@@ -52,7 +52,7 @@
   inline-size: 5.6rem;
   border-radius: 14px;
   background: #fffaf5;
-  box-shadow: 0 1px 2px rgb(84 30 60 / .3), 0 .4rem 1rem rgb(84 30 60 / .24);
+  box-shadow: 0 1px 2px rgb(24 48 56 / .3), 0 .4rem 1rem rgb(24 48 56 / .24);
   touch-action: none;
   transition: translate .18s ease-out, box-shadow .18s ease-out;
 }
@@ -72,7 +72,7 @@
 }
 
 .games .pocket-thing[aria-pressed="true"] {
-  box-shadow: 0 0 0 3px #fffaf5, 0 0 0 6px #e4007f, 0 .7rem 1.2rem rgb(84 30 60 / .3);
+  box-shadow: 0 0 0 3px #fffaf5, 0 0 0 6px #c21826, 0 .7rem 1.2rem rgb(24 48 56 / .3);
   translate: 0 -.2rem;
 }
 
@@ -83,7 +83,7 @@
 .pocket-ghost {
   position: fixed;
   z-index: 60;
-  filter: drop-shadow(0 .5rem .5rem rgb(84 30 60 / .3));
+  filter: drop-shadow(0 .5rem .5rem rgb(24 48 56 / .3));
   pointer-events: none;
 }
 
@@ -97,7 +97,7 @@
   padding: .3rem .3rem .45rem;
   border-radius: 3px;
   background: #fffdf8;
-  box-shadow: 0 1px 2px rgb(84 30 60 / .35), 0 .4rem .9rem rgb(84 30 60 / .28);
+  box-shadow: 0 1px 2px rgb(24 48 56 / .35), 0 .4rem .9rem rgb(24 48 56 / .28);
   rotate: -2deg;
   transform-origin: 0 50%;
   transition: scale .24s cubic-bezier(.2, .8, .2, 1), rotate .24s ease-out;
@@ -137,7 +137,7 @@
   max-inline-size: min(26rem, 60vw);
   padding: .5rem 1.1rem .56rem;
   border-radius: 1.4rem;
-  background: rgb(84 14 56 / .88);
+  background: rgb(24 48 56 / .88);
   color: #fff;
   font-size: 1.05rem;
   font-weight: 600;
@@ -240,7 +240,7 @@
     max-inline-size: 88vw;
   }
 
-  [data-game="room"] .board-card { background: radial-gradient(120% 60% at 50% 50%, rgb(255 217 233 / .82) 50%, transparent); }
+  [data-game="room"] .board-card { background: radial-gradient(120% 60% at 50% 50%, rgb(214 231 224 / .82) 50%, transparent); }
 
   .ending[data-game="room"] {
     inline-size: auto;

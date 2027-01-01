@@ -1,5 +1,5 @@
 const PLACE = 'aniversario-juegos';
-const DEFAULTS = ['Rosa', 'Plata'];
+const DEFAULTS = ['Rojo', 'Plata'];
 
 export function createScore(known = []) {
   let kept = {};

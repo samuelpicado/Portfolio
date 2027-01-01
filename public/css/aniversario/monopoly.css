@@ -1,7 +1,7 @@
 [data-game="monopoly"] .board-tag.is-purse {
   padding: .36em .8em .42em;
   border-radius: 999px;
-  box-shadow: 0 1px 2px rgb(84 30 60 / .3), 0 .25rem .6rem rgb(84 30 60 / .22);
+  box-shadow: 0 1px 2px rgb(24 48 56 / .3), 0 .25rem .6rem rgb(24 48 56 / .22);
   font-size: clamp(.78rem, calc(var(--unit) * .4), 1.12rem);
   font-weight: 750;
   text-shadow: none;
@@ -14,13 +14,13 @@
 .board-tag.is-purse.is-gold { color: #4d2a08; }
 
 .board-tag.is-spot {
-  color: #9b0068;
+  color: #0b5f53;
   font-size: calc(var(--unit) * .26);
   font-weight: 800;
 }
 
 .board-tag.is-figure:not(.is-purse) {
-  color: #ffe1ef;
+  color: #e9f4ef;
   font-size: clamp(.76rem, calc(var(--unit) * .42), 1.12rem);
   font-weight: 700;
 }
@@ -54,11 +54,11 @@
   background: var(--tint);
   color: #fff;
   font-size: 1.3rem;
-  text-shadow: 0 1px 2px rgb(60 0 40 / .45);
+  text-shadow: 0 1px 2px rgb(24 48 56 / .45);
 }
 
 .deed:is([data-group="sky"], [data-group="yellow"], [data-group="service"]) h2 {
-  color: #3a0f38;
+  color: #1d3038;
   text-shadow: none;
 }
 
@@ -80,7 +80,7 @@
   text-align: end;
 }
 
-.deed tr[data-now] { background: #ffdcee; }
+.deed tr[data-now] { background: #d8ebe3; }
 
 .deed tr[data-now] th { font-weight: 700; }
 
@@ -123,7 +123,7 @@
   gap: .5rem;
   padding: .55rem .6rem .55rem .9rem;
   border-radius: 8px;
-  background: linear-gradient(90deg, var(--tint) .45rem, #fff0f6 .45rem);
+  background: linear-gradient(90deg, var(--tint) .45rem, #eff6f3 .45rem);
 }
 
 .estate-lot {
@@ -160,7 +160,7 @@
   border: 0;
   border-radius: 999px;
   background: #fff;
-  box-shadow: 0 1px 2px rgb(120 0 74 / .28);
+  box-shadow: 0 1px 2px rgb(24 48 56 / .28);
   color: inherit;
   font-size: .96rem;
   font-weight: 600;
@@ -202,7 +202,7 @@
   gap: .5rem;
   padding: .7rem;
   border-radius: 8px;
-  background: #fff0f6;
+  background: #eff6f3;
 }
 
 .deal-side h3 {
@@ -224,7 +224,7 @@
   inline-size: 100%;
   block-size: 2rem;
   margin: 0;
-  accent-color: #d10090;
+  accent-color: #0d7767;
 }
 
 .deal-lots {
@@ -282,11 +282,11 @@
 }
 
 @media (hover: hover) {
-  .lot-act:hover { background: #ffe0ef; }
+  .lot-act:hover { background: #dcece5; }
 
   .lot-act.is-build:hover { background: #aeeccb; }
 
-  button.lot-chip:not([aria-pressed="true"], :disabled):hover { background: #ffe0ef; }
+  button.lot-chip:not([aria-pressed="true"], :disabled):hover { background: #dcece5; }
 }
 
 @media (max-width: 47.99rem) and (min-height: 28rem), (max-width: 35.99rem) {

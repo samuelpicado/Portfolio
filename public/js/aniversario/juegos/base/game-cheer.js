@@ -2,7 +2,7 @@ import { inkDensity } from '../../comun/sharpness.js';
 
 const HEART = 'M0 34C-28 13-40-1-40-16C-40-29-31-37-20-37C-11-37-4-32 0-24C4-32 11-37 20-37C31-37 40-29 40-16C40-1 28 13 0 34Z';
 const COATS = {
-  pink: ['#ff5ccd', '#e4009f', '#a80072', 'rgba(255, 255, 255, .92)'],
+  pink: ['#f47c67', '#c21826', '#8c111c', 'rgba(255, 255, 255, .92)'],
   chrome: ['#ffffff', '#cfc7d6', '#8f8799', 'rgba(255, 255, 255, .95)'],
 };
 const SIDE = 96;

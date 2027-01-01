@@ -8,7 +8,7 @@
   margin: 0;
   padding: 0;
   border: 0;
-  background: #ffe1ed;
+  background: #e3efe9;
   color: var(--plum);
   opacity: 0;
   overflow: hidden;
@@ -87,7 +87,7 @@
   min-block-size: 2.9rem;
   flex: 1;
   padding: .3rem 1.2rem;
-  border: 1.5px solid #c65b97;
+  border: 1.5px solid #3f8f80;
   border-radius: 999px;
   background: #fffaf5;
   -webkit-appearance: none;
@@ -95,7 +95,7 @@
 }
 
 .catalog-search input::placeholder {
-  color: #85496f;
+  color: #3f6660;
   opacity: 1;
 }
 
@@ -112,7 +112,7 @@
   padding: .2rem .8rem 1.4rem 1rem;
   overflow: hidden auto;
   overscroll-behavior: contain;
-  scrollbar-color: rgb(196 48 108 / .4) transparent;
+  scrollbar-color: rgb(18 110 98 / .4) transparent;
   scrollbar-width: thin;
 }
 
@@ -140,7 +140,7 @@
 }
 
 .catalog-themes [aria-current] {
-  background: #d10090;
+  background: #0d7767;
   color: #fff;
 }
 
@@ -152,7 +152,7 @@
   padding: .2rem 1.6rem 2rem .6rem;
   overflow: hidden auto;
   overscroll-behavior: contain;
-  scrollbar-color: rgb(196 48 108 / .5) transparent;
+  scrollbar-color: rgb(18 110 98 / .5) transparent;
 }
 
 .catalog-line {
@@ -195,7 +195,7 @@
   padding: 0;
   border: 0;
   border-radius: 4px;
-  background: #f7bfd6;
+  background: #c3d9d0;
   overflow: hidden;
 }
 
@@ -240,7 +240,7 @@
   justify-items: center;
   gap: 1.3rem;
   padding: 1.5rem;
-  background: #ffd9e9;
+  background: #dcebe5;
   animation: catalog-in .25s ease-out;
 }
 
@@ -255,8 +255,8 @@
   block-size: var(--tall);
   border: .7rem solid #fffaf5;
   border-radius: 6px;
-  background: var(--small) center / cover #f7bfd6;
-  box-shadow: 0 1px 3px rgb(84 30 60 / .28), 0 1.2rem 2.6rem rgb(84 30 60 / .28);
+  background: var(--small) center / cover #c3d9d0;
+  box-shadow: 0 1px 3px rgb(24 48 56 / .28), 0 1.2rem 2.6rem rgb(24 48 56 / .28);
 }
 
 .catalog-sheet > div {
@@ -289,7 +289,7 @@
 
 :is(.catalog-credit, .choice-credit, .ending-credit) a {
   color: inherit;
-  text-decoration-color: rgb(196 0 133 / .55);
+  text-decoration-color: rgb(18 110 98 / .55);
   text-decoration-thickness: 1.5px;
   text-underline-offset: .2em;
 }
@@ -348,7 +348,7 @@
     white-space: nowrap;
   }
 
-  .catalog-themes [aria-current] { background: #d10090; }
+  .catalog-themes [aria-current] { background: #0d7767; }
 
   .catalog-wall { padding: .1rem 1rem max(1.6rem, env(safe-area-inset-bottom)); }
 

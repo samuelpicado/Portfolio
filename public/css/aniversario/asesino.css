@@ -34,7 +34,7 @@
   overflow: hidden auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  scrollbar-color: rgb(120 0 74 / .4) transparent;
+  scrollbar-color: rgb(24 48 56 / .4) transparent;
 }
 
 :is(.case-tool, .case-whole) svg {
@@ -59,7 +59,7 @@
   border: 0;
   border-radius: 10px;
   background: #fffaf5;
-  box-shadow: 0 1px 2px rgb(84 30 60 / .22), 0 .3rem .8rem -.3rem rgb(84 30 60 / .3);
+  box-shadow: 0 1px 2px rgb(24 48 56 / .22), 0 .3rem .8rem -.3rem rgb(24 48 56 / .3);
   gap: 0 .7rem;
   text-align: start;
   touch-action: pan-y;
@@ -72,8 +72,8 @@
 .suspect:not(:disabled):active { scale: .98; }
 
 .games .suspect[aria-pressed="true"] {
-  background: #ffe3f1;
-  box-shadow: 0 0 0 2.5px #e0008f, 0 .4rem 1rem -.3rem rgb(190 0 122 / .5);
+  background: #dff0ea;
+  box-shadow: 0 0 0 2.5px #be1825, 0 .4rem 1rem -.3rem rgb(8 84 74 / .5);
 }
 
 @keyframes be-theirs {
@@ -111,8 +111,8 @@
   block-size: 1.55rem;
   border-radius: 999px;
   background: #fffdfb;
-  box-shadow: 0 1px 3px rgb(84 30 60 / .5);
-  color: #9b0068;
+  box-shadow: 0 1px 3px rgb(24 48 56 / .5);
+  color: #0b5f53;
   font: 400 .95rem / 1 "Archivo Black", Bricolage, sans-serif;
   place-items: center;
 }
@@ -139,16 +139,16 @@
 }
 
 .games .suspect[data-placed]:not([aria-pressed="true"]) {
-  background: #fff0f6;
-  box-shadow: 0 1px 2px rgb(84 30 60 / .16);
+  background: #eff6f3;
+  box-shadow: 0 1px 2px rgb(24 48 56 / .16);
 }
 
 :is(.suspect[data-victim] .suspect-face, .case-face[data-victim])::after {
   position: absolute;
   border-radius: 7px;
   background:
-    linear-gradient(to top right, transparent calc(50% - .1rem), #e0123f calc(50% - .08rem) calc(50% + .08rem), transparent calc(50% + .1rem)),
-    linear-gradient(to bottom right, transparent calc(50% - .1rem), #e0123f calc(50% - .08rem) calc(50% + .08rem), transparent calc(50% + .1rem));
+    linear-gradient(to top right, transparent calc(50% - .1rem), #c32532 calc(50% - .08rem) calc(50% + .08rem), transparent calc(50% + .1rem)),
+    linear-gradient(to bottom right, transparent calc(50% - .1rem), #c32532 calc(50% - .08rem) calc(50% + .08rem), transparent calc(50% + .1rem));
   content: "";
   inset: 6%;
 }
@@ -177,8 +177,8 @@
   align-self: center;
   padding: .28rem;
   border-radius: 999px;
-  background: #ffeef6;
-  box-shadow: inset 0 1px 3px rgb(120 0 74 / .22);
+  background: #edf5f1;
+  box-shadow: inset 0 1px 3px rgb(24 48 56 / .22);
   gap: .2rem;
 }
 
@@ -210,7 +210,7 @@
   z-index: 6;
   inset-inline-end: auto;
   inline-size: var(--aside);
-  background: radial-gradient(90% 70% at 50% 50%, rgb(255 217 233 / .82) 40%, transparent);
+  background: radial-gradient(90% 70% at 50% 50%, rgb(214 231 224 / .82) 40%, transparent);
 }
 
 [data-game="culprit"] .board-paper { max-inline-size: min(30rem, 100%); }
@@ -230,7 +230,7 @@
 
 .case-face canvas {
   border: .4rem solid #fff;
-  box-shadow: 0 1px 3px rgb(84 30 60 / .35), 0 .6rem 1.2rem -.4rem rgb(84 30 60 / .4);
+  box-shadow: 0 1px 3px rgb(24 48 56 / .35), 0 .6rem 1.2rem -.4rem rgb(24 48 56 / .4);
 }
 
 .case-reasons {
@@ -245,7 +245,7 @@
 .case-reasons li {
   padding: .55rem .8rem;
   border-radius: 8px;
-  background: #ffeaf3;
+  background: #eaf3ef;
   font-size: 1.05rem;
   line-height: 1.35;
   text-wrap: pretty;
@@ -258,7 +258,7 @@
   padding: .3em .75em .36em;
   border-radius: 999px;
   background: #fffaf5;
-  box-shadow: 0 1px 2px rgb(84 30 60 / .35), 0 .3rem .8rem rgb(84 30 60 / .28);
+  box-shadow: 0 1px 2px rgb(24 48 56 / .35), 0 .3rem .8rem rgb(24 48 56 / .28);
   color: var(--plum);
   font-size: .95rem;
   font-weight: 650;
@@ -294,7 +294,7 @@
     inline-size: 100%;
     padding-inline: .8rem;
     align-items: end;
-    background: linear-gradient(transparent 30%, rgb(255 217 233 / .9) 62%);
+    background: linear-gradient(transparent 30%, rgb(214 231 224 / .9) 62%);
   }
 
   .ending[data-game="culprit"] {
@@ -369,7 +369,7 @@
     padding: .4rem .8rem .45rem;
     border-radius: 10px;
     background: #fffaf5;
-    box-shadow: 0 1px 2px rgb(84 30 60 / .22);
+    box-shadow: 0 1px 2px rgb(24 48 56 / .22);
     font-size: 1.02rem;
     line-height: 1.28;
     text-wrap: pretty;
@@ -391,8 +391,8 @@
     padding: 0;
     border: 0;
     border-radius: 999px;
-    background: #ffeef6;
-    box-shadow: 0 1px 2px rgb(120 0 74 / .16);
+    background: #edf5f1;
+    box-shadow: 0 1px 2px rgb(24 48 56 / .16);
     place-items: center;
   }
 
@@ -419,8 +419,8 @@
     padding: .6rem;
     margin: 0;
     border-radius: 14px;
-    background: #ffd3e6;
-    box-shadow: 0 0 0 100vmax rgb(84 30 60 / .34);
+    background: #cfe3da;
+    box-shadow: 0 0 0 100vmax rgb(24 48 56 / .34);
     inset-block-end: 3.4rem;
     inset-inline: 0;
   }

@@ -27,7 +27,7 @@
   block-size: 2.35rem;
   padding: 0;
   font-weight: 500;
-  border-block-end: 1px solid rgb(140 24 86 / .14);
+  border-block-end: 1px solid rgb(24 48 56 / .14);
 }
 
 .golf-card th[scope="row"] {
@@ -47,7 +47,7 @@
 
 .golf-card .is-now {
   color: #fff;
-  background: radial-gradient(circle, #c81465 .84rem, transparent .9rem);
+  background: radial-gradient(circle, #ae2430 .84rem, transparent .9rem);
   opacity: 1;
 }
 
@@ -58,9 +58,9 @@
   background: radial-gradient(circle, #d97b00 .95rem, transparent 1.01rem);
 }
 
-.golf-card .is-under { background: radial-gradient(circle, transparent .88rem, #c81465 .92rem .99rem, transparent 1.05rem); }
+.golf-card .is-under { background: radial-gradient(circle, transparent .88rem, #ae2430 .92rem .99rem, transparent 1.05rem); }
 
-.golf-card .is-over { color: #6a4a60; }
+.golf-card .is-over { color: #4b6660; }
 
 .golf-sums {
   display: flex;

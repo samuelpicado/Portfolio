@@ -54,7 +54,7 @@
   letter-spacing: -.02em;
 }
 
-.sketch-time[data-late] b { color: #c8006f; }
+.sketch-time[data-late] b { color: #b3261e; }
 
 .sketch-stub {
   position: relative;
@@ -62,8 +62,8 @@
   inline-size: 100%;
   block-size: 1rem;
   border-radius: 5px;
-  background: rgb(160 60 110 / .16);
-  box-shadow: inset 0 1px 2px rgb(110 20 70 / .22);
+  background: rgb(24 48 56 / .16);
+  box-shadow: inset 0 1px 2px rgb(24 48 56 / .22);
 }
 
 .sketch-stub i {
@@ -72,9 +72,9 @@
   inset-inline-end: 0;
   inline-size: calc(2.7rem + (100% - 2.7rem) * var(--left, 1));
   background:
-    linear-gradient(90deg, #f7b4cd .62rem, #cfc7d4 .62rem .72rem, #f1ecf4 .8rem 1.02rem, #b9b0c0 1.12rem, transparent 1.12rem),
-    linear-gradient(rgb(255 255 255 / .5) 0 22%, transparent 22% 68%, rgb(120 0 74 / .24) 68%),
-    #f2338f;
+    linear-gradient(90deg, #a9d3e6 .62rem, #cfc7d4 .62rem .72rem, #f1ecf4 .8rem 1.02rem, #b9b0c0 1.12rem, transparent 1.12rem),
+    linear-gradient(rgb(255 255 255 / .5) 0 22%, transparent 22% 68%, rgb(24 48 56 / .24) 68%),
+    #2f8fbb;
   clip-path: polygon(0 14%, .2rem 0, calc(100% - 1.1rem) 0, 100% 50%, calc(100% - 1.1rem) 100%, .2rem 100%, 0 86%);
   transition: inline-size .22s linear;
 }
@@ -84,7 +84,7 @@
   inset-block: 0;
   inset-inline-end: 0;
   inline-size: 1.1rem;
-  background: linear-gradient(90deg, #f3d2a4 0 68%, #43203c 68%);
+  background: linear-gradient(90deg, #f3d2a4 0 68%, #2b3f46 68%);
   content: "";
 }
 
@@ -189,7 +189,7 @@
   padding: .28rem .8rem .34rem;
   border-radius: 3px;
   background: var(--card);
-  box-shadow: 0 1px 2px rgb(84 30 60 / .26);
+  box-shadow: 0 1px 2px rgb(24 48 56 / .26);
   overflow-wrap: anywhere;
   animation: sketch-letter .24s ease-out;
 }
@@ -207,13 +207,13 @@
 
 .sketch-said li[data-weight="near"] { background: #ffe7a6; }
 
-.sketch-said li[data-weight="hit"] { background: #ffc4e0; }
+.sketch-said li[data-weight="hit"] { background: #c9e6dc; }
 
 .sketch-said li[data-warm="0"] i { color: #1d56b8; }
 
 .sketch-said li[data-warm="1"] i { color: #9a4a00; }
 
-.sketch-said li[data-warm="2"] i { color: #bd0a37; }
+.sketch-said li[data-warm="2"] i { color: #a21a26; }
 
 .games .sketch-typing { font-style: italic; }
 
@@ -269,13 +269,13 @@
     linear-gradient(rgb(255 255 255 / .22), transparent 14%),
     repeating-linear-gradient(90deg, rgb(255 255 255 / .16) 0 1rem, transparent 1rem 2rem),
     repeating-linear-gradient(rgb(255 255 255 / .16) 0 1rem, transparent 1rem 2rem),
-    #ec5fa5;
-  box-shadow: inset 0 0 0 1px rgb(120 0 74 / .22), 0 2px 4px rgb(84 30 60 / .3), 0 1.5rem 2.6rem -.5rem rgb(84 30 60 / .42);
+    #4fa3c9;
+  box-shadow: inset 0 0 0 1px rgb(24 48 56 / .22), 0 2px 4px rgb(24 48 56 / .3), 0 1.5rem 2.6rem -.5rem rgb(24 48 56 / .42);
 }
 
 .sketch-under {
   background: #f7eee6;
-  box-shadow: 0 1px 2px rgb(84 30 60 / .3);
+  box-shadow: 0 1px 2px rgb(24 48 56 / .3);
   translate: 3px 4px;
 }
 
@@ -286,7 +286,7 @@
   inset: 0;
   border-radius: 4px 4px 9px 9px;
   background: var(--paper);
-  box-shadow: 0 1px 2px rgb(84 30 60 / .3);
+  box-shadow: 0 1px 2px rgb(24 48 56 / .3);
 }
 
 .sketch-page {
@@ -325,7 +325,7 @@
 
 .sketch-coil i {
   inline-size: 1.3rem;
-  filter: drop-shadow(-1px 1.5px 1px rgb(84 30 60 / .34));
+  filter: drop-shadow(-1px 1.5px 1px rgb(24 48 56 / .34));
 }
 
 .sketch-ring {
@@ -334,7 +334,7 @@
   inline-size: max(5px, 100% * var(--wide));
   aspect-ratio: 1;
   border-radius: 50%;
-  box-shadow: 0 0 0 1.2px rgb(60 20 50 / .7), 0 0 0 2.4px rgb(255 255 255 / .8);
+  box-shadow: 0 0 0 1.2px rgb(24 48 56 / .7), 0 0 0 2.4px rgb(255 255 255 / .8);
   pointer-events: none;
   translate: -50% -50% !important;
 }
@@ -351,7 +351,7 @@
   position: absolute;
   z-index: 2;
   inline-size: 8.5%;
-  filter: drop-shadow(-.4rem .5rem .3rem rgb(84 30 60 / .3));
+  filter: drop-shadow(-.4rem .5rem .3rem rgb(24 48 56 / .3));
   pointer-events: none;
   rotate: 34deg;
   transform-origin: 50% 3%;
@@ -443,7 +443,7 @@
   border: 0;
   border-radius: 4px;
   background: #ffe48f;
-  box-shadow: 0 1px 2px rgb(84 30 60 / .3), 0 .6rem .9rem -.6rem rgb(84 30 60 / .4);
+  box-shadow: 0 1px 2px rgb(24 48 56 / .3), 0 .6rem .9rem -.6rem rgb(24 48 56 / .4);
   font-size: 1.24rem;
   font-weight: 700;
   line-height: 1.15;
@@ -451,7 +451,7 @@
   transition: scale .15s ease-out, filter .2s ease;
 }
 
-.games .sketch-option:nth-child(2) { background: #ffbfdb; }
+.games .sketch-option:nth-child(2) { background: #ffd9a8; }
 
 .games .sketch-option:nth-child(3) { background: #b9e6f5; }
 
@@ -493,7 +493,7 @@
     linear-gradient(rgb(255 255 255 / .5) 0 1.5px, rgb(255 255 255 / .1) 1.5px 45%, rgb(120 60 20 / .2)) 0 100% / 100% var(--shelf) no-repeat border-box,
     repeating-linear-gradient(91deg, rgb(150 90 40 / .16) 0 1px, transparent 1px 1.4rem, rgb(150 90 40 / .1) 1.4rem 1.5rem, transparent 1.5rem 3.1rem) 0 100% / 100% var(--shelf) no-repeat border-box,
     linear-gradient(#e6bd8c, #d9a874) 0 100% / 100% var(--shelf) no-repeat border-box;
-  filter: drop-shadow(0 .28rem .3rem rgb(84 30 60 / .26));
+  filter: drop-shadow(0 .28rem .3rem rgb(24 48 56 / .26));
   overflow: hidden;
 }
 
@@ -510,7 +510,7 @@
 
 .sketch-pen svg {
   inline-size: 100%;
-  filter: drop-shadow(1px 1px 1px rgb(84 30 60 / .3));
+  filter: drop-shadow(1px 1px 1px rgb(24 48 56 / .3));
   translate: 0 2.7rem;
   transition: translate .2s cubic-bezier(.2, 0, 0, 1);
 }
@@ -522,7 +522,7 @@
   padding: .55rem;
   border-radius: 12px;
   background: linear-gradient(#fdfbff, #e7dfea);
-  box-shadow: inset 0 0 0 1px rgb(110 60 100 / .2), 0 .4rem .8rem -.4rem rgb(84 30 60 / .4);
+  box-shadow: inset 0 0 0 1px rgb(24 48 56 / .2), 0 .4rem .8rem -.4rem rgb(24 48 56 / .4);
   gap: .38rem;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   transition: opacity .2s ease-out;
@@ -538,9 +538,9 @@
   border-radius: 7px;
   background:
     radial-gradient(70% 46% at 38% 24%, rgb(255 255 255 / .62), transparent 70%),
-    radial-gradient(120% 90% at 50% 120%, rgb(40 0 30 / .26), transparent 60%),
+    radial-gradient(120% 90% at 50% 120%, rgb(24 48 56 / .26), transparent 60%),
     var(--hue);
-  box-shadow: inset 0 2px 3px rgb(60 10 40 / .4), inset 0 0 0 1px rgb(60 10 40 / .16);
+  box-shadow: inset 0 2px 3px rgb(24 48 56 / .4), inset 0 0 0 1px rgb(24 48 56 / .16);
 }
 
 .sketch-color[aria-checked="true"]::after {
@@ -563,7 +563,7 @@
   margin-inline-end: auto;
   border-radius: 999px;
   background: var(--card);
-  box-shadow: 0 1px 2px rgb(120 0 74 / .2);
+  box-shadow: 0 1px 2px rgb(24 48 56 / .2);
 }
 
 .games .sketch-size,
@@ -580,7 +580,7 @@
 
 .games .sketch-small {
   background: var(--card);
-  box-shadow: 0 1px 2px rgb(120 0 74 / .2);
+  box-shadow: 0 1px 2px rgb(24 48 56 / .2);
   transition: scale .15s ease-out;
 }
 
@@ -616,7 +616,7 @@
   padding: .4rem;
   border-radius: 999px;
   background: var(--card);
-  box-shadow: 0 1px 2px rgb(120 0 74 / .24), 0 .6rem 1rem -.5rem rgb(84 30 60 / .36);
+  box-shadow: 0 1px 2px rgb(24 48 56 / .24), 0 .6rem 1rem -.5rem rgb(24 48 56 / .36);
 }
 
 .games .sketch-slip input {
@@ -659,14 +659,14 @@
 .sketch-stamp path,
 .sketch-hearts path {
   fill: none;
-  stroke: rgb(170 30 100 / .4);
+  stroke: rgb(18 110 98 / .4);
   stroke-dasharray: 5 6;
   stroke-width: 3;
 }
 
 .sketch-stamp [data-on] path {
-  fill: #e4188c;
-  stroke: #e4188c;
+  fill: #0d7767;
+  stroke: #0d7767;
   stroke-dasharray: none;
 }
 
@@ -739,8 +739,8 @@
 }
 
 .sketch-hearts [data-on] path {
-  fill: #e4188c;
-  stroke: #e4188c;
+  fill: #0d7767;
+  stroke: #0d7767;
 }
 
 .sketch-show {
@@ -751,7 +751,7 @@
   border: 0;
   border-radius: 10px;
   background: #fffaf5;
-  box-shadow: 0 2px 4px rgb(84 30 60 / .24), 0 1.6rem 3.4rem rgb(84 30 60 / .36);
+  box-shadow: 0 2px 4px rgb(24 48 56 / .24), 0 1.6rem 3.4rem rgb(24 48 56 / .36);
   color: var(--plum);
   opacity: 0;
   scale: .98;
@@ -778,14 +778,14 @@
   }
 }
 
-.sketch-show::backdrop { background: rgb(255 196 220 / .72); }
+.sketch-show::backdrop { background: rgb(196 218 210 / .72); }
 
 .sketch-show-page {
   position: relative;
   aspect-ratio: 1;
   border-radius: 4px;
   background: #fefaf4;
-  box-shadow: inset 0 0 0 1px rgb(110 60 100 / .14), 0 1px 3px rgb(84 30 60 / .24);
+  box-shadow: inset 0 0 0 1px rgb(24 48 56 / .14), 0 1px 3px rgb(24 48 56 / .24);
   overflow: hidden;
 }
 
@@ -824,14 +824,14 @@
 }
 
 .sketch-show .games-main {
-  background: linear-gradient(#ff3cc4, #de0098 24%, #c80086 68%, #f0189c);
-  box-shadow: inset 0 0 0 1.5px #ff8bd8, 0 1px 2px rgb(120 0 74 / .4);
+  background: linear-gradient(#1f9d8a, #0f7d6e 24%, #0a675a 68%, #128472);
+  box-shadow: inset 0 0 0 1.5px #7fd3c2, 0 1px 2px rgb(24 48 56 / .4);
   color: #fff;
   font-weight: 750;
 }
 
 .sketch-show .games-plain {
-  background: #ffe3ef;
+  background: #e4efe9;
   font-weight: 650;
 }
 
@@ -849,7 +849,7 @@
   padding: 0;
   border: 0;
   border-radius: 50%;
-  background: #ffe3ef;
+  background: #e4efe9;
   place-items: center;
 }
 
@@ -898,13 +898,13 @@
     border: 0;
     border-radius: 7px;
     background: var(--card);
-    box-shadow: 0 1.5px 1px rgb(120 0 74 / .24);
+    box-shadow: 0 1.5px 1px rgb(24 48 56 / .24);
     font-size: 1.15rem;
     font-weight: 600;
     text-transform: lowercase;
   }
 
-  .games .sketch-keys button:active { background: #ffc4e0; }
+  .games .sketch-keys button:active { background: #c9e6dc; }
 
   .games .sketch-keys .is-wide { flex: 1.6; }
 
@@ -918,7 +918,7 @@
 
   .games .sketch-keys .is-send {
     flex: 1.4;
-    background: #d10090;
+    background: #0d7767;
     color: #fff;
   }
 
@@ -1208,7 +1208,7 @@
   .sketch-show .sketch-step {
     inset-block: 1.6rem auto;
     inset-inline-end: 1.6rem;
-    background: rgb(255 227 239 / .92);
+    background: rgb(226 239 233 / .92);
   }
 
   .sketch-show .sketch-step[data-way="-1"] { inset-inline: 1.6rem auto; }

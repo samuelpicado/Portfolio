@@ -6,6 +6,30 @@ const [WIDE, TALL] = [560, 700];
 const DENSITY = 0.75 * Math.min(2, Math.max(1, window.devicePixelRatio || 1));
 const HEART = 'M0 34C-28 13-40-1-40-16C-40-29-31-37-20-37C-11-37-4-32 0-24C4-32 11-37 20-37C31-37 40-29 40-16C40-1 28 13 0 34Z';
 
+const COATS = {
+  puzzle: { side: '#33508f', shade: '22, 30, 70' },
+  cards: { side: '#c04a2b', shade: '92, 28, 10' },
+  four: { side: '#2459b0', shade: '12, 34, 82' },
+  chess: { side: '#77502f', shade: '44, 28, 16', coat: ['#f3e6cd', '#c39a68'] },
+  draughts: { side: '#2c6e5f', shade: '12, 48, 40', coat: ['#e9f1e4', '#8db9a6'] },
+  reversi: { side: '#c07f22', shade: '74, 42, 8', coat: ['#ffe9b8', '#eda94c'] },
+  mancala: { side: '#a65f2a', shade: '78, 38, 12', coat: ['#ffe6c4', '#dd9a58'] },
+  path: { side: '#1f86ab', shade: '8, 56, 80', coat: ['#dcf2ff', '#62b9da'] },
+  parchis: { side: '#6a48b8', shade: '42, 26, 92', coat: ['#e0d4ff', '#9670dd'] },
+  domino: { side: '#2b4d86', shade: '16, 34, 68', coat: ['#dbe6f6', '#6d8fc4'] },
+  fleet: { side: '#1f62b4', shade: '10, 42, 92', coat: ['#cfe6ff', '#6f92f2'] },
+  tower: { side: '#c58238', shade: '92, 52, 14', coat: ['#ffe8c4', '#eeb064'] },
+  twentyone: { side: '#0d6a54', shade: '4, 46, 38', coat: ['#2f9c7c', '#0b4e40'] },
+  monopoly: { side: '#138071', shade: '6, 62, 56', coat: ['#dff3ec', '#6fbfae'] },
+  culprit: { side: '#4c4ba8', shade: '30, 28, 78', coat: ['#e3e2ff', '#8482dc'] },
+  room: { side: '#9c5434', shade: '68, 32, 18', coat: ['#ffe2b8', '#d8855e'] },
+  golf: { side: '#2f8f48', shade: '12, 60, 28', coat: ['#d8f5b0', '#57b35c'] },
+  pool: { side: '#14708a', shade: '6, 48, 62', coat: ['#c4ebf2', '#2c8ea6'] },
+  sketch: { side: '#d39a24', shade: '88, 54, 8', coat: ['#fff3d6', '#f6c65c'] },
+};
+
+export const sideOf = (name) => COATS[name].side;
+
 function sheet() {
   const canvas = document.createElement('canvas');
   canvas.width = WIDE * DENSITY;
@@ -38,20 +62,30 @@ function title(context, lines, note) {
   context.font = face(size);
   context.letterSpacing = `${-size * 0.035}px`;
   context.fillStyle = '#fff';
-  shadow(context, 'rgba(60, 6, 44, .55)', 16, 4);
+  shadow(context, 'rgba(6, 20, 26, .55)', 16, 4);
   lines.forEach((line, i) => context.fillText(line, 42, TALL - 92 - size * 0.86 * (lines.length - 1 - i)));
   context.letterSpacing = '0px';
-  shadow(context, 'rgba(60, 6, 44, .55)', 8, 4);
+  shadow(context, 'rgba(6, 20, 26, .55)', 8, 4);
   context.font = '600 30px Bricolage, sans-serif';
   context.fillText(note, 44, TALL - 40);
   context.shadowColor = 'transparent';
+}
+
+function darken(context, name, from) {
+  const { shade } = COATS[name];
+  const coat = context.createLinearGradient(0, TALL * from, 0, TALL);
+  coat.addColorStop(0, `rgba(${shade}, 0)`);
+  coat.addColorStop(0.5, `rgba(${shade}, .78)`);
+  coat.addColorStop(1, `rgba(${shade}, .96)`);
+  context.fillStyle = coat;
+  context.fillRect(0, 0, WIDE, TALL);
 }
 
 function wear(context) {
   const light = context.createLinearGradient(0, 0, WIDE, TALL);
   light.addColorStop(0, 'rgba(255, 255, 255, .3)');
   light.addColorStop(0.3, 'rgba(255, 255, 255, .05)');
-  light.addColorStop(1, 'rgba(48, 6, 36, .12)');
+  light.addColorStop(1, 'rgba(8, 24, 30, .12)');
   context.fillStyle = light;
   context.fillRect(0, 0, WIDE, TALL);
   context.strokeStyle = 'rgba(255, 255, 255, .5)';
@@ -74,28 +108,23 @@ function paintPuzzle([picture], lines, note) {
     context.translate(1.4, 1.8);
     context.stroke(piece.path);
     context.lineWidth = 2.6;
-    context.strokeStyle = 'rgba(52, 8, 40, .62)';
+    context.strokeStyle = 'rgba(16, 26, 44, .62)';
     context.translate(-1.4, -1.8);
     context.stroke(piece.path);
     context.restore();
   });
   context.save();
   context.translate(loose.x, loose.y);
-  context.fillStyle = '#7d1457';
+  context.fillStyle = '#27376b';
   context.fill(loose.path);
   context.clip(loose.path);
-  shadow(context, 'rgba(30, 0, 22, .9)', 22, 9);
+  shadow(context, 'rgba(6, 10, 28, .9)', 22, 9);
   context.lineWidth = 12;
-  context.strokeStyle = '#5a0d3e';
+  context.strokeStyle = '#18244c';
   context.stroke(loose.path);
   context.restore();
 
-  const shade = context.createLinearGradient(0, TALL * 0.4, 0, TALL);
-  shade.addColorStop(0, 'rgba(84, 10, 62, 0)');
-  shade.addColorStop(0.45, 'rgba(84, 10, 62, .74)');
-  shade.addColorStop(1, 'rgba(84, 10, 62, .95)');
-  context.fillStyle = shade;
-  context.fillRect(0, 0, WIDE, TALL);
+  darken(context, 'puzzle', 0.4);
   wear(context);
 
   const { face, board, margin } = carve(loose, { ...cut, picture: whole, width: WIDE, height: TALL, density: DENSITY, options: SOFT });
@@ -104,7 +133,7 @@ function paintPuzzle([picture], lines, note) {
   context.rotate(0.3);
   context.scale(1.12, 1.12);
   context.translate(-cut.wide / 2, -cut.tall / 2);
-  castShadow(context, { blur: 22, drop: 20, color: 'rgba(40, 2, 30, .6)', density: DENSITY }, (some) => some.fill(loose.path));
+  castShadow(context, { blur: 22, drop: 20, color: 'rgba(8, 14, 34, .6)', density: DENSITY }, (some) => some.fill(loose.path));
   [board, face].forEach((layer) => context.drawImage(layer, -margin, -margin, layer.width / DENSITY, layer.height / DENSITY));
   context.restore();
   title(context, lines, note);
@@ -114,9 +143,9 @@ function paintPuzzle([picture], lines, note) {
 function paintCards(pictures, lines, note) {
   const { canvas, context } = sheet();
   const coat = context.createLinearGradient(0, 0, WIDE * 0.5, TALL);
-  coat.addColorStop(0, '#ff4fc6');
-  coat.addColorStop(0.36, '#e2059f');
-  coat.addColorStop(1, '#8f0a63');
+  coat.addColorStop(0, '#ff9f76');
+  coat.addColorStop(0.36, '#e8623f');
+  coat.addColorStop(1, '#9c3118');
   context.fillStyle = coat;
   context.fillRect(0, 0, WIDE, TALL);
   const heart = new Path2D(HEART);
@@ -136,7 +165,7 @@ function paintCards(pictures, lines, note) {
     context.save();
     context.translate(x, y);
     context.rotate(lean);
-    shadow(context, 'rgba(50, 2, 36, .55)', 30, 16);
+    shadow(context, 'rgba(70, 22, 8, .5)', 30, 16);
     context.fillStyle = '#fffaf5';
     context.beginPath();
     context.roundRect(-wide / 2, -tall / 2, wide, tall, 16);
@@ -160,9 +189,9 @@ const LAID = [
 function paintFour([picture], lines, note) {
   const { canvas, context } = sheet();
   const coat = context.createLinearGradient(0, 0, WIDE * 0.4, TALL);
-  coat.addColorStop(0, '#ffd3e6');
-  coat.addColorStop(0.5, '#ff9ccc');
-  coat.addColorStop(1, '#f06db2');
+  coat.addColorStop(0, '#d9ebff');
+  coat.addColorStop(0.5, '#8fc0f5');
+  coat.addColorStop(1, '#4a86d8');
   context.fillStyle = coat;
   context.fillRect(0, 0, WIDE, TALL);
   const cell = 96;
@@ -174,7 +203,7 @@ function paintFour([picture], lines, note) {
   context.rect(0, 0, cell * 7, cell * 6);
   context.clip();
   cover(context, picture, 0, 0, cell * 7, cell * 6);
-  context.fillStyle = 'rgba(58, 12, 52, .6)';
+  context.fillStyle = 'rgba(14, 34, 70, .6)';
   context.fillRect(0, 0, cell * 7, cell * 6);
   context.restore();
   LAID.forEach(([column, row, name], i) => {
@@ -187,50 +216,21 @@ function paintFour([picture], lines, note) {
   });
   paintPanel(context, cell);
   context.restore();
-  const shade = context.createLinearGradient(0, TALL * 0.46, 0, TALL);
-  shade.addColorStop(0, 'rgba(62, 10, 54, 0)');
-  shade.addColorStop(0.46, 'rgba(62, 10, 54, .86)');
-  shade.addColorStop(1, 'rgba(62, 10, 54, .98)');
-  context.fillStyle = shade;
-  context.fillRect(0, 0, WIDE, TALL);
+  darken(context, 'four', 0.46);
   wear(context);
   title(context, lines, note);
   return canvas;
 }
 
-const COATS = {
-  chess: ['#f1eaf6', '#a493b8'],
-  draughts: ['#ffd3e6', '#ef79b5'],
-  reversi: ['#ffe9b8', '#eda94c'],
-  mancala: ['#ffc0de', '#df4ba2'],
-  parchis: ['#d9c6ff', '#8f5bdc'],
-  path: ['#ffd9ea', '#f05aac'],
-  domino: ['#ffeaf4', '#f59cc8'],
-  fleet: ['#cfe6ff', '#6f92f2'],
-  tower: ['#ffd3c4', '#f3857a'],
-  twentyone: ['#2f9c7c', '#0b4e40'],
-  monopoly: ['#ffe1ee', '#f46bb4'],
-  culprit: ['#f3dcff', '#a95fd0'],
-  room: ['#ffe2b8', '#d8735e'],
-  golf: ['#d8f5b0', '#57b35c'],
-  pool: ['#ffc4df', '#a02a72'],
-  sketch: ['#fff3d6', '#f3a4bd'],
-};
-
 function paintStill(name, lines, note) {
   const { canvas, context } = sheet();
   const paint = (picture) => {
     const coat = context.createLinearGradient(0, 0, WIDE * 0.6, TALL);
-    COATS[name].forEach((color, i) => coat.addColorStop(i, color));
+    COATS[name].coat.forEach((color, i) => coat.addColorStop(i, color));
     context.fillStyle = coat;
     context.fillRect(0, 0, WIDE, TALL);
     if (picture) cover(context, picture, 0, 0, WIDE, TALL);
-    const shade = context.createLinearGradient(0, TALL * 0.52, 0, TALL);
-    shade.addColorStop(0, 'rgba(74, 10, 60, 0)');
-    shade.addColorStop(0.5, 'rgba(74, 10, 60, .78)');
-    shade.addColorStop(1, 'rgba(74, 10, 60, .96)');
-    context.fillStyle = shade;
-    context.fillRect(0, 0, WIDE, TALL);
+    darken(context, name, 0.52);
     wear(context);
     title(context, lines, note);
   };
