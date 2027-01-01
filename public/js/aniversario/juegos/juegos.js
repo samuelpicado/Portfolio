@@ -319,6 +319,7 @@ const GAMES = {
         name: 'map', says: 'Campo', options: [
           ['garden', 'Jardín', 'El molino, el tren, los estanques y doce hoyos entre flores.'],
           ['beach', 'Playa', 'Muelles, castillos de arena, cangrejos y la marea.'],
+          ['lights', 'Luces', 'Nieve, regalos, bastones y un árbol lleno de luces.'],
           ['mix', 'Todos', 'Cada hoyo en un lugar distinto.'],
         ],
       },
