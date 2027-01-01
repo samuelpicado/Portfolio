@@ -1,4 +1,5 @@
 import * as THREE from '../../../../assets/librerias/three.module.min.js';
+import { PLACE } from '../lugares/places.js';
 import { crafted } from './craft.js';
 import { clamp, CUES, mix, smooth } from './pair-acts.js';
 import { createDresser } from './pair-body.js';
@@ -129,7 +130,8 @@ export function* createPair(kit, plan, stops, { isWide, puffs, tracks }) {
       const isGoing = Math.abs(speed) > 0.03 && news.p > 0.001;
       gait += ((isGoing && !still ? clamp(Math.abs(speed) * 3.2, 0.45, 1) : 0) - gait) * (1 - Math.exp(-seconds * 10));
       const isStomping = meet.settle({ time, seconds, still });
-      meet.gather(time);
+      const near = Math.min(stops.length - 1, Math.round(progress));
+      meet.gather(time, stops[near].kind === 'place' ? PLACE.share : undefined);
       poses.forEach((pose, i) => {
         pose.press = meet.pressed[i];
         if (raised > 0 && news.done > 0.5) {
@@ -137,7 +139,6 @@ export function* createPair(kit, plan, stops, { isWide, puffs, tracks }) {
           pose.cheer = raised;
         }
       });
-      const near = Math.min(stops.length - 1, Math.round(progress));
       const isBusy = raised > 0 || meet.pressed.some((level) => level > 0.04) || meet.lively(time) || time - seen.since < SEEN;
       const isStrolling = gait > 0.4 && poses.every((pose) => pose.rest < 0.05 && pose.gait > 0.95 && !pose.wide && !pose.sit && !pose.hang && !pose.squat && !pose.lay && !pose.cheer);
       feel = moods.move({ time, seconds, still, rest: poses.map(({ rest }) => rest), isBusy, isStrolling, stop: stops[near], at: near, act: news.act, p: news.p, haste: Math.abs(speed) });

@@ -124,7 +124,7 @@ export function createMoods() {
       wish = turn % 14 === 3 ? 'hug' : 'five';
       return undefined;
     }
-    if (liked !== at && stop.kind === 'moment') {
+    if (liked !== at && (stop.kind === 'moment' || stop.kind === 'place')) {
       liked = at;
       return start('admire', PAIRED.admire, time);
     }

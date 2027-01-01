@@ -15,12 +15,18 @@ import { createTown } from './aventura/town.js';
 import { createTraffic } from './aventura/traffic.js';
 import { buildThing, createWorldInk, dart, gull, hangingStar, isWorldThing, kite, SIGHTS, tintsOf } from './aventura/world-things.js';
 import { WORLDS } from './aventura/worlds.js';
+import { MODELS } from './lugares/place-models.js';
+import { PLACES } from './lugares/places.js';
 import { paintHouse, paintWater } from './map-paint.js';
 
 const TAU = Math.PI * 2;
 const TILE = 8;
 const REACH = 16.5;
 const SHAKE = 1.5;
+const WAKING = { near: 1.4, far: 4.2 };
+const AFTER = 7;
+const DETAIL = 5.2;
+const IDLE = 5;
 const BRUSH = 1.05;
 const HARD = new Set(['tall', 'wide', 'shop', 'hut', 'books', 'bucket', 'eraser', 'shell', 'starfish', 'clip', 'mailbox', 'bench', 'castle', 'sharpener']);
 const LIGHTS = new Set(['lamp', 'lantern', 'candle', 'toadstool']);
@@ -417,8 +423,16 @@ export function* createLand(kit, plan, pod, name) {
       child.receiveShadow = true;
     });
     root.add(own);
-    return { root: own, live, kind, x, y, z, size, up: 0, speed: 0, turn: 0, poked: -9, spin: 0 };
+    return { root: own, live, kind, x, y, z, size, up: 0, speed: 0, turn: 0, poked: -9, spin: 0, isFirm: kind === 'school' };
   });
+  const sites = plan.sites.map(({ id, x, y, z, size }) => {
+    const own = new THREE.Group();
+    own.position.set(x, y, z);
+    own.visible = false;
+    root.add(own);
+    return { root: own, kind: 'place', id, x, y, z, size, up: 0, speed: 0, turn: 0, poked: -9, spin: 0, isFirm: true, isAway: true };
+  });
+  marks.push(...sites);
 
   const puff = new THREE.Shape();
   puff.moveTo(-0.95, -0.2);
@@ -538,6 +552,23 @@ export function* createLand(kit, plan, pod, name) {
     school,
     floor: { floor, sky, clock: weather.clock },
 
+    settle(id, made) {
+      const site = sites.find((own) => own.id === id);
+      const { root: own, live } = MODELS[PLACES[id].model][1](kit, world.material, crowded, made);
+      own.traverse((child) => {
+        if (!child.isMesh || child.userData.isGlow) return;
+        child.castShadow = !child.userData.isSpark;
+        child.receiveShadow = true;
+        const { ranges } = child.geometry.userData;
+        if (!ranges) return;
+        child.onBeforeRender = () => child.geometry.setDrawRange(...ranges[site.isFar ? 2 : 0]);
+        child.onBeforeShadow = () => child.geometry.setDrawRange(...ranges[site.isFar ? 2 : 1]);
+      });
+      site.root.add(own);
+      site.live = live;
+      return { root: site.root, show() { site.isAway = false; } };
+    },
+
     wake({ x, z, zone }, time) {
       Object.assign(wave, { x, z, since: time });
       if (!zone) isLit = true;
@@ -548,7 +579,7 @@ export function* createLand(kit, plan, pod, name) {
         ...groves.flatMap(({ list }) => list.filter(({ up }) => up > 0.6).map((own) => ({
           own, what: LIGHTS.has(own.kind) ? 'light' : HOUSES[own.kind] || own.kind === 'hut' || own.kind === 'books' ? 'house' : own.isSoft ? 'plant' : 'small', name: own.kind, x: own.x, y: own.y, z: own.z, tall: (TALL[own.kind] ?? 1.1) * own.size, color: own.color,
         }))),
-        ...marks.filter(({ up }) => up > 0.6).flatMap((own) => (own.kind === 'school' ? [-1.7, -0.5, 1.41] : [0]).map((aside) => ({ own, what: 'mark', name: own.kind, x: own.x + aside * own.size, y: own.y, z: own.z, tall: aside ? 1.4 : 2.3, color: '#ffe3a6' }))),
+        ...marks.filter(({ up }) => up > 0.6).flatMap((own) => (own.kind === 'school' ? [-1.7, -0.5, 1.41] : own.kind === 'place' ? [-1.5, 0, 1.5] : [0]).map((aside) => ({ own, what: 'mark', name: own.id ?? own.kind, x: own.x + aside * own.size, y: own.y, z: own.z, tall: aside ? 1.4 : 2.3, color: '#ffe3a6' }))),
         ...plan.clouds.map((own) => ({ own, what: 'cloud', name: 'cloud', x: own.x, y: landAt(own.x) + own.y - 0.2 * own.size, z: own.z, tall: 0.95 * own.size, color: '#bfe6f4' })),
         ...giants.things(),
         ...traffic.things(),
@@ -574,9 +605,9 @@ export function* createLand(kit, plan, pod, name) {
       const steps = Math.min(4, Math.max(1, Math.ceil(seconds / 0.017)));
       const blocks = (thing) => {
         const front = thing.z - z - 3.2;
-        return lifted < 0.5 && front > 1 && front < 10 && Math.abs(thing.x - x) < 5.6;
+        return lifted < 0.5 && front > 1 && front < (thing.id ? 13.6 : 10) && Math.abs(thing.x - x) < 5.6;
       };
-      const goalOf = (thing) => (!(thing.root && blocks(thing)) && Math.hypot(thing.x - x, thing.z - z) < REACH + reach + (thing.tint ?? 0) * 1.4 ? 1 : 0);
+      const goalOf = (thing) => (!thing.isAway && !(thing.root && blocks(thing)) && Math.hypot(thing.x - x, thing.z - z) < REACH + reach + (thing.tint ?? 0) * 1.4 ? 1 : 0);
       const advance = (thing) => {
         const goal = goalOf(thing);
         if (still) {
@@ -635,16 +666,22 @@ export function* createLand(kit, plan, pod, name) {
       marks.forEach((mark) => {
         const shake = shakeOf(mark);
         if (advance(mark) || shake || mark.isBusy) {
-          const [broad, tall] = [-0.06, 0.1].map((give) => Math.max(0.001, mark.up * mark.size * (1 + shake * give * (mark.kind === 'school' ? 0.3 : 1))));
+          const [broad, tall] = [-0.06, 0.1].map((give) => Math.max(0.001, mark.up * mark.size * (1 + shake * give * (mark.isFirm ? 0.3 : 1))));
           mark.root.scale.set(broad, tall, broad);
           mark.root.rotation.x = -1.3 * (1 - Math.min(1, mark.up));
-          mark.root.rotation.z = mark.kind === 'school' ? 0 : shake * 0.05;
+          mark.root.rotation.z = mark.isFirm ? 0 : shake * 0.05;
           moved = true;
         }
         mark.isBusy = Boolean(shake);
-        if (!still) mark.spin += seconds * 7 * Math.exp(-Math.max(0, time - mark.poked) * 0.9);
+        if (!still && !mark.id) mark.spin += seconds * 7 * Math.exp(-Math.max(0, time - mark.poked) * 0.9);
         mark.root.visible = mark.up > 0.01;
-        if (mark.root.visible && mark.live) mark.live(still ? 2 : time + mark.spin, { time, since: time - mark.poked, folk, still });
+        if (!mark.root.visible || !mark.live) return;
+        mark.isFar = lifted > 0.5 || Math.hypot(mark.x - x, mark.z - z) > (mark.isFar ? DETAIL : DETAIL + 0.6);
+        const isNews = time - mark.poked < AFTER;
+        const near = mark.id ? (1 - clamp((Math.hypot(mark.x - x, mark.z - z - 3.2) - WAKING.near) / (WAKING.far - WAKING.near))) * (1 - lifted) : 0;
+        mark.idle = near || isNews ? 0 : ((mark.idle ?? 0) + 1) % IDLE;
+        if (mark.id && mark.idle > 1) return;
+        mark.live(still ? 2 : time + mark.spin, { time, since: time - mark.poked, folk, still, near, dusk });
       });
       plan.clouds.forEach((item, i) => {
         const near = Math.hypot(item.x - camera.x, item.y - camera.y, item.z - camera.z);

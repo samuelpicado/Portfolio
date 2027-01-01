@@ -42,7 +42,7 @@ export function createMeet(plan, poses, size) {
       return stomps.some(({ since }) => time - since < 1);
     },
 
-    gather(time) {
+    gather(time, share = 0.5) {
       stomps.forEach(({ since }, i) => {
         const t = (time - since) / STOMP;
         if (t < 0 || t > 1) return;
@@ -62,7 +62,7 @@ export function createMeet(plan, poses, size) {
       const t = partOf(time);
       const { spread, deep, come, go, face } = KINDS[own.kind];
       const [a, b] = poses;
-      const center = [(a.x + b.x) / 2, Math.max(a.z, b.z) + 0.14];
+      const center = [mix(a.x, b.x, own.kind === 'hug' ? share : 0.5), Math.max(a.z, b.z) + 0.14];
       const closer = Math.min(smooth(clamp(t / come)), 1 - smooth(clamp((t - go) / (1 - go))));
       const held = Math.min(smooth(span(t, come * 0.8, come * 1.5)), 1 - smooth(span(t, go - 0.05, go + 0.02)));
       poses.forEach((pose, i) => {

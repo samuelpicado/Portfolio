@@ -68,7 +68,7 @@
 
 .map-card :is(h1, h2, h3, p, dl, dd) { margin: 0; }
 
-.map-stop:not([data-kind="moment"]) .map-card {
+.map-stop:not([data-kind="moment"], [data-kind="place"]) .map-card {
   padding: 2.4rem 2.6rem 2.5rem;
   border-radius: 12px;
   outline: 2.5px dashed #d5156c;
@@ -416,7 +416,7 @@
 
 .map-names span { color: var(--ink); }
 
-.map-names button:not([data-kind="moment"]) {
+.map-names button:not([data-kind="moment"], [data-kind="place"]) {
   background: #b81f5f;
   color: #fff;
 }
@@ -425,8 +425,8 @@
   .map-go:hover { background: #9d1650; }
   :is(.map-detail, .map-plain, .map-tool):hover { background: #fff; }
   .map-detail:hover { background: #ffcfe1; }
-  .map-names button[data-kind="moment"]:hover { background: #fff; }
-  .map-names button:not([data-kind="moment"]):hover { background: #9d1650; }
+  .map-names button:is([data-kind="moment"], [data-kind="place"]):hover { background: #fff; }
+  .map-names button:not([data-kind="moment"], [data-kind="place"]):hover { background: #9d1650; }
 }
 
 .map-news:not(.unseen) {
@@ -475,12 +475,21 @@
 
   .map:not(.has-3d) .map-stop[data-kind="chapter"] :is(.map-lead, .map-note) { margin-inline: auto; }
 
+  .map-stop[data-kind="place"] .map-card {
+    inline-size: fit-content;
+    max-inline-size: min(21rem, 26vw);
+  }
+
   .map-stop[data-side="left"] .map-card { margin-inline-start: max(1.6rem, 9vw); }
 
   .map-stop[data-side="right"] .map-card {
     margin-inline-start: auto;
     margin-inline-end: max(1.6rem, 9vw);
   }
+
+  .map-stop[data-kind="place"][data-side="left"] .map-card { margin-inline-start: max(1.6rem, 6vw); }
+
+  .map-stop[data-kind="place"][data-side="right"] .map-card { margin-inline-end: max(1.6rem, 6vw); }
 }
 
 @media (max-aspect-ratio: 1) {
@@ -488,7 +497,7 @@
     padding: 1.35rem 1.4rem 1.5rem;
   }
 
-  .map-stop:not([data-kind="moment"]) .map-card { padding: 1.9rem 1.7rem 2rem; }
+  .map-stop:not([data-kind="moment"], [data-kind="place"]) .map-card { padding: 1.9rem 1.7rem 2rem; }
 
   .map-stop[data-kind="chapter"] .map-card { text-align: center; }
 

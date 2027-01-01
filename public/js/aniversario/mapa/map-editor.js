@@ -3,7 +3,7 @@ import { keyOf } from '../comun/photos.js';
 import { nameOf, yearOf } from '../comun/years.js';
 import { createFields, packDetail } from './detalles/fields.js';
 import { icon, KINDS } from './detalles/kinds.js';
-import { dropMoment, IDEAS, ideaDay, keepMoment, keepNote, leftToWrite, NOTES, readDay, sayDay, stampOf } from './map-story.js';
+import { dropMoment, IDEAS, ideaDay, keepMoment, keepNote, leftToWrite, NOTES, placesOf, readDay, sayDay, stampOf } from './map-story.js';
 
 const LEAVING = 200;
 const PHOTOS = 6;
@@ -125,6 +125,8 @@ export function createEditor(host, { sound, reducedMotion, try: tryOut, onChange
     told.toggleAttribute('data-bad', isBad);
   };
 
+  const phrasesOf = () => ({ ...NOTES, ...Object.fromEntries(placesOf(data).map(({ id, title: name }) => [id, { name, hint: 'Una frase sobre este lugar.' }])) });
+
   function entry({ id, name, below, state }) {
     const button = press('pen-entry', '', () => leaveTo(() => choose(id)));
     button.dataset.id = id;
@@ -164,7 +166,7 @@ export function createEditor(host, { sound, reducedMotion, try: tryOut, onChange
       return block;
     });
     const phrases = make('section');
-    phrases.append(make('h3', '', 'Frases sueltas'), ...Object.entries(NOTES).map(([name, { name: said }]) => entry({
+    phrases.append(make('h3', '', 'Frases sueltas'), ...Object.entries(phrasesOf()).map(([name, { name: said }]) => entry({
       id: name, name: said, below: story.notes[name] || 'Sin escribir', state: story.notes[name] ? 'ready' : 'idea',
     })));
     const gone = story.moments.filter(({ id, dropped }) => dropped && ideaOf(id));
@@ -353,9 +355,10 @@ export function createEditor(host, { sound, reducedMotion, try: tryOut, onChange
     delete dialog.dataset.picking;
     draft = undefined;
     noteName = undefined;
-    if (NOTES[id]) {
+    const phrase = phrasesOf()[id];
+    if (phrase) {
       noteName = id;
-      const { name, hint } = NOTES[id];
+      const { name, hint } = phrase;
       wording.querySelector('label').textContent = name;
       wording.querySelector('.pen-hint').textContent = `${hint} Se ve en cuanto la guardas. Si la dejas vacía, no aparece nada.`;
       note.value = story.notes[id] ?? '';

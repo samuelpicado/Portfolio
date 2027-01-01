@@ -126,9 +126,10 @@ export function* createShows(kit, plan, stops, { isWide, school, pod }) {
       return act;
     },
     (own, seed, i) => pod.show(own, i),
-    (own) => {
+    (own, seed, i) => {
       const tones = ['#f0436b', '#ff9a4a', '#ffd257', '#6fc7a0', '#5aaae6', '#9b6fd0'];
-      const outer = rainbowOf(isWide);
+      const isSnug = plan.snug[i];
+      const outer = rainbowOf(isWide, isSnug);
       const steps = 64;
       const strokes = tones.map((color, k) => {
         const reach = outer - k * RAINBOW.gap;
@@ -152,7 +153,7 @@ export function* createShows(kit, plan, stops, { isWide, school, pod }) {
         band.geometry.setDrawRange(0, Math.floor(drawn * steps) * 7 * 6);
         band.visible = drawn > 0;
         const at = line.getPointAt(clamp(drawn));
-        const rest = pencilAt(isWide, k);
+        const rest = pencilAt(isWide, k, isSnug);
         const show = smooth(clamp(t / 0.5));
         const hop = Math.sin(landed * Math.PI) * 0.8;
         tool.scale.setScalar(Math.max(0.001, show));

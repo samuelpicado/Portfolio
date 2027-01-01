@@ -13,6 +13,8 @@ import { createSoil } from './aventura/soil.js';
 import { createTracks } from './aventura/tracks.js';
 import { createPod } from './aventura/whales.js';
 import { createLife } from './aventura/world-life.js';
+import { createForge } from './lugares/place-forge.js';
+import { PLACE, PLACES } from './lugares/places.js';
 import { createLand } from './map-land.js';
 import { planMap } from './map-plan.js';
 import { BEHIND, createPrints, GARLAND, sizeOf } from './map-prints.js';
@@ -96,6 +98,7 @@ export function createMapScene(canvas, sky, { stops, loose, school, still }) {
   let whole;
   let story = { stops, loose, school };
   let frames = 0;
+  const forge = createForge(stops.filter(({ kind }) => kind === 'place').map(({ id }) => id));
 
   function dispose(root) {
     const seen = new Set();
@@ -188,14 +191,34 @@ export function createMapScene(canvas, sky, { stops, loose, school, still }) {
       if (child.isInstancedMesh && child.castShadow) child.customDepthMaterial = shades[Number(Boolean(child.instanceColor))];
     });
     if (pod) pod.dig(createSoil(renderer, scene, { ...land.floor, sun, air }), land.floor.clock);
-    parts = { heaven, dust, pod, sun, air, land, thread, prints, pair, props, shows, sparks, puffs, tracks, critters, life };
+    parts = { heaven, dust, pod, sun, air, land, thread, prints, pair, props, shows, sparks, puffs, tracks, critters, life, shades };
     let mood = 0;
     const chapters = story.stops.filter(({ kind }) => kind === 'chapter');
     story.stops.forEach((stop) => {
       if (stop.kind === 'chapter') mood = chapters.length > 1 ? (chapters.indexOf(stop) / (chapters.length - 1)) * 3 : 0;
-      stop.mood = stop.kind === 'end' ? 4 : mood;
+      stop.mood = stop.kind === 'end' ? 4 : (stop.kind === 'place' && PLACES[stop.id].mood) || mood;
     });
     aim();
+    plan.sites.forEach(({ id }) => forge.when(id).then((made) => settle(land, id, made)));
+  }
+
+  function picturesOf(root) {
+    const pictures = new Set();
+    root.traverse(({ material }) => [material].flat().filter(Boolean).forEach(({ map, emissiveMap, bumpMap, userData }) => {
+      [map, emissiveMap, bumpMap, ...(userData.extra ?? [])].forEach((texture) => { if (texture?.image) pictures.add(texture); });
+    }));
+    return pictures;
+  }
+
+  async function settle(land, id, made) {
+    if (parts.land !== land) return;
+    const { root, show } = land.settle(id, made);
+    root.traverse((child) => { if (child.isInstancedMesh && child.castShadow) child.customDepthMaterial = parts.shades[Number(Boolean(child.instanceColor))]; });
+    picturesOf(root).forEach((texture) => renderer.initTexture(texture));
+    await renderer.compileAsync(root, camera, scene).catch(() => {});
+    if (parts.land !== land) return;
+    show();
+    renderer.shadowMap.needsUpdate = true;
   }
 
   const finish = (steps) => { while (!steps.next().done); };
@@ -242,6 +265,15 @@ export function createMapScene(canvas, sky, { stops, loose, school, still }) {
         };
       }
       side += 1;
+      if (stop.kind === 'place') {
+        const { size } = plan.sites.find(({ at }) => at === i);
+        return {
+          target: [x, land + 1.02 * size, z - PLACE.away - PLACE.front * size],
+          pitch: isWide ? 0.17 : 0.2,
+          distance: fit([4.75 * size, 2.7 * size], isWide ? [0.64, 0.62] : [0.94, clamp(free - 0.14, 0.24, 0.44)]),
+          center: isWide ? [side % 2 ? 0.62 : 0.38, 0.48] : [0.5, clamp(free / 2 + 0.04, 0.24, 0.35)],
+        };
+      }
       const [first, ...more] = stop.photos;
       const size = first ? sizeOf(first) : [1.64, 2.05];
       const wide = size[0] + (more.length ? 1.5 + (more.length > 1 ? 0.7 : 0) : 0.15) + (isWide ? 0.9 : 0);
@@ -396,23 +428,44 @@ export function createMapScene(canvas, sky, { stops, loose, school, still }) {
   const folkOf = (lifted) => (lifted > 0.5 ? [] : parts.pair.poses.filter(({ x }) => Number.isFinite(x)));
   const crowdOf = (lifted) => (lifted > 0.5 ? [] : [...folkOf(lifted), ...parts.pair.stuff()]);
 
+  const shell = new THREE.Box3();
+  const entry = new THREE.Vector3();
+  function aimAt(px, py) {
+    caster.setFromCamera({ x: (px / view.width) * 2 - 1, y: 1 - (py / view.height) * 2 }, camera);
+  }
+  function siteWithin(reach) {
+    let [best, near] = [undefined, reach];
+    plan.sites.forEach((site) => {
+      const { x, y, z, size, high } = site;
+      shell.min.set(x - PLACE.half * size, y, z - PLACE.rear * size);
+      shell.max.set(x + PLACE.half * size, y + high * 0.7 * size, z + PLACE.front * size * 0.8);
+      const far = caster.ray.intersectBox(shell, entry) ? entry.distanceTo(caster.ray.origin) : Infinity;
+      if (far < near) [best, near] = [site, far];
+    });
+    return best;
+  }
+
   function thingAt(px, py) {
     const { land, critters } = parts;
+    aimAt(px, py);
+    const site = siteWithin(30);
     let [best, score] = [undefined, 1];
     [...critters.things(), ...land.things()].forEach((thing) => {
+      if (site && thing.name !== site.id && thing.z < site.z + PLACE.front * site.size * 0.8) return;
       const [x, foot] = project(thing.x, thing.y, thing.z);
       if (corner.z > 1) return;
       const [, top] = project(thing.x, thing.y + thing.tall, thing.z);
       const half = Math.max(thing.what === 'critter' ? FINGER : FINGER * 0.6, (foot - top) / 2);
       const wide = half * (thing.what === 'cloud' ? 1.9 : thing.what === 'giant' ? 1.1 : 0.85);
       const far = Math.hypot((px - x) / wide, (py - (foot + top) / 2) / (half * 1.08)) + (thing.what === 'critter' ? -0.4 : 0) - thing.z * 0.004 + plan.edges.near * 0.004;
+      if (site && thing.name === site.id && !best) best = thing;
       if (far < score) [best, score] = [thing, far];
     });
     return best;
   }
 
   function groundAt(px, py) {
-    caster.setFromCamera({ x: (px / view.width) * 2 - 1, y: 1 - (py / view.height) * 2 }, camera);
+    aimAt(px, py);
     const { origin, direction } = caster.ray;
     if (direction.y > -0.02) return undefined;
     const t = (0.1 - origin.y) / direction.y;
@@ -586,10 +639,10 @@ export function createMapScene(canvas, sky, { stops, loose, school, still }) {
     }),
 
     pick(x, y) {
-      caster.setFromCamera({ x: (x / view.width) * 2 - 1, y: 1 - (y / view.height) * 2 }, camera);
+      aimAt(x, y);
       const own = parts.prints.faces();
       const [hit] = caster.intersectObjects(own.map(({ face }) => face), false);
-      if (!hit) return undefined;
+      if (!hit || siteWithin(hit.distance)) return undefined;
       const found = own.find(({ face }) => face === hit.object);
       return {
         photo: found.photo,
@@ -602,12 +655,8 @@ export function createMapScene(canvas, sky, { stops, loose, school, still }) {
     async compile() {
       await renderer.compileAsync(scene, camera);
       await spread(warm());
-      const pictures = new Set();
-      scene.traverse(({ material }) => [material].flat().filter(Boolean).forEach(({ map, emissiveMap, bumpMap, userData }) => {
-        [map, emissiveMap, bumpMap, ...(userData.extra ?? [])].forEach((texture) => { if (texture?.image) pictures.add(texture); });
-      }));
       await spread(function* upload() {
-        for (const texture of pictures) {
+        for (const texture of picturesOf(scene)) {
           renderer.initTexture(texture);
           yield;
         }

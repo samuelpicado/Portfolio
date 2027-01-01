@@ -2,15 +2,19 @@ import { solid } from './room.js';
 
 export const SCHOOL = { half: 2.5, front: 1.2, rear: 1.26, steps: 0.27, rise: 0.06, away: 2.66, room: 2.65 };
 export const RAINBOW = { back: 4.4, rest: 3.7, thick: 0.112, gap: 0.2, flat: 0.94 };
-export const rainbowOf = (isWide) => (isWide ? 3.3 : 2.7);
-export const pencilAt = (isWide, k) => (isWide ? rainbowOf(isWide) + 0.45 + k * 0.34 : rainbowOf(isWide) - 1.5 + k * 0.32);
+export const rainbowOf = (isWide, isSnug) => (isWide ? (isSnug ? 3 : 3.3) : 2.7);
+export const pencilAt = (isWide, k, isSnug) => {
+  if (isWide && !isSnug) return rainbowOf(isWide) + 0.45 + k * 0.34;
+  return isWide ? 1.35 + k * 0.3 : rainbowOf(isWide) - 1.5 + k * 0.32;
+};
 
-export function settleSchool({ x, z }, landAt, isWide) {
+export function settleOn({ half, front, rise, away }, { x, z }, landAt, isWide) {
   const size = isWide ? 1 : 0.86;
-  const { half, front, rise, away } = SCHOOL;
   const lands = Array.from({ length: 21 }, (_, i) => landAt(x + (i / 10 - 1) * half * size));
   return { x, z: z - away - front * size, y: Math.max(...lands) + rise, size };
 }
+
+export const settleSchool = (spot, landAt, isWide) => settleOn(SCHOOL, spot, landAt, isWide);
 
 export function reserveSchool({ x, y, z, size }) {
   const { half, front, rear, steps } = SCHOOL;
@@ -21,9 +25,9 @@ export function reserveSchool({ x, y, z, size }) {
   ];
 }
 
-export function reserveShow(zone, { x, z }, y, isWide) {
+export function reserveShow(zone, { x, z }, y, isWide, isSnug) {
   if (zone !== 2) return [];
-  const outer = rainbowOf(isWide);
+  const outer = rainbowOf(isWide, isSnug);
   const inner = outer - RAINBOW.gap * 5;
   const legs = [-1, 1].map((side) => solid(x + (side * (outer + inner)) / 2, z - RAINBOW.back, { hx: (outer - inner) / 2 + 0.16, hz: 0.2, low: y, high: y + 2.2, what: 'show' }));
   const arch = Array.from({ length: 9 }, (_, i) => {
@@ -31,6 +35,6 @@ export function reserveShow(zone, { x, z }, y, isWide) {
     const reach = (outer + inner) / 2;
     return solid(x + Math.cos(turn) * reach, z - RAINBOW.back, { hx: 0.62, hz: 0.2, low: y + Math.sin(turn) * inner * 0.8, high: y + Math.sin(turn) * outer * RAINBOW.flat + 0.24, what: 'show' });
   });
-  const [first, last] = [pencilAt(isWide, 0), pencilAt(isWide, 5)];
+  const [first, last] = [pencilAt(isWide, 0, isSnug), pencilAt(isWide, 5, isSnug)];
   return [...legs, ...arch, solid(x + (first + last) / 2, z - RAINBOW.rest, { hx: (last - first) / 2 + 0.14, hz: 0.16, low: y, high: y + 1.4, what: 'show' })];
 }

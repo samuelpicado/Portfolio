@@ -6,6 +6,7 @@ import { HOLE, TURN } from './aventura/pair-sewing.js';
 import { bodyOf, createRoom, gapOf, solid } from './aventura/room.js';
 import { reserveSchool, reserveShow, SCHOOL, settleSchool } from './aventura/pair-stages.js';
 import { sizeIn, WORLDS } from './aventura/worlds.js';
+import { PLACE, reservePlace, settlePlace } from './lugares/places.js';
 import { BEHIND, fanOf, GARLAND, LOOSE, sizeOf } from './map-prints.js';
 
 const STEP = 6.3;
@@ -46,6 +47,7 @@ const TAU = Math.PI * 2;
 const SOLE = 0.31;
 const SHUFFLE = [[0, 0.08], [0.08, 0.08], [0.16, 0], [0, 0.16], [0.16, 0.12], [0.26, 0], [0.26, 0.14], [0.1, 0.24], [0.36, 0.06], [-0.12, 0.24], [0.3, 0.26], [0.44, 0]];
 const QUAY = { far: 0.86, near: 1.6, r: 0.5, long: 2.2 };
+const PASS = { half: 1.95, behind: 0.45, ahead: 3.55 };
 const clamp = (value, min = 0, max = 1) => Math.min(max, Math.max(min, value));
 
 const columnsFor = (count, aspect) => clamp(Math.round(Math.sqrt(count * aspect * 0.95)), 2, 6);
@@ -70,15 +72,21 @@ export function* planMap(stops, loose, aspect) {
   const columns = columnsFor(count, aspect);
   const isWide = aspect > 1;
   const first = stops.findIndex(({ kind }) => kind === 'chapter');
-  const rowAt = (row) => row * ROW + (first >= 0 && row > Math.floor(first / columns) ? SCHOOL.room : 0);
+  const isPlace = stops.map(({ kind }) => kind === 'place');
+  const depth = PLACE.away + (PLACE.front + PLACE.rear) * (isWide ? 1 : 0.86);
+  const setBack = (i) => ((i % columns) / columns) * ROW * CLIMB - Math.sin(i * 2.3) * (isPlace[i] ? 0.2 : 0.45);
+  const starts = [0];
+  stops.forEach((_, i) => {
+    const row = Math.floor(i / columns);
+    const need = isPlace[i] ? setBack(i) + depth + PASS.behind + PASS.ahead : ROW + (i === first ? SCHOOL.room : 0);
+    starts[row + 1] = Math.max(starts[row + 1] ?? 0, starts[row] + need, starts[row] + ROW);
+  });
+  const rowAt = (row) => starts[row];
   const places = stops.map((_, i) => {
     const row = Math.floor(i / columns);
     const along = i % columns;
     const across = row % 2 ? columns - 1 - along : along;
-    return {
-      x: (across - (columns - 1) / 2) * STEP + roll(-0.35, 0.35),
-      z: -(rowAt(row) + (along / columns) * ROW * CLIMB) + Math.sin(i * 2.3) * 0.45,
-    };
+    return { x: (across - (columns - 1) / 2) * STEP + roll(-0.35, 0.35) * (isPlace[i] ? 0.4 : 1), z: -rowAt(row) - setBack(i) };
   });
   const rows = Math.ceil(count / columns);
   const end = places.at(-1);
@@ -86,12 +94,16 @@ export function* planMap(stops, loose, aspect) {
   const fans = stops.map((stop) => (stop.kind === 'moment' ? fanOf(stop) : undefined));
   const knots = [];
   const marks = places.map(({ x, z }, i) => {
+    const way = Math.floor(i / columns) % 2 ? -1 : 1;
+    if (isPlace[i]) knots.push([x - way * PASS.half, z]);
     knots.push([x, z]);
     const mark = knots.length - 1;
     const next = places[i + 1];
-    if (!next || Math.floor(i / columns) === Math.floor((i + 1) / columns)) return mark;
-    const way = Math.floor(i / columns) % 2 ? -1 : 1;
-    const half = fans[i] ? Math.max(...fans[i].map((card) => way * card.x + card.size[0] / 2)) : GARLAND.half + 0.1;
+    if (!next || Math.floor(i / columns) === Math.floor((i + 1) / columns)) {
+      if (isPlace[i]) knots.push([x + way * PASS.half, z]);
+      return mark;
+    }
+    const half = fans[i] ? Math.max(...fans[i].map((card) => way * card.x + card.size[0] / 2)) : isPlace[i] ? PLACE.half + 0.5 : GARLAND.half + 0.1;
     const out = way * (half + 0.95);
     knots.push([x + way * (half + 0.1), z + 0.04], [x + out, z - 1.05], [next.x + mix(out, way * 2.1, 0.4), next.z + 1.5], [next.x + way * 1.1, next.z + 0.2]);
     return mark;
@@ -210,12 +222,15 @@ export function* planMap(stops, loose, aspect) {
   };
   const stitches = seams.flatMap(({ first, many }, leg) => Array.from({ length: many }, (_, i) => ({ from: seamAt(first + i + HOLE), to: seamAt(first + i + 1 - HOLE), leg })));
 
+  const sites = stops.flatMap(({ kind, id }, i) => (kind === 'place' ? [{ ...settlePlace(id, places[i], landAt, isWide), at: i }] : []));
+  const toSite = (x, z) => sites.reduce((near, site) => Math.min(near, Math.hypot(Math.max(0, Math.abs(x - site.x) - PLACE.half * site.size), Math.max(0, z - site.z - PLACE.front * site.size, site.z - PLACE.rear * site.size - z))), 9);
   const ponds = acts.flatMap((act, leg) => {
     if (act !== 'boat') return [];
     return [Array.from({ length: 33 }, (_, i) => {
       const part = i / 32;
       const { x, z } = pathAt(leg + POND.from + (POND.to - POND.from) * part);
-      return { x, z, half: 1.12 * Math.sin(part * Math.PI) ** 0.42 * (1 + 0.1 * Math.sin(part * 15 + leg)) + 0.02 };
+      const half = 1.12 * Math.sin(part * Math.PI) ** 0.42 * (1 + 0.1 * Math.sin(part * 15 + leg)) + 0.02;
+      return { x, z, half: Math.max(0.02, Math.min(half, toSite(x, z) - 0.14)) };
     })];
   });
   const trail = legs.slice(0, -1).flatMap(({ points }, leg) => points.filter((_, k) => k % 3 === 0).map(({ x, z }) => ({ x, z, zone: zones[leg] })));
@@ -246,8 +261,8 @@ export function* planMap(stops, loose, aspect) {
   const standing = places.map(({ x, z }, i) => ({ x, z, kind: stops[i].kind }));
   const inFootprint = (x, z, more = 0) => standing.some((stop) => {
     if (stop.kind === 'end') return Math.abs(x - stop.x) < 2.1 + more && z > stop.z - 3.6 - more && z < stop.z + 1 + more;
-    const half = stop.kind === 'chapter' ? 2.5 : stop.kind === 'start' ? 1.6 : 2;
-    const back = stop.kind === 'moment' ? 3.2 : 1.7;
+    const half = stop.kind === 'chapter' ? 2.5 : stop.kind === 'place' ? PLACE.half + 0.25 : stop.kind === 'start' ? 1.6 : 2;
+    const back = stop.kind === 'moment' ? 3.2 : stop.kind === 'place' ? depth + 0.2 : 1.7;
     return Math.abs(x - stop.x) < half + more && z > stop.z - back - more && z < stop.z + 1.1 + more;
   });
   const size = sizeFor(isWide);
@@ -262,7 +277,8 @@ export function* planMap(stops, loose, aspect) {
   };
   const cards = standing.flatMap((stop, i) => fans[i]?.map((card) => ({ ...card, x: stop.x + card.x, z: stop.z + card.z, body: flatOf(stop, card) })) ?? []);
   const school = first < 0 ? undefined : { ...settleSchool(places[first], landAt, isWide), at: first };
-  const campus = school ? reserveSchool(school) : [];
+  const snug = places.map(({ x, z }) => sites.some((site) => Math.abs(site.x - x) < STEP + 1 && Math.abs(site.z - z) < 5));
+  const campus = [...(school ? reserveSchool(school) : []), ...sites.flatMap(reservePlace)];
   const facesSchool = (x, z, half, spread, deep) => {
     if (!school) return false;
     const behind = places[first].z - z;
@@ -283,7 +299,7 @@ export function* planMap(stops, loose, aspect) {
     const [front, aside] = [z - stop.z, Math.abs(x - stop.x)];
     if (front < -0.8) return false;
     if (aspect < 1) return front < 15 && aside < 1.7 + size;
-    if (front < 3.4) return aside < 1.8 + size + (stop.kind === 'chapter' ? 0.9 : 0);
+    if (front < 3.4) return aside < 1.8 + size + (stop.kind === 'chapter' || stop.kind === 'place' ? 0.9 : 0);
     return front < 8.4 && aside < 0.62 * (8.4 - front) + size;
   });
   const onLabel = (x, z) => labels.some((label, i) => stops[i].place && Math.abs(x - label.x) < 1.9 && z > label.z - 0.76 && z < label.z + 0.9);
@@ -308,10 +324,11 @@ export function* planMap(stops, loose, aspect) {
     const [a, b] = road[i];
     return solid((a + x) / 2, (b + z) / 2, { hx: Math.hypot(x - a, z - b) / 2, r: 0.25, turn: Math.atan2(b - z, x - a), low: -1, high: landAt(x) + 0.62, what: 'road' });
   });
-  const crossOf = (road) => paved(road).filter((one) => still.some((other) => gapOf(one, other) < 0.08)).length;
+  const walls = still.filter(({ x, low }) => low < landAt(x) + 0.7);
+  const crossOf = (road) => paved(road).filter((one) => walls.some((other) => gapOf(one, other) < 0.08)).length;
   const roomAt = (x, z) => {
     const wheel = solid(x, z, { r: 0.25 });
-    return still.reduce((least, other) => Math.min(least, gapOf(wheel, other)), 9);
+    return walls.reduce((least, other) => Math.min(least, gapOf(wheel, other)), 9);
   };
   const dodge = (road, axis) => {
     const path = road.map((point) => [...point]);
@@ -338,6 +355,32 @@ export function* planMap(stops, loose, aspect) {
     }
     return path;
   };
+  const thread = (road, axis) => {
+    const asides = Array.from({ length: 53 }, (_, k) => (k - 26) * 0.1);
+    const costs = road.map((point, i) => asides.map((aside) => {
+      const spot = point.map((value, k) => value + (k === axis ? aside : 0));
+      const next = road[i + 1]?.map((value, k) => value + (k === axis ? aside : 0)) ?? spot;
+      const free = Math.min(roomAt(...spot), roomAt((spot[0] + next[0]) / 2, (spot[1] + next[1]) / 2), 0.3);
+      return (free < 0.14 ? 60 + (0.14 - free) * 90 : 0.3 - free) + aside * aside * 0.05;
+    }));
+    const from = [];
+    const total = costs.reduce((before, own) => own.map((cost, k) => {
+      let [least, at] = [Infinity, k];
+      for (let n = Math.max(0, k - 6); n <= Math.min(asides.length - 1, k + 6); n += 1) {
+        const sum = before[n] + ((n - k) * 0.1) ** 2 * 6;
+        if (sum < least) [least, at] = [sum, n];
+      }
+      (from.at(-1)?.length < asides.length ? from.at(-1) : from[from.push([]) - 1]).push(at);
+      return least + cost;
+    }), asides.map(() => 0));
+    let at = total.indexOf(Math.min(...total));
+    const path = road.map((point) => [...point]);
+    for (let i = road.length - 1; i >= 0; i -= 1) {
+      path[i][axis] += asides[at];
+      at = from[i][at];
+    }
+    return path;
+  };
   const pave = (lay, axis) => {
     let best;
     [0, 0.3, -0.3, 0.6, -0.6, 0.9, -0.9].some((shift) => [1, 0.5, 1.4].some((bend) => {
@@ -346,8 +389,15 @@ export function* planMap(stops, loose, aspect) {
       if (!best || crossed < best.crossed) best = { road, crossed };
       return !crossed;
     }));
-    const bent = best.crossed ? dodge(best.road, axis) : best.road;
-    roads.push(best.crossed && crossOf(bent) < best.crossed ? bent : best.road);
+    if (best.crossed) {
+      [() => dodge(best.road, axis), () => thread(lay(0, 1), axis)].forEach((turn) => {
+        if (!best.crossed) return;
+        const road = turn();
+        const crossed = crossOf(road);
+        if (crossed < best.crossed) best = { road, crossed };
+      });
+    }
+    roads.push(best.road);
   };
   for (let row = 0; row < rows - 1; row += 1) {
     if (row % 2) pave((shift, bend) => Array.from({ length: 49 }, (_, i) => [edges.left + (wide * i) / 48, BANK - rowAt(row + 1) + shift + 0.5 * bend * Math.sin(i * 0.21 + row)]), 1);
@@ -451,7 +501,7 @@ export function* planMap(stops, loose, aspect) {
     if (kind === 'end') room.take([solid(x, z - 15 * HEART, { hx: 1.1, hz: 0.6, high: y + 3.2 })]);
     if (kind !== 'chapter') return;
     room.take([solid(x, z - GARLAND.back - 0.2, { hx: GARLAND.half + 0.2, hz: 0.42, high: y + 3.1, what: 'garland' }), ...pads[i].map((pad) => solid(pad.x, pad.z, { r: 0.54, high: y + 1.6 }))]);
-    room.take(reserveShow(zones[i], { x, z }, y, isWide));
+    room.take(reserveShow(zones[i], { x, z }, y, isWide, snug[i]));
   });
   const pins = standing.flatMap(({ kind, x, z }, i) => {
     if (kind === 'end') return [{ x, z: z - 0.7, kind, at: i }];
@@ -471,11 +521,15 @@ export function* planMap(stops, loose, aspect) {
     });
     return { ...here, x, z, y: landAt(x) + bridgeAt(x, z), leg, part: clamp(part, 0, 0.9999) };
   };
-  const track = { pathAt, landAt, bridgeAt, spotAt, berths, long, legs: legs.length, acts, rests, pins };
+  const track = { pathAt, landAt, bridgeAt, spotAt, berths, long, legs: legs.length, acts, rests, pins, sites };
   const isRoad = ({ what }) => what === 'road';
   const isLoose = ({ what }) => what === 'road' || what === 'show';
-  const views = [...cards.map(({ x, z, size: [broad] }) => ({ x, z, half: broad / 2 + 0.24 })), ...(school ? [{ x: school.x, z: school.z, half: SCHOOL.half * school.size }] : [])];
+  const views = [...cards.map(({ x, z, size: [broad] }) => ({ x, z, half: broad / 2 + 0.24 })), ...(school ? [{ x: school.x, z: school.z, half: SCHOOL.half * school.size }] : []), ...sites.map(({ x, z, size }) => ({ x, z, half: PLACE.half * size }))];
   const veils = (x, z) => views.some((view) => z > view.z + 0.1 && z < view.z + 6 && Math.abs(x - view.x) < view.half);
+  const isInFront = (x, z) => sites.some((site) => {
+    const front = z - site.z;
+    return front > 0 && front < (isWide ? 7 : 15) && Math.abs(x - site.x) < (PLACE.half * site.size + 0.35) * (1 - front / 22);
+  });
   const moor = (act, leg) => {
     const list = STANDS[act];
     const isFit = (body) => [() => false, isRoad, isLoose].findIndex((skip) => room.isFree(body, { gap: 0.04, skip: (one) => (act === 'plane' && one.own === leg) || skip(one) }));
@@ -490,7 +544,7 @@ export function* planMap(stops, loose, aspect) {
         const [x, z] = [here.x + own.x, here.z + own.z];
         const inner = side > 0 ? -1 : 1;
         const body = list.body.map(([dx, dz, more]) => solid(x + cos * dx * inner + sin * dz, z - sin * dx * inner + cos * dz, { turn: here.turn, low: -1, high: landAt(x) + list.high, what: 'prop', ...more }));
-        const level = isFit(body);
+        const level = act === 'zip' && isInFront(x, z) ? -1 : isFit(body);
         const veil = act === 'zip' && veils(x, z) ? 0.5 : 0;
         if (level >= 0 && (!best || level + veil < best.level + best.veil)) best = { ...own, body, level, veil };
         return level + veil === 0;
@@ -587,14 +641,14 @@ export function* planMap(stops, loose, aspect) {
   yield;
   const pools = standing.map((stop, i) => {
     if (stop.kind !== 'chapter' || zones[i] !== 1) return undefined;
-    const [near, far, want, front, deep] = aspect < 1 ? [1.85, 2.5, 0.92, 2.3, 3.4] : [2.75, 4.3, 1.2, 1.5, 2.5];
+    const [near, far, want, front, deep] = aspect < 1 || snug[i] ? [1.85, 2.5, 0.92, 2.3, 3.4] : [2.75, 4.3, 1.2, 1.5, 2.5];
     return [-1, 1].map((side) => {
       let best;
       for (let a = near; a <= far; a += 0.15) {
         for (let back = front; back <= 4.7; back += 0.15) {
           const [x, z] = [stop.x + side * a, stop.z - back];
           const isBridged = bridges.some((bridge) => Math.hypot(bridge.x - x, bridge.z - z) < bridge.half + want);
-          const room = Math.min(toTrail(x, z) - 0.36, toRiver(x, z) - 0.12, toRoad(x, z) - 0.42, toEdge(x, z) - 0.5, onCard(x, z, want + 0.1) ? 0 : 9, isBridged ? 0.4 : 9);
+          const room = Math.min(toTrail(x, z) - 0.36, toRiver(x, z) - 0.12, toRoad(x, z) - 0.42, toEdge(x, z) - 0.5, onCard(x, z, want + 0.1) ? 0 : 9, isBridged ? 0.4 : 9, toSite(x, z) - 0.48);
           const score = Math.min(want, room) * 3 - Math.abs(a - mix(near, far, side > 0 ? 0.62 : 0.42)) * 0.3 - Math.abs(back - deep) * 0.22;
           if (!best || score > best.score) best = { x, z, score, reach: clamp(room, want * 0.74, want) };
         }
@@ -951,7 +1005,7 @@ export function* planMap(stops, loose, aspect) {
   const isWalked = (x, z, half) => trail.some((point) => Math.abs(point.x - x) < half + 0.2 && Math.abs(point.z - z) < 0.75) || standing.some((stop) => Math.abs(stop.x - x) < half + 2 && z > stop.z - 0.3 && z < stop.z + 4.4);
 
   return {
-    count, columns, places, labels, edges, wide, panels, landAt, pathAt, stitches, seamOf, seamAt, rivers, riverAt, bridges, bridgeAt, parks, roads, shores, quays, blocks, pools, inPool, landmarks, clouds, boats, prints, critters, school,
+    count, columns, places, labels, edges, wide, panels, landAt, pathAt, stitches, seamOf, seamAt, rivers, riverAt, bridges, bridgeAt, parks, roads, shores, quays, blocks, pools, inPool, landmarks, clouds, boats, prints, critters, school, sites, snug,
     items, room, fans, pads, pins, rests,
     heart: { x: end.x, z: end.z - 15 * HEART, wide: 32 * HEART },
     aloft, sprouts, crossings, zebras, bumps, zoneAt, isWalked,

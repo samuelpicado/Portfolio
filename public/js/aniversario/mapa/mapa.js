@@ -9,7 +9,7 @@ import { requireInside } from '../comun/server.js';
 import { createWorldSound } from './aventura/world-sound.js';
 import { icon, isReady, KINDS } from './detalles/kinds.js';
 import { createMapSong } from './map-song.js';
-import { arrangeStory, readStory, sayDay, stampOf } from './map-story.js';
+import { arrangeStory, readStory, sayDay, saySpan, stampOf } from './map-story.js';
 
 const FOLLOW = 5.4;
 const WALK = 2.7;
@@ -237,6 +237,10 @@ function cardOf(stop, i) {
     look.addEventListener('click', () => { if (scene) lookWhole(true); else window.scrollTo({ top: 0 }); });
     if (!scene) look.textContent = 'Volver al principio';
     card.append(look);
+  } else if (stop.kind === 'place') {
+    card.append(make('p', 'map-date', saySpan(stop)), make('h3', 'map-name', stop.title));
+    if (stop.note) card.append(paragraphs(stop.note, 'map-note'));
+    if (stop.days > 2) card.append(make('p', 'map-facts', `Fotos de ${stop.days} días distintos`));
   } else {
     card.append(make('p', 'map-date', stop.isSealed ? 'La fecha está bajo candado' : sayDay(stop.date, stop.loose)), make('h3', 'map-name', stop.title));
     if (stop.text) {
@@ -345,7 +349,7 @@ function measure() {
     if (stop.kind === 'start') rest = isWide ? (height - tall) * 0.46 : height * 0.14;
     else if (stop.kind === 'chapter') rest = isWide ? height * 0.66 : height * 0.56;
     else if (stop.kind === 'end') rest = isWide ? (height - tall) / 2 : Math.min(height * 0.58, height - tall - 32);
-    else rest = isWide ? (height - tall) / 2 : height * 0.56;
+    else rest = isWide ? (height - tall) / 2 : height * (stop.kind === 'place' ? 0.61 : 0.56);
     rest = Math.round(Math.max(SAFE, rest));
     const pinned = stop.kind === 'end' ? rest : Math.round(Math.min(rest, height - tall - (isWide ? 34 : 20)));
     own.rest = rest;
@@ -424,6 +428,7 @@ function fillNames() {
     button.type = 'button';
     button.dataset.kind = stop.kind;
     if (stop.kind === 'moment') button.append(make('b', '', stop.title), make('span', '', stop.isSealed ? '' : sayDay(stop.date, true)));
+    else if (stop.kind === 'place') button.append(make('b', '', stop.title), make('span', '', sayDay(stampOf(stop.day), true)));
     else button.append(make('b', '', { start: 'Inicio', chapter: stop.name, end: 'Tres años' }[stop.kind]));
     button.addEventListener('click', () => {
       sound.play('pass', i % 10, 0.9);
@@ -604,6 +609,7 @@ function tick(time) {
     if (stops[here]) {
       sound.play('pass', here % 10, 0.8);
       if (stops[here].stop.kind === 'moment') sound.play('paper', 0.3, 0.32);
+      if (stops[here].stop.kind === 'place') worldSound.arrive(stops[here].stop.id);
     }
   }
   frame = requestAnimationFrame(tick);
@@ -627,7 +633,7 @@ function lay(made) {
   sungFrom = stops.findIndex(({ stop }) => stop.kind === 'chapter' && stop.year === SUNG);
   if (sungFrom < 0) sungFrom = Infinity;
   way.replaceChildren(...stops.map(({ section }) => section));
-  stops.filter(({ stop }) => stop.kind === 'moment').forEach(({ section }, i) => { section.dataset.side = i % 2 ? 'right' : 'left'; });
+  stops.filter(({ stop: { kind } }) => kind === 'moment' || kind === 'place').forEach(({ section }, i) => { section.dataset.side = i % 2 ? 'right' : 'left'; });
   arrived = 0;
   hasBurst = false;
   const isBlank = !arranged.stops.some(({ kind }) => kind === 'moment');

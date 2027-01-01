@@ -1,3 +1,4 @@
+import { PLACE } from '../lugares/places.js';
 import { clamp, mix, playAct, smooth, span, SPOOL, SPOTS } from './pair-acts.js';
 
 const NEAR = 0.1;
@@ -10,6 +11,7 @@ export function restsOf(stops, { places, pads }, halfOf, isWide) {
     if (stop.kind === 'start') return [[x - 0.28, z + 0.34], [x + 0.62, z + 0.42]];
     if (stop.kind === 'chapter') return pads[i].map((pad) => [pad.x, pad.z]);
     if (stop.kind === 'end') return [[x - 0.62, z + 0.42], [x + 0.62, z + 0.42]];
+    if (stop.kind === 'place') return [-1, 1].map((side) => [x + side * PLACE.beside * (isWide ? 1 : 0.86), z - PLACE.step]);
     const half = halfOf(stop);
     return isWide ? [[x - half - 0.34, z + 0.2], [x + half + 0.34, z + 0.28]] : [[x - half + 0.24, z + 0.5], [x + half - 0.24, z + 0.56]];
   });
@@ -21,6 +23,7 @@ const APART = 0.6;
 const PIN = 0.4;
 const POST = 0.42;
 const CLOSE = 0.52;
+const GIRTH = 0.35;
 const LAST = [0.82, 0.84, 0.86, 0.88, 0.9, 0.92, 0.94, 0.96, 0.98, 0.999];
 const STEP = { wide: 0.25, high: 0.24 };
 const groundOf = (own) => 1 - Math.max(own.sit ?? 0, own.hang ?? 0, own.wide ?? 0, own.lay ?? 0, own.air ?? 0, own.climb ?? 0);
@@ -39,7 +42,7 @@ export function spoolAt({ pathAt, long, berths }, leg, p) {
   };
 }
 
-export function createRoute({ pathAt, spotAt, landAt, bridgeAt, long, legs, acts, rests, pins, berths }, stops, size) {
+export function createRoute({ pathAt, spotAt, landAt, bridgeAt, long, legs, acts, rests, pins, berths, sites }, stops, size) {
   function along(leg, p) {
     return (ahead, aside) => {
       const here = pathAt(leg + clamp(p + ahead / long(leg), 0, 1));
@@ -121,6 +124,15 @@ export function createRoute({ pathAt, spotAt, landAt, bridgeAt, long, legs, acts
         if (across >= 1 || pose.z < pin.z - 0.3) return;
         const short = pin.z + PIN * size * Math.sqrt(1 - across * across) - pose.z;
         if (short > 0) pose.z += short * smooth(clamp((1 - across) * 3)) * Math.max(0, groundOf(pose));
+      });
+    });
+    sites.forEach((site) => {
+      if (site.at !== stop && site.at !== leg && site.at !== leg + 1) return;
+      const front = site.z + (PLACE.front + 0.05) * site.size + GIRTH * size;
+      poses.forEach((pose) => {
+        const short = front - pose.z;
+        const aside = (PLACE.half + 0.25) * site.size + GIRTH * size - Math.abs(pose.x - site.x);
+        if (short > 0 && short < 1.4 && aside > 0) pose.z += short * smooth(clamp(aside * 2.6)) * Math.max(0, groundOf(pose));
       });
     });
     const gap = [her.x - him.x, her.z - him.z];

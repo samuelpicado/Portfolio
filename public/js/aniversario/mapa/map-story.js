@@ -1,6 +1,7 @@
 import { keyOf, readDay } from '../comun/photos.js';
 import { ask, session } from '../comun/server.js';
 import { dateOf, nameOf, yearOf } from '../comun/years.js';
+import { PLACES } from './lugares/places.js';
 
 const YEARS = 3;
 const SHELF = 'mapa';
@@ -67,6 +68,10 @@ export const NOTES = {
   final: { name: 'Al llegar al final', hint: 'Lo último que se lee, junto al corazón.' },
 };
 
+export const placesOf = ({ lugares = [] }) => lugares.filter(({ id, desde }) => PLACES[id] && readDay(desde)).map(({ id, desde, hasta, dias, titulo }) => ({
+  kind: 'place', id, title: titulo || PLACES[id].name, day: readDay(desde), until: readDay(hasta), days: dias, photos: [],
+}));
+
 const blank = () => ({ moments: {}, notes: {} });
 function readShelf() {
   try {
@@ -106,6 +111,13 @@ const daysBetween = (from, to) => Math.round((to - from) / DAY);
 export function ideaDay({ known, add = 0 }, data) {
   const day = known && readDay(data[known]);
   return day ? stampOf(addYears(day, add)) : '';
+}
+
+export function saySpan({ day, until, days = 1 }) {
+  const [first, last] = [day, until ?? day].map(stampOf);
+  if (first === last || days < 2) return sayDay(first);
+  const isPair = days === 2 && first.slice(0, 7) === last.slice(0, 7);
+  return isPair ? `${day.getDate()} y ${sayDay(last)}` : `Desde el ${sayDay(first)}`;
 }
 
 export function sayDay(date, loose) {
@@ -149,8 +161,9 @@ export function arrangeStory({ moments, notes }, photos, data) {
     ...moment, kind: 'moment', i, day: readDay(moment.date), keys: moment.photos, photos: moment.photos.map((key) => known.get(key)).filter(Boolean),
   })).map((moment) => ({ ...moment, year: yearOf(moment.day, start, early) }))
     .sort((a, b) => isBefore(a.day, b.day) || a.i - b.i);
+  const sites = placesOf(data).map((site) => ({ ...site, year: yearOf(site.day, start, early), note: notes[site.id] }));
   const own = photos.filter(({ isSample }) => !isSample);
-  const years = new Set(shown.map(({ year }) => year));
+  const years = new Set([...shown, ...sites].map(({ year }) => year));
   if (start) for (let year = early && early < start ? -1 : 0; year < YEARS; year += 1) years.add(year);
   const noteOf = (year) => notes[Object.keys(NOTES).find((name) => NOTES[name].year === year)];
 
@@ -159,7 +172,7 @@ export function arrangeStory({ moments, notes }, photos, data) {
     const chapter = chapterOf(year, start, early);
     if (year === -1 && data.pasos?.dice) Object.assign(chapter, { says: data.pasos.dice, days: undefined });
     const count = own.filter(({ date }) => date && yearOf(readDay(date), start, early) === year).length;
-    stops.push({ ...chapter, note: noteOf(year), count }, ...shown.filter((moment) => moment.year === year));
+    stops.push({ ...chapter, note: noteOf(year), count }, ...[...sites, ...shown].filter((stop) => stop.year === year).sort((a, b) => isBefore(a.day, b.day)));
   });
   const end = start && addYears(start, YEARS);
   stops.push({

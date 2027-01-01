@@ -56,6 +56,43 @@ const THINGS = {
   wide: () => [['wood-knock', { level: 0.75, rate: 0.72 }], ['puff', { level: 0.5, late: 0.09 }]],
   shop: () => [['wood-knock', { level: 0.6 }], tine(6, 0.36, 0.08), tine(8, 0.24, 0.17)],
   school: () => [...peal(6, 0.5), ['wood-knock', { level: 0.4, rate: 0.7 }]],
+  casa: () => [
+    ['blow', { level: 0.5, late: 0.06, rate: 1.1 }], ['blow', { level: 0.3, late: 0.3, rate: 1.3 }], tine(2, 0.34, 0.1, -0.2), tine(4, 0.3, 0.24), tine(6, 0.26, 0.38, 0.2),
+    ['claws', { level: 0.4, late: 0.34, rate: 0.8, pan: -0.1 }], ['claws', { level: 0.34, late: 0.68, rate: 0.84, pan: -0.1 }], ['match', { level: 0.5, late: 2.36, pan: -0.25 }], tine(8, 0.2, 2.7, -0.2),
+  ],
+  madera: () => [
+    ['button', { level: 0.6, rate: 0.66 }], ['button', { level: 0.36, late: 0.17, rate: 0.72 }], ['wood-creak', { level: 0.5, late: 0.12, rate: 0.84 }], ['wood-low', { level: 0.5, late: 0.5, rate: 1.1 }],
+    ...[1, 3, 5, 7].map((step, i) => tine(step, 0.3 - i * 0.03, 0.3 + i * 0.13, i * 0.2 - 0.3)), ['claws', { level: 0.34, late: 0.44, rate: 1.3, pan: 0.2 }],
+  ],
+  picnic: () => [
+    ['whoosh', { level: 0.34, late: 0.05, rate: 0.7 }], ...Array.from({ length: 9 }, (_, i) => ['leaf', { level: some(0.3, 0.6), late: 0.1 + i * 0.26 + some(0, 0.1), rate: some(0.9, 1.4), pan: some(-0.6, 0.6) }]),
+    ...Array.from({ length: 11 }, (_, i) => ['step-felt', { level: 0.34, late: 0.4 + i * 0.34, rate: 1.5 + (i % 2) * 0.2, pan: Math.sin(i * 1.1) * 0.5 }]), ['drop', { level: 0.4, late: 1.3, rate: 0.8 }], ['drop', { level: 0.3, late: 2.7, rate: 1.1 }],
+  ],
+  estadio: () => [
+    ['puff', { level: 0.9, late: 0.1, rate: 0.7, pan: -0.4 }], ['puff', { level: 0.9, late: 0.14, rate: 0.74, pan: 0.4 }], ['whoosh', { level: 0.4, late: 0.14, rate: 1.1 }],
+    ...Array.from({ length: 10 }, (_, i) => ['stamp', { level: i % 2 ? 0.34 : 0.7, late: 0.3 + i * 0.5, rate: i % 2 ? 1.5 : 0.5, loose: 0.02 }]),
+    ...Array.from({ length: 12 }, (_, i) => ['paper-tick', { level: some(0.16, 0.34), late: 1 + i * 0.24 + some(0, 0.12), rate: some(1, 1.7), pan: some(-0.8, 0.8) }]), tine(0, 0.3, 0.3, -0.3), tine(4, 0.28, 1.3, 0.3), tine(2, 0.28, 2.3, -0.2), tine(5, 0.26, 3.3, 0.2),
+  ],
+  playa: () => [
+    ['cloth', { level: 0.5, rate: 0.8, pan: -0.2 }], ['wood-creak', { level: 0.4, late: 0.16, rate: 0.9, pan: -0.3 }], ['wood-creak', { level: 0.3, late: 1.36, rate: 1, pan: 0 }], ['wood-creak', { level: 0.2, late: 2.6, rate: 0.94, pan: -0.3 }],
+    ['splash', { level: 0.5, late: 0.5, rate: 0.62, pan: 0.2 }], ['splash', { level: 0.42, late: 2.5, rate: 0.56, pan: -0.2 }], ...[0, 1, 2].map((i) => ['step-sand', { level: 0.5, late: 0.3 + i * 0.35, rate: 1.3, pan: 0.2 }]),
+  ],
+  luces: () => [
+    ['button', { level: 0.6, rate: 0.6 }], ...[0, 1, 2, 3, 4, 5, 6, 7].map((step) => tine(step, 0.34 - step * 0.02, 0.36 + step * 0.15, step * 0.16 - 0.56)),
+    ['whoosh', { level: 0.4, late: 0.7, rate: 1.3, pan: -0.5 }], ['whoosh', { level: 0.3, late: 1.5, rate: 1.5, pan: 0.5 }], tine(9, 0.3, 2.4, 0.5),
+  ],
+  viaje: () => [
+    ['spout', { level: 0.5, rate: 0.7, pan: 0.3 }], ['splash', { level: 0.4, late: 0.3, rate: 0.7, pan: 0.3 }], ['puff', { level: 0.5, late: 0.1, rate: 0.6, pan: -0.5 }],
+    ...[0, 0.3, 1.5, 1.8].map((late, i) => ['thimble', { level: 0.42 - i * 0.05, late: 0.34 + late, rate: i % 2 ? 0.52 : 0.47, pan: -0.15 }]), ...[0, 2, 4, 6, 8].map((step, i) => tine(step, 0.26, 0.5 + i * 0.16, 0.1 + i * 0.08)),
+  ],
+  camino: () => [
+    ...Array.from({ length: 8 }, (_, i) => ['step-sand', { level: 0.5 - i * 0.04, late: 0.16 + i * 0.28, rate: 1.4 + (i % 2) * 0.16, pan: -0.2 + i * 0.05 }]), ...Array.from({ length: 8 }, (_, i) => ['step-sand', { level: 0.22 + i * 0.04, late: 3.2 + i * 0.28, rate: 1.4 + (i % 2) * 0.16, pan: 0.2 - i * 0.05 }]),
+    ['bird', { level: 0.5, late: 0.1, pan: 0.3 }], ['bird', { level: 0.34, late: 0.7, rate: 1.2, pan: 0.5 }], ['paper-flap', { level: 0.34, late: 0.14, rate: 1.6, pan: 0.3 }], ['paper-flap', { level: 0.3, late: 0.3, rate: 1.7, pan: 0.4 }], ['leaf', { level: 0.5, late: 0.4 }],
+  ],
+  jardin: () => [
+    ['leaf', { level: 0.8, rate: 0.8 }], ['leaf', { level: 0.5, late: 0.18, rate: 1.1, pan: 0.3 }], ['tulle', { level: 0.7, late: 0.16, pan: -0.3 }], ['tulle', { level: 0.5, late: 0.8, rate: 1.2, pan: 0.2 }],
+    ...[5, 8, 6, 9, 7].map((step, i) => tine(step, 0.2, 0.5 + i * 0.3, i % 2 ? 0.4 : -0.4)), ['claws', { level: 0.4, late: 0.3, rate: 0.9, pan: 0.2 }],
+  ],
   clock: () => [tine(0, 0.6), tine(2, 0.5, 0.34), tine(0, 0.36, 0.68)],
   mill: () => [['wood-creak', { level: 0.6 }], ['paper-flap', { level: 0.6, late: 0.16 }], ['paper-flap', { level: 0.5, late: 0.36 }], ['paper-flap', { level: 0.36, late: 0.6 }]],
   balloon: () => [['cloth', { level: 0.9, rate: 0.8 }], ['blow', { level: 0.36, late: 0.08, rate: 0.8 }]],
@@ -176,6 +213,7 @@ export function createWorldSound(sound) {
       sound.stock([...FIRST, ...VOICES, ...REST]);
     },
 
+    arrive(id) { sound.foley(THINGS[id]().filter(([, { late = 0 }]) => late < 1).map(([name, own]) => [name, { ...own, level: own.level * 0.3 }]), 0.3); },
     wake(zone) { sound.foley(WAKES[zone](), 0.3); },
     press() { sound.foley([['snap', { level: 0.95 }], ['stamp', { level: 0.7 }]]); },
     five() {
