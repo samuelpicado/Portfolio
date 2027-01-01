@@ -433,11 +433,11 @@ export function composeSounds(context, output, foley) {
       return 0.9;
     },
 
-    cannon(bus, at, { pan = 0, goal = 0, level = 1 } = {}) {
+    mortar(bus, at, { pan = 0, goal = 0, level = 1 } = {}) {
       spacious(bus, 0.22);
       near(bus, 0.16);
-      put(bus, 'cannon', at, 0.9 * level, { pan, loose: 0.7 });
-      put(bus, 'shell', at + 0.03, 0.62 * level, { pan: (pan + goal) / 2, loose: 0.3 });
+      put(bus, 'mortar', at, 0.92 * level, { pan, loose: 0.7 });
+      put(bus, 'shell', at + 0.07, 0.62 * level, { pan: (pan + goal) / 2, loose: 0.3 });
       return 1.4;
     },
 

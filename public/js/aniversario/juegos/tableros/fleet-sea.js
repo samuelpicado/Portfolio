@@ -323,11 +323,16 @@ export function createWeather(stage) {
       fly('heart', hearts, Array.from({ length: 16 }, () => path([0.5, 1.9], [1.8, 3.9], { size: [0.5, 1.15] })), from, 1500);
       fly('plank', plank, Array.from({ length: 9 }, () => path([0.5, 1.6], [1.6, 3.4], { size: [0.7, 1.3], spin: 14, heavy: 1.15 })), from, 1500);
     },
-    muzzle({ x, y, z, scale }, [wayX, wayY]) {
-      for (let i = 0; i < 9; i += 1) {
-        const pace = some(0.3, 2.2);
+    muzzle({ x, y, z, scale }, [wayX, wayY, wayZ]) {
+      puffs.add({
+        x, y, z, goZ: 0, from: 0.5 * scale, to: 1.15 * scale, life: 0.16, colors: ['#ffffff', '#ffe9a8'], alpha: 1,
+      });
+      for (let i = 0; i < 22; i += 1) {
+        const isFire = i < 7;
+        const pace = isFire ? some(1.6, 4.4) : some(0.5, 3.4);
+        const loose = isFire ? 0.35 : 0.75;
         puffs.add({
-          x, y, z, goX: (wayX * pace + some(-0.3, 0.3)) * scale, goY: (wayY * pace + some(-0.3, 0.3)) * scale, goZ: some(0.5, 1.6) * scale, from: 0.1 * scale, to: some(0.28, 0.5) * scale, life: some(0.35, 0.8), colors: i < 3 ? ['#fff2b0', '#ff9a4a'] : ['#ffffff', '#cdb4cf'], alpha: 0.85, drag: 3.2,
+          x, y, z, goX: (wayX * pace + some(-loose, loose)) * scale, goY: (wayY * pace + some(-loose, loose)) * scale, goZ: (wayZ * pace + some(-loose, loose)) * scale, from: 0.14 * scale, to: (isFire ? some(0.24, 0.4) : some(0.45, 0.95)) * scale, life: isFire ? some(0.16, 0.34) : some(0.7, 1.5), colors: isFire ? ['#fff2b0', '#ff9a4a'] : ['#ffffff', '#a9b0bd'], alpha: isFire ? 1 : 0.74, drag: 3.4,
         });
       }
     },

@@ -674,14 +674,24 @@ const RECIPES = {
     s.crackle(0.12, { length: 1.5, rate: 75, level: 0.46, low: 500, high: 3600, short: 0.008, spread: (t) => (1 - t) ** 1.5 });
     return s.finish({ loud: 0.3, drive: 1.3 });
   }],
-  cannon: [4, 1.3, (s) => {
-    s.hiss(0, { length: 0.022, low: 1400, high: 8200, level: 0.9, rise: 0.02, bend: 2 });
-    s.thump(0, { from: s.some(232, 258), to: 52, length: 0.3, level: 1.1 });
-    s.hiss(0, { length: 0.5, low: 60, high: (t) => mix(3400, 240, t ** 0.4), level: 0.8, rise: 0.012, bend: 3.4 });
-    s.ring(0.002, [[168, 1, 0.3], [347, 0.7, 0.2], [612, 0.45, 0.13], [1130, 0.24, 0.07]], { level: 0.3, hard: 0.4 });
-    s.ring(0.19, wood(s.some(176, 196), { long: 1.6, dull: 0.5 }), { level: 0.3, hard: 0.4 });
-    s.hiss(0.1, { length: 1, low: 50, high: 380, level: 0.3, rise: 0.1, bend: 2.6 });
-    return s.finish({ loud: 0.25, drive: 0.9 });
+  mortar: [5, 1.35, (s) => {
+    const tube = s.some(104, 118);
+    s.hiss(0, { length: 0.03, low: 900, high: 5200, level: 0.6, rise: 0.04, bend: 2 });
+    s.thump(0, { from: s.some(176, 196), to: 43, length: 0.36, level: 1.2 });
+    s.ring(0.004, [[tube, 1, 0.24], [tube * 2.02, 0.62, 0.16], [tube * 3.05, 0.34, 0.1], [tube * 5.1, 0.16, 0.05]], { level: 0.5, hard: 0.3 });
+    s.hiss(0.008, { length: 0.34, low: (t) => mix(240, 90, t), high: (t) => mix(1900, 260, t ** 0.5), q: 1.6, level: 0.62, rise: 0.05, bend: 2.6 });
+    s.ring(0.012, [[742, 1, 0.07], [1310, 0.5, 0.04], [2260, 0.26, 0.022]], { level: 0.12, hard: 0.6 });
+    s.ring(0.13, wood(s.some(150, 172), { long: 1.5, dull: 0.5 }), { level: 0.34, hard: 0.35 });
+    s.ring(0.24, wood(s.some(196, 224), { long: 1.1, dull: 0.4 }), { level: 0.15, hard: 0.35 });
+    s.hiss(0.12, { length: 1.05, low: 50, high: 420, level: 0.26, rise: 0.12, bend: 2.6 });
+    return s.finish({ loud: 0.25, drive: 0.8 });
+  }],
+  'mortar-turn': [3, 0.62, (s) => {
+    s.hiss(0, { length: 0.44, low: 130, high: (t) => mix(520, 900, Math.sin(t * Math.PI)), level: 0.3, rise: 0.3, bend: 1.4 });
+    for (let i = 0; i < 6; i += 1) s.ring(0.03 + i * 0.072 + s.some(0, 0.012), wood(s.some(270, 340), { dull: 0.5 }), { level: s.some(0.1, 0.2), hard: 0.45 });
+    s.ring(0.5, [[s.some(610, 680), 1, 0.06], [1420, 0.4, 0.03]], { level: 0.24, hard: 0.6 });
+    s.ring(0.502, wood(s.some(170, 196), { long: 1.2, dull: 0.4 }), { level: 0.4, hard: 0.35 });
+    return s.finish({ loud: 0.13, peak: 0.6 });
   }],
   shell: [4, 0.72, (s) => {
     const fall = s.some(0.94, 1.06);

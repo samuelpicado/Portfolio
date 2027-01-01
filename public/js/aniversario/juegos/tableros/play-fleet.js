@@ -1,6 +1,7 @@
 import {
   buildFoam, buildWater, createWeather, FULL, many, paintRim, RIM,
 } from './fleet-sea.js';
+import { createMortar, mortarPieces, mortarPlace, SPAN } from './fleet-mortar.js';
 import { badge, createYard, PERCHES, shipPieces } from './fleet-ships.js';
 import {
   begin, cellsOf, choose, fire, FLEET, isFree, NAMES, nameOf, open, scatterFleet, shipAt, SIDE, sunkOf,
@@ -14,11 +15,11 @@ const SMALL = 0.66;
 const ARTICLE = ['el portaaviones', 'el acorazado', 'el crucero', 'el submarino', 'la lancha'];
 const isTall = (width, height) => width / height < 1.25;
 const NEAR = { size: [FULL + 0.3, FULL + 0.5, 0.8], at: [0, 0] };
-const WHOLE = [{ size: [FULL * 2 + 1.2, FULL + 0.5, 0.8], at: [0, 0] }, { size: [FULL + 0.3, FULL * (1 + SMALL) + 1, 0.8], at: [0, 0] }];
+const OVER = SPAN - FULL / 2;
+const WHOLE = [{ size: [FULL * 2 + 1 + OVER * 2, FULL + 0.4 + OVER, 1.1], at: [0, OVER / 2] }, { size: [FULL + 0.3 + OVER, FULL * (1 + SMALL) + 0.9 + OVER, 1.1], at: [OVER / 2, OVER / 2] }];
 const LAMPS = { rose: '#ff6cbf', chrome: '#f1ecf6', gold: '#ffd27a' };
-const NOISES = ['cannon', 'shell', 'plume', 'blast', 'sink', 'moor'];
+const NOISES = ['mortar', 'mortar-turn', 'shell', 'plume', 'blast', 'sink', 'moor'];
 const PITCH = [0.1, 0.13, 0.17, 0.17, 0.24];
-const GUNS = [[1, 1.3, 0.5], [0, 0.95, 0.75], [2, 1, 0.45], [4, 0.6, 0.45], [3, 0.3, 0.75]];
 const spotOf = (cell) => [(cell % SIDE) - (SIDE - 1) / 2, (SIDE - 1) / 2 - Math.floor(cell / SIDE)];
 const middleOf = (place, own) => {
   const cells = cellsOf(place, FLEET[own]);
@@ -32,7 +33,7 @@ export default {
   thick: 0.7,
   tilt: [0.3, 0.56],
   frame: (width, height) => WHOLE[Number(isTall(width, height))],
-  pieces: (stage) => [...trayPieces(TRAY), ...heartPieces, ...shipPieces(stage)],
+  pieces: (stage) => [...trayPieces(TRAY), ...heartPieces, ...shipPieces(stage), ...mortarPieces(stage)],
 
   async play({
     stage, hands, sound, pictures, mode, level, first, settings, names, coatsOf, setBar, press, say, showTurn, showCard, keep, seat: mine, friend, decide, random, expect,
@@ -87,12 +88,14 @@ export default {
       const edge = stage.add(new THREE.ShapeGeometry(halo, 10), stage.keep(new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, depthWrite: false })), { parent: root, at: [0, 0, 0.028], casts: false, gets: false, order: 1 });
       const last = stage.add(new THREE.ShapeGeometry(frame, 8), fresh, { parent: root, casts: false, gets: false, order: 4 });
       last.visible = false;
+      const mortar = createMortar(stage, root, coatsOf[sea]);
+      mortar.root.visible = false;
       return {
-        root, ships, tag, roster, last, misses: many(stage, miss, stage.coats.ivory, root, 100), scorches: many(stage, scorch, stage.coats.deep, root, 17), wounds: many(stage, wound, stage.coats.rose, root, 17), edge, pinned: [],
+        root, ships, mortar, tag, roster, last, misses: many(stage, miss, stage.coats.ivory, root, 100), scorches: many(stage, scorch, stage.coats.deep, root, 17), wounds: many(stage, wound, stage.coats.rose, root, 17), edge, pinned: [],
       };
     });
     const bare = new Set(stage.world.children);
-    scatter(stage, pictures, isUpright ? [FULL, FULL * 1.7] : [FULL * 2, FULL]);
+    scatter(stage, pictures, isUpright ? [FULL + OVER, FULL * 1.7 + OVER] : [FULL * 2 + OVER * 2, FULL + OVER]);
     const photos = stage.world.children.filter((some) => !bare.has(some));
 
     const homes = [];
@@ -101,6 +104,19 @@ export default {
       const isTarget = sea === target;
       return isTarget ? { at: [0, (FULL * SMALL + 0.6) / 2], scale: 1 } : { at: [0, -(FULL + 0.6) / 2], scale: SMALL };
     };
+    const posts = [];
+    function post(sea, duration) {
+      const { mortar } = seas[sea];
+      const next = mortarPlace(sea, { isUpright, isTarget: sea === target });
+      const from = posts[sea] ?? next;
+      posts[sea] = next;
+      const stand = (part) => mortar.stand(from.at.map((value, i) => value + (next.at[i] - value) * part), from.scale + (next.scale - from.scale) * part);
+      if (!duration || from === next) {
+        stand(1);
+        return undefined;
+      }
+      return stage.tween(duration, (part) => { if (posts[sea] === next) stand(part); });
+    }
     const tagAt = ({ at, scale }) => [at[0] - (SIDE / 2) * scale, at[1] - (FULL / 2 - RIM * 0.47) * scale, 0.05];
     let isHiding = !state.fleets[0];
     let target = isVersus ? 1 - state.side : 1;
@@ -142,7 +158,22 @@ export default {
       const { at, scale } = homes[sea];
       return [at[0] + x * scale, at[1] + y * scale, z * scale];
     };
-    const settle = (duration) => Promise.all([0, 1].map((sea) => seat(sea, poseOf(sea, target), duration)));
+    const settle = (duration) => Promise.all([0, 1].flatMap((sea) => [seat(sea, poseOf(sea, target), duration), post(sea, duration)]));
+    const restOf = (sea) => {
+      const { at } = homes[1 - sea];
+      return { x: at[0], y: at[1] };
+    };
+    function raise(isQuick) {
+      return Promise.all(seas.map(({ mortar }, sea) => {
+        mortar.aim(restOf(sea), 0);
+        mortar.root.visible = true;
+        if (isQuick || isStill) return undefined;
+        const { scale } = posts[sea];
+        return stage.tween(460, (_, time) => {
+          mortar.root.scale.setScalar(Math.max(0.001, scale * (1 + 2.1 * (time - 1) ** 3 + 1.1 * (time - 1) ** 2)));
+        }, { delay: sea * 120 });
+      }));
+    }
     const optionsOf = (sea) => open(state).map((cell) => {
       const [x, y] = worldOf(sea, spotOf(cell));
       return { id: cell, x, y, r: 0.5 * homes[sea].scale, label: nameOf(cell) };
@@ -361,34 +392,34 @@ export default {
       });
     });
 
-    function muzzleOf(side, goal) {
-      const { root, ships } = seas[side];
-      const [gun, along, high] = GUNS.find(([own]) => ships[own].visible && !ships[own].userData.isRuined) ?? [];
-      if (!root.visible || gun === undefined) return hereOf(side, [0, -(FULL / 2 - RIM * 0.5)], 0.15);
-      const place = state.fleets[side][gun];
-      const own = [1, -1].map((way) => hereOf(side, deckOf(place, gun, (gun === 1 ? 1 : way) * (gun === 1 ? [1.55, -1.7][Number(way < 0)] : along)), high));
-      return own.sort((one, other) => Math.hypot(one.x - goal.x, one.y - goal.y) - Math.hypot(other.x - goal.x, other.y - goal.y))[0];
-    }
     const shell = stage.add(stage.kit.heartShape(0.44, 0.8), stage.coats.gold);
     shell.visible = false;
     async function shoot(cell) {
       const { side } = state;
       const sea = 1 - side;
       const goal = hereOf(sea, spotOf(cell), 0.1);
-      const from = muzzleOf(side, goal);
-      const way = Math.hypot(goal.x - from.x, goal.y - from.y) || 1;
+      const { mortar } = seas[side];
+      await mortar.aim(goal, 160);
+      const from = mortar.muzzle();
+      const [aside, along] = [goal.x - from.x, goal.y - from.y];
+      const way = Math.hypot(aside, along) || 1;
+      const lift = mortar.liftOf(goal);
+      const high = Math.min(7, (way * Math.tan(lift)) / Math.PI);
+      const long = 560 + way * 13;
       shell.position.set(from.x, from.y, from.z);
       shell.visible = !isStill;
       shell.material = stage.coats[coatsOf[side]];
-      sound.play('cannon', { pan: panOf(from.x), goal: panOf(goal.x) });
-      weather.muzzle(from, [(goal.x - from.x) / way, (goal.y - from.y) / way]);
+      sound.play('mortar', { pan: panOf(from.x), goal: panOf(goal.x) });
+      mortar.recoil();
+      const flat = Math.cos(lift);
+      weather.muzzle(from, [(aside / way) * flat, (along / way) * flat, Math.sin(lift)]);
       const [start, end] = [from, goal].map(({ x, y, z }) => new THREE.Vector3(x, y, z));
       let puffed = 0;
-      await stage.tween(640, (part) => {
+      await stage.tween(long, (part) => {
         shell.position.lerpVectors(start, end, part);
-        shell.position.z += Math.sin(part * Math.PI) * 5.2;
+        shell.position.z += Math.sin(part * Math.PI) * high;
         shell.rotation.set(part * 7, part * 3, 0);
-        shell.scale.setScalar(from.scale + (goal.scale - from.scale) * part - Math.sin(part * Math.PI) * 0.12);
+        shell.scale.setScalar((from.scale + (goal.scale - from.scale) * part) * (0.62 + 0.38 * Math.min(1, part * 5)));
         if (part - puffed < 0.055) return;
         puffed = part;
         weather.trail({ x: shell.position.x, y: shell.position.y, z: shell.position.z, scale: goal.scale });
@@ -435,6 +466,7 @@ export default {
         across.position.set(0, y, 0.02);
         down.position.set(x, 0, 0.02);
         const [left, high] = worldOf(sea, [x, y]);
+        seas[1 - sea].mortar.aim({ x: left, y: high });
         aim.set(nameOf(cell));
         aim.at = [left, high + (high > homes[sea].at[1] + 3.2 && !isUpright ? -1.5 : 1.5), 0.3];
         stage.mark([{ x: left, y: high, z: 0.04, kind: 'take', size: 1.25 * homes[sea].scale }]);
@@ -629,7 +661,10 @@ export default {
     target = isVersus ? 1 - state.side : 1;
     isHiding = false;
     tell(true);
-    if (kept) settle(0);
+    if (kept) {
+      settle(0);
+      raise(true);
+    }
     else {
       look(560);
       [0, 1].filter((sea) => !seas[sea].root.visible).forEach((sea) => {
@@ -637,6 +672,8 @@ export default {
         seat(sea, { at: isUpright ? [at[0] + 14, at[1]] : [(sea ? 1 : -1) * 22, 0], scale }, 0);
       });
       await settle(560);
+      sound.foley?.([['mortar-turn', { level: 0.5 }]]);
+      await raise();
     }
     stage.render();
 
