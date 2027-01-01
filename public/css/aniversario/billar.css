@@ -350,6 +350,17 @@
   .pool-ball b { font-size: .46rem; }
 }
 
+@media (max-width: 22.5rem) {
+  .pool-row { padding-inline: .4rem; }
+
+  .pool-ball {
+    inline-size: 1.1rem;
+    block-size: 1.1rem;
+  }
+
+  .pool-ball b { font-size: .4rem; }
+}
+
 @media (max-height: 30rem) {
   [data-game="pool"] .board-side { inset-block: 3.4rem .5rem; }
 
