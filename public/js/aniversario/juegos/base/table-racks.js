@@ -57,7 +57,7 @@ export function rackedBoard(name, { long, seed = 47 }) {
       const inside = stage.keep(new THREE.MeshLambertMaterial({ color: '#7d3270' }));
       const still = { parent, casts: false };
       const model = (part) => modelOf(stage, part);
-      stage.add(model('body'), all.plum, { at: [0, 0, -0.22], parent });
+      stage.add(model('body'), all.plum, { at: [0, 0, -0.24], parent });
       stage.add(model('frame'), wood, { at: [0, 0, EDGE - 0.055], parent });
       stage.add(model('under'), all.deep, { at: [0, 0, -0.48], parent });
       stage.add(model('gutters'), inside, still);
