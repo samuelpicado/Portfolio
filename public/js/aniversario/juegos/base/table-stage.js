@@ -382,7 +382,7 @@ export function createStage(canvas, tagsPlace, { reducedMotion }) {
       cloth.position.z = low;
       cloth.scale.set(40, 40, 1);
       shade.position.z = low + 0.002;
-      shade.scale.set(size[0] * view.scale * 1.32, size[1] * view.scale * 1.32, 1);
+      stage.spread(size);
       sun.shadow.needsUpdate = true;
       addMark();
       stage.resize();
@@ -487,6 +487,7 @@ export function createStage(canvas, tagsPlace, { reducedMotion }) {
         });
       }, { ease });
     },
+    spread([wide, tall]) { shade.scale.set(wide * view.scale * 1.32, tall * view.scale * 1.32, 1); },
     shine(place, [x, y] = [0, 0]) {
       shineFrom(sun, place);
       const target = sun.target.position.set(x * view.scale, y * view.scale, 0);

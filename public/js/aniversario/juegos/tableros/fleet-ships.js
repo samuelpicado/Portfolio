@@ -10,15 +10,16 @@ const post = (radius, tall, [x, y, z], top = radius) => [lathe([[0, 0], [radius,
 function outline(long, wide) {
   const [a, b] = [long / 2, wide / 2];
   const nose = wide * 0.95;
+  const round = Math.min(0.15, wide * 0.3);
   const shape = new THREE.Shape();
-  shape.moveTo(-a + 0.13, -b);
+  shape.moveTo(-a + round, -b);
   shape.lineTo(a - nose, -b);
   shape.quadraticCurveTo(a - nose * 0.32, -b * 0.92, a, 0);
   shape.quadraticCurveTo(a - nose * 0.32, b * 0.92, a - nose, b);
-  shape.lineTo(-a + 0.13, b);
-  shape.quadraticCurveTo(-a, b, -a, b - 0.15);
-  shape.lineTo(-a, -b + 0.15);
-  shape.quadraticCurveTo(-a, -b, -a + 0.13, -b);
+  shape.lineTo(-a + round, b);
+  shape.quadraticCurveTo(-a, b, -a, b - round);
+  shape.lineTo(-a, -b + round);
+  shape.quadraticCurveTo(-a, -b, -a + round, -b);
   return shape;
 }
 
@@ -84,6 +85,14 @@ const MODELS = [
     glow: [[new THREE.BoxGeometry(0.03, 0.4, 0.2).rotateY(-0.55), [0.25, 0, 0.47]]],
   }),
 ];
+
+export function badge(own) {
+  const long = FLEET[own] * 0.24;
+  const shape = outline(long, 0.24);
+  const ring = outline(long, 0.24);
+  ring.holes.push(new THREE.Path(outline(long - 0.1, 0.15).getPoints(12)));
+  return { long, whole: new THREE.ShapeGeometry(shape, 12), hollow: new THREE.ShapeGeometry(ring, 12) };
+}
 
 const shipOf = (stage, own) => stage.model(`ship-${own}`, () => Object.entries(MODELS[own](stage.kit)).map(([name, pieces]) => [name, joined(pieces)]));
 export const shipPieces = (stage) => MODELS.map((_, own) => () => shipOf(stage, own));

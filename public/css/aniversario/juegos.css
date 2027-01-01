@@ -1595,6 +1595,11 @@
 
 .board-tag.is-name[data-target] { color: #fff; }
 
+.board-tag.is-sea {
+  font-size: clamp(.68rem, calc(var(--unit) * .36), 1rem);
+  translate: 50% 0;
+}
+
 .board-tag.is-aim {
   padding: .42rem .7rem .46rem;
   border-radius: 999px;

@@ -1,9 +1,9 @@
-import { createYard, shipPieces } from './fleet-ships.js';
+import { badge, createYard, shipPieces } from './fleet-ships.js';
 import {
   begin, cellsOf, choose, fire, FLEET, isFree, NAMES, nameOf, open, scatterFleet, shipAt, SIDE, sunkOf,
 } from './rules-fleet.js';
 import {
-  heartPieces, joined, lathe, scatter, THREE, tray, trayPieces,
+  heartPieces, joined, lathe, rounded, scatter, THREE, tray, trayPieces,
 } from '../base/table-set.js';
 import { FINE } from '../../comun/sharpness.js';
 import { blank } from '../base/table-stage.js';
@@ -16,6 +16,9 @@ const SMALL = 0.66;
 const DECKS = [0.42, 0.72, 0.8, 0.46, 0.42];
 const ARTICLE = ['el portaaviones', 'el acorazado', 'el crucero', 'el submarino', 'la lancha'];
 const isTall = (width, height) => width / height < 1.25;
+const NEAR = { size: [FULL + 0.3, FULL + 0.5, 0.8], at: [0, 0] };
+const WHOLE = [{ size: [FULL * 2 + 1.2, FULL + 0.5, 0.8], at: [0, 0] }, { size: [FULL + 0.3, FULL * (1 + SMALL) + 1, 0.8], at: [0, 0] }];
+const LAMPS = { rose: '#ff6cbf', chrome: '#f1ecf6', gold: '#ffd27a' };
 const spotOf = (cell) => [(cell % SIDE) - (SIDE - 1) / 2, (SIDE - 1) / 2 - Math.floor(cell / SIDE)];
 const middleOf = (place, own) => {
   const cells = cellsOf(place, FLEET[own]);
@@ -97,16 +100,13 @@ const TRAY = { wide: SIDE, tall: SIDE, thick: 0.7, rim: RIM, radius: 0.7 };
 export default {
   thick: 0.7,
   tilt: [0.3, 0.56],
-  frame(width, height) {
-    if (isTall(width, height)) return { size: [FULL + 0.3, FULL * (1 + SMALL) + 1, 0.8], at: [0, 0] };
-    return { size: [FULL * 2 + 1.2, FULL + 0.5, 0.8], at: [0, 0] };
-  },
+  frame: (width, height) => WHOLE[Number(isTall(width, height))],
   pieces: (stage) => [...trayPieces(TRAY), ...heartPieces, ...shipPieces(stage)],
 
   async play({
     stage, hands, sound, pictures, mode, level, first, settings, names, coatsOf, setBar, press, say, showTurn, showCard, keep, seat: mine, friend, decide, random, expect,
   }, kept) {
-    const isUpright = isTall(stage.view.width, stage.view.height);
+    let isUpright = isTall(stage.view.width, stage.view.height);
     const isRepeated = settings.again !== 'no';
     const isVersus = mode === 'versus';
     const isStill = stage.isStill;
@@ -124,6 +124,10 @@ export default {
     const miss = joined([[new THREE.TorusGeometry(0.21, 0.045, 14, 56), [0, 0, 0.05]], [lathe([[0, 0], [0.11, 0], [0.12, 0.07], [0.07, 0.15], [0, 0.17]], { segments: 36, bevel: 0.02 }), [0, 0, 0.02]]]);
     const scorch = lathe([[0, 0], [0.34, 0], [0.31, 0.04], [0, 0.04]], { segments: 48, bevel: 0.01 });
     const wound = stage.kit.heartShape(0.46, 0.9);
+    const frame = rounded(0.95, 0.95, 0.16);
+    frame.holes.push(rounded(0.83, 0.83, 0.11, THREE.Path));
+    const fresh = stage.keep(new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.9, depthWrite: false }));
+    const gone = stage.keep(new THREE.MeshBasicMaterial({ color: '#b57fac' }));
     const many = (geometry, material, parent, count) => {
       const mesh = new THREE.InstancedMesh(geometry, material, count);
       mesh.customDepthMaterial = stage.manyShadowy;
@@ -146,12 +150,24 @@ export default {
         root.add(ship);
         return ship;
       });
-      const tag = stage.tag(seaName(sea), [0, 0, 0], 'is-name');
+      const tag = stage.tag(seaName(sea), [0, 0, 0], 'is-name is-sea');
+      const lamp = stage.keep(new THREE.MeshBasicMaterial({ color: LAMPS[coatsOf[sea]] }));
+      let along = SIDE / 2;
+      const roster = FLEET.map((_, i) => FLEET.length - 1 - i).map((own) => {
+        const { whole, hollow, long } = badge(own);
+        const mesh = stage.add(whole, lamp, { parent: root, at: [along - long / 2, -(FULL / 2 - RIM * 0.47), 0.03], casts: false, gets: false });
+        along -= long + 0.17;
+        return { own, mesh, hollow, isGone: false };
+      });
+      const last = stage.add(new THREE.ShapeGeometry(frame, 8), fresh, { parent: root, casts: false, gets: false, order: 4 });
+      last.visible = false;
       return {
-        root, ships, tag, misses: many(miss, stage.coats.ivory, root, 100), scorches: many(scorch, stage.coats.deep, root, 17), wounds: many(wound, stage.coats.rose, root, 17), pinned: [],
+        root, ships, tag, roster, last, misses: many(miss, stage.coats.ivory, root, 100), scorches: many(scorch, stage.coats.deep, root, 17), wounds: many(wound, stage.coats.rose, root, 17), pinned: [],
       };
     });
+    const bare = new Set(stage.world.children);
     scatter(stage, pictures, isUpright ? [FULL, FULL * 1.7] : [FULL * 2, FULL]);
+    const photos = stage.world.children.filter((some) => !bare.has(some));
     if (!isStill) stage.live((passed) => { clock.value += passed * 0.55; }, { isCalm: true });
 
     const homes = [];
@@ -160,7 +176,18 @@ export default {
       const isTarget = sea === target;
       return isTarget ? { at: [0, (FULL * SMALL + 0.6) / 2], scale: 1 } : { at: [0, -(FULL + 0.6) / 2], scale: SMALL };
     };
-    const tagAt = ({ at, scale }) => [at[0], at[1] - (FULL / 2 - RIM * 0.47) * scale, 0.05];
+    const tagAt = ({ at, scale }) => [at[0] - (SIDE / 2) * scale, at[1] - (FULL / 2 - RIM * 0.47) * scale, 0.05];
+    let isHiding = !state.fleets[0];
+    let target = isVersus ? 1 - state.side : 1;
+    let options = [];
+    let shown = WHOLE[Number(isUpright)];
+    function look(duration = 0) {
+      const from = shown.size;
+      shown = isHiding ? NEAR : WHOLE[Number(isUpright)];
+      photos.forEach((photo) => { photo.visible = !isHiding; });
+      const { size } = shown;
+      return stage.glide(shown, duration, { onStep: (part) => stage.spread(size.map((value, i) => from[i] + (value - from[i]) * part)) });
+    }
     function seat(sea, pose, duration = 520) {
       const { root, tag } = seas[sea];
       homes[sea] = pose;
@@ -175,6 +202,7 @@ export default {
       }
       const from = { x: root.position.x, y: root.position.y, scale: root.scale.x };
       return stage.tween(duration, (part) => {
+        if (homes[sea] !== pose) return;
         const [x, y, scale] = [from.x + (pose.at[0] - from.x) * part, from.y + (pose.at[1] - from.y) * part, from.scale + (pose.scale - from.scale) * part];
         root.position.set(x, y, Math.sin(part * Math.PI) * (pose.scale > from.scale ? 1.4 : 0));
         root.scale.setScalar(scale);
@@ -189,6 +217,28 @@ export default {
       const { at, scale } = homes[sea];
       return [at[0] + x * scale, at[1] + y * scale, z * scale];
     };
+    const settle = (duration) => Promise.all([0, 1].map((sea) => seat(sea, poseOf(sea, target), duration)));
+    const optionsOf = (sea) => open(state).map((cell) => {
+      const [x, y] = worldOf(sea, spotOf(cell));
+      return { id: cell, x, y, r: 0.5 * homes[sea].scale, label: nameOf(cell) };
+    });
+    function turnOver() {
+      const isNow = isTall(stage.view.width, stage.view.height);
+      if (isNow === isUpright) return;
+      isUpright = isNow;
+      look();
+      if (isHiding) return;
+      settle(0);
+      sight();
+      const fresher = optionsOf(1 - state.side);
+      options.forEach((option) => Object.assign(option, fresher.find(({ id }) => id === option.id)));
+      hands.refresh();
+    }
+    const { session } = stage;
+    window.addEventListener('resize', function again() {
+      if (session !== stage.session) window.removeEventListener('resize', again);
+      else setTimeout(() => { if (session === stage.session) turnOver(); }, 90);
+    });
 
     const turnOf = ({ isUpright: isDown }) => (isDown ? -Math.PI / 2 : 0);
     function moor(sea, own, place, isQuick) {
@@ -219,6 +269,11 @@ export default {
       seas[sea].ships.forEach((ship) => { ship.visible = false; });
     }
     const holder = new THREE.Object3D();
+    function point(sea, cell) {
+      const { last } = seas[sea];
+      last.visible = true;
+      last.position.set(...spotOf(cell), 0.03);
+    }
     function pin(sea, cell, isHit) {
       const { misses, scorches, wounds, pinned, ships } = seas[sea];
       const put = (mesh, at, i, size = 1) => {
@@ -237,6 +292,7 @@ export default {
         put(scorches, [...spotOf(cell), high], pinned.indexOf(cell), size);
         put(wounds, [...spotOf(cell), high + 0.12 * size], pinned.indexOf(cell), size);
       } else put(misses, [...spotOf(cell), 0], misses.count);
+      point(sea, cell);
       stage.stir();
     }
     async function surface(sea, own, isSunk) {
@@ -253,9 +309,17 @@ export default {
       });
     }
 
-    const tell = () => [0, 1].forEach((sea) => {
-      const left = state.fleets[sea] ? FLEET.length - sunkOf(state, sea).length : FLEET.length;
-      seas[sea].tag.set(`${seaName(sea)}: ${left === 1 ? '1 barco' : `${left} barcos`}`);
+    const leftOf = (sea) => FLEET.length - sunkOf(state, sea).length;
+    const tell = (isQuick) => [0, 1].forEach((sea) => {
+      const sunk = sunkOf(state, sea);
+      seas[sea].roster.filter(({ own, isGone }) => !isGone && sunk.includes(own)).forEach((some) => {
+        const { mesh } = some;
+        some.isGone = true;
+        if (!isQuick) stage.tween(520, (part) => { mesh.scale.setScalar(1 + Math.sin(part * Math.PI) * 0.7); });
+        mesh.geometry.dispose();
+        mesh.geometry = some.hollow;
+        mesh.material = gone;
+      });
     });
 
     function burst(sea, cell, isHit) {
@@ -354,8 +418,8 @@ export default {
 
     function showSea(sea) {
       hide(1 - sea);
-      seat(sea, { at: [0, isUpright ? 1.4 : 0], scale: 1 }, 0);
-      seas[sea].tag.set(seaName(sea));
+      look();
+      seat(sea, { at: [0, 0], scale: 1 }, 0);
     }
     async function hideFleet(sea, share = () => {}) {
       let ships = scatterFleet(Math.random);
@@ -535,11 +599,12 @@ export default {
         state.shots[sea].forEach((cell) => pin(sea, cell, shipAt(state.fleets[sea], cell) >= 0));
       });
     }
-    let target = isVersus ? 1 - state.side : 1;
-    const settle = (duration) => Promise.all([0, 1].map((sea) => seat(sea, poseOf(sea, target), duration)));
-    tell();
+    target = isVersus ? 1 - state.side : 1;
+    isHiding = false;
+    tell(true);
     if (kept) settle(0);
     else {
+      look(560);
       [0, 1].filter((sea) => !seas[sea].root.visible).forEach((sea) => {
         const { at, scale } = poseOf(sea, target);
         seat(sea, { at: isUpright ? [at[0] + 14, at[1]] : [(sea ? 1 : -1) * 22, 0], scale }, 0);
@@ -571,10 +636,7 @@ export default {
         sight(sea, cell);
         await stage.wait(isStill ? 250 : 420);
       } else {
-        const options = open(state).map((some) => {
-          const [x, y] = worldOf(sea, spotOf(some));
-          return { id: some, x, y, r: 0.5 * homes[sea].scale, label: nameOf(some) };
-        });
+        options = optionsOf(sea);
         cell = await decide(who, 'shot', (share) => hands.pick(options, {
           onHover(option) {
             sight(sea, option?.id);
@@ -596,11 +658,12 @@ export default {
         await Promise.all([0, 1].flatMap((some) => state.fleets[some].map((place, own) => (sunkOf(state, some).includes(own) || seas[some].ships[own].visible ? undefined : surface(some, own, false)))));
         await stage.wait(isStill ? 200 : 700);
         const count = state.shots[sea].length;
-        const left = FLEET.length - sunkOf(state, side).length;
+        const sure = Math.round((FLEET.reduce((sum, size) => sum + size) / count) * 100);
+        const left = leftOf(side);
         const others = left === 1 ? 'le quedaba un barco' : `le quedaban ${left} barcos`;
         return {
           winner: side,
-          text: who === WEB ? `Hundió ${mode === 'team' ? 'su' : 'tu'} flota en ${count} tiros.` : `${mode === 'solo' ? 'Hundiste' : mode === 'team' ? 'Hundieron' : 'Hundió'} la flota entera en ${count} tiros${isVersus ? `, y todavía ${others}` : ''}.`,
+          text: who === WEB ? `Hundió ${mode === 'team' ? 'su' : 'tu'} flota en ${count} tiros, con un ${sure} % de acierto.` : `${mode === 'solo' ? 'Hundiste' : mode === 'team' ? 'Hundieron' : 'Hundió'} la flota entera en ${count} tiros, con un ${sure} % de acierto${isVersus ? `, y todavía ${others}` : ''}.`,
           at: worldOf(sea, [0, 0], 0.4),
         };
       }
