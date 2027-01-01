@@ -236,6 +236,73 @@ const RECIPES = {
     s.through(0.01, 0.78, (push) => { for (let i = 0; i < push.length; i += 1) push[i] = (s.random() * 2 - 1) * (0.5 + 0.5 * Math.sin(i * 0.0052)) * Math.sin(Math.PI * (i / push.length) ** 0.6); }, [[tone * 2.2, 0.8, 0.05], [tone * 3.9, 0.5, 0.03], [tone * 6.4, 0.3, 0.02]], 0.5);
     return s.finish({ loud: 0.13 });
   }],
+  girder: [5, 0.62, (s) => {
+    const tone = s.some(500, 590);
+    s.thump(0, { from: 240, to: 128, length: 0.045, level: 0.42 });
+    s.ring(0, bar(tone, 0.17, 0.8), { level: 0.52, hard: 0.6 });
+    s.ring(0.002, sheet(tone * 1.46, 0.055), { level: 0.3, hard: 0.72 });
+    s.hiss(0, { length: 0.012, low: 1300, high: 7000, level: 0.18, bend: 3 });
+    s.ring(0.05 + s.some(0, 0.02), bar(tone * 1.02, 0.1, 0.5), { level: 0.12, hard: 0.5 });
+    return s.finish({ loud: 0.15 });
+  }],
+  hull: [4, 1, (s) => {
+    const tone = s.some(138, 158);
+    s.thump(0, { from: 180, to: 74, length: 0.09, level: 0.6 });
+    s.ring(0, [[tone, 1, 0.34], [tone * 1.47, 0.7, 0.26], [tone * 2.09, 0.46, 0.2], [tone * 2.94, 0.3, 0.14], [tone * 4.4, 0.16, 0.08]], { level: 0.5, hard: 0.26 });
+    s.hiss(0, { length: 0.5, low: 90, high: (t) => mix(900, 200, t), level: 0.16, rise: 0.02, bend: 2.2 });
+    return s.finish({ loud: 0.15 });
+  }],
+  candy: [6, 0.24, (s) => {
+    const tone = s.some(1240, 1460);
+    s.thump(0, { from: 320, to: 190, length: 0.025, level: 0.34 });
+    s.ring(0, cup(tone, 0.06, 0.6), { level: 0.5, hard: 0.72 });
+    s.ring(0.001, [[tone * 0.47, 1, 0.03], [tone * 3.3, 0.3, 0.012]], { level: 0.34, hard: 0.7 });
+    s.hiss(0, { length: 0.01, low: 2400, high: 9000, level: 0.2, bend: 3 });
+    return s.finish({ loud: 0.14 });
+  }],
+  crunch: [6, 0.3, (s) => {
+    s.thump(0, { from: 156, to: 82, length: 0.07, level: 0.42 });
+    s.hiss(0, { length: 0.16, low: 500, high: (t) => mix(4200, 1800, t), level: 0.34, rise: 0.06, bend: 2.4 });
+    s.crackle(0, { length: 0.22, rate: 210, level: 0.5, low: 1100, high: 5200, short: 0.004, spread: (t) => (1 - t) ** 1.4 });
+    return s.finish({ loud: 0.14 });
+  }],
+  jelly: [5, 0.56, (s) => {
+    const tone = s.some(206, 236);
+    s.thump(0, { from: tone * 1.6, to: tone * 0.7, length: 0.07, level: 0.7 });
+    for (let i = 0; i < 6; i += 1) s.thump(0.05 + i * 0.062, { from: tone * (i % 2 ? 0.92 : 1.5), to: tone * (i % 2 ? 1.4 : 0.86), length: 0.06, level: 0.46 * 0.66 ** i, rise: 0.01 });
+    for (let i = 0; i < 5; i += 1) s.bubble(0.01 + i * 0.05, { wide: s.some(8, 15), level: 0.2 * 0.7 ** i, rise: s.some(0.1, 0.2) });
+    return s.finish({ loud: 0.18 });
+  }],
+  laser: [4, 0.44, (s) => {
+    const top = s.some(1480, 1720);
+    s.voice(0, {
+      length: 0.32, level: 0.7, breath: 0, wobble: 0.002,
+      pitch: (t) => mix(top, 210, t ** 0.4),
+      mouth: (t) => [[mix(2500, 560, t), 2], [mix(3700, 1200, t), 3], [5400, 4]],
+      shape: (t) => Math.min(1, t * 32) * (1 - t) ** 1.5,
+    });
+    s.crackle(0.01, { length: 0.3, rate: 120, level: 0.26, low: 2200, high: 7800, short: 0.003, spread: (t) => (1 - t) ** 1.6 });
+    s.thump(0, { from: 260, to: 120, length: 0.05, level: 0.3 });
+    return s.finish({ loud: 0.13, floor: 120 });
+  }],
+  moo: [4, 1.5, (s) => {
+    const tone = s.some(118, 138);
+    const open = (t) => Math.sin(Math.PI * Math.min(1, t * 1.08) ** 0.6);
+    s.voice(0, {
+      length: s.some(1.15, 1.34), level: 1, breath: 0.1, buzz: 0.12, wobble: 0.01,
+      pitch: (t) => tone * (1 + 0.36 * Math.sin(Math.PI * Math.min(1, t * 1.2) ** 0.7) - 0.16 * t),
+      mouth: (t) => [[mix(230, 520, open(t)), 5], [mix(680, 1040, open(t)), 7], [2300, 9]],
+      shape: (t) => Math.min(1, t * 8) * Math.min(1, (1 - t) * 3.4) ** 1.2,
+    });
+    return s.finish({ loud: 0.15, peak: 0.8, floor: 80 });
+  }],
+  horn: [3, 0.5, (s) => {
+    [0, 0.18].forEach((at) => [[392, 0.8], [494, 0.66]].forEach(([tone, level]) => s.voice(at, {
+      length: 0.13, level, breath: 0.03, buzz: 0.1, wobble: 0.001,
+      pitch: () => tone, mouth: () => [[940, 3], [1900, 4], [3200, 5]], shape: (t) => Math.min(1, t * 16) * Math.min(1, (1 - t) * 11),
+    })));
+    return s.finish({ loud: 0.1, peak: 0.7, floor: 200 });
+  }],
   toot: [3, 0.72, (s) => {
     [0, 0.26].forEach((at, i) => {
       const long = i ? 0.36 : 0.16;
