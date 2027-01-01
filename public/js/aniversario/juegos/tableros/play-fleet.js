@@ -1,4 +1,4 @@
-import { badge, createYard, shipPieces } from './fleet-ships.js';
+import { badge, createYard, PERCHES, shipPieces } from './fleet-ships.js';
 import {
   begin, cellsOf, choose, fire, FLEET, isFree, NAMES, nameOf, open, scatterFleet, shipAt, SIDE, sunkOf,
 } from './rules-fleet.js';
@@ -13,7 +13,6 @@ const DETAIL = Math.round(FINE / 1.5);
 const RIM = 0.72;
 const FULL = SIDE + RIM * 2;
 const SMALL = 0.66;
-const DECKS = [0.42, 0.72, 0.8, 0.46, 0.42];
 const ARTICLE = ['el portaaviones', 'el acorazado', 'el crucero', 'el submarino', 'la lancha'];
 const isTall = (width, height) => width / height < 1.25;
 const NEAR = { size: [FULL + 0.3, FULL + 0.5, 0.8], at: [0, 0] };
@@ -288,9 +287,14 @@ export default {
       if (isHit) {
         if (!pinned.includes(cell)) pinned.push(cell);
         const own = shipAt(state.fleets[sea], cell);
-        const [high, size] = ships[own].visible ? [DECKS[own], 0.72] : [0.02, 1];
-        put(scorches, [...spotOf(cell), high], pinned.indexOf(cell), size);
-        put(wounds, [...spotOf(cell), high + 0.12 * size], pinned.indexOf(cell), size);
+        const place = state.fleets[sea][own];
+        const [along, high] = PERCHES[own][cellsOf(place, FLEET[own]).indexOf(cell)];
+        const [x, y] = middleOf(place, own);
+        const isOnDeck = ships[own].visible;
+        const at = !isOnDeck ? spotOf(cell) : place.isUpright ? [x, y - along] : [x + along, y];
+        const size = isOnDeck ? 0.66 : 1;
+        put(scorches, [...at, isOnDeck ? high : 0.02], pinned.indexOf(cell), size);
+        put(wounds, [...at, (isOnDeck ? high : 0.02) + 0.12 * size], pinned.indexOf(cell), size);
       } else put(misses, [...spotOf(cell), 0], misses.count);
       point(sea, cell);
       stage.stir();
