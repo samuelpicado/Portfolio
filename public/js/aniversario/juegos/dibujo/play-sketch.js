@@ -19,6 +19,7 @@ const LAST = 10;
 const STEP = 14;
 const LEAP = 48;
 const GLANCE = 1100;
+const REST = 4000;
 const NOISES = {
   pencil: ['lapiz', 0.62, 0.86], marker: ['plumon', 0.5, 0.9], crayon: ['crayon', 0.66, 0.84], eraser: ['goma', 0.62, 0.86],
 };
@@ -171,6 +172,7 @@ export function createSketch(table, {
     });
     game.heard = list.length;
     place.scrollTop = place.scrollHeight;
+    place.scrollLeft = place.scrollWidth;
     const latest = list.at(-1);
     warm.hidden = !game.shared || !isDrawer() || now.phase !== 'draw' || !latest || latest.warm !== undefined;
     warm.dataset.i = latest?.i ?? '';
@@ -289,7 +291,12 @@ export function createSketch(table, {
     view.hold(holding);
     input.value = '';
     typing.hidden = true;
-    find('.sketch-round').textContent = `Dibujo ${Math.min(now.round + 1, now.rounds)} de ${now.rounds}${now.mode === 'team' && now.total ? `. ${now.total} ${now.total === 1 ? 'corazón' : 'corazones'}` : ''}`;
+    const long = (text) => make('span', 'sketch-long', { textContent: text });
+    find('.sketch-round').replaceChildren(
+      long('Dibujo '),
+      `${Math.min(now.round + 1, now.rounds)} de ${now.rounds}`,
+      long(now.mode === 'team' && now.total ? `. ${now.total} ${now.total === 1 ? 'corazón' : 'corazones'}` : ''),
+    );
   }
 
   function refresh() {
@@ -312,9 +319,11 @@ export function createSketch(table, {
     table.dataset.phase = phase;
     table.dataset.part = !game.shared ? 'both' : isDrawer() ? 'draw' : 'guess';
     page.setAttribute('aria-label', isDrawer() ? 'Hoja de dibujo. Con el teclado: las flechas mueven el lápiz y Espacio lo baja o lo levanta.' : `El dibujo de ${names[now.drawer]}`);
-    tools.hidden = !isDrawer() || phase === 'done';
+    tools.hidden = !isDrawer();
+    tools.toggleAttribute('data-away', phase === 'done');
     tools.inert = phase !== 'draw';
-    guess.hidden = isDrawer() || phase === 'done';
+    guess.hidden = isDrawer();
+    guess.toggleAttribute('data-away', phase === 'done');
     guess.inert = phase !== 'draw';
     end.hidden = phase !== 'done';
     peek.hidden = Boolean(game.shared) || phase !== 'draw';
@@ -552,6 +561,7 @@ export function createSketch(table, {
     tellTyping();
   });
 
+  let resting = 0;
   function hearTouch({
     r, i, s, t, g,
   }) {
@@ -560,8 +570,10 @@ export function createSketch(table, {
       if (Number.isFinite(t)) game.spent = Math.max(game.spent, t);
       follower.live(i, s);
     } else if (typeof g === 'string' && isDrawer()) {
+      clearTimeout(resting);
       typing.hidden = !g;
       typing.textContent = g ? `${g}…` : '';
+      if (g) resting = setTimeout(() => { typing.hidden = true; }, REST);
     }
   }
 

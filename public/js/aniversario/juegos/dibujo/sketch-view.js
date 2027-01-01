@@ -35,10 +35,12 @@ export function createView(table) {
         <div class="sketch-time" hidden><span class="sketch-stub"><i></i></span><b></b></div>
         <p class="sketch-word"></p>
         <button class="sketch-peek games-plain" type="button" aria-label="Ver la palabra mientras lo mantengas apretado" hidden>${icon('eye')}<span>Ver la palabra</span></button>
-        <ol class="sketch-said" aria-live="polite"></ol>
-        <p class="sketch-typing" hidden></p>
-        <div class="sketch-warm" role="group" aria-label="Decir si va cerca" hidden>
-          <button type="button" data-warm="0">Frío</button><button type="button" data-warm="1">Tibio</button><button type="button" data-warm="2">Caliente</button>
+        <div class="sketch-talk">
+          <ol class="sketch-said" aria-live="polite"></ol>
+          <p class="sketch-typing" hidden></p>
+          <div class="sketch-warm" role="group" aria-label="Decir si va cerca" hidden>
+            <button type="button" data-warm="0">Frío</button><button type="button" data-warm="1">Tibio</button><button type="button" data-warm="2">Caliente</button>
+          </div>
         </div>
       </div>
       <div class="sketch-place">
@@ -73,7 +75,7 @@ export function createView(table) {
           <div class="sketch-slip"><input id="sketch-guess" type="text" maxlength="36" placeholder="¿Qué es?" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="send"><button class="games-main" type="submit">Decir</button></div>
           <div class="sketch-keys" aria-hidden="true"></div>
           <div class="sketch-row">
-            <button class="games-plain" type="button" data-act="letter">Pedir una letra</button>
+            <button class="games-plain" type="button" data-act="letter" aria-label="Pedir una letra. Cuesta un corazón"><span class="sketch-long">Pedir una&nbsp;</span>letra</button>
             <button class="games-plain" type="button" data-act="give">Me rindo</button>
           </div>
         </form>
@@ -191,6 +193,7 @@ export function createView(table) {
         else words.at(-1).push(blank);
       });
       place.style.setProperty('--letters', Math.max(6, blanks.length));
+      place.style.setProperty('--longest', Math.max(6, ...words.map(({ length }) => length)));
       let late = 0;
       place.replaceChildren(...words.map((word) => {
         const group = make('span', 'sketch-letters');

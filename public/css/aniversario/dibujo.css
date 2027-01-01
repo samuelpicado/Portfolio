@@ -26,6 +26,7 @@
 .sketch-info {
   display: flex;
   min-inline-size: 0;
+  container: info / inline-size;
   flex-direction: column;
   align-items: flex-end;
   justify-content: center;
@@ -88,7 +89,7 @@
 }
 
 .sketch-word {
-  --one: min(1.7rem, 15rem / var(--letters, 8));
+  --one: min(1.7rem, 98cqi / (var(--longest, 8) * 1.18));
   display: flex;
   max-inline-size: 100%;
   flex-wrap: wrap;
@@ -152,6 +153,17 @@
   stroke-width: 1.8;
 }
 
+.sketch-talk {
+  display: flex;
+  inline-size: 100%;
+  block-size: min(14rem, 36cqh);
+  flex-direction: column;
+  align-items: flex-end;
+  gap: .6rem;
+}
+
+[data-part="both"] .sketch-talk { display: none; }
+
 .sketch-said {
   display: flex;
   min-block-size: 0;
@@ -207,6 +219,9 @@
 
 .sketch-warm {
   display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: .35rem;
 }
 
@@ -457,7 +472,8 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
-:is(.sketch-tools, .sketch-guess, .sketch-end)[hidden] { display: none; }
+:is(.sketch-tools, .sketch-guess, .sketch-end)[hidden],
+.sketch-panel > [data-away] { display: none; }
 
 .sketch-tools { transition: opacity .2s ease-out; }
 
@@ -915,7 +931,9 @@
 }
 
 @media (max-width: 47.99rem) and (min-height: 28rem), (max-width: 35.99rem), (max-aspect-ratio: 1 / 1) {
-  .table-sketch { inset-block-start: calc(var(--top) + 1.5rem); }
+  .table-sketch { inset-block-start: calc(var(--top) - .4rem); }
+
+  .sketch-long { display: none; }
 
   .sketch-desk {
     inset-inline: .75rem;
@@ -929,11 +947,16 @@
     inline-size: 100%;
     align-items: center;
     gap: .35rem .8rem;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template: 1.6rem 2.75rem / minmax(0, 1fr) auto;
     text-align: start;
   }
 
-  .sketch-round { font-size: .95rem; }
+  [data-part="guess"] .sketch-info { grid-template-rows: 1.6rem 2rem; }
+
+  .sketch-round {
+    font-size: .95rem;
+    justify-self: end;
+  }
 
   .sketch-time {
     inline-size: 9.6rem;
@@ -951,6 +974,7 @@
     --one: min(1.5rem, 72vw / (var(--letters, 8) * 1.24));
     justify-content: center;
     grid-column: 1 / -1;
+    grid-row: 2;
   }
 
   [data-part="both"][data-phase="draw"] .sketch-word {
@@ -961,21 +985,71 @@
 
   .games .sketch-peek {
     grid-column: 2;
+    grid-row: 2;
     padding-inline: .8rem;
   }
 
-  .sketch-said {
-    max-block-size: 2.3rem;
+  .sketch-talk {
+    block-size: 2rem;
     flex-direction: row;
-    overflow: auto hidden;
+    align-items: center;
     grid-column: 1 / -1;
   }
 
-  .sketch-typing { grid-column: 1; }
+  [data-part="draw"] .sketch-talk {
+    block-size: 2.75rem;
+    grid-row: 2;
+  }
 
-  .sketch-warm {
-    grid-column: 1 / -1;
-    justify-content: center;
+  [data-part="draw"] .sketch-said { visibility: hidden; }
+
+  [data-part="draw"] .sketch-talk:has(.sketch-warm:not([hidden])) .sketch-said { visibility: visible; }
+
+  [data-part="draw"] .sketch-talk:has(:is(.sketch-warm, .sketch-typing):not([hidden])) { z-index: 1; }
+
+  [data-part="draw"] .sketch-info:has(:is(.sketch-warm, .sketch-typing):not([hidden])) .sketch-word { visibility: hidden; }
+
+  [data-part="draw"] .sketch-said li:not(:last-child) { display: none; }
+
+  .sketch-said li {
+    padding-block: .14rem .2rem;
+    font-size: .92rem;
+  }
+
+  [data-part="draw"] .sketch-said li span {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-height: 1.15;
+    overflow: hidden;
+  }
+
+  .sketch-said {
+    min-inline-size: 0;
+    flex: 1;
+    flex-direction: row;
+    align-items: center;
+    overflow: auto hidden;
+  }
+
+  .sketch-said:empty { display: flex; }
+
+  .sketch-talk:has(.sketch-typing:not([hidden])) .sketch-said { display: none; }
+
+  .sketch-typing {
+    min-inline-size: 0;
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .games .sketch-warm { flex-wrap: nowrap; }
+
+  .games .sketch-warm button {
+    min-block-size: 2.5rem;
+    padding-inline: .6rem;
+    font-size: .95rem;
   }
 
   .sketch-book {
@@ -990,6 +1064,15 @@
   .sketch-coil i { inline-size: 1rem; }
 
   .sketch-panel { inline-size: 100%; }
+
+  .sketch-panel > * { grid-area: 1 / 1; }
+
+  .sketch-panel > [data-away] {
+    display: flex;
+    visibility: hidden;
+  }
+
+  .sketch-panel > .sketch-guess[data-away] { display: grid; }
 
   .sketch-tools,
   .sketch-guess,
@@ -1049,16 +1132,35 @@
 
   .games .sketch-color { min-block-size: 2.1rem; }
 
-  .sketch-guess .sketch-row { justify-content: center; }
+  .sketch-guess {
+    align-items: center;
+    gap: .5rem .4rem;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
 
-  .games .sketch-guess .games-plain { min-block-size: 2.75rem; }
+  .sketch-guess .sketch-row { display: contents; }
 
-  .sketch-guess { gap: .5rem; }
+  .games .sketch-guess .games-plain {
+    min-block-size: 2.75rem;
+    padding-inline: .7rem;
+    grid-row: 1;
+    white-space: nowrap;
+  }
 
-  .sketch-guess .sketch-row { order: 3; }
+  .games .sketch-guess [data-act="letter"] { text-transform: capitalize; }
+
+  .sketch-slip {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .games .sketch-slip input { padding-inline: .6rem; }
+
+  .games .sketch-slip .games-main { padding-inline: .9rem; }
+
+  .sketch-keys { grid-column: 1 / -1; }
 
   .sketch-end {
-    min-block-size: 15rem;
     align-content: center;
     justify-items: center;
     text-align: center;
@@ -1124,11 +1226,13 @@
 
   .games .sketch-color { min-block-size: 1.8rem; }
 
-  .games .sketch-keys button { block-size: 2.35rem; }
+  .sketch-keys { gap: .32rem; }
 
-  .games .sketch-slip input { min-block-size: 2rem; }
+  .games .sketch-keys button { block-size: 2.3rem; }
 
-  .sketch-end { min-block-size: 11rem; }
+  .sketch-slip { padding: .28rem; }
+
+  .games .sketch-slip input { min-block-size: 2.2rem; }
 
   .sketch-stamp span { inline-size: 2.8rem; }
 }
@@ -1146,6 +1250,20 @@
   }
 
   .games .sketch-peek { font-size: .88rem; }
+
+  .sketch-round { display: none; }
+
+  .games .sketch-keys button { block-size: 2.15rem; }
+
+  .games .sketch-guess .games-plain {
+    padding-inline: .5rem;
+    font-size: .88rem;
+  }
+
+  .games .sketch-warm button {
+    padding-inline: .45rem;
+    font-size: .85rem;
+  }
 }
 
 @media (min-width: 88rem) and (min-height: 58rem) {
@@ -1159,7 +1277,7 @@
 
   .sketch-time b { font-size: 3.4rem; }
 
-  .sketch-word { --one: min(2.2rem, 20rem / var(--letters, 8)); }
+  .sketch-word { --one: min(2.2rem, 98cqi / (var(--longest, 8) * 1.18)); }
 
   .sketch-round,
   .sketch-tells { font-size: 1.35rem; }
@@ -1190,7 +1308,22 @@
 
   .sketch-time b { font-size: 1.5rem; }
 
-  .sketch-word { --one: min(1.2rem, 9rem / var(--letters, 8)); }
+  .sketch-word { --one: min(1.05rem, 98cqi / (var(--longest, 8) * 1.18)); }
+
+  .sketch-talk { gap: .4rem; }
+
+  .sketch-said li {
+    padding-block: .14rem .2rem;
+    font-size: .92rem;
+  }
+
+  .games .sketch-warm { flex-wrap: nowrap; }
+
+  .games .sketch-warm button {
+    min-block-size: 2.5rem;
+    padding-inline: .5rem;
+    font-size: .88rem;
+  }
 
   .sketch-tools,
   .sketch-guess { gap: .45rem; }
@@ -1226,9 +1359,7 @@
   .sketch-said li,
   .sketch-note .coat-heart { animation: none !important; }
 
-  .sketch-pen svg { translate: 0 2.7rem !important; }
-
-  .sketch-pen[aria-checked="true"] svg { translate: 0 .5rem !important; }
+  .sketch-pen svg { transition: none; }
 
   .sketch-show { transition-duration: .01s; }
 }
