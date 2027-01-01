@@ -104,7 +104,7 @@ function shoe(put, at, turn, kind, color) {
     own(orb(0.0065, 8), '#fff3df', [0.026, -0.021, 0.041], shiny);
     return;
   }
-  if (kind === 'clogs') { own(heartOf(0.026, 0.004, 0.002), '#ff7fb0', [0, -0.05, 0.043], { turn: [-0.5, 0, 0], ...shiny }); return; }
+  if (kind === 'clogs') { own(heartOf(0.026, 0.004, 0.002), '#f5bb89', [0, -0.05, 0.043], { turn: [-0.5, 0, 0], ...shiny }); return; }
   if (kind === 'sneakers') own(web('toe cap', [10, 4], (u, v) => { const angle = Math.PI + u * Math.PI; return [Math.cos(angle) * 0.0375 * (1 - v * 0.42), -0.026 + Math.sin(angle) * 0.064 * (1 - v * 0.34), 0.012 + 0.029 * Math.sin(v * HALF)]; }), '#fffaf5', [0, 0, 0]);
   const lace = kind === 'boots' || kind === 'sneakers' ? CREAM : shade(color, 0.4);
   for (let i = 0; i < 3; i += 1) own(tube(`lace ${i}`, [[-0.0155 + i * 0.001, 0, 0], [0, -0.003, 0.005], [0.0155 - i * 0.001, 0, 0]], 0.0028, { sides: 4, steps: 2, isOpen: true }), lace, [0, -0.047 + i * 0.013, 0.0405 + i * 0.0068], { turn: [0, 0, i % 2 ? 0.16 : -0.16] });
@@ -235,15 +235,15 @@ const OUTFITS = {
     collar(put, isShe ? CREAM : dye, { isPointed: !isShe, tall: 0.022 });
     if (!isShe) [0.35, 0.372].forEach((z) => button(pin, CREAM, FRONT, z, 0.005, 0.0072));
     put(web('bib', [16, 7], (u, v) => { const own = u * 2 - 1; const wide = 0.74 - 0.2 * v; const z = 0.235 + v * 0.115 - 0.01 * own * own * v; return onBody(FRONT + own * wide, z, 0.0105); }, { map: [0.2, 0.12] }), trim, [0, 0, 0], linen);
-    strip(put, 'bib top', Array.from({ length: 5 }, (_, i) => { const own = i / 2 - 1; return [FRONT + own * 0.54, 0.35 - 0.01 * own * own]; }), 0.0062, '#ff7fb0', 0.012, linen, 0.5);
-    pin(heartOf(0.05, 0.006), '#ff5f98', FRONT, 0.302, { grow: 0.013, ...linen });
+    strip(put, 'bib top', Array.from({ length: 5 }, (_, i) => { const own = i / 2 - 1; return [FRONT + own * 0.54, 0.35 - 0.01 * own * own]; }), 0.0062, '#f5bb89', 0.012, linen, 0.5);
+    pin(heartOf(0.05, 0.006), '#f47f6a', FRONT, 0.302, { grow: 0.013, ...linen });
     round(12, (angle) => pin(orb(0.0026, 5), '#ffffff', FRONT + (Math.cos(angle) * 0.031) / 0.115, 0.301 + Math.sin(angle) * 0.03, { grow: 0.0125 }));
     [-1, 1].forEach((side) => {
       put(tube(`apron strap ${side}`, [onBody(FRONT + side * 0.52, 0.342, 0.0118), onBody(FRONT + side * 0.7, 0.376, 0.0108), [side * 0.078, 0.02, 0.412], [side * 0.03, 0.074, 0.404]], 0.0105, { sides: 6, steps: 12, flat: 0.25, up: ({ x, y }) => [x, y, 0.14] }), trim, [0, 0, 0], linen);
-      button(pin, '#ff7fb0', FRONT + side * 0.47, 0.334, 0.0125, 0.0085);
+      button(pin, '#f5bb89', FRONT + side * 0.47, 0.334, 0.0125, 0.0085);
     });
-    belt(put, '#ff7fb0', 0.232, 0.024, 0.0105);
-    bow(put, onBody(HALF, 0.236, 0.022), '#ff7fb0', 0.076, [HALF, 0, Math.PI]);
+    belt(put, '#f5bb89', 0.232, 0.024, 0.0105);
+    bow(put, onBody(HALF, 0.236, 0.022), '#f5bb89', 0.076, [HALF, 0, Math.PI]);
     arms(put, look, skin, (arm) => { bareArm(put, arm, skin); sleeve(put, arm, dye, { to: 0.58, wide: [0.052, 0.046, 0.042], cuff: isShe ? CREAM : pale(dye, 0.16), cuffWide: 0.0445 }); });
   },
   suit(put, pin, look, skin) {
@@ -253,7 +253,7 @@ const OUTFITS = {
     put(shell('dress shirt', [0.2, 0.412], 0.002, { grid: [28, 7], map: [0.8, 0.2] }), trim, [0, 0, 0], linen);
     const isVested = look.holds === 'cane';
     if (isVested) {
-      put(shell('vest', [0.185, 0.36], 0.0055, { grid: [28, 7], gap: (z) => 0.02 + Math.max(0, (z - 0.29) / 0.07) * 0.42, map: [0.8, 0.2] }), shade(tie, 0.35, '#5a1f3d'), [0, 0, 0], linen);
+      put(shell('vest', [0.185, 0.36], 0.0055, { grid: [28, 7], gap: (z) => 0.02 + Math.max(0, (z - 0.29) / 0.07) * 0.42, map: [0.8, 0.2] }), shade(tie, 0.35, '#4e332b'), [0, 0, 0], linen);
       [0.212, 0.244, 0.276].forEach((z) => button(pin, BRASS, FRONT, z, 0.0055, 0.007, brass));
       put(tube('watch chain', [onBody(FRONT, 0.244, 0.011), onBody(FRONT + 0.24, 0.222, 0.016), onBody(FRONT + 0.5, 0.24, 0.01)], 0.0036, { sides: 5, steps: 10 }), BRASS, [0, 0, 0], brass);
     }
@@ -329,7 +329,7 @@ const OUTFITS = {
     }
     put(web('ribbed hem', [64, 4], (u, v) => onBody(HALF + u * TAU, 0.172 + v * 0.03, 0.011 + 0.0024 * Math.cos(u * TAU * 32) * Math.sin(v * Math.PI)), { isRound: true, map: [1, 0.03] }), trim, [0, 0, 0], knit);
     put(web('crew neck', [48, 8], (u, v) => { const thick = 0.0145 + 0.0014 * Math.cos(u * TAU * 24); const r = 0.066 + Math.cos(v * TAU) * thick; return [Math.cos(u * TAU) * r, Math.sin(u * TAU) * r * 0.96, 0.402 + Math.sin(v * TAU) * thick * 0.9]; }, { isRound: true, map: [0.44, 0.08] }), trim, [0, 0, 0], knit);
-    pin(heartOf(0.036, 0.007), look.isShe ? '#ff5f8f' : '#ffd15c', FRONT + 0.42, 0.326, { grow: 0.0095, ...felt });
+    pin(heartOf(0.036, 0.007), look.isShe ? '#f47f6a' : '#ffd15c', FRONT + 0.42, 0.326, { grow: 0.0095, ...felt });
     hips(put, '#4f6fa8', { top: 0.19, grow: 0.004 });
     arms(put, look, skin, (arm) => {
       const parts = 7;
@@ -398,8 +398,8 @@ const LOWERS = {
     if (look.isShe) {
       const cut = { waist: 0.226, hem: 0.092, flare: 0.186, pleats: 12, deep: 0.011 };
       skirt(put, 'house dress', cut, pose, look.cloth, { band: pale(look.cloth, 0.4) });
-      stockings(put, pose, skin, 'clogs', '#e0567f');
-      socks(put, pose, '#fff3f7', '#ff9ecb');
+      stockings(put, pose, skin, 'clogs', '#d9705d');
+      socks(put, pose, '#fef9f4', '#f8cca5');
     } else {
       hips(put, '#3f4a63', { top: 0.226, grow: 0.0055 });
       legs(put, pose, { color: '#3f4a63', shoes: 'clogs', shoeColor: '#4a5a7a', cuff: '#5a6785' });
@@ -408,8 +408,8 @@ const LOWERS = {
     const at = skirtAt(cut, pose);
     const over = (u, v, more = 0) => at(((u - 0.5) * 0.52 + 1) % 1, v, 0.004 + more);
     put(web(`apron ${pose}`, [30, 8], (u, v) => over(u, v), { map: [0.4, 0.16] }), look.trim, [0, 0, 0], linen);
-    put(web(`apron frill ${pose}`, [60, 3], (u, v) => { const [x, y, z] = over(u, 0.94 + v * 0.13, 0.002 + v * 0.006 * Math.cos(u * 58)); return [x, y, z]; }, { map: [0.5, 0.03] }), '#ff9ecb', [0, 0, 0], linen);
-    put(web(`apron pocket ${pose}`, [12, 5], (u, v) => { const own = u * 2 - 1; return over(0.5 + own * 0.17, 0.4 + v * 0.36 + (v > 0.9 ? -0.05 * own * own : 0), 0.0045); }, { map: [0.1, 0.06] }), '#ff9ecb', [0, 0, 0], linen);
+    put(web(`apron frill ${pose}`, [60, 3], (u, v) => { const [x, y, z] = over(u, 0.94 + v * 0.13, 0.002 + v * 0.006 * Math.cos(u * 58)); return [x, y, z]; }, { map: [0.5, 0.03] }), '#f8cca5', [0, 0, 0], linen);
+    put(web(`apron pocket ${pose}`, [12, 5], (u, v) => { const own = u * 2 - 1; return over(0.5 + own * 0.17, 0.4 + v * 0.36 + (v > 0.9 ? -0.05 * own * own : 0), 0.0045); }, { map: [0.1, 0.06] }), '#f8cca5', [0, 0, 0], linen);
     put(tubeOf([-1, -0.5, 0, 0.5, 1].map((own) => over(0.5 + own * 0.17, 0.4, 0.0055)), 0.004, { sides: 5, steps: 9 }), CREAM);
   },
   suit(put, pose, look) {
@@ -431,7 +431,7 @@ const LOWERS = {
       const cut = {
         waist: 0.2, hem: 0.1, flare: 0.178, pleats: 13, deep: 0.0105, grow: 0.004, sharp: 0.45,
       };
-      const dye = look.isVictim ? '#b7a6bd' : shade(look.trim, 0.12, '#4a2446');
+      const dye = look.isVictim ? '#b7a6bd' : shade(look.trim, 0.12, '#42312c');
       skirt(put, 'pleated', cut, pose, dye, { band: pale(dye, 0.45), bandFrom: 0.78 });
       stockings(put, pose, look.isVictim ? '#9a8ba6' : '#5a4458', 'boots', look.isVictim ? '#8d7f98' : '#8a4a34', knit);
     } else {
@@ -452,7 +452,7 @@ const HELD = {
     put(orb(1, 10), WOODS.warm, [x, y - 0.048, z + 0.156], { size: [0.0185, 0.0085, 0.0265], turn: [-0.14, 0, 0], ...wood });
   },
   whisk(put, [x, y, z]) {
-    put(drum(0.0105, 0.0085, 0.1, 9, 0.003), '#e0567f', [x, y - 0.026, z + 0.0], shiny);
+    put(drum(0.0105, 0.0085, 0.1, 9, 0.003), '#d9705d', [x, y - 0.026, z + 0.0], shiny);
     [0, 1, 2, 3].forEach((i) => put(tube('wire', [[0, 0, 0.05], [0.026, 0, 0.1], [0.022, 0, 0.142], [0, 0, 0.158], [-0.022, 0, 0.142], [-0.026, 0, 0.1], [0, 0, 0.05]], 0.0022, { sides: 4, steps: 18 }), STEEL, [x, y - 0.026, z], { turn: [0, 0, i * 0.785], ...brass }));
   },
   bag(put, [x, y, z]) {
@@ -460,16 +460,16 @@ const HELD = {
     put(web('handbag', [28, 8], (u, v) => { const r = Math.min(1, Math.sin(v * Math.PI) * 1.9) ** 0.6; const wide = 0.056 - v * 0.012; return [Math.sign(Math.cos(u * TAU)) * Math.abs(Math.cos(u * TAU)) ** 0.7 * wide * r, Math.sin(u * TAU) * 0.027 * r, v * 0.082]; }, { isRound: true }), '#ffd27a', at, { turn: [0, 0, 0.5], ...HIDE });
     put(web('bag flap', [12, 5], (u, v) => { const own = u * 2 - 1; const reach = 0.046 * (1 - 0.36 * v ** 2); return [own * reach, -0.0285 + 0.012 * (1 - v) * (v < 0.3 ? 1 : 0.4) - 0.001, 0.08 - v * (0.05 - 0.018 * own * own)]; }), '#e8a93c', at, { turn: [0, 0, 0.5], ...HIDE });
     put(heartOf(0.02, 0.005, 0.002), BRASS, [at[0] + 0.0165, at[1] - 0.0275, at[2] + 0.034], { turn: [HALF, 0, 0.5, 'ZYX'], ...brass });
-    put(tube('bag handle', [[-0.036, 0, 0.07], [-0.028, 0, 0.115], [0, 0, 0.134], [0.028, 0, 0.115], [0.036, 0, 0.07]], 0.0056, { sides: 6, steps: 14 }), '#8f1838', at, { turn: [0, 0, 0.5], ...HIDE });
+    put(tube('bag handle', [[-0.036, 0, 0.07], [-0.028, 0, 0.115], [0, 0, 0.134], [0.028, 0, 0.115], [0.036, 0, 0.07]], 0.0056, { sides: 6, steps: 14 }), '#7b2229', at, { turn: [0, 0, 0.5], ...HIDE });
   },
   flower(put, [x, y, z]) {
-    [['#ffffff', 0, 0], ['#ffd15c', 0.028, 0.01], ['#ff8fc0', -0.026, 0.006], ['#ffffff', 0.006, 0.026], ['#ffb04a', 0.0, -0.026]].forEach(([color, dx, dy], i) => {
+    [['#ffffff', 0, 0], ['#ffd15c', 0.028, 0.01], ['#f7c497', -0.026, 0.006], ['#ffffff', 0.006, 0.026], ['#ffb04a', 0.0, -0.026]].forEach(([color, dx, dy], i) => {
       const top = [x + dx * 1.2, y - 0.04 + dy, z + 0.118 - Math.abs(dx) * 0.5];
       put(tubeOf([[x, y - 0.026, z - 0.045], [x, y - 0.026, z + 0.03], top], 0.0032, { sides: 4, steps: 6 }), '#5a9a4a');
       flower(put, top, color, 0.03, { petals: 8, lean: [0.5 - dy * 14, dx * 14] });
     });
     [0, 1.9, 3.6, 5].forEach((angle, i) => leaf(put, [x, y - 0.03, z + 0.044], [0, -0.5, angle], 0.052, i % 2 ? '#5a9a4a' : '#7cc24d'));
-    bow(put, [x, y - 0.05, z + 0.03], '#ff7fc0', 0.03, [HALF, 0, 0]);
+    bow(put, [x, y - 0.05, z + 0.03], '#f5bb89', 0.03, [HALF, 0, 0]);
   },
   cane(put, [x, y, z]) {
     put(tubeOf([[x, y - 0.034, 0.01], [x, y - 0.03, z * 0.6], [x, y - 0.026, z + 0.012]], 0.0088, { sides: 8, steps: 5 }), '#4a2a1e', [0, 0, 0], shiny);

@@ -59,7 +59,7 @@ function chest(ctx) {
   const plate = kit.group(root, { at: [0, -d / 2 - 0.035, 0.3] });
   kit.part(plate, (put) => {
     put(box(0.68, 0.07, 0.36, 0.05, 0.016), BRASS, [0, 0.005, 0], brass);
-    put(box(0.6, 0.03, 0.2, 0.02, 0.006), '#3a1a2e', [0, -0.026, -0.03], { bin: 'gloss' });
+    put(box(0.6, 0.03, 0.2, 0.02, 0.006), '#342520', [0, -0.026, -0.03], { bin: 'gloss' });
     [[-0.3, 0.14], [0.3, 0.14], [-0.3, -0.14], [0.3, -0.14]].forEach(([x, z]) => stud(put, [x, -0.032, z], 0.014, { turn: FRONT, bin: 'metal' }));
     if (colors) colors.forEach((color, i) => {
       put(orb(0.026, 18), HUES[color], [(i - 1.5) * 0.137, -0.036, 0.118], { size: [1, 0.6, 1], ...shiny });
@@ -112,7 +112,7 @@ export function drawDial(put) {
   put(drum(0.13, 0.12, 0.06, 40, 0.012), '#3a2438', [0, -0.03, 0], { turn: FRONT, ...shiny });
   for (let i = 0; i < 20; i += 1) put(drum(0.013, 0.013, 0.05, 8, 0.004), '#55364f', [Math.sin((i / 20) * TAU) * 0.127, -0.03, Math.cos((i / 20) * TAU) * 0.127], { turn: FRONT, ...shiny });
   put(drum(0.082, 0.078, 0.02, 34, 0.006), BRASS, [0, -0.068, 0], { turn: FRONT, ...brass });
-  put(box(0.02, 0.012, 0.056, 0.006, 0.004), '#ff5c93', [0, -0.066, 0.1], shiny);
+  put(box(0.02, 0.012, 0.056, 0.006, 0.004), '#f47c67', [0, -0.066, 0.1], shiny);
 }
 function safe(ctx) {
   const { kit, root, lock, theme, stage, hear } = ctx;
@@ -127,11 +127,11 @@ function safe(ctx) {
     put(box(w, d, thick, 0.04, 0.02), coat, [0, 0, up + h - thick / 2], { bin: 'gloss' });
     [-1, 1].forEach((side) => put(box(thick, d, h - 0.04, 0.02, 0.016), coat, [side * (w / 2 - thick / 2), 0, up + h / 2], { bin: 'gloss' }));
     put(box(w - 0.04, 0.05, h - 0.04, 0.01, 0.006), tint(coat, 0.2), [0, d / 2 - 0.03, up + h / 2], { bin: 'gloss' });
-    put(box(w - 0.16, d - 0.14, 0.03, 0.01, 0.004), '#5b2448', [0, 0.02, up + 0.09], cloth);
+    put(box(w - 0.16, d - 0.14, 0.03, 0.01, 0.004), '#50372f', [0, 0.02, up + 0.09], cloth);
     put(box(w - 0.16, d - 0.2, 0.024, 0.006, 0.004), tint(coat, 0.35), [0, 0.04, up + 0.62], { bin: 'gloss' });
     [[-0.24, 0, 0.19, 0.1], [0.02, 0.03, 0.14, 0.16], [0.25, -0.01, 0.17, 0.12]].forEach(([x, y, across, tall], i) => {
       const z = up + 0.632 + tall / 2;
-      const [paper, ribbon] = [['#f2d9a4', '#c4508a'], ['#b9d8c2', '#d98b3c'], ['#f0c3d6', '#5b3a8c']][i];
+      const [paper, ribbon] = [['#f2d9a4', '#b5545d'], ['#b9d8c2', '#d98b3c'], ['#edd8c6', '#5b3a8c']][i];
       put(box(across, 0.17, tall - 0.03, 0.012, 0.008), paper, [x, y, z - 0.015], shiny);
       put(box(across + 0.014, 0.184, 0.034, 0.012, 0.007), tint(paper, 0.1), [x, y, z + tall / 2 - 0.016], shiny);
       put(box(0.026, 0.188, tall + 0.004, 0.005, 0.004), ribbon, [x, y, z + 0.001], cloth);
@@ -154,7 +154,7 @@ function safe(ctx) {
     put(drum(0.185, 0.185, 0.02, 44, 0.006), STEEL, [0, -0.046, -0.1], { turn: FRONT, bin: 'metal' });
     for (let i = 0; i < 20; i += 1) {
       const angle = (i / 20) * TAU;
-      put(box(i % 5 ? 0.006 : 0.011, 0.006, i % 5 ? 0.02 : 0.03, 0.001, 0.001), i ? '#3a2438' : '#d8245c', [Math.sin(angle) * 0.162, -0.057, -0.1 + Math.cos(angle) * 0.162], { turn: [0, angle, 0] });
+      put(box(i % 5 ? 0.006 : 0.011, 0.006, i % 5 ? 0.02 : 0.03, 0.001, 0.001), i ? '#3a2438' : '#be343f', [Math.sin(angle) * 0.162, -0.057, -0.1 + Math.cos(angle) * 0.162], { turn: [0, angle, 0] });
     }
     put(box(0.6, 0.03, 0.19, 0.03, 0.01), BRASS, [0, -0.04, 0.23], brass);
     put(box(dw - 0.14, 0.016, dh - 0.14, 0.03, 0.006), tint(coat, 0.16), [0, 0.038, 0], { bin: 'gloss' });
@@ -183,7 +183,7 @@ function safe(ctx) {
   let isOpen = false;
   let isNew = true;
   const draw = () => repaint(ctx, screen, (brush, width, height) => {
-    brush.fillStyle = '#2c1230';
+    brush.fillStyle = '#2a1c18';
     brush.fillRect(0, 0, width, height);
     [0, 1, 2].forEach((i) => {
       const x = (i + 0.5) * (width / 3);
@@ -192,7 +192,7 @@ function safe(ctx) {
       brush.roundRect(x - 116, 22, 232, height - 44, 26);
       brush.fill();
       const own = windows[i];
-      brush.fillStyle = own ? '#4a1238' : 'rgba(74, 18, 56, .22)';
+      brush.fillStyle = own ? '#3f251d' : 'rgba(29, 52, 63, .22)';
       brush.textAlign = 'center';
       brush.textBaseline = 'middle';
       brush.font = face(118, 800);
@@ -203,8 +203,8 @@ function safe(ctx) {
       brush.fillText(String(Math.abs(own.signed)), x + (own.signed < 0 ? 42 : -42), height / 2 + 8);
       const way = Math.sign(own.signed);
       if (!way) return;
-      brush.strokeStyle = '#e0245e';
-      brush.fillStyle = '#e0245e';
+      brush.strokeStyle = '#c8323e';
+      brush.fillStyle = '#c8323e';
       brush.lineWidth = 14;
       const [from, to] = [x + way * 18, x + way * 74];
       brush.beginPath();
@@ -324,7 +324,7 @@ function drums(ctx) {
     });
     put(box(0.78, 0.3, 0.34, 0.03, 0.014), theme.wood, [0, -0.15, z - 0.6], wood);
     put(box(0.86, 0.36, 0.04, 0.03, 0.014), fair(theme.wood, 0.08), [0, -0.17, z - 0.79], wood);
-    put(box(0.62, 0.02, 0.24, 0.02, 0.006), '#3a1a2e', [0, -0.298, z - 0.6], cloth);
+    put(box(0.62, 0.02, 0.24, 0.02, 0.006), '#342520', [0, -0.298, z - 0.6], cloth);
   });
   medal(ctx, root, [0, -0.255, z + 0.51], { size: 0.21 });
   kit.part(root, (put) => put(box(0.28, 0.1, 0.16, 0.05, 0.02), theme.wood, [0, -0.17, z + 0.49], wood));
@@ -338,13 +338,13 @@ function drums(ctx) {
   });
   const strip = kit.print(blank(set.length * 200, 200, (brush) => set.forEach((name, i) => {
     const coat = brush.createLinearGradient(i * 200, 0, (i + 1) * 200, 0);
-    [[0, '#d9c4a8'], [0.1, i % 2 ? '#fff3df' : '#ffe6ee'], [0.9, i % 2 ? '#fff3df' : '#ffe6ee'], [1, '#cfb798']].forEach(([stop, color]) => coat.addColorStop(stop, color));
+    [[0, '#d9c4a8'], [0.1, i % 2 ? '#fff3df' : '#fdf2e8'], [0.9, i % 2 ? '#fff3df' : '#fdf2e8'], [1, '#cfb798']].forEach(([stop, color]) => coat.addColorStop(stop, color));
     brush.fillStyle = coat;
     brush.fillRect(i * 200, 0, 200, 200);
     brush.save();
     brush.translate(i * 200 + 100, 100);
     brush.rotate(-HALF);
-    drawIcon(brush, name, 0, 0, 142, '#4a1238');
+    drawIcon(brush, name, 0, 0, 142, '#3f251d');
     brush.restore();
   })));
   let isOpen = false;
@@ -431,7 +431,7 @@ function books(ctx) {
     put(heartOf(0.045, 0.006), '#fff6e8', [-0.4, -0.262, lift + 0.046], { turn: UPRIGHT, ...shiny });
     put(spun('shelf basket', [[0, 0], [0.12, 0], [0.13, 0.01], [0.165, 0.15], [0.172, 0.165], [0.16, 0.172], [0.15, 0.15], [0, 0.12]], 34, 0.004), '#d9a766', [0.36, -0.2, 0.62], straw);
     [0.045, 0.085, 0.125].forEach((z, i) => put(hoop(0.139 + i * 0.0095, 0.006, 40), '#b98343', [0.36, -0.2, 0.62 + z], straw));
-    [['#ff8fb1', -0.06, 0.02, 0.066], ['#8fc9e8', 0.055, 0.035, 0.06], ['#ffe08a', 0.005, -0.055, 0.062], ['#b99be8', 0.075, -0.045, 0.05]].forEach(([color, x, y, radius], i) => {
+    [['#f7c497', -0.06, 0.02, 0.066], ['#8fc9e8', 0.055, 0.035, 0.06], ['#ffe08a', 0.005, -0.055, 0.062], ['#b99be8', 0.075, -0.045, 0.05]].forEach(([color, x, y, radius], i) => {
       const at = [0.36 + x, -0.2 + y, 0.62 + 0.165];
       put(orb(radius, 20), color, at, { grain: 'moss' });
       [0, 1, 2].forEach((k) => put(hoop(radius * 0.98, 0.0045, 28), fair(color, -0.07), at, { turn: [k * 1.05 + i, k * 0.7 + 0.4, 0], ...cloth }));
@@ -439,7 +439,7 @@ function books(ctx) {
     [-1, 1].forEach((side) => {
       put(spun('shelf urn', [[0, 0], [0.05, 0], [0.056, 0.012], [0.03, 0.03], [0.07, 0.09], [0.075, 0.13], [0.05, 0.17], [0.03, 0.185], [0.045, 0.205], [0, 0.205]], 26), theme.tint, [side * 0.6, -0.2, h + 0.06], shiny);
     });
-    put(box(w - 0.16, 0.02, 0.44, 0.004, 0.004), '#3a1a2e', [0, -0.08, 0.36], cloth);
+    put(box(w - 0.16, 0.02, 0.44, 0.004, 0.004), '#342520', [0, -0.08, 0.36], cloth);
   });
   medal(ctx, root, [0, -d - 0.075, h + 0.02], { size: 0.2 });
   const hinges = [-1, 1].map((side) => {
@@ -559,7 +559,7 @@ function levers(ctx) {
     put(box(0.6, 0.3, 0.34, 0.03, 0.014), theme.wood, [0, -0.15, z - 0.76], wood);
     put(box(0.68, 0.36, 0.04, 0.03, 0.014), fair(theme.wood, 0.08), [0, -0.17, z - 0.94], wood);
     put(box(0.68, 0.36, 0.04, 0.03, 0.014), fair(theme.wood, 0.08), [0, -0.17, z - 0.58], wood);
-    put(box(0.46, 0.02, 0.24, 0.02, 0.006), '#3a1a2e', [0, -0.298, z - 0.76], cloth);
+    put(box(0.46, 0.02, 0.24, 0.02, 0.006), '#342520', [0, -0.298, z - 0.76], cloth);
   });
   medal(ctx, root, [w / 2 - 0.19, -0.152, z - 0.26], { size: 0.19 });
   const hinge = kit.group(root, { at: [-0.25, -0.31, z - 0.76] });
@@ -584,7 +584,7 @@ function levers(ctx) {
     const stick = kit.group(root, { at: [x, -0.16, y] });
     kit.part(stick, (put) => {
       put(drum(0.017, 0.013, 0.12, 14, 0.004), STEEL, [0, -0.06, 0], { turn: FRONT, ...metal });
-      put(orb(0.03, 18), '#ff5c93', [0, -0.125, 0], shiny);
+      put(orb(0.03, 18), '#f47c67', [0, -0.125, 0], shiny);
     });
     stick.rotation.x = 0.62;
     const light = lamp(ctx, root, [x, -0.16, y + 0.145], { radius: 0.026 });
@@ -647,7 +647,7 @@ function keys(ctx) {
     put(box(0.62, 0.32, 0.72, 0.03, 0.016), theme.wood, [0.68, -0.16, z], wood);
     put(box(0.7, 0.38, 0.05, 0.03, 0.016), fair(theme.wood, 0.08), [0.68, -0.18, z + 0.385], wood);
     put(box(0.7, 0.38, 0.05, 0.03, 0.016), fair(theme.wood, 0.08), [0.68, -0.18, z - 0.385], wood);
-    put(box(0.5, 0.02, 0.6, 0.02, 0.006), '#3a1a2e', [0.68, -0.316, z], cloth);
+    put(box(0.5, 0.02, 0.6, 0.02, 0.006), '#342520', [0.68, -0.316, z], cloth);
   });
   medal(ctx, root, [0.68, -0.335, z + 0.47], { size: 0.19 });
   kit.part(root, (put) => put(box(0.24, 0.12, 0.13, 0.05, 0.016), theme.wood, [0.68, -0.27, z + 0.46], wood));
@@ -656,8 +656,8 @@ function keys(ctx) {
     put(box(0.52, 0.034, 0.64, 0.02, 0.01), fair(theme.wood, 0.1), [-0.26, 0, 0], wood);
     put(box(0.38, 0.016, 0.5, 0.02, 0.006), theme.wood, [-0.26, -0.02, 0], wood);
     put(drum(0.062, 0.062, 0.02, 30, 0.006), BRASS, [-0.42, -0.028, 0], { turn: FRONT, ...brass });
-    put(drum(0.014, 0.014, 0.012, 14, 0.002), '#1f1020', [-0.42, -0.036, 0.012], { turn: FRONT });
-    put(box(0.013, 0.012, 0.036, 0.002, 0.002), '#1f1020', [-0.42, -0.036, -0.01]);
+    put(drum(0.014, 0.014, 0.012, 14, 0.002), '#1d1513', [-0.42, -0.036, 0.012], { turn: FRONT });
+    put(box(0.013, 0.012, 0.036, 0.002, 0.002), '#1d1513', [-0.42, -0.036, -0.01]);
   });
   const homes = list.map((_, i) => [x0 + ((i % 6) - 2.5) * 0.186, -0.1, z + (i < 6 ? 0.46 : -0.04)]);
   const all = list.map((key, i) => {
@@ -721,7 +721,7 @@ function keys(ctx) {
 
 export function drawMallet(put, color, long = 0.5) {
   put(drum(0.011, 0.014, long, 12, 0.003), color, [0, -long / 2, 0], { turn: FRONT, ...wood });
-  put(orb(0.045, 20), '#ff5c93', [0, 0, 0], { size: [1, 1.1, 1], ...shiny });
+  put(orb(0.045, 20), '#f47c67', [0, 0, 0], { size: [1, 1.1, 1], ...shiny });
 }
 function chimes(ctx) {
   const { kit, root, lock, theme, stage, hear } = ctx;
@@ -729,10 +729,10 @@ function chimes(ctx) {
   const [w, d, h] = [1.24, 0.74, 0.62];
   kit.part(root, (put) => {
     desk(put, { wide: w, deep: d, tall: h, color: theme.wood });
-    put(box(0.62, 0.02, 0.09, 0.01, 0.004), '#3a1a2e', [0, -d / 2 + 0.03, h - 0.1]);
+    put(box(0.62, 0.02, 0.09, 0.01, 0.004), '#342520', [0, -d / 2 + 0.03, h - 0.1]);
     [-1, 1].forEach((side) => {
       put(box(1.02, 0.05, 0.07, 0.014, 0.01), fair(theme.wood, 0.12), [0, 0.02 + side * 0.15, h + 0.035], { turn: [0, 0, side * 0.09], ...wood });
-      put(box(1.0, 0.02, 0.016, 0.006, 0.004), '#d8245c', [0, 0.02 + side * 0.15, h + 0.077], { turn: [0, 0, side * 0.09], grain: 'felt' });
+      put(box(1.0, 0.02, 0.016, 0.006, 0.004), '#be343f', [0, 0.02 + side * 0.15, h + 0.077], { turn: [0, 0, side * 0.09], grain: 'felt' });
     });
     put(drum(0.013, 0.02, 0.06, 16, 0.004), BRASS, [0.47, -d / 2 - 0.02, h - 0.1], { turn: [HALF - 0.3, 0, 0], ...brass });
   });
@@ -834,7 +834,7 @@ function maze(ctx) {
   const onStud = new Set(studs.map(({ at }) => at));
   kit.part(root, (put) => {
     desk(put, { wide: w, deep: 1.06, tall: h, color: theme.wood });
-    put(box(0.6, 0.02, 0.09, 0.01, 0.004), '#3a1a2e', [0, -0.5, h - 0.1]);
+    put(box(0.6, 0.02, 0.09, 0.01, 0.004), '#342520', [0, -0.5, h - 0.1]);
     put(box(1.02, 1.02, 0.03, 0.04, 0.01), fair(theme.wood, 0.16), [0, 0, h + 0.01], wood);
     [[0, 1], [0, -1], [1, 0], [-1, 0]].forEach(([x, y]) => put(box(x ? 0.05 : 1.06, x ? 1.06 : 0.05, 0.1, 0.014, 0.014), theme.wood, [x * 0.505, y * 0.505, h + 0.05], wood));
     [[1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(([x, y]) => stud(put, [x * 0.505, y * 0.505, h + 0.1], 0.02));
@@ -851,7 +851,7 @@ function maze(ctx) {
     });
     put(drum(0.013, 0.02, 0.07, 16, 0.004), BRASS, [0.43, -0.548, h - 0.1], { turn: [HALF - 0.34, 0, 0], ...brass });
     const [gx, gy] = placeOf(goal);
-    put(hoop(0.062, 0.011, 34), '#ff5c93', [gx, gy, top - 0.002], shiny);
+    put(hoop(0.062, 0.011, 34), '#f47c67', [gx, gy, top - 0.002], shiny);
     const [sx, sy] = placeOf(start);
     put(hoop(0.058, 0.006, 34), '#fff6e8', [sx, sy, top - 0.004], shiny);
   });
@@ -859,7 +859,7 @@ function maze(ctx) {
   const tray = drawer(ctx, root, { at: [0, -0.512, h - 0.1], wide: 0.58, deep: 0.44, tall: 0.115, color: fair(theme.wood, 0.1) });
   const flag = kit.part(root, (put) => {
     put(drum(0.005, 0.005, 0.15, 8, 0), BRASS, [0, 0, 0.075], brass);
-    put(web('maze flag', [6, 3], (u, v) => [u * 0.09, Math.sin(u * 5) * 0.008, (v - 0.5) * 0.06 * (1 - u * 0.75)]), '#ff5c93', [0.004, 0, 0.118], cloth);
+    put(web('maze flag', [6, 3], (u, v) => [u * 0.09, Math.sin(u * 5) * 0.008, (v - 0.5) * 0.06 * (1 - u * 0.75)]), '#f47c67', [0.004, 0, 0.118], cloth);
   }, { at: [placeOf(goal)[0] + 0.05, placeOf(goal)[1] + 0.05, top - 0.004] });
   const RADIUS = 0.046;
   const restOn = (place) => top + RADIUS + (onStud.has(place) ? 0.009 : -0.012);

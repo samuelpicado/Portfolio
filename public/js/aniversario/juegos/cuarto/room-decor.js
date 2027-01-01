@@ -131,7 +131,7 @@ const EXTRA = {
     own.kit.part(own.root, (put) => {
       vase(put, [-0.4, -0.17, 0.84], own.seed + 2, 1.7);
       candle(put, [0.32, -0.16, 0.84], 0.2, 0.03);
-      candle(put, [0.43, -0.2, 0.84], 0.14, 0.03, '#ffe3ee');
+      candle(put, [0.43, -0.2, 0.84], 0.14, 0.03, '#fdf0e5');
       openBook(put, [0.02, -0.17, 0.846], 0.2, 1.1);
     }, { at: [0, -0.02, 0] });
   },
@@ -146,7 +146,7 @@ const FLOOR = {
       heap.at([-0.2, 0.05, 0], 0.32, () => INDOOR.chair(put, { tint: theme.tint, floor: 'velvet' }), 1.62);
       heap.at([0.52, 0.22, 0], 0, () => INDOOR.lamp(put, { seed }), 1.42);
       heap.at([0.42, -0.36, 0], -0.4, (own) => {
-        [['#e8a24a', 0.34], ['#5a8f86', 0.3], ['#c4508a', 0.26]].forEach(([color, w], i) => own(box(w, w * 0.72, 0.05, 0.012, 0.008), color, [0.01 * i, 0, 0.026 + i * 0.051], { turn: [0, 0, i * 0.2], grain: 'hide' }));
+        [['#e8a24a', 0.34], ['#5a8f86', 0.3], ['#b5545d', 0.26]].forEach(([color, w], i) => own(box(w, w * 0.72, 0.05, 0.012, 0.008), color, [0.01 * i, 0, 0.026 + i * 0.051], { turn: [0, 0, i * 0.2], grain: 'hide' }));
       });
     });
   },
@@ -194,7 +194,7 @@ const CORNER = {
       const puff = 0.062 + 0.016 * Math.sin(u * 210) + 0.012 * Math.sin(turn * 4 + u * 90);
       const reach = 0.12 + puff * Math.cos(turn);
       return [Math.cos(angle) * reach, Math.sin(angle) * reach, 1.46 - u * 0.86 + puff * Math.sin(turn)];
-    }), '#ff8fb8', [0, 0, 0], felt);
+    }), '#f7c497', [0, 0, 0], felt);
   },
   greenhouse(put, theme) {
     put(spun('tall pot', [[0, 0], [0.13, 0], [0.19, 0.3], [0.205, 0.31], [0.205, 0.36], [0.18, 0.36], [0.17, 0.3], [0, 0.3]], 34, 0.008), '#d98b63', [0, 0, 0], stone);
@@ -263,7 +263,7 @@ const CORNER = {
     put(box(0.12, 0.024, 0.05, 0.008, 0.006), '#e8b77a', tip(0, -0.076, -0.08), own);
     put(box(0.07, 0.02, 0.17, 0.02, 0.006), '#3a2230', tip(0, -0.07, -0.23), { ...own, bin: 'gloss' });
     [-0.0135, -0.0045, 0.0045, 0.0135].forEach((x) => put(box(0.0026, 0.0026, 1.02, 0.001, 0.001), '#fff6e0', tip(x, -0.098, 0.31), own));
-    [-1, 1].forEach((side) => put(tubeOf([[side * 0.07, 0, 0.05], [side * 0.052, 0, 0.02], [side * 0.078, 0, -0.04], [side * 0.058, 0, -0.08]], 0.005, { sides: 5, steps: 14 }), '#2c1420', tip(0, -0.066, -0.05), own));
+    [-1, 1].forEach((side) => put(tubeOf([[side * 0.07, 0, 0.05], [side * 0.052, 0, 0.02], [side * 0.078, 0, -0.04], [side * 0.058, 0, -0.08]], 0.005, { sides: 5, steps: 14 }), '#271c19', tip(0, -0.066, -0.05), own));
     put(drum(0.006, 0.01, 0.1, 0, 0), theme.trim, tip(0, 0, -0.38), { ...own, bin: 'metal' });
   },
 };
@@ -277,7 +277,7 @@ function garland({ kit, root, theme }) {
     for (let i = 0; i < count; i += 1) {
       const x = ((i + 0.5) / count) * 2 * half - half;
       put(drum(0.013, 0.013, 0.026, 0, 0.003), '#4a3a4a', [x, -0.05, sag(x) - 0.014]);
-      put(orb(0.028), ['#ffe08a', '#ff9ec4', '#fff3c9', theme.tint][i % 4], [x, -0.05, sag(x) - 0.048], { size: [1, 1, 1.24], ...shiny });
+      put(orb(0.028), ['#ffe08a', '#f8cca5', '#fff3c9', theme.tint][i % 4], [x, -0.05, sag(x) - 0.048], { size: [1, 1, 1.24], ...shiny });
     }
   }, { at: [0, deep / 2, 0] });
 }

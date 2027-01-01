@@ -212,17 +212,17 @@ export function buildHeart(kit, leaf, room) {
     [-1, 1].forEach((way) => put(tubeOf(Array.from({ length: 13 }, (_, i) => {
       const angle = 0.1 + (i / 12) * (Math.PI - 0.2);
       return [way * Math.sin(angle) * 0.166, -0.02, -Math.cos(angle) * 0.166];
-    }), 0.0105, { sides: 8, steps: 40 }), '#5a2a3c', [0, 0, 0]));
+    }), 0.0105, { sides: 8, steps: 40 }), '#503a34', [0, 0, 0]));
   });
   const dial = kit.group(root, { at: [0, -0.021, 0] });
   kit.part(dial, (put) => {
     put(drum(0.147, 0.147, 0.01, 44, 0.004), pale(BRASS, 0.16), [0, 0, 0], { turn: [HALF, 0, 0], ...brass });
-    put(heartOf(0.222, 0.012, 0.004), '#4a1230', [0, -0.004, 0.004], { turn: UPRIGHT });
+    put(heartOf(0.222, 0.012, 0.004), '#3f251d', [0, -0.004, 0.004], { turn: UPRIGHT });
   });
   const halves = [-1, 1].map((way) => {
     const own = kit.group(dial, { at: [0, -0.012, 0.004] });
     kit.part(own, (put) => {
-      put(halfHeart(0.204, way), '#e0245e', [0, 0, 0], { turn: UPRIGHT, ...shiny });
+      put(halfHeart(0.204, way), '#c8323e', [0, 0, 0], { turn: UPRIGHT, ...shiny });
       stud(put, [way * 0.052, -0.022, 0.045], 0.009, { turn: [HALF, 0, 0] });
     });
     own.visible = false;

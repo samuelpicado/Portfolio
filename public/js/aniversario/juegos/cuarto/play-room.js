@@ -699,7 +699,7 @@ async function play(ctx, kept) {
     const finer = canvas.width / canvas.clientWidth;
     stage.render();
     const shot = blank(SHOT, SHOT, (brush) => {
-      brush.fillStyle = '#f4cadb';
+      brush.fillStyle = '#f1decd';
       brush.fillRect(0, 0, SHOT, SHOT);
       brush.imageSmoothingQuality = 'high';
       brush.drawImage(canvas, (x - side / 2) * finer, (y - side / 2) * finer, side * finer, side * finer, 0, 0, SHOT, SHOT);

@@ -12,7 +12,7 @@ const VIEW = -0.62;
 const MEET = [2, -0.58];
 const ENTER = [0.3, -0.62];
 const HEARTS = 16;
-const PINKS = ['#ff5f97', '#ff9ec4', '#ffd3e6', '#ff7d6e'];
+const PINKS = ['#f47f6a', '#f8cca5', '#fce8d6', '#ff7d6e'];
 const nothing = () => {};
 
 const blank = () => ({

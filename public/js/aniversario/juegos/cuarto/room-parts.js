@@ -114,12 +114,12 @@ export const paintDigits = () => blank(1600, 240, (brush) => {
     [[0, '#d8c7b4'], [0.14, '#fff6e8'], [0.86, '#fff6e8'], [1, '#cdb9a4']].forEach(([stop, color]) => coat.addColorStop(stop, color));
     brush.fillStyle = coat;
     brush.fillRect(i * 160, 0, 160, 240);
-    brush.fillStyle = 'rgba(94, 40, 50, .55)';
+    brush.fillStyle = 'rgba(51, 72, 83, .55)';
     brush.fillRect(i * 160 - 1.5, 0, 3, 240);
     brush.save();
     brush.translate(i * 160 + 80, 120);
     brush.rotate(-HALF);
-    brush.fillStyle = '#4a1238';
+    brush.fillStyle = '#3f251d';
     brush.font = face(168, 800);
     brush.textAlign = 'center';
     brush.textBaseline = 'alphabetic';
@@ -226,7 +226,7 @@ export function reader(ctx, home, {
   const { kit, stage } = ctx;
   const parent = kit.group(home, { at, turn: [-tip, 0, 0] });
   const [half, reach] = [Math.PI / count, Math.max(...places) + wide / 2];
-  const shade = stage.keep(new THREE.MeshBasicMaterial({ color: '#4a1238', transparent: true, opacity: 0.3, depthWrite: false }));
+  const shade = stage.keep(new THREE.MeshBasicMaterial({ color: '#3f251d', transparent: true, opacity: 0.3, depthWrite: false }));
   const curve = (from, long) => new THREE.CylinderGeometry(radius * 1.006, radius * 1.006, wide * 0.92, 24, 1, true, from, long).rotateZ(-HALF);
   places.forEach((place) => [half, -half].forEach((edge) => {
     const from = edge > 0 ? HALF + edge : -HALF * 0.4;
@@ -239,7 +239,7 @@ export function reader(ctx, home, {
       put(drum(thick, thick, (reach + thick) * 2, 12, 0.001), pale(BRASS, 0.2), [0, front, side * high], { turn: [0, HALF, 0], ...brass });
       put(box(thick * 2, thick * 2, high * 2 + thick * 2, thick * 0.6, thick * 0.5), pale(BRASS, 0.2), [side * (reach + thick), front, 0], brass);
       put(box(thick * 2, -front, high * 1.1, thick * 0.6, thick * 0.5), BRASS, [side * (reach + thick), front / 2, 0], brass);
-      put(new THREE.ConeGeometry(high * 0.62, high * 0.8, 3).rotateY(HALF), '#ff3d85', [side * (reach + thick * 2 + high * 0.42), front, 0], { turn: [0, 0, side * HALF], ...shiny });
+      put(new THREE.ConeGeometry(high * 0.62, high * 0.8, 3).rotateY(HALF), '#f1644b', [side * (reach + thick * 2 + high * 0.42), front, 0], { turn: [0, 0, side * HALF], ...shiny });
     });
   });
 }

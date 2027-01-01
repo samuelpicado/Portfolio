@@ -9,7 +9,7 @@ import {
 export const WALL = 0.42;
 const THIN = 0.12;
 const FACE = THIN / 2;
-const PLUM = '#5b1d50';
+const PLUM = '#1f3540';
 const HIGH = new Set(['shelf', 'fridge', 'fire', 'clock', 'tree', 'armor', 'statue', 'mirror', 'easel', 'plant', 'lamp', 'tv', 'crate', 'barrel', 'cake', 'well', 'helm', 'bush']);
 
 const chip = (wide, tall, deep = 0.014, slope = 0.008) => once(`chip ${wide} ${tall} ${deep} ${slope}`, () => {
@@ -61,14 +61,14 @@ const COATS = {
       put(chip(1, 0.19, 0.008, 0.002), WOODS.warm, [0, 0, 0.165], wood);
       framed(put, 3, [0.07, 0.25], WOODS.light, WOODS.dark, wood);
       put(box(1, 0.026, 0.018, 0.004, 0.003), WOODS.dark, [0, -0.008, 0.265], wood);
-      for (let i = 0; i < 5; i += 1) put(heartOf(0.034, 0.002, 0.001), '#f4a9bf', [-0.4 + i * 0.2, -0.003, 0.33], { turn: [HALF, 0, 0] });
+      for (let i = 0; i < 5; i += 1) put(heartOf(0.034, 0.002, 0.001), '#e0b27c', [-0.4 + i * 0.2, -0.003, 0.33], { turn: [HALF, 0, 0] });
     },
   },
   checks: {
-    base: '#fff1ea', foot: '#e0699a', crown: '#ffffff',
+    base: '#fff1ea', foot: '#84c5b8', crown: '#ffffff',
     draw(put, seed) {
-      tiled(put, seed, ['#fffaf7', '#ffe3ed', '#fff3f0'], [6, 3], [0.07, 0.27], shiny, true);
-      put(box(1, 0.026, 0.02, 0.005, 0.004), '#e0699a', [0, -0.008, 0.28], shiny);
+      tiled(put, seed, ['#fffaf7', '#e9f9f6', '#fff3f0'], [6, 3], [0.07, 0.27], shiny, true);
+      put(box(1, 0.026, 0.02, 0.005, 0.004), '#84c5b8', [0, -0.008, 0.28], shiny);
     },
   },
   tiles: {
@@ -79,16 +79,16 @@ const COATS = {
     },
   },
   carpet: {
-    base: '#ffe4ee', foot: '#fff6fa', crown: '#fff6fa',
+    base: '#e9f3fa', foot: '#f8fbfd', crown: '#f8fbfd',
     draw(put) {
-      for (let i = 0; i < 6; i += 1) put(chip(0.083, 0.32, 0.003, 0.001), i % 2 ? '#ffc6db' : '#ffd3e3', [-0.4165 + i * 0.1666, 0, 0.23]);
-      for (let i = 0; i < 6; i += 1) [0.14, 0.24, 0.34].forEach((z, k) => put(i % 2 === k % 2 ? heartOf(0.026, 0.002, 0.001) : orb(0.007), '#ee79a6', [-0.333 + i * 0.1666 - 0.0833, -0.004, z], { turn: [HALF, 0, 0] }));
+      for (let i = 0; i < 6; i += 1) put(chip(0.083, 0.32, 0.003, 0.001), i % 2 ? '#d1e5f4' : '#dcebf6', [-0.4165 + i * 0.1666, 0, 0.23]);
+      for (let i = 0; i < 6; i += 1) [0.14, 0.24, 0.34].forEach((z, k) => put(i % 2 === k % 2 ? heartOf(0.026, 0.002, 0.001) : orb(0.007), '#5f9cc4', [-0.333 + i * 0.1666 - 0.0833, -0.004, z], { turn: [HALF, 0, 0] }));
     },
   },
   velvet: {
-    base: '#8f2350', foot: '#5a1636', crown: BRASS,
+    base: '#842e34', foot: '#531d20', crown: BRASS,
     draw(put) {
-      framed(put, 2, [0.08, 0.38], '#a63260', BRASS, { grain: 'felt' });
+      framed(put, 2, [0.08, 0.38], '#9a3e44', BRASS, { grain: 'felt' });
       [-0.25, 0.25].forEach((x) => {
         put(heartOf(0.08, 0.004, 0.002), BRASS, [x, -0.008, 0.23], { turn: [HALF, 0, 0], ...brass });
         [[-0.09, 0], [0.09, 0], [0, 0.08], [0, -0.08]].forEach(([dx, dz]) => put(orb(0.008), BRASS, [x + dx, -0.008, 0.23 + dz], brass));
@@ -96,13 +96,13 @@ const COATS = {
     },
   },
   marble: {
-    base: '#f3e8ef', foot: '#b98fae', crown: BRASS,
+    base: '#ebeef0', foot: '#99a7ae', crown: BRASS,
     draw(put) {
-      framed(put, 2, [0.08, 0.36], '#faf3f7', '#d9b3cb', marble);
+      framed(put, 2, [0.08, 0.36], '#f5f7f8', '#bcc9d0', marble);
       [-0.5, 0].forEach((x) => {
-        put(box(0.05, 0.03, 0.3, 0.008, 0.005), '#e6d5e0', [x, -0.006, 0.22], marble);
+        put(box(0.05, 0.03, 0.3, 0.008, 0.005), '#d9dfe2', [x, -0.006, 0.22], marble);
         put(box(0.066, 0.038, 0.022, 0.006, 0.004), BRASS, [x, -0.008, 0.375], brass);
-        put(box(0.066, 0.038, 0.022, 0.006, 0.004), '#cfb2c6', [x, -0.008, 0.078], marble);
+        put(box(0.066, 0.038, 0.022, 0.006, 0.004), '#b9c3c8', [x, -0.008, 0.078], marble);
       });
     },
   },
@@ -170,7 +170,7 @@ const HANGINGS = {
         const pinch = 1 - 0.62 * Math.exp(-(((v - 0.42) / 0.2) ** 2));
         const x = 0.03 + u * 0.115 * pinch;
         return [side * (0.265 - x), -0.032 - 0.009 * Math.cos(u * TAU * 4), z - tall / 2 - 0.02 + v * (tall + 0.045)];
-      }), pick(['#ff9ecb', '#ffffff', '#ffd98a', '#a9dfe0'], seed), [0, 0, 0], cloth);
+      }), pick(['#fae0a3', '#ffffff', '#ffd98a', '#a9dfe0'], seed), [0, 0, 0], cloth);
       put(orb(0.013, 9), BRASS, [side * 0.27, -0.034, z + tall / 2 + 0.024], brass);
       put(orb(0.008), BRASS, [side * 0.238, -0.044, z - 0.018], brass);
     });
@@ -179,7 +179,7 @@ const HANGINGS = {
     if (seed % 2) {
       put(box(0.3, 0.052, 0.04, 0.01, 0.005), '#e2745c', [0, -0.034, low + 0.024], stone);
       for (let i = 0; i < 6; i += 1) {
-        flower(put, [-0.12 + i * 0.048, -0.04 - (i % 2) * 0.012, low + 0.066 + (i % 3) * 0.008], pick(['#ff5f9e', '#ffffff', '#ffd15c'], i), 0.022, { petals: 5, lean: [0.4, 0] });
+        flower(put, [-0.12 + i * 0.048, -0.04 - (i % 2) * 0.012, low + 0.066 + (i % 3) * 0.008], pick(['#f7cc67', '#ffffff', '#ffd15c'], i), 0.022, { petals: 5, lean: [0.4, 0] });
         leaf(put, [-0.12 + i * 0.048, -0.04, low + 0.05], [0, 0.1, -HALF + (i % 2 ? 0.5 : -0.5)], 0.045, GREENS[i % 4]);
       }
     }
@@ -188,15 +188,15 @@ const HANGINGS = {
     const [wide, tall] = pick([[0.22, 0.17], [0.17, 0.2], [0.26, 0.15]], seed);
     const z = 0.24;
     put(box(wide + 0.045, 0.022, tall + 0.045, 0.008, 0.006), pick([BRASS, WOODS.dark, '#ffffff'], seed), [0, -0.008, z], seed % 3 ? wood : brass);
-    put(web(`picture ${wide}`, [2, 4], (u, v) => [(u - 0.5) * wide, 0, (v - 0.5) * tall], { tone: (u, v) => [1, 0.72 + v * 0.28, 0.8 + v * 0.2] }), pick(['#ffd9e8', '#cfe9ff', '#fff0c4'], seed / 2), [0, -0.0205, z]);
-    if (seed % 4 === 0) put(heartOf(0.09, 0.003, 0.001), '#e0407f', [0, -0.022, z], { turn: [HALF, 0, 0] });
+    put(web(`picture ${wide}`, [2, 4], (u, v) => [(u - 0.5) * wide, 0, (v - 0.5) * tall], { tone: (u, v) => [1, 0.72 + v * 0.28, 0.8 + v * 0.2] }), pick(['#fbecdd', '#cfe9ff', '#fff0c4'], seed / 2), [0, -0.0205, z]);
+    if (seed % 4 === 0) put(heartOf(0.09, 0.003, 0.001), '#ce4853', [0, -0.022, z], { turn: [HALF, 0, 0] });
     else if (seed % 4 === 1) {
-      [[-0.03, '#ff6fb1'], [0.03, '#ffd15c'], [0, '#ffffff']].forEach(([x, color], i) => flower(put, [x, -0.025, z + 0.012 + (i === 2 ? 0.026 : 0)], color, 0.024, { petals: 6, lean: [HALF, 0] }));
+      [[-0.03, '#f1b77d'], [0.03, '#ffd15c'], [0, '#ffffff']].forEach(([x, color], i) => flower(put, [x, -0.025, z + 0.012 + (i === 2 ? 0.026 : 0)], color, 0.024, { petals: 6, lean: [HALF, 0] }));
       put(box(0.036, 0.004, 0.04, 0.008, 0.001), '#6f9bb8', [0, -0.0225, z - 0.036]);
     } else if (seed % 4 === 2) {
-      put(orb(0.034, 14), '#e8679f', [0, -0.021, z + 0.008], { size: [1, 0.12, 1.1] });
-      for (let i = 0; i < 6; i += 1) put(tubeOf([[(i - 2.5) * 0.009, -0.0225, z - 0.018], [(i - 2.5) * 0.017, -0.0225, z - 0.038], [(i - 2.5) * 0.026, -0.0225, z - 0.034 - Math.abs(i - 2.5) * -0.004]], 0.0042, { sides: 4, steps: 5 }), '#e8679f');
-      [-0.011, 0.011].forEach((x) => put(orb(0.0062), '#2a1a26', [x, -0.0255, z + 0.004], { size: [1, 0.3, 1] }));
+      put(orb(0.034, 14), '#dba874', [0, -0.021, z + 0.008], { size: [1, 0.12, 1.1] });
+      for (let i = 0; i < 6; i += 1) put(tubeOf([[(i - 2.5) * 0.009, -0.0225, z - 0.018], [(i - 2.5) * 0.017, -0.0225, z - 0.038], [(i - 2.5) * 0.026, -0.0225, z - 0.034 - Math.abs(i - 2.5) * -0.004]], 0.0042, { sides: 4, steps: 5 }), '#dba874');
+      [-0.011, 0.011].forEach((x) => put(orb(0.0062), '#28221c', [x, -0.0255, z + 0.004], { size: [1, 0.3, 1] }));
     } else {
       put(web('tiny hills', [12, 1], (u, v) => [(u - 0.5) * wide, 0, -tall / 2 + v * (0.05 + 0.02 * Math.sin(u * 7))]), '#5aa07a', [0, -0.0215, z]);
       put(orb(0.02, 12), '#ffb347', [wide * 0.22, -0.021, z + tall * 0.18], { size: [1, 0.1, 1] });
@@ -211,7 +211,7 @@ const HANGINGS = {
       put(drum(0.009, 0.009, 0.055, 9, 0.002), '#fffaf0', [side * 0.055, -0.06, 0.236]);
       flame(put, [side * 0.055, -0.06, 0.262], 0.045, seed + side);
     });
-    put(heartOf(0.034, 0.004), '#e0407f', [0, -0.016, 0.215], { turn: [HALF, 0, 0], ...shiny });
+    put(heartOf(0.034, 0.004), '#ce4853', [0, -0.016, 0.215], { turn: [HALF, 0, 0], ...shiny });
   },
   torch(put, seed) {
     put(hoop(0.022, 0.006, 14), IRON, [0, -0.05, 0.215]);
@@ -226,7 +226,7 @@ const HANGINGS = {
       put(tubeOf([[x, -0.012, 0.3], [x, -0.035, 0.29], [x, -0.04, 0.305]], 0.004, { sides: 5, steps: 5 }), BRASS, [0, 0, 0], brass);
       if ((i + seed) % 3 === 0) put(drum(0.046, 0.046, 0.012, 20, 0.004), STEEL, [x, -0.032, 0.222], { turn: [HALF, 0, 0], ...brass });
       if ((i + seed) % 3 === 0) put(box(0.012, 0.01, 0.05, 0.004, 0.003), WOODS.dark, [x, -0.032, 0.275], wood);
-      if ((i + seed) % 3 === 1) put(web('oven glove', [12, 6], (u, v) => [Math.cos(u * TAU) * (0.03 - 0.008 * v), Math.sin(u * TAU) * 0.012, -v * 0.085], { isRound: true }), '#e0407f', [x, -0.034, 0.285], cloth);
+      if ((i + seed) % 3 === 1) put(web('oven glove', [12, 6], (u, v) => [Math.cos(u * TAU) * (0.03 - 0.008 * v), Math.sin(u * TAU) * 0.012, -v * 0.085], { isRound: true }), '#58c8bf', [x, -0.034, 0.285], cloth);
       if ((i + seed) % 3 === 2) {
         put(drum(0.005, 0.005, 0.08, 6, 0), WOODS.light, [x, -0.032, 0.25], wood);
         put(orb(0.022, 10), WOODS.light, [x, -0.032, 0.2], { size: [1, 0.35, 1.3], ...wood });
@@ -292,7 +292,7 @@ export function raiseWalls(heap, plan) {
     jobs.push(() => {
       heap.put(once(`wall ${wide(0)}`, () => new THREE.BoxGeometry(...wide(-0.002), WALL)), '#ffe9e2', [...at, WALL / 2]);
       heap.put(box(...wide(0.034), 0.044, 0.03, 0.014), PLUM, [...at, WALL + 0.014], shiny);
-      heap.put(box(...wide(-0.052), 0.012, 0.02, 0.005), tint(PLUM, 0.26, '#ff8fd0'), [...at, WALL + 0.036], shiny);
+      heap.put(box(...wide(-0.052), 0.012, 0.02, 0.005), tint(PLUM, 0.26, '#9fd6e4'), [...at, WALL + 0.036], shiny);
     });
     [from, to].forEach((i) => ends.set(isFlat ? `${i} ${line}` : `${line} ${i}`, isFlat ? [i - half, half - line] : [line - half, half - i]));
     rooms.forEach(([one, other], i) => {

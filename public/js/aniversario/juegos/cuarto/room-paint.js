@@ -6,7 +6,7 @@ import { drawIcon } from './room-icons.js';
 
 const TILE = FINE > 2048 ? 1024 : 768;
 export const HUES = { red: '#e23b4e', yellow: '#ffc62e', green: '#3fae5a', blue: '#3a78dc', purple: '#8b4fd0', white: '#fbf6f0' };
-export const DARKS = { red: '#8f1428', yellow: '#a8700a', green: '#1d6a32', blue: '#1c4390', purple: '#532390', white: '#a89aa4' };
+export const DARKS = { red: '#7b1e26', yellow: '#a8700a', green: '#1d6a32', blue: '#1c4390', purple: '#532390', white: '#a89aa4' };
 export const shadeOf = (color, by) => {
   const parts = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16));
   const goal = by < 0 ? 0 : 255;
@@ -189,7 +189,7 @@ export function paintPaper({ paper: [base, stripe, line], motif }) {
     for (let i = 0; i < 4; i += 1) brush.fillRect((i + 0.06) * (size / 4), 0, size / 8, size);
     const some = chaos(9);
     for (let i = 0; i < 900; i += 1) {
-      brush.fillStyle = i % 2 ? 'rgba(255, 255, 255, .035)' : 'rgba(40, 0, 30, .035)';
+      brush.fillStyle = i % 2 ? 'rgba(255, 255, 255, .035)' : 'rgba(12, 23, 28, .035)';
       brush.fillRect(some(0, 1) * size, some(0, 1) * size, some(1, 3), some(8, 40));
     }
     MOTIFS[motif](brush, size, line);
@@ -373,7 +373,7 @@ export function paintRug([base, line, spark]) {
     const some = chaos(23);
     for (let i = 0; i < 5200; i += 1) {
       const [angle, reach] = [some(0, TAU), Math.sqrt(some(0, 0.96)) * middle];
-      brush.strokeStyle = i % 2 ? 'rgba(255,255,255,.07)' : 'rgba(30,0,20,.08)';
+      brush.strokeStyle = i % 2 ? 'rgba(255,255,255,.07)' : 'rgba(9, 17, 21,.08)';
       brush.lineWidth = 1.3;
       const [x, y] = [middle + Math.cos(angle) * reach, middle + Math.sin(angle) * reach];
       brush.beginPath();
@@ -423,15 +423,15 @@ export function paintView(view) {
       drawIcon(brush, 'cloud', wide * 0.8, tall * 0.3, 130, 'rgba(255,255,255,.85)');
       hill(0.66, 34, '#9fd18b', 1);
       hill(0.8, 26, '#6fb56a', 4);
-      dots(70, '#ff8fb8', 4, 9, 0.82, 1);
+      dots(70, '#f7c497', 4, 9, 0.82, 1);
       dots(60, '#fff1a8', 4, 8, 0.84, 1);
     } else if (view === 'dusk') {
       brush.fillStyle = '#fff1c4';
       brush.beginPath();
       brush.arc(wide * 0.5, tall * 0.56, 84, 0, TAU);
       brush.fill();
-      hill(0.68, 40, '#c4668a', 2);
-      hill(0.82, 26, '#7c3f78', 5);
+      hill(0.68, 40, '#b7686f', 2);
+      hill(0.82, 26, '#6f4145', 5);
       brush.fillStyle = '#52285e';
       [0.08, 0.2, 0.34, 0.62, 0.78, 0.92].forEach((x, i) => {
         const high = 80 + (i % 3) * 34;

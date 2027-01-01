@@ -9,7 +9,7 @@ export const RISE = {
   chair: 0.33, bed: 0.35, sofa: 0.36, bench: 0.33, tub: 0.2, hay: 0.27, puddle: 0.03, rug: 0.012, towel: 0.012,
 };
 export const riseOf = (kind) => RISE[kind] ?? 0;
-export const RUGS = [['#5a2f7d', '#ffd98a', '#e77fb0'], ['#c42a63', '#fff0dc', '#ffbf57'], ['#1f7f86', '#ffeec6', '#ff9a76'], ['#3c4f94', '#ffe1ec', '#ffc84f']];
+export const RUGS = [['#5a2f7d', '#ffd98a', '#da9e8c'], ['#b1583d', '#fff0dc', '#ffbf57'], ['#1f7f86', '#ffeec6', '#ff9a76'], ['#3c4f94', '#fbeae5', '#ffc84f']];
 
 export const centerOf = (size, at) => [(at % size) - (size - 1) / 2, (size - 1) / 2 - Math.floor(at / size)];
 
@@ -28,7 +28,7 @@ export function piecesOf(plan) {
 const FLAT = new Set(['rug', 'towel']);
 const LOW = new Set(['table', 'bench', 'bed', 'sofa', 'tub', 'hay', 'crate', 'chair', 'coffin']);
 const TINTS = {
-  carpet: '#e9669f', velvet: '#d9a441', wood: '#5aa7a3', planks: '#ff8a5c', marble: '#a23c7d', checks: '#f0568f', tiles: '#5aa7d6', grass: '#ffd15c', stone: '#8a5fc4', sand: '#ff7f6a', dirt: '#5f8fc4',
+  carpet: '#7ab1d5', velvet: '#d9a441', wood: '#5aa7a3', planks: '#ff8a5c', marble: '#4b7693', checks: '#6daed9', tiles: '#5aa7d6', grass: '#ffd15c', stone: '#8a5fc4', sand: '#ff7f6a', dirt: '#5f8fc4',
 };
 
 function leanOf(piece, plan) {

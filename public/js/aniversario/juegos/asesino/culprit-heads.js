@@ -12,7 +12,7 @@ export const TINTS = {
 };
 export const HEAD = 0.61;
 const FRONT = -HALF;
-const BOW = '#ff7fc0';
+const BOW = '#f5bb89';
 const HAIR = { grain: 'hair' };
 const DARK = '#2a1a26';
 const near = (value, middle, wide) => Math.exp(-(((value - middle) / wide) ** 2));
@@ -73,19 +73,19 @@ function eye(stick, look, skin, side) {
   const at = [side * EYE, LEVEL];
   const mirror = (size = 1) => [side * size, size, size];
   if (look.isVictim) {
-    [-0.785, 0.785].forEach((spin) => stick(tube('shut', [[-0.026, 0, 0.004], [0, 0, 0.007], [0.026, 0, 0.004]], (part) => 0.0052 + 0.0022 * Math.sin(part * Math.PI), { sides: 6, steps: 5 }), '#4a2636', at[0], at[1], { spin }));
+    [-0.785, 0.785].forEach((spin) => stick(tube('shut', [[-0.026, 0, 0.004], [0, 0, 0.007], [0.026, 0, 0.004]], (part) => 0.0052 + 0.0022 * Math.sin(part * Math.PI), { sides: 6, steps: 5 }), '#43322d', at[0], at[1], { spin }));
     return;
   }
   const cut = look.isOld ? 0.34 : look.isShe ? 0.58 : 0.46;
   stick(dome(14), '#fffdfb', ...at, { size: [0.027, 0.0312, 0.008], lift: 0.0005, ...shiny });
   const [ix, iz] = [at[0] - side * 0.0022, at[1] - 0.0012];
-  stick(dome(14), shade(look.eyes, 0.55, '#1c0f18'), ix, iz, { size: [0.0212, 0.0252, 0.0062], lift: 0.0037, ...shiny });
+  stick(dome(14), shade(look.eyes, 0.55, '#191312'), ix, iz, { size: [0.0212, 0.0252, 0.0062], lift: 0.0037, ...shiny });
   stick(dome(14), look.eyes, ix, iz - 0.0008, { size: [0.0178, 0.0215, 0.006], lift: 0.005, ...shiny });
   stick(dome(9), pale(look.eyes, 0.36), ix, iz - 0.0115, { size: [0.0115, 0.0068, 0.0042], lift: 0.0069, ...shiny });
   stick(dome(10), '#1b0f18', ix, iz + 0.001, { size: [0.0108, 0.0138, 0.0054], lift: 0.0069, ...shiny });
   stick(dome(8), '#ffffff', ix + 0.0068, iz + 0.0112, { size: [0.0064, 0.0074, 0.003], lift: 0.0118, ...shiny });
   stick(dome(6), '#ffffff', ix - 0.0072, iz - 0.0098, { size: [0.0033, 0.0038, 0.002], lift: 0.0112, ...shiny });
-  const lidTone = look.isShe ? shade(skin, 0.24, '#d4568a') : shade(skin, 0.1, '#7a3a2a');
+  const lidTone = look.isShe ? shade(skin, 0.24, '#c55b64') : shade(skin, 0.1, '#7a3a2a');
   stick(web(`lid ${cut}`, [9, 4], (u, v) => {
     const x = (u * 2 - 1);
     const high = Math.sqrt(Math.max(0, 1 - x * x * 0.98));
@@ -106,17 +106,17 @@ function eye(stick, look, skin, side) {
 
 function mouth(stick, look, skin) {
   const at = [0, -0.079];
-  const lip = look.isShe ? shade(skin, 0.6, '#d42f5f') : shade(skin, 0.42, '#b8434e');
+  const lip = look.isShe ? shade(skin, 0.6, '#be3b46') : shade(skin, 0.42, '#b8434e');
   if (look.isVictim) {
-    stick(orb(1, 10), '#6d2436', 0, -0.082, { size: [0.014, 0.0175, 0.005], ...shiny });
+    stick(orb(1, 10), '#5f282d', 0, -0.082, { size: [0.014, 0.0175, 0.005], ...shiny });
     stick(hoop(0.0155, 0.0034, 12), lip, 0, -0.082, { size: [0.98, 1.2, 1], lift: 0.002 });
     return;
   }
   const kind = look.mouth ?? 'smile';
   if (kind === 'grin') {
     const shape = (u, v, low) => { const x = u * 2 - 1; return [x * 0.034, 0.008 * x * x - v * low * Math.sqrt(Math.max(0, 1 - x * x)), 0]; };
-    stick(web('open mouth', [12, 3], (u, v) => shape(u, v, 0.031)), '#7a2038', ...at, { lift: 0.0022 });
-    stick(web('tongue', [8, 2], (u, v) => [(u * 2 - 1) * 0.017, -0.017 - v * 0.0115 * Math.sqrt(Math.max(0, 1 - (u * 2 - 1) ** 2)) - (1 - v) * -0.004 * Math.cos((u - 0.5) * 3), 0.0008]), '#f0708a', ...at, { lift: 0.0026, ...shiny });
+    stick(web('open mouth', [12, 3], (u, v) => shape(u, v, 0.031)), '#6a262c', ...at, { lift: 0.0022 });
+    stick(web('tongue', [8, 2], (u, v) => [(u * 2 - 1) * 0.017, -0.017 - v * 0.0115 * Math.sqrt(Math.max(0, 1 - (u * 2 - 1) ** 2)) - (1 - v) * -0.004 * Math.cos((u - 0.5) * 3), 0.0008]), '#ea8876', ...at, { lift: 0.0026, ...shiny });
     stick(web('teeth', [12, 2], (u, v) => { const [x, y, z] = shape(u, v, 0.0105); return [x * 0.95, y - 0.0006, z + 0.0012]; }), '#ffffff', ...at, { lift: 0.0027, ...shiny });
     stick(tube('grin top', [[-0.036, 0.0095, 0], [-0.018, 0.003, 0], [0, 0.0005, 0], [0.018, 0.003, 0], [0.036, 0.0095, 0]], 0.0034, { sides: 5, steps: 10 }), lip, ...at, { lift: 0.003 });
     stick(tube('grin low', [[-0.035, 0.008, 0], [-0.026, -0.014, 0], [0, -0.0235, 0], [0.026, -0.014, 0], [0.035, 0.008, 0]], (part) => 0.0024 + 0.0024 * Math.sin(part * Math.PI), { sides: 5, steps: 12 }), lip, ...at, { lift: 0.003 });
@@ -128,7 +128,7 @@ function mouth(stick, look, skin) {
     stick(tube('lip top', [[-0.027, 0.0065, 0], [-0.0085, 0.0048, 0.001], [0, 0.0014, 0.001], [0.0085, 0.0048, 0.001], [0.027, 0.0065, 0]], (part) => 0.0024 + 0.0034 * Math.sin(part * Math.PI) ** 0.7, { sides: 6, steps: 12, flat: 0.8 }), shade(lip, 0.08), ...at, { lift: 0.0012 });
     stick(tube('lip low', [[-0.0235, 0.004, 0], [-0.011, -0.0065, 0.001], [0, -0.009, 0.0015], [0.011, -0.0065, 0.001], [0.0235, 0.004, 0]], (part) => 0.0022 + 0.0046 * Math.sin(part * Math.PI), { sides: 6, steps: 10, flat: 0.8 }), lip, ...at, { lift: 0.0012, ...shiny });
   } else stick(tube('chin shade', [[-0.012, -0.0165, 0], [0, -0.019, 0], [0.012, -0.0165, 0]], (part) => 0.0008 + 0.0022 * Math.sin(part * Math.PI), { sides: 5, steps: 5 }), shade(skin, 0.24, '#b8434e'), ...at, { lift: 0.0002 });
-  stick(tube(`smile ${kind}`, line, (part) => 0.0014 + 0.0019 * Math.sin(part * Math.PI) ** 0.6, { sides: 5, steps: 10 }), '#7d2a3c', ...at, { lift: look.isShe ? 0.0046 : 0.0016, spin: lean });
+  stick(tube(`smile ${kind}`, line, (part) => 0.0014 + 0.0019 * Math.sin(part * Math.PI) ** 0.6, { sides: 5, steps: 10 }), '#6e2f34', ...at, { lift: look.isShe ? 0.0046 : 0.0016, spin: lean });
   [-1, 1].forEach((side) => { if (kind !== 'smirk' || side > 0) stick(orb(0.0042, 6), shade(skin, 0.3, '#a8434a'), side * 0.0355, at[1] + 0.0115, { size: [0.9, 1.1, 0.5] }); });
 }
 
@@ -273,7 +273,7 @@ export const HAIRS = {
       [0.5, 2.6, 4.7].forEach((angle) => {
         const turn = facingOut(hub);
         const [c, s] = [Math.cos(angle) * 0.055, Math.sin(angle) * 0.055];
-        put(orb(0.0155, 10), ['#ff5fa8', '#7fd0c8', '#ff8f5a'][Math.floor(angle / 2)], [tie[0] + c * Math.cos(turn[1]), tie[1] + s, tie[2] - c * Math.sin(turn[1]) * 0.8], shiny);
+        put(orb(0.0155, 10), ['#f47f6a', '#7fd0c8', '#ff8f5a'][Math.floor(angle / 2)], [tie[0] + c * Math.cos(turn[1]), tie[1] + s, tie[2] - c * Math.sin(turn[1]) * 0.8], shiny);
       });
     });
     put(tubeOf(Array.from({ length: 6 }, (_, i) => onSkull(dirOf(i < 2 ? FRONT : HALF, Math.abs(0.86 - i * 0.5)), 0.0135)), 0.0022, { sides: 4, steps: 14, up: (spot) => spot.toArray() }), '#7a4a3a');
@@ -393,7 +393,7 @@ export function beard(put, look, tint, some) {
 }
 
 export function glasses(put, look) {
-  const color = look.isOld ? BRASS : look.tint === 'black' ? '#d98a2b' : look.tint === 'auburn' ? '#4a2446' : '#5b2f1e';
+  const color = look.isOld ? BRASS : look.tint === 'black' ? '#d98a2b' : look.tint === 'auburn' ? '#42312c' : '#5b2f1e';
   const coat = look.isOld ? brass : shiny;
   const stick = sticker(put);
   const rim = look.isShe && !look.isOld ? tube('cat rim', Array.from({ length: 12 }, (_, i) => {
@@ -458,7 +458,7 @@ export const HATS = {
       const low = Math.max(0, Math.min(1, (0.1 - z) / 0.16));
       return [r + front * low * 0.014, z + front * low * 0.128 - (1 - front) * low * 0.012];
     };
-    const dye = '#8f1838';
+    const dye = '#7b2229';
     put(blocked('cloche', [[0.001, 0.214], [0.08, 0.209], [0.145, 0.178], [0.188, 0.112], [0.204, 0.04], [0.208, 0.002], [0.219, -0.03], [0.241, -0.048]], { rings: 18, wave: raise, map: [1.4, 0.6] }), dye, [0, 0, 0], felt);
     const [edge] = [(angle) => raise(angle, 0.241, -0.048)];
     put(ringOf('cloche edge', (angle) => edge(angle)[0], 0.0052, (angle) => edge(angle)[1]), shade(dye, 0.2), [0, 0, 0], linen);
@@ -480,7 +480,7 @@ export const HATS = {
     put(ringOf('wide edge', 0.33, 0.0055, edge, 56), trim, [0, 0, 0], linen);
     put(banded('wide', 0.1945, 0.04), trim, [0, 0, 0.074], linen);
     bow(put, [0.155, -0.14, 0.1], trim, 0.082, [HALF - 0.45, 0.35, 0.55]);
-    put(heartOf(0.034, 0.008), '#e0407f', [0.166, -0.156, 0.104], { turn: [HALF - 0.4, 0.4, 0.4], ...shiny });
+    put(heartOf(0.034, 0.008), '#ce4853', [0.166, -0.156, 0.104], { turn: [HALF - 0.4, 0.4, 0.4], ...shiny });
   },
   cap(put) {
     const dye = '#e8503a';
@@ -514,7 +514,7 @@ export const HATS = {
     put(ringOf('top lid', 0.1665, 0.004, () => 0.367), pale(dye, 0.18), [0, 0, 0], shiny);
     put(banded('top', 0.1675, 0.05), tie, [0, 0, 0.104], linen);
     put(box(0.034, 0.012, 0.05, 0.006, 0.004), shade(tie, 0.14), [0.171, 0.006, 0.129], { turn: [0, 0, HALF], ...linen });
-    [0, 1].forEach((i) => put(tubeOf([[0.172, -0.01 + i * 0.012, 0.13], [0.196, 0.0 + i * 0.03, 0.21], [0.18, 0.05 + i * 0.03, 0.285 - i * 0.03]], (part) => 0.0165 * Math.sin((0.08 + part * 0.9) * Math.PI) ** 0.7, { sides: 5, steps: 9, flat: 0.22 }), i ? '#ffd27a' : '#ff7fa8', [0, 0, 0], HAIR));
+    [0, 1].forEach((i) => put(tubeOf([[0.172, -0.01 + i * 0.012, 0.13], [0.196, 0.0 + i * 0.03, 0.21], [0.18, 0.05 + i * 0.03, 0.285 - i * 0.03]], (part) => 0.0165 * Math.sin((0.08 + part * 0.9) * Math.PI) ** 0.7, { sides: 5, steps: 9, flat: 0.22 }), i ? '#ffd27a' : '#f5bb89', [0, 0, 0], HAIR));
   },
 };
 const HATTED = { straw: [-0.24, 0, 0], cloche: [-0.1, 0, 0], wide: [-0.24, 0.1, 0], cap: [-0.12, 0, 0], top: [-0.24, 0.07, 0] };

@@ -1,6 +1,6 @@
 export const PEOPLE = {
   abril: {
-    name: 'Abril', isShe: true, skin: 2, hair: 'bun', tint: 'auburn', glasses: true, outfit: 'dress', cloth: '#e0407f', trim: '#ffe1ec', eyes: '#7a5a22', pose: 'hold', holds: 'book',
+    name: 'Abril', isShe: true, skin: 2, hair: 'bun', tint: 'auburn', glasses: true, outfit: 'dress', cloth: '#ce4853', trim: '#fdefe3', eyes: '#7a5a22', pose: 'hold', holds: 'book',
   },
   amaro: {
     name: 'Amaro', skin: 3, hair: 'short', tint: 'black', beard: 'full', hat: 'straw', outfit: 'braces', cloth: '#5f8f4e', trim: '#7a4b2a', eyes: '#4a2a18', pose: 'hip', brow: 1.4,
@@ -9,16 +9,16 @@ export const PEOPLE = {
     name: 'Berta', isShe: true, skin: 1, hair: 'curly', tint: 'ginger', outfit: 'apron', cloth: '#7f4fc4', trim: '#fff6ef', eyes: '#3f8a58', pose: 'hold', holds: 'spoon', mouth: 'grin', isFreckled: true,
   },
   bruno: {
-    name: 'Bruno', skin: 4, hair: 'bald', tint: 'black', beard: 'full', glasses: true, outfit: 'suit', cloth: '#2f4a7a', trim: '#f4f1f6', tie: '#e0008f', eyes: '#3a2216', pose: 'relaxed', brow: 1.3,
+    name: 'Bruno', skin: 4, hair: 'bald', tint: 'black', beard: 'full', glasses: true, outfit: 'suit', cloth: '#2f4a7a', trim: '#f4f1f6', tie: '#be1825', eyes: '#3a2216', pose: 'relaxed', brow: 1.3,
   },
   carlota: {
-    name: 'Carlota', isShe: true, skin: 0, hair: 'bob', tint: 'black', hat: 'cloche', outfit: 'coat', cloth: '#b4234a', trim: '#ffd27a', eyes: '#3f86c4', pose: 'hold', holds: 'bag', hasMole: true,
+    name: 'Carlota', isShe: true, skin: 0, hair: 'bob', tint: 'black', hat: 'cloche', outfit: 'coat', cloth: '#9e2f38', trim: '#ffd27a', eyes: '#3f86c4', pose: 'hold', holds: 'bag', hasMole: true,
   },
   ciro: {
-    name: 'Ciro', skin: 2, hair: 'spiky', tint: 'blond', outfit: 'stripes', cloth: '#f7f3ee', trim: '#d13a52', eyes: '#3f86c4', pose: 'wave', mouth: 'grin', isFreckled: true,
+    name: 'Ciro', skin: 2, hair: 'spiky', tint: 'blond', outfit: 'stripes', cloth: '#f7f3ee', trim: '#bf414c', eyes: '#3f86c4', pose: 'wave', mouth: 'grin', isFreckled: true,
   },
   dalia: {
-    name: 'Dalia', isShe: true, skin: 4, hair: 'puffs', tint: 'black', glasses: true, outfit: 'scarf', cloth: '#f0a92e', trim: '#8d2f6f', eyes: '#4a2a18', pose: 'clasp', mouth: 'grin',
+    name: 'Dalia', isShe: true, skin: 4, hair: 'puffs', tint: 'black', glasses: true, outfit: 'scarf', cloth: '#f0a92e', trim: '#7c353b', eyes: '#4a2a18', pose: 'clasp', mouth: 'grin',
   },
   dante: {
     name: 'Dante', skin: 1, hair: 'wavy', tint: 'brown', beard: 'moustache', outfit: 'suit', cloth: '#4b3b66', trim: '#f6eef8', tie: '#ffd27a', eyes: '#3f7a58', pose: 'hip', mouth: 'smirk', brow: 1.2,
@@ -36,16 +36,16 @@ export const PEOPLE = {
     name: 'Frida', isShe: true, skin: 2, hair: 'braid', tint: 'blond', outfit: 'coat', cloth: '#6f9f3a', trim: '#fff3cf', eyes: '#3f86c4', pose: 'hold', holds: 'flower', isFreckled: true,
   },
   gael: {
-    name: 'Gael', skin: 4, hair: 'curly', tint: 'black', outfit: 'apron', cloth: '#8a8f9c', trim: '#ffd0e4', eyes: '#4a2a18', pose: 'hold', holds: 'whisk', mouth: 'grin', brow: 1.2,
+    name: 'Gael', skin: 4, hair: 'curly', tint: 'black', outfit: 'apron', cloth: '#8a8f9c', trim: '#fbe6d4', eyes: '#4a2a18', pose: 'hold', holds: 'whisk', mouth: 'grin', brow: 1.2,
   },
   greta: {
-    name: 'Greta', isShe: true, skin: 0, hair: 'bun', tint: 'white', glasses: true, outfit: 'scarf', cloth: '#a06cd5', trim: '#fff1fb', eyes: '#6f8fae', pose: 'clasp', isOld: true,
+    name: 'Greta', isShe: true, skin: 0, hair: 'bun', tint: 'white', glasses: true, outfit: 'scarf', cloth: '#a06cd5', trim: '#fef8f2', eyes: '#6f8fae', pose: 'clasp', isOld: true,
   },
   helga: {
-    name: 'Helga', isShe: true, skin: 1, hair: 'long', tint: 'ginger', outfit: 'stripes', cloth: '#fdf3f7', trim: '#3a3f86', eyes: '#3f8a58', pose: 'relaxed', isFreckled: true,
+    name: 'Helga', isShe: true, skin: 1, hair: 'long', tint: 'ginger', outfit: 'stripes', cloth: '#fcf8f4', trim: '#3a3f86', eyes: '#3f8a58', pose: 'relaxed', isFreckled: true,
   },
   horacio: {
-    name: 'Horacio', skin: 2, hair: 'short', tint: 'grey', beard: 'moustache', hat: 'top', outfit: 'suit', cloth: '#5a1f3d', trim: '#fff6ef', tie: '#7fd0c8', eyes: '#6f8fae', pose: 'hold', holds: 'cane', brow: 1.3, isOld: true,
+    name: 'Horacio', skin: 2, hair: 'short', tint: 'grey', beard: 'moustache', hat: 'top', outfit: 'suit', cloth: '#4e332b', trim: '#fff6ef', tie: '#7fd0c8', eyes: '#6f8fae', pose: 'hold', holds: 'cane', brow: 1.3, isOld: true,
   },
   valentina: {
     name: 'Valentina', isShe: true, isVictim: true, skin: 2, hair: 'long', tint: 'brown', outfit: 'dress', cloth: '#d7c8d8', trim: '#ffffff', pose: 'relaxed',

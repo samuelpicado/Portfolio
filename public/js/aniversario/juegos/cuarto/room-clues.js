@@ -13,7 +13,7 @@ import {
 } from './room-parts.js';
 
 const PAPER = '#fdf3df';
-const INK = '#4a1238';
+const INK = '#3f251d';
 
 function framed(put, { wide, tall, z, color, thick = 0.07 }) {
   put(box(wide + thick * 1.2, 0.045, tall + thick * 1.2, 0.012, 0.012), color, [0, -0.0225, z], wood);
@@ -167,7 +167,7 @@ export function drawCan(put, color) {
   put(heartOf(0.075, 0.008), '#fff6e8', [0, -0.092, 0.08], { turn: UPRIGHT, ...shiny });
 }
 
-export function drawHand(put, at = [0, 0, 0], long = 0.21, color = '#4a1238') {
+export function drawHand(put, at = [0, 0, 0], long = 0.21, color = '#3f251d') {
   put(box(0.017, 0.01, long, 0.004, 0.003), color, [at[0], at[1], at[2] + long / 2], shiny);
   put(heartOf(0.052, 0.01, 0.002), color, [at[0], at[1], at[2] + long + 0.012], { turn: [-HALF, Math.PI, 0], ...shiny });
   put(drum(0.024, 0.024, 0.012, 18, 0.003), color, [at[0], at[1], at[2]], { turn: FRONT, ...shiny });
@@ -210,7 +210,7 @@ function clock(ctx) {
     brush.beginPath();
     brush.arc(0, 0, 384, 0, TAU);
     brush.fill();
-    drawHeart(brush, 0, 128, 74, '#f2a5bd');
+    drawHeart(brush, 0, 128, 74, '#ecc9ab');
     brush.fillStyle = INK;
     brush.strokeStyle = INK;
     brush.textAlign = 'center';
@@ -230,7 +230,7 @@ function clock(ctx) {
   kit.decal(root, kit.print(dial), [0.5, 0.5], { at: [0, -d - 0.0125, z], turn: UPRIGHT, isRound: true });
   const angleOf = { hour: ((hour % 12) + minute / 60) / 12 * TAU, minute: (minute / 60) * TAU };
   const short = kit.group(root, { at: [0, -d - 0.022, z], turn: [0, angleOf.hour, 0] });
-  kit.part(short, (put) => drawHand(put, [0, 0, 0], 0.115, '#d8245c'));
+  kit.part(short, (put) => drawHand(put, [0, 0, 0], 0.115, '#be343f'));
   const long = kit.group(root, { at: [0, -d - 0.036, z], turn: [0, angleOf.minute, 0] });
   kit.part(long, (put) => {
     drawHand(put, [0, 0, 0], 0.185);
@@ -240,7 +240,7 @@ function clock(ctx) {
   kit.part(pendulum, (put) => {
     put(box(0.012, 0.008, 0.62, 0.003, 0.002), BRASS, [0, 0, -0.31], brass);
     put(drum(0.085, 0.085, 0.022, 34, 0.008), BRASS, [0, 0, -0.66], { turn: FRONT, ...brass });
-    put(heartOf(0.085, 0.01), '#ff5c93', [0, -0.016, -0.655], { turn: UPRIGHT, ...shiny });
+    put(heartOf(0.085, 0.01), '#f47c67', [0, -0.016, -0.655], { turn: UPRIGHT, ...shiny });
   });
   kit.part(root, (put) => [-0.13, 0.13].forEach((x, i) => {
     put(drum(0.004, 0.004, 0.36 + i * 0.12, 6, 0), BRASS, [x, -0.12, 1.36 - (0.18 + i * 0.06)], brass);
@@ -289,7 +289,7 @@ export function drawTorch(put, color, at = [0, 0, 0]) {
   own(drum(0.052, 0.052, 0.028, 26, 0.006), BRASS, 0.116, brass);
   own(drum(0.043, 0.043, 0.006, 22, 0.001), '#fff6c9', 0.13, shiny);
   [-0.09, 0.02].forEach((y) => own(hoop(0.0305, 0.004, 22), '#fff6e8', y));
-  put(box(0.016, 0.034, 0.014, 0.005, 0.004), '#ff5c93', [at[0], at[1] - 0.01, at[2] + 0.032], shiny);
+  put(box(0.016, 0.034, 0.014, 0.005, 0.004), '#f47c67', [at[0], at[1] - 0.01, at[2] + 0.032], shiny);
 }
 function board(ctx) {
   const { kit, root, lock, theme, stage, hear } = ctx;
@@ -300,7 +300,7 @@ function board(ctx) {
     put(box(w + 0.06, 0.13, 0.03, 0.012, 0.01), fair(theme.wood, 0.06), [0, -0.08, z - h / 2 - 0.09], wood);
     put(box(0.2, 0.075, 0.05, 0.012, 0.012), '#d8a26a', [-0.55, -0.09, z - h / 2 - 0.05], wood);
     put(box(0.2, 0.075, 0.018, 0.008, 0.006), '#4a4456', [-0.55, -0.09, z - h / 2 - 0.066], cloth);
-    [['#ffffff', 0.1, 0.2], ['#ffd1dc', 0.24, -0.3], ['#fff2a8', 0.36, 0.1]].forEach(([color, x, turn]) => put(drum(0.011, 0.011, 0.09, 10, 0.003), color, [x, -0.09, z - h / 2 - 0.063], { turn: [0, HALF, turn] }));
+    [['#ffffff', 0.1, 0.2], ['#fce7d4', 0.24, -0.3], ['#fff2a8', 0.36, 0.1]].forEach(([color, x, turn]) => put(drum(0.011, 0.011, 0.09, 10, 0.003), color, [x, -0.09, z - h / 2 - 0.063], { turn: [0, HALF, turn] }));
   });
   medal(ctx, root, [0, -0.09, z + h / 2 + 0.06], { size: 0.18 });
   const some = chaos(lock.id * 7 + 3);
@@ -458,7 +458,7 @@ function dance(ctx) {
     coat.addColorStop(1, '#ffe0d2');
     brush.fillStyle = coat;
     brush.fillRect(0, 0, W, H);
-    brush.strokeStyle = '#d8245c';
+    brush.strokeStyle = '#be343f';
     brush.lineWidth = 8;
     brush.strokeRect(34, 34, W - 68, H - 68);
     brush.lineWidth = 3;
@@ -469,7 +469,7 @@ function dance(ctx) {
     brush.font = face(86, 800);
     brush.fillText('El baile de la caja', W / 2, 140);
     brush.font = face(44, 500);
-    brush.fillStyle = '#8f1f52';
+    brush.fillStyle = '#7c282f';
     brush.fillText('tres vueltas, contando los pasos', W / 2, 226);
     turns.forEach(({ way, steps }, i) => {
       const y = 416 + i * 286;
@@ -481,8 +481,8 @@ function dance(ctx) {
       brush.save();
       brush.translate(cx, y);
       brush.scale(way, 1);
-      brush.strokeStyle = '#d8245c';
-      brush.fillStyle = '#d8245c';
+      brush.strokeStyle = '#be343f';
+      brush.fillStyle = '#be343f';
       brush.lineWidth = 19;
       brush.lineCap = 'round';
       brush.beginPath();
@@ -501,7 +501,7 @@ function dance(ctx) {
       const middle = way > 0 ? 346 : W - 346;
       for (let k = 0; k < steps; k += 1) {
         const x = middle + (k - (steps - 1) / 2) * step * way;
-        sole(brush, x, y + (k % 2 ? 40 : -40), 92, HALF * way, (k % 2 === 0) === (way > 0), k % 2 ? '#8f1f52' : INK);
+        sole(brush, x, y + (k % 2 ? 40 : -40), 92, HALF * way, (k % 2 === 0) === (way > 0), k % 2 ? '#7c282f' : INK);
       }
     });
     grainy(brush, W, H, 5);
@@ -526,7 +526,7 @@ function drawBird(put, color) {
   put(orb(0.036, 18), hue, [0, -0.034, 0.108], shiny);
   put(cone(0.013, 0.034, 10), '#ff9a2e', [0, -0.077, 0.106], { turn: [HALF, 0, 0], ...shiny });
   [-1, 1].forEach((side) => {
-    put(orb(0.0085, 10), '#2a1024', [side * 0.019, -0.062, 0.117], shiny);
+    put(orb(0.0085, 10), '#251915', [side * 0.019, -0.062, 0.117], shiny);
     put(orb(0.0028, 6), '#ffffff', [side * 0.017, -0.069, 0.12], shiny);
     put(web('bird wing', [6, 6], (u, v) => [0.004 + 0.012 * Math.sin(u * Math.PI) * Math.sin(v * Math.PI), (u - 0.35) * 0.09, (v - 0.5) * 0.062 * Math.sin((0.12 + u * 0.88) * Math.PI) ** 0.6]), DARKS[color], [side * 0.047, 0.008, 0.062], { size: [side, 1, 1], ...shiny });
   });
@@ -536,7 +536,7 @@ function drawBird(put, color) {
 export function drawCrank(put, at = [0, 0, 0]) {
   put(drum(0.012, 0.012, 0.09, 12, 0.003), STEEL, [at[0] + 0.04, at[1], at[2]], { turn: [0, HALF, 0], ...metal });
   put(box(0.014, 0.022, 0.13, 0.006, 0.004), BRASS, [at[0] + 0.085, at[1], at[2] - 0.055], brass);
-  put(drum(0.018, 0.018, 0.07, 16, 0.006), '#ff5c93', [at[0] + 0.12, at[1], at[2] - 0.11], { turn: [0, HALF, 0], ...shiny });
+  put(drum(0.018, 0.018, 0.07, 16, 0.006), '#f47c67', [at[0] + 0.12, at[1], at[2] - 0.11], { turn: [0, HALF, 0], ...shiny });
   put(orb(0.018, 12), BRASS, [at[0] + 0.085, at[1], at[2]], brass);
 }
 function musicbox(ctx) {
@@ -551,7 +551,7 @@ function musicbox(ctx) {
     [-1, 1].forEach((side) => put(heartOf(0.09, 0.01), BRASS, [side * (w / 2 - 0.09), -0.184, h + 0.13], { turn: UPRIGHT, ...brass }));
     colors.forEach((_, i) => {
       const x = (i - 2.5) * 0.175;
-      put(drum(0.074, 0.074, 0.008, 28, 0.002), '#2a1024', [x, 0.03, h + 0.264]);
+      put(drum(0.074, 0.074, 0.008, 28, 0.002), '#251915', [x, 0.03, h + 0.264]);
       put(hoop(0.076, 0.008, 30), BRASS, [x, 0.03, h + 0.266], brass);
     });
     put(hoop(0.026, 0.008, 20), BRASS, [w / 2 + 0.006, 0.03, h + 0.13], { turn: [0, HALF, 0], ...brass });
@@ -686,7 +686,7 @@ export function drawPlan(brush, size, { open, from, to, studs }) {
   brush.beginPath();
   brush.arc(sx, sy, cell * 0.27, 0, TAU);
   brush.stroke();
-  drawHeart(brush, ...middle(to), cell * 0.62, '#ff7fa8');
+  drawHeart(brush, ...middle(to), cell * 0.62, '#f5bb89');
   Object.assign(brush, { strokeStyle: '#ffffff', lineWidth: size * 0.017, lineCap: 'round' });
   brush.beginPath();
   open.forEach((ways, at) => {
@@ -750,7 +750,7 @@ function lantern(ctx) {
     put(drum(0.075, 0.062, 0.16, 26, 0.008), BRASS, [0, 0.19, 0.17], { turn: FRONT, ...brass });
     put(hoop(0.075, 0.012, 30), fair(BRASS, 0.05), [0, 0.27, 0.17], { turn: FRONT, ...brass });
     put(box(0.38, 0.034, 0.19, 0.016, 0.008), BRASS, [0, 0.128, 0.17], brass);
-    put(box(0.15, 0.016, 0.15, 0.02, 0.006), '#2a1024', [0, -0.182, 0.17], shiny);
+    put(box(0.15, 0.016, 0.15, 0.02, 0.006), '#251915', [0, -0.182, 0.17], shiny);
   });
   const STEP = 0.15;
   const slide = kit.group(box3, { at: [0, 0.128, 0.17] });
@@ -784,7 +784,7 @@ function lantern(ctx) {
     brush.fillStyle = disc;
     brush.fillRect(0, 0, size, size);
     brush.globalAlpha = fade;
-    drawIcon(brush, set[symbols[at]], middle, middle - 74, size * 0.46, '#5b1a48');
+    drawIcon(brush, set[symbols[at]], middle, middle - 74, size * 0.46, '#4e3027');
     symbols.forEach((symbol, i) => {
       const x = middle + (i - 1.5) * 122;
       if (i === at) {
@@ -794,10 +794,10 @@ function lantern(ctx) {
         brush.fill();
       }
       if (seen.has(i)) {
-        drawIcon(brush, set[symbol], x, size * 0.78, 86, i === at ? '#d8245c' : '#5b1a48');
+        drawIcon(brush, set[symbol], x, size * 0.78, 86, i === at ? '#be343f' : '#4e3027');
         return;
       }
-      brush.fillStyle = 'rgba(91, 26, 72, .4)';
+      brush.fillStyle = 'rgba(39, 65, 78, .4)';
       brush.beginPath();
       brush.arc(x, size * 0.78, 13, 0, TAU);
       brush.fill();
@@ -885,7 +885,7 @@ function stars(ctx) {
     put(hoop(R + 0.022, 0.024, 72), BRASS, [0, 0, 0], brass);
     put(drum(0.12, 0.1, 0.09, 24, 0.012), fair(theme.wood, 0.05), [0, 0, -0.12], wood);
     put(drum(0.05, 0.05, 0.05, 26, 0.01), BRASS, [0, 0, 0.02], brass);
-    put(heartOf(0.06, 0.01), '#ff5c93', [0, 0, 0.047], shiny);
+    put(heartOf(0.06, 0.01), '#f47c67', [0, 0, 0.047], shiny);
   });
   medal(ctx, table, [0, -R - 0.075, 0.008], { turn: [0.25, 0, 0], size: 0.16 });
   const places = [0, 1, 2, 3].map((i) => HALF * i + Math.PI / 4);
@@ -959,7 +959,7 @@ function stars(ctx) {
   kit.part(arm, (put) => {
     put(box(0.026, reach - wideLens + 0.02, 0.014, 0.006, 0.004), BRASS, [0, (reach - wideLens) / 2, 0], brass);
     put(hoop(wideLens, 0.016, 48), BRASS, [0, reach, 0], brass);
-    put(orb(0.03, 16), '#ff5c93', [0, reach + wideLens + 0.03, 0], shiny);
+    put(orb(0.03, 16), '#f47c67', [0, reach + wideLens + 0.03, 0], shiny);
   });
   const glass = stage.picture(blank(512, 512, () => {}));
   const eye = stage.add(new THREE.CircleGeometry(wideLens, 48), stage.keep(new THREE.MeshBasicMaterial({ map: glass })), { at: [0, reach, 0.004], parent: arm, casts: false });
@@ -1109,7 +1109,7 @@ function pennants(ctx) {
 
 function sketchKey(brush, { bow, teeth, rings }, size) {
   const line = size * 0.018;
-  Object.assign(brush, { strokeStyle: '#4a3a5c', fillStyle: 'rgba(74, 58, 92, .13)', lineWidth: line, lineJoin: 'round', lineCap: 'round' });
+  Object.assign(brush, { strokeStyle: '#4a3a5c', fillStyle: 'rgba(65, 78, 85, .13)', lineWidth: line, lineJoin: 'round', lineCap: 'round' });
   const unit = size / 0.5;
   const spot = (x, z) => [x * unit, -z * unit];
   const stroke = (draw) => {
@@ -1177,7 +1177,7 @@ function sketch(ctx) {
   const drawn = blank(W, H, (brush) => {
     brush.fillStyle = PAPER;
     brush.fillRect(0, 0, W, H);
-    brush.strokeStyle = 'rgba(74, 58, 92, .15)';
+    brush.strokeStyle = 'rgba(65, 78, 85, .15)';
     brush.lineWidth = 2;
     for (let y = 60; y < H; y += 44) {
       brush.beginPath();
@@ -1190,7 +1190,7 @@ function sketch(ctx) {
     brush.rotate(0.03);
     sketchKey(brush, keys[right], 860);
     brush.restore();
-    brush.strokeStyle = '#d8245c';
+    brush.strokeStyle = '#be343f';
     brush.lineWidth = 6;
     brush.lineCap = 'round';
     brush.beginPath();
@@ -1336,7 +1336,7 @@ function facade(brush, W, H, on, isLit, tone) {
   brush.fillRect(left, top, wide, tall);
   brush.fillStyle = 'rgba(255, 255, 255, .1)';
   for (let y = top + 16; y < top + tall; y += 22) brush.fillRect(left, y, wide, 3);
-  brush.fillStyle = '#5b2448';
+  brush.fillStyle = '#50372f';
   brush.beginPath();
   brush.moveTo(left - 40, top + 4);
   brush.lineTo(left + wide * 0.17, H * 0.12);
@@ -1345,7 +1345,7 @@ function facade(brush, W, H, on, isLit, tone) {
   brush.fill();
   brush.fillStyle = 'rgba(255, 255, 255, .09)';
   for (let row = 0; row < 5; row += 1) brush.fillRect(left - 30 + row * 26, top - 26 - row * 30, wide + 60 - row * 52, 5);
-  brush.fillStyle = '#7d3b4b';
+  brush.fillStyle = '#703e42';
   brush.fillRect(left + wide * 0.68, H * 0.04, 54, H * 0.13);
   on.forEach((isOn, i) => {
     const [x, y] = [left + wide * (0.145 + (i % 4) * 0.237), top + tall * (i < 4 ? 0.27 : 0.7)];
@@ -1386,14 +1386,14 @@ function painting(ctx) {
   }, { at: [0, 0, z + h / 2 + 0.09], casts: false });
   medal(ctx, root, [-w / 2 + 0.16, -0.104, z + h / 2 + 0.05], { size: 0.17 });
   const [W, H] = [1240, 896];
-  const tone = '#c96a86';
+  const tone = '#c47c6f';
   const looks = [false, true].map((isLit) => blank(W, H, (brush) => facade(brush, W, H, on, isLit, tone)));
   const screen = stage.picture(blank(W, H, (brush) => brush.drawImage(looks[0], 0, 0)));
   kit.decal(root, kit.print(screen), [w, h], { at: [0, -0.0475, z], turn: UPRIGHT });
   const cord = kit.group(root, { at: [0.2, -0.27, z + h / 2 + 0.14] });
   kit.part(cord, (put) => {
     put(drum(0.004, 0.004, 0.2, 6, 0), '#fff6e8', [0, 0, -0.1]);
-    put(orb(0.026, 14), '#ff5c93', [0, 0, -0.22], shiny);
+    put(orb(0.026, 14), '#f47c67', [0, 0, -0.22], shiny);
   });
   const tube3 = stage.add(new THREE.CylinderGeometry(0.02, 0.02, 0.48, 14).rotateZ(HALF), stage.keep(new THREE.MeshBasicMaterial({ color: '#8a7a6a' })), { at: [0, -0.262, z + h / 2 + 0.143], parent: root, casts: false });
   let isLit = false;
@@ -1443,11 +1443,11 @@ function dollhouse(ctx) {
     gable.lineTo(d / 2 + 0.07, 0);
     gable.lineTo(0, 0.34);
     gable.closePath();
-    put(new THREE.ExtrudeGeometry(gable, { depth: w + 0.04, bevelSize: 0.012, bevelThickness: 0.012, bevelSegments: 2 }).translate(0, 0, -(w + 0.04) / 2), '#8f3350', [0, 0.03, up + 0.02 + h + 0.024], { turn: [HALF, 0, HALF, 'ZYX'], grain: 'wood' });
+    put(new THREE.ExtrudeGeometry(gable, { depth: w + 0.04, bevelSize: 0.012, bevelThickness: 0.012, bevelSegments: 2 }).translate(0, 0, -(w + 0.04) / 2), '#7f393f', [0, 0.03, up + 0.02 + h + 0.024], { turn: [HALF, 0, HALF, 'ZYX'], grain: 'wood' });
     const slope = Math.atan2(0.34, d / 2 + 0.07);
     for (let row = 0; row < 6; row += 1) {
       const part = (row + 0.5) / 6;
-      put(box(w + 0.1, 0.075, 0.012, 0.01, 0.005), row % 2 ? '#a83f5e' : '#97375a', [0, 0.03 - (d / 2 + 0.08) * (1 - part), up + 0.02 + h + 0.032 + 0.345 * part], { turn: [slope, 0, 0], ...wood });
+      put(box(w + 0.1, 0.075, 0.012, 0.01, 0.005), row % 2 ? '#97464d' : '#863d43', [0, 0.03 - (d / 2 + 0.08) * (1 - part), up + 0.02 + h + 0.032 + 0.345 * part], { turn: [slope, 0, 0], ...wood });
     }
     put(box(0.13, 0.12, 0.34, 0.012, 0.01), '#d98b63', [0.38, 0.08, up + h + 0.32], stone);
     put(box(0.17, 0.16, 0.04, 0.012, 0.01), '#fff6e8', [0.38, 0.08, up + h + 0.5], wood);

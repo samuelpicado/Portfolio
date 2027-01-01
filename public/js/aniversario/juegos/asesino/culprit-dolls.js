@@ -51,7 +51,7 @@ export function dress(stage, parts, skins, parent, options) {
   return Object.entries(parts).filter(([, geometry]) => geometry).map(([bin, geometry]) => stage.add(geometry, skins[bin], { parent, ...options }));
 }
 
-const BACKS = ['#ffc4de', '#bfe3ee', '#ffe0a6', '#d8c8f5', '#c9e8c0', '#ffcdb8', '#c4d4f4', '#f6c6ee', '#cfcad8'];
+const BACKS = ['#fbe0c8', '#bfe3ee', '#ffe0a6', '#d8c8f5', '#c9e8c0', '#ffcdb8', '#c4d4f4', '#f2ddca', '#cfcad8'];
 let wall;
 export async function portray(stage, dolls) {
   const { renderer, scene, world } = stage;

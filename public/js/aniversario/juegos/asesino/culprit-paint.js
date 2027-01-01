@@ -25,7 +25,7 @@ function edges(brush, x, y, wide, tall, thick, light = 0.5, dark = 0.2) {
   brush.fillStyle = `rgba(255, 255, 255, ${light})`;
   brush.fillRect(x, y, wide, thick);
   brush.fillRect(x, y, thick, tall);
-  brush.fillStyle = `rgba(74, 20, 62, ${dark})`;
+  brush.fillStyle = `rgba(31, 52, 63, ${dark})`;
   brush.fillRect(x, y + tall - thick, wide, thick);
   brush.fillRect(x + wide - thick, y, thick, tall);
 }
@@ -113,7 +113,7 @@ const FLOORS = {
   checks(brush, [x, y, unit], some, { row, col }) {
     for (let i = 0; i < 4; i += 1) {
       const [down, across] = [Math.floor(i / 2), i % 2];
-      brush.fillStyle = (down + across) % 2 ? '#f59cc0' : '#fff6f1';
+      brush.fillStyle = (down + across) % 2 ? '#b2dfd6' : '#fff6f1';
       brush.fillRect(x + (across * unit) / 2, y + (down * unit) / 2, unit / 2 + 1, unit / 2 + 1);
       brush.fillStyle = `rgba(255, 255, 255, ${0.08 + ((row + col + i) % 3) * 0.05})`;
       brush.beginPath();
@@ -147,18 +147,18 @@ const FLOORS = {
     }
   },
   marble(brush, [x, y, unit], some, { row, col }) {
-    brush.fillStyle = (row + col) % 2 ? '#f6eef3' : '#ece0ea';
+    brush.fillStyle = (row + col) % 2 ? '#f1f2f3' : '#e4e6e8';
     brush.fillRect(x, y, unit + 1, unit + 1);
     for (let k = 0; k < 7; k += 1) vein(brush, [x, y, unit], some, `rgba(${k % 2 ? '168, 132, 166' : '206, 172, 190'}, ${some(0.14, 0.42)})`, some(0.003, 0.014));
     const polish = brush.createLinearGradient(x, y, x + unit, y + unit);
-    [[0, 'rgba(255, 255, 255, .5)'], [0.32, 'rgba(255, 255, 255, 0)'], [0.46, 'rgba(255, 255, 255, .26)'], [0.56, 'rgba(255, 255, 255, 0)'], [1, 'rgba(120, 70, 116, .14)']].forEach(([stop, color]) => polish.addColorStop(stop, color));
+    [[0, 'rgba(255, 255, 255, .5)'], [0.32, 'rgba(255, 255, 255, 0)'], [0.46, 'rgba(255, 255, 255, .26)'], [0.56, 'rgba(255, 255, 255, 0)'], [1, 'rgba(80, 100, 110, .14)']].forEach(([stop, color]) => polish.addColorStop(stop, color));
     brush.fillStyle = polish;
     brush.fillRect(x, y, unit + 1, unit + 1);
     [[0, 0], [1, 0], [0, 1], [1, 1]].forEach(([right, low]) => {
       brush.save();
       brush.translate(x + right * unit, y + low * unit);
       brush.rotate(Math.PI / 4);
-      [[0.19, '#d9a24a'], [0.162, '#c9709f'], [0.12, '#dd93bb']].forEach(([wide, color]) => {
+      [[0.19, '#d9a24a'], [0.162, '#8d9fac'], [0.12, '#abbac5']].forEach(([wide, color]) => {
         brush.fillStyle = color;
         brush.fillRect((-unit * wide) / 2, (-unit * wide) / 2, unit * wide, unit * wide);
       });
@@ -166,7 +166,7 @@ const FLOORS = {
     });
   },
   carpet(brush, box, some) {
-    weave(brush, box, some, '#f3b6cd', '#e893b4', '#fbd3e1');
+    weave(brush, box, some, '#c2d6e7', '#a4c0d7', '#dbe8f3');
     const [x, y, unit] = box;
     [[0.25, 0.25], [0.75, 0.25], [0.25, 0.75], [0.75, 0.75], [0.5, 0.5]].forEach(([right, low], i) => {
       const [left, top, wide] = [x + right * unit, y + low * unit, unit * (i > 3 ? 0.13 : 0.09)];
@@ -175,7 +175,7 @@ const FLOORS = {
     });
   },
   velvet(brush, [x, y, unit], some) {
-    weave(brush, [x, y, unit], some, '#8f2350', '#74173e', '#a83663');
+    weave(brush, [x, y, unit], some, '#842e36', '#6b2028', '#9d414b');
     brush.strokeStyle = 'rgba(255, 205, 120, .62)';
     brush.lineWidth = unit * 0.014;
     brush.beginPath();
@@ -193,9 +193,9 @@ const FLOORS = {
     brush.stroke();
     brush.setLineDash([]);
     [[0.5, 0.5], [0, 0], [1, 0], [0, 1], [1, 1]].forEach(([right, low]) => {
-      drawHeart(brush, x + right * unit, y + low * unit + unit * 0.008, unit * 0.15, 'rgba(60, 8, 32, .5)');
+      drawHeart(brush, x + right * unit, y + low * unit + unit * 0.008, unit * 0.15, 'rgba(20, 39, 48, .5)');
       drawHeart(brush, x + right * unit, y + low * unit, unit * 0.14, '#e9b565');
-      drawHeart(brush, x + right * unit, y + low * unit, unit * 0.08, '#8f2350');
+      drawHeart(brush, x + right * unit, y + low * unit, unit * 0.08, '#7d2b32');
     });
   },
   grass(brush, [x, y, unit], some) {
@@ -219,7 +219,7 @@ const FLOORS = {
     }
     for (let k = 0; k < 3; k += 1) {
       const [left, top] = [x + some(0.1, 0.9) * unit, y + some(0.1, 0.9) * unit];
-      brush.fillStyle = ['#ffffff', '#ffd3e6', '#fff1a8'][k];
+      brush.fillStyle = ['#ffffff', '#fbf1d7', '#fff1a8'][k];
       for (let i = 0; i < 5; i += 1) {
         brush.beginPath();
         brush.arc(left + Math.cos(i * 1.257) * unit * 0.018, top + Math.sin(i * 1.257) * unit * 0.018, unit * 0.014, 0, TAU);
@@ -264,15 +264,15 @@ const FLOORS = {
       brush.moveTo(x + (left + gap * 2.4) * unit, y + (top + gap * 1.7) * unit);
       brush.lineTo(x + (left + wide - gap * 2.4) * unit, y + (top + gap * 1.7) * unit);
       brush.stroke();
-      brush.strokeStyle = 'rgba(66, 44, 86, .34)';
+      brush.strokeStyle = 'rgba(52, 69, 78, .34)';
       brush.beginPath();
       brush.moveTo(x + (left + gap * 2.4) * unit, y + (top + tall - gap * 1.6) * unit);
       brush.lineTo(x + (left + wide - gap * 2.4) * unit, y + (top + tall - gap * 1.6) * unit);
       brush.stroke();
-      for (let k = 0; k < 6; k += 1) round(brush, x + (left + some(0.14, 0.86) * wide) * unit, y + (top + some(0.14, 0.86) * tall) * unit, unit * some(0.004, 0.011), unit * some(0.004, 0.009), k % 2 ? 'rgba(90, 68, 110, .3)' : 'rgba(255, 255, 255, .42)');
+      for (let k = 0; k < 6; k += 1) round(brush, x + (left + some(0.14, 0.86) * wide) * unit, y + (top + some(0.14, 0.86) * tall) * unit, unit * some(0.004, 0.011), unit * some(0.004, 0.009), k % 2 ? 'rgba(76, 93, 102, .3)' : 'rgba(255, 255, 255, .42)');
       if (some() > 0.6) {
         const [from, down] = [x + (left + wide * some(0.25, 0.6)) * unit, y + (top + gap * 2) * unit];
-        brush.strokeStyle = 'rgba(72, 50, 92, .5)';
+        brush.strokeStyle = 'rgba(58, 75, 84, .5)';
         brush.lineWidth = unit * 0.006;
         brush.beginPath();
         brush.moveTo(from, down);
@@ -326,7 +326,7 @@ function paintRug(brush, piece, unit, seed) {
   const [base, line, accent] = RUGS[seed % RUGS.length];
   const edge = unit * 0.1;
   brush.save();
-  brush.shadowColor = 'rgba(60, 20, 50, .45)';
+  brush.shadowColor = 'rgba(28, 44, 52, .45)';
   brush.shadowBlur = unit * 0.05;
   brush.shadowOffsetY = unit * 0.02;
   brush.fillStyle = base;
@@ -368,7 +368,7 @@ function paintRug(brush, piece, unit, seed) {
 }
 function paintTowel(brush, { left, top }, unit, seed) {
   const [x, y] = [(left + 0.5) * unit, (top + 0.5) * unit];
-  const colors = [['#ff5fa8', '#ffffff'], ['#2fa6c9', '#fff6d8'], ['#ffb03a', '#ffffff']][seed % 3];
+  const colors = [['#f47f6a', '#ffffff'], ['#2fa6c9', '#fff6d8'], ['#ffb03a', '#ffffff']][seed % 3];
   brush.save();
   brush.translate(x, y);
   brush.rotate(seed % 2 ? 0.1 : -0.12);
@@ -397,7 +397,7 @@ function paintContact(brush, { kind, left, top, wide, tall }, unit) {
   brush.scale(wide * unit, tall * unit);
   const shade = brush.createRadialGradient(0, 0, 0, 0, 0, reach);
   const deep = kind === 'puddle' ? 0.12 : 0.46;
-  [[0, deep], [0.45, deep * 0.9], [0.72, deep * 0.4], [1, 0]].forEach(([stop, alpha]) => shade.addColorStop(stop, `rgba(56, 12, 48, ${alpha})`));
+  [[0, deep], [0.45, deep * 0.9], [0.72, deep * 0.4], [1, 0]].forEach(([stop, alpha]) => shade.addColorStop(stop, `rgba(21, 38, 47, ${alpha})`));
   brush.fillStyle = shade;
   brush.fillRect(-0.56, -0.56, 1.12, 1.12);
   brush.restore();
@@ -431,7 +431,7 @@ export function paintFloor(plan) {
           brush.stroke();
         }
       } else {
-        brush.fillStyle = '#4a1643';
+        brush.fillStyle = '#203540';
         brush.fillRect(x, y, unit + 1, unit + 1);
         for (let k = 0; k < 9; k += 1) drawHeart(brush, x + ((k % 3) + 0.5) * (unit / 3), y + (Math.floor(k / 3) + 0.5) * (unit / 3), unit * 0.075, 'rgba(255, 160, 214, .16)');
       }
@@ -439,7 +439,7 @@ export function paintFloor(plan) {
     });
     cells.forEach(({ row, col, room }) => {
       if (!room) return;
-      brush.strokeStyle = 'rgba(84, 28, 62, .3)';
+      brush.strokeStyle = 'rgba(39, 62, 73, .3)';
       brush.lineWidth = unit * 0.016;
       brush.strokeRect(col * unit, row * unit, unit, unit);
       brush.strokeStyle = 'rgba(255, 255, 255, .26)';
@@ -466,8 +466,8 @@ export function paintFloor(plan) {
       [['n', 0, 0, 0, 0.2], ['s', 0, 1, 0, 0.88], ['w', 0, 0, 0.16, 0], ['e', 1, 0, 0.88, 0]].forEach(([side, fromX, fromY, toX, toY]) => {
         if (sides[side]) return;
         const fade = brush.createLinearGradient(x + fromX * unit, y + fromY * unit, x + toX * unit, y + toY * unit);
-        fade.addColorStop(0, 'rgba(70, 14, 54, .36)');
-        fade.addColorStop(1, 'rgba(70, 14, 54, 0)');
+        fade.addColorStop(0, 'rgba(25, 48, 59, .36)');
+        fade.addColorStop(1, 'rgba(25, 48, 59, 0)');
         brush.fillStyle = fade;
         brush.fillRect(x, y, unit, unit);
       });
@@ -483,7 +483,7 @@ export function paintRim(size) {
     brush.textAlign = 'center';
     brush.textBaseline = 'middle';
     brush.font = `700 ${unit * 0.26}px Bricolage, sans-serif`;
-    brush.fillStyle = '#ffdcee';
+    brush.fillStyle = '#f8f2e3';
     for (let i = 0; i < size; i += 1) {
       const along = (RIM + i + 0.5) * unit;
       brush.fillText(String(i + 1), along, (whole - RIM + ASIDE + 0.13) * unit);
@@ -510,12 +510,12 @@ export function paintSigns(signs, tall) {
         brush.beginPath();
         brush.arc(x + sign.wide / 2, y + tall / 2, sign.wide / 2, 0, TAU);
         brush.fill();
-        brush.fillStyle = '#5b1d50';
+        brush.fillStyle = '#29424f';
         brush.font = `400 ${sign.wide * 0.62}px "Archivo Black", Bricolage, sans-serif`;
         brush.fillText(sign.title, x + sign.wide / 2, y + tall * 0.53);
         return;
       }
-      brush.fillStyle = '#5b1d50';
+      brush.fillStyle = '#29424f';
       brush.beginPath();
       brush.roundRect(x, y, sign.wide, tall, tall * 0.42);
       brush.fill();
@@ -523,7 +523,7 @@ export function paintSigns(signs, tall) {
       brush.beginPath();
       brush.roundRect(x + tall * 0.075, y + tall * 0.075, sign.wide - tall * 0.15, tall * 0.85, tall * 0.36);
       brush.fill();
-      brush.fillStyle = '#4a1240';
+      brush.fillStyle = '#1d343f';
       brush.font = `750 ${tall * 0.6}px Bricolage, sans-serif`;
       brush.fillText(sign.title, x + sign.wide / 2, y + tall * 0.51, sign.wide - tall * 0.5);
     });
@@ -550,18 +550,18 @@ function paintGlyphs() {
     brush.lineCap = 'round';
     [...LETTERS].forEach((letter) => [letter, `no${letter}`].forEach((name) => on(name, () => {
       const isNo = name.length > 1;
-      brush.shadowColor = 'rgba(60, 10, 46, .5)';
+      brush.shadowColor = 'rgba(20, 40, 50, .5)';
       brush.shadowBlur = 14;
       brush.fillStyle = isNo ? 'rgba(255, 246, 250, .8)' : '#fffdfb';
       brush.beginPath();
       brush.arc(0, 0, 38, 0, TAU);
       brush.fill();
       brush.shadowColor = 'transparent';
-      brush.fillStyle = isNo ? '#a5839b' : '#9b0068';
+      brush.fillStyle = isNo ? '#7d949a' : '#0b5f53';
       brush.font = '400 50px "Archivo Black", Bricolage, sans-serif';
       brush.fillText(letter, 0, 3.5);
       if (!isNo) return;
-      brush.strokeStyle = '#d4124a';
+      brush.strokeStyle = '#b82430';
       brush.lineWidth = 9;
       brush.beginPath();
       brush.moveTo(-27, 25);
@@ -569,7 +569,7 @@ function paintGlyphs() {
       brush.stroke();
     })));
     on('cross', () => {
-      [[21, 'rgba(255, 255, 255, .92)'], [12.5, '#5b1d50']].forEach(([width, tone]) => {
+      [[21, 'rgba(255, 255, 255, .92)'], [12.5, '#1f3540']].forEach(([width, tone]) => {
         brush.lineWidth = width;
         brush.strokeStyle = tone;
         [[-1, 1], [1, 1]].forEach(([side]) => {
@@ -606,7 +606,7 @@ function paintGlyphs() {
       brush.stroke();
     });
     on('here', () => {
-      brush.shadowColor = 'rgba(90, 0, 66, .55)';
+      brush.shadowColor = 'rgba(26, 51, 64, .55)';
       brush.shadowBlur = 12;
       brush.strokeStyle = '#ffffff';
       brush.lineWidth = 12;
@@ -614,7 +614,7 @@ function paintGlyphs() {
       brush.roundRect(-40, -40, 80, 80, 14);
       brush.stroke();
       brush.shadowColor = 'transparent';
-      brush.strokeStyle = '#e0009a';
+      brush.strokeStyle = '#0d8a78';
       brush.lineWidth = 6.5;
       brush.stroke();
     });
@@ -635,7 +635,7 @@ function paintGlyphs() {
       brush.stroke();
     });
     on('shade', () => {
-      brush.fillStyle = 'rgba(66, 16, 56, .4)';
+      brush.fillStyle = 'rgba(26, 46, 56, .4)';
       brush.fillRect(-49, -49, 98, 98);
     });
   });
