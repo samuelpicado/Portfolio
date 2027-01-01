@@ -655,17 +655,60 @@ const RECIPES = {
     for (let i = 0; i < 46; i += 1) s.bubble(0.38 + s.random() ** 1.3 * 1.5, { wide: s.some(1.6, 5.5), level: s.some(0.04, 0.2), rise: s.some(0.06, 0.24) });
     return s.finish({ loud: 0.24, drive: 0.4 });
   }],
-  sink: [1, 2, (s) => {
-    s.hiss(0, { length: 1, low: 130, high: (t) => mix(1300, 340, t), level: 0.5, shape: (t) => Math.sin(Math.PI * t ** 0.6) });
-    s.drag(0.1, { length: 1, pace: (t) => mix(40, 20, t), grit: 0.4, level: 0.4, modes: [[190, 1, 0.06], [420, 0.7, 0.04], [770, 0.4, 0.02]] });
-    for (let i = 0; i < 60; i += 1) s.bubble(0.25 + s.random() ** 0.8 * 1.5, { wide: s.some(5, 19), level: s.some(0.06, 0.3), rise: s.some(0.03, 0.12) });
-    return s.finish({ loud: 0.18 });
+  sink: [2, 3.2, (s) => {
+    [[0.1, 1.1, 46, 21, 1], [0.95, 1.2, 33, 15, 0.8]].forEach(([at, length, from, to, level]) => s.drag(at, {
+      length, pace: (t) => mix(from, to, t), grit: 0.34, level: level * 74, modes: [[s.some(132, 146), 1, 0.16], [s.some(318, 340), 0.8, 0.1], [s.some(566, 600), 0.42, 0.06], [1180, 0.16, 0.03]], shape: (t) => Math.sin(Math.PI * t ** 0.7) ** 0.8,
+    }));
+    s.hiss(0, { length: 2.4, low: 70, high: (t) => mix(1500, 260, Math.sqrt(t)), level: 0.5, shape: (t) => Math.sin(Math.PI * t ** 0.55) ** 1.3 });
+    for (let i = 0; i < 16; i += 1) s.bubble(0.5 + (i / 16) * 1.5 + s.some(-0.05, 0.05), { wide: s.some(18, 38), level: s.some(0.1, 0.3), rise: s.some(0.02, 0.06) });
+    for (let i = 0; i < 90; i += 1) s.bubble(0.35 + s.random() ** 0.9 * 2.5, { wide: s.some(3, 15), level: s.some(0.05, 0.26) * (1 - i / 180), rise: s.some(0.04, 0.16) });
+    return s.finish({ loud: 0.19, drive: 0.3 });
   }],
-  blast: [3, 1.5, (s) => {
-    s.thump(0, { from: 172, to: 34, length: 0.5, level: 1.1 });
-    s.hiss(0, { length: 0.9, low: 40, high: (t) => mix(5200, 260, Math.sqrt(t)), level: 1, rise: 0.008, bend: 3 });
-    s.crackle(0.08, { length: 1.1, rate: 60, level: 0.5, low: 400, high: 2600, short: 0.012, spread: (t) => (1 - t) ** 1.6 });
-    return s.finish({ loud: 0.32, drive: 1.4 });
+  blast: [4, 1.9, (s) => {
+    s.hiss(0, { length: 0.035, low: 900, high: 9500, level: 1.1, rise: 0.02, bend: 2.4 });
+    s.thump(0, { from: 196, to: 33, length: 0.62, level: 1.15 });
+    s.thump(0.07, { from: 92, to: 41, length: 0.5, level: 0.5 });
+    s.hiss(0.004, { length: 1.15, low: 38, high: (t) => mix(4600, 190, t ** 0.42), level: 1, rise: 0.008, bend: 3 });
+    s.ring(0.012, [[214, 1, 0.5], [391, 0.8, 0.36], [623, 0.6, 0.24], [1015, 0.4, 0.15], [1740, 0.24, 0.08]], { level: 0.24, hard: 0.5 });
+    for (let i = 0; i < 9; i += 1) s.ring(0.05 + s.random() ** 1.4 * 0.5, wood(s.some(260, 720), { long: 1.3, dull: 0.8 }), { level: s.some(0.1, 0.34), hard: 0.8 });
+    s.crackle(0.12, { length: 1.5, rate: 75, level: 0.46, low: 500, high: 3600, short: 0.008, spread: (t) => (1 - t) ** 1.5 });
+    return s.finish({ loud: 0.3, drive: 1.3 });
+  }],
+  cannon: [4, 1.3, (s) => {
+    s.hiss(0, { length: 0.022, low: 1400, high: 8200, level: 0.9, rise: 0.02, bend: 2 });
+    s.thump(0, { from: s.some(232, 258), to: 52, length: 0.3, level: 1.1 });
+    s.hiss(0, { length: 0.5, low: 60, high: (t) => mix(3400, 240, t ** 0.4), level: 0.8, rise: 0.012, bend: 3.4 });
+    s.ring(0.002, [[168, 1, 0.3], [347, 0.7, 0.2], [612, 0.45, 0.13], [1130, 0.24, 0.07]], { level: 0.3, hard: 0.4 });
+    s.ring(0.19, wood(s.some(176, 196), { long: 1.6, dull: 0.5 }), { level: 0.3, hard: 0.4 });
+    s.hiss(0.1, { length: 1, low: 50, high: 380, level: 0.3, rise: 0.1, bend: 2.6 });
+    return s.finish({ loud: 0.25, drive: 0.9 });
+  }],
+  shell: [4, 0.72, (s) => {
+    const fall = s.some(0.94, 1.06);
+    const path = (t) => mix(2150, 880, t ** 1.5) * fall * (1 + 0.012 * Math.sin(t * 74));
+    const swell = (t) => Math.min(1, t * 5) * (0.35 + 0.65 * t) * Math.min(1, (1 - t) * 22);
+    s.hiss(0, { length: 0.68, low: (t) => path(t) * 0.94, high: (t) => path(t) * 1.06, q: 7, level: 0.07, shape: swell });
+    s.hiss(0, { length: 0.68, low: (t) => path(t) * 0.5, high: (t) => path(t) * 2.2, level: 0.16, shape: (t) => swell(t) * (0.8 + 0.2 * Math.sin(t * 118)) });
+    return s.finish({ loud: 0.12, floor: 180 });
+  }],
+  plume: [5, 2.2, (s) => {
+    s.hiss(0, { length: 0.03, low: 700, high: 5200, level: 0.5, rise: 0.03 });
+    s.thump(0, { from: 168, to: 44, length: 0.26, level: 0.9 });
+    s.hiss(0.01, { length: 0.85, low: (t) => mix(180, 1300, t ** 0.6), high: (t) => mix(4200, 7200, Math.sin(t * Math.PI)), level: 0.62, shape: (t) => Math.min(1, t * 12) * (1 - t) ** 1.7 });
+    for (let i = 0; i < 14; i += 1) s.bubble(0.05 + s.random() * 0.5, { wide: s.some(10, 26), level: s.some(0.1, 0.34), rise: s.some(0.03, 0.1) });
+    s.hiss(0.5, { length: 1.25, low: 1500, high: (t) => mix(7800, 4200, t), level: 0.17, shape: (t) => Math.sin(Math.PI * t ** 0.5) ** 1.5 });
+    for (let i = 0; i < 74; i += 1) {
+      const t = s.random() ** 0.8;
+      s.bubble(0.5 + t * 1.5, { wide: s.some(1.5, 5.6), level: s.some(0.05, 0.22) * (1 - t * 0.7), rise: s.some(0.06, 0.24) });
+    }
+    return s.finish({ loud: 0.2, drive: 0.3 });
+  }],
+  moor: [5, 0.7, (s) => {
+    s.ring(0, wood(s.some(205, 246), { long: 1.1, dull: 0.4 }), { level: 0.42, hard: 0.3 });
+    s.thump(0, { from: 150, to: 76, length: 0.09, level: 0.34 });
+    s.hiss(0.012, { length: 0.42, low: 300, high: (t) => mix(2600, 1100, t), level: 0.26, rise: 0.1, bend: 2.4 });
+    for (let i = 0; i < 13; i += 1) s.bubble(0.03 + s.random() * 0.46, { wide: s.some(3, 12), level: s.some(0.08, 0.24), rise: s.some(0.05, 0.18) });
+    return s.finish({ loud: 0.14 });
   }],
 
   match: [3, 0.8, (s) => {

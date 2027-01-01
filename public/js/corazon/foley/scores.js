@@ -13,7 +13,7 @@ const some = (from, to) => from + (to - from) * Math.random();
 const HEART = ['heart', 'latch', 'rattle', 'tine', 'spark', 'button', 'stamp', 'whoosh', 'cloth'];
 const PAPER = ['paper-slide', 'paper-tick', 'paper-turn', 'paper-fold', 'stamp', 'tine', 'spark'];
 const TABLE = [
-  ...PAPER, 'heart', 'latch', 'piece', 'fit', 'wood-place', 'wood-knock', 'wood-clack', 'wood-low', 'scrape', 'button', 'bead', 'chip', 'card', 'die', 'shake', 'riffle', 'whoosh', 'splash', 'drop', 'sink', 'blast', 'rattle',
+  ...PAPER, 'heart', 'latch', 'piece', 'fit', 'wood-place', 'wood-knock', 'wood-clack', 'wood-low', 'scrape', 'button', 'bead', 'chip', 'card', 'die', 'shake', 'riffle', 'whoosh', 'rattle',
 ];
 export const SETS = {
   heart: HEART,
@@ -433,24 +433,46 @@ export function composeSounds(context, output, foley) {
       return 0.9;
     },
 
-    splash(bus, at, level) {
-      spacious(bus, 0.18);
-      near(bus, 0.2);
-      put(bus, 'splash', at, level * 1.1);
-      [0.34, 0.52, 0.8].forEach((late) => put(bus, 'drop', at + late + Math.random() * 0.12, 0.3 * level, { rate: some(0.7, 1.4), pan: some(-0.5, 0.5) }));
+    cannon(bus, at, { pan = 0, goal = 0, level = 1 } = {}) {
+      spacious(bus, 0.22);
+      near(bus, 0.16);
+      put(bus, 'cannon', at, 0.9 * level, { pan, loose: 0.7 });
+      put(bus, 'shell', at + 0.03, 0.62 * level, { pan: (pan + goal) / 2, loose: 0.3 });
       return 1.4;
     },
 
-    blast(bus, at, level) {
-      spacious(bus, 0.3);
-      put(bus, 'blast', at, level * 1.1);
-      return 1.6;
+    plume(bus, at, { pan = 0, level = 1 } = {}) {
+      spacious(bus, 0.2);
+      near(bus, 0.14);
+      put(bus, 'plume', at, level, { pan });
+      return 2.3;
     },
 
-    sink(bus, at) {
-      spacious(bus, 0.26);
-      put(bus, 'sink', at, 1);
-      return 2;
+    blast(bus, at, { pan = 0, level = 1 } = {}) {
+      spacious(bus, 0.3);
+      put(bus, 'blast', at, level, { pan });
+      put(bus, 'plume', at + 0.16, 0.34 * level, { pan, rate: 0.86 });
+      return 2.6;
+    },
+
+    sink(bus, at, { pan = 0 } = {}) {
+      spacious(bus, 0.28);
+      [[0, 0.5, 0.94], [0.19, 0.62, 0.8]].forEach(([late, level, pace]) => put(bus, 'blast', at + late, level, { rate: pace, pan, loose: 0.4 }));
+      put(bus, 'sink', at + 0.3, 1, { pan, loose: 0.4 });
+      return 3.6;
+    },
+
+    moor(bus, at, { pan = 0, level = 1 } = {}) {
+      near(bus, 0.2);
+      put(bus, 'moor', at, 0.9 * level, { pan });
+      return 0.8;
+    },
+
+    dive(bus, at, { pan = 0 } = {}) {
+      spacious(bus, 0.2);
+      [0, 0.07, 0.14, 0.21, 0.28].forEach((late, i) => put(bus, 'moor', at + late, 0.44, { rate: 0.8 - i * 0.04, pan }));
+      put(bus, 'sink', at + 0.1, 0.4, { rate: 1.4, pan });
+      return 2.4;
     },
 
     check(bus, at) {

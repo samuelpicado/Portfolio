@@ -16,6 +16,7 @@ const isTall = (width, height) => width / height < 1.25;
 const NEAR = { size: [FULL + 0.3, FULL + 0.5, 0.8], at: [0, 0] };
 const WHOLE = [{ size: [FULL * 2 + 1.2, FULL + 0.5, 0.8], at: [0, 0] }, { size: [FULL + 0.3, FULL * (1 + SMALL) + 1, 0.8], at: [0, 0] }];
 const LAMPS = { rose: '#ff6cbf', chrome: '#f1ecf6', gold: '#ffd27a' };
+const NOISES = ['cannon', 'shell', 'plume', 'blast', 'sink', 'moor'];
 const PITCH = [0.1, 0.13, 0.17, 0.17, 0.24];
 const GUNS = [[1, 1.3, 0.5], [0, 0.95, 0.75], [2, 1, 0.45], [4, 0.6, 0.45], [3, 0.3, 0.75]];
 const spotOf = (cell) => [(cell % SIDE) - (SIDE - 1) / 2, (SIDE - 1) / 2 - Math.floor(cell / SIDE)];
@@ -52,6 +53,7 @@ export default {
     const rim = stage.keep(stage.kit.shiny({ color: '#5f2157', roughness: 0.66, envMapIntensity: 0.14, clearcoat: 0, specularIntensity: 0.25 }));
     const build = createYard(stage, buildFoam(stage, clock));
     const weather = createWeather(stage);
+    sound.stock(NOISES);
     const miss = joined([[new THREE.TorusGeometry(0.21, 0.045, 14, 56), [0, 0, 0.05]], [lathe([[0, 0], [0.11, 0], [0.12, 0.07], [0.07, 0.15], [0, 0.17]], { segments: 36, bevel: 0.02 }), [0, 0, 0.02]]]);
     const scorch = lathe([[0, 0], [0.34, 0], [0.31, 0.04], [0, 0.04]], { segments: 48, bevel: 0.01 });
     const wound = stage.kit.heartShape(0.46, 0.9);
@@ -184,7 +186,7 @@ export default {
       ]);
     }
     async function dive(sea) {
-      sound.play('splash', 0.6);
+      sound.play('dive', { pan: panOf(seas[sea].root.position.x) });
       await Promise.all(seas[sea].ships.map((ship, i) => {
         const { lean } = ship.userData;
         stage.wait(i * 70 + 180).then(() => froth(sea, i));
@@ -201,6 +203,7 @@ export default {
     }
     const [holder, mount] = [new THREE.Object3D(), new THREE.Matrix4()];
     const facing = new THREE.Quaternion();
+    const panOf = (x) => Math.max(-0.5, Math.min(0.5, x / FULL / 2));
     const hereOf = (sea, [x, y], z = 0) => {
       const { position, scale: { x: scale } } = seas[sea].root;
       return { x: position.x + x * scale, y: position.y + y * scale, z: position.z + z * scale, scale };
@@ -377,7 +380,7 @@ export default {
       shell.position.set(from.x, from.y, from.z);
       shell.visible = !isStill;
       shell.material = stage.coats[coatsOf[side]];
-      sound.play('launch');
+      sound.play('cannon', { pan: panOf(from.x), goal: panOf(goal.x) });
       weather.muzzle(from, [(goal.x - from.x) / way, (goal.y - from.y) / way]);
       const [start, end] = [from, goal].map(({ x, y, z }) => new THREE.Vector3(x, y, z));
       let puffed = 0;
@@ -393,7 +396,7 @@ export default {
       shell.visible = false;
       const { next, ship, isHit, hasSunk, isOver } = fire(state, cell, isRepeated);
       if (isHit) navigator.vibrate?.(hasSunk ? [40, 50, 90] : 45);
-      sound.play(isHit ? 'blast' : 'splash', isHit ? 0.9 : 1);
+      sound.play(isHit ? 'blast' : 'plume', { pan: panOf(goal.x), level: hasSunk ? 0.8 : 1 });
       const hull = isHit && seas[sea].ships[ship];
       if (isHit) {
         const place = state.fleets[sea][ship];
@@ -406,7 +409,7 @@ export default {
       pin(sea, cell, isHit);
       await stage.wait(isStill ? 250 : 560);
       if (hasSunk) {
-        sound.play('sink');
+        sound.play('sink', { pan: panOf(goal.x) });
         tell();
         await surface(sea, ship, true);
       }
@@ -473,7 +476,7 @@ export default {
         ships = ships.map((ship, i) => (i === own ? next : ship));
         share({ ships });
         moor(sea, own, next);
-        sound.play('place', 0.6);
+        sound.play('moor', { pan: panOf(hereOf(sea, middleOf(next, own)).x) });
         return true;
       };
       const nudge = (own) => stage.tween(260, (part) => { seas[sea].ships[own].position.x = middleOf(ships[own], own)[0] + Math.sin(part * Math.PI * 4) * 0.12 * (1 - part); });
@@ -564,6 +567,7 @@ export default {
         ships = scatterFleet(Math.random);
         share({ ships });
         sound.play('shake');
+        stage.wait(300).then(() => sound.play('moor', { level: 0.8 }));
         await all();
         hands.refresh();
       }

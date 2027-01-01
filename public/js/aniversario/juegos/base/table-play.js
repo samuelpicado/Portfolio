@@ -299,7 +299,7 @@ export function createTable(section, {
       const isUpright = lay(game, mode, settings);
       const now = stage.session;
       const ctx = {
-        stage, hands: new Proxy({}, { get: () => never }), sound: { play: nothing, wake: nothing }, cheer: nothing, coatsOf: ['rose', mode === 'versus' ? 'chrome' : 'gold'], namesOf: names, names, pictures, isUpright, ask: never, setBar: nothing, press: never, say: nothing, showCard: never, hideCard: nothing, photos, showTurn: nothing, mode, level, first: 0, settings, data, reducedMotion, isRehearsal: true, setSide: nothing, spotOf, ponder: (state) => ponder(name, game.rules, state, level), keep: nothing, ...ALONE, shareCard: never,
+        stage, hands: new Proxy({}, { get: () => never }), sound: { play: nothing, wake: nothing, stock: nothing }, cheer: nothing, coatsOf: ['rose', mode === 'versus' ? 'chrome' : 'gold'], namesOf: names, names, pictures, isUpright, ask: never, setBar: nothing, press: never, say: nothing, showCard: never, hideCard: nothing, photos, showTurn: nothing, mode, level, first: 0, settings, data, reducedMotion, isRehearsal: true, setSide: nothing, spotOf, ponder: (state) => ponder(name, game.rules, state, level), keep: nothing, ...ALONE, shareCard: never,
       };
       try {
         if (game.play) game.play(ctx).catch(console.warn);
