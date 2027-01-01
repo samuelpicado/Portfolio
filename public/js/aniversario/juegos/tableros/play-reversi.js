@@ -1,118 +1,148 @@
 import * as rules from './rules-reversi.js';
-import { FINE } from '../../comun/sharpness.js';
+import { scatter, settle, THREE } from '../base/table-set.js';
 import {
-  heartPieces, joined, lathe, scatter, settle, sheet, THREE, tray, trayPieces,
-} from '../base/table-set.js';
-import { blank } from '../base/table-stage.js';
+  createBoard, createDiscs, HIGH, pieces, stallOf, TALL, tagSpot, THICK, WIDE,
+} from './reversi-board.js';
 
+const NOISES = ['disc-felt', 'disc-flip', 'disc-slide'];
 const place = (square) => [(square & 7) - 3.5, (square >> 3) - 3.5];
 const nameOf = (square) => `${'abcdefgh'[square & 7]}${(square >> 3) + 1}`;
-const HIGH = 0.17;
-
-const TRAY = { wide: 8, tall: 8, thick: 0.5, rim: 0.42 };
-
-function paintFuzz(side) {
-  return blank(side, side, (brush) => {
-    for (let i = 0; i < 2900; i += 1) {
-      const [x, y, wide] = [Math.random() * side, Math.random() * side, 2 + Math.random() * 5];
-      brush.fillStyle = i % 2 ? 'rgba(255, 200, 238, .045)' : 'rgba(40, 0, 36, .055)';
-      brush.fillRect(x, y, wide, 1.4);
-      if (x + wide > side) brush.fillRect(x - side, y, wide, 1.4);
-    }
-  });
-}
-
-function paintFelt() {
-  return blank(FINE, FINE, (brush, full) => {
-    const size = 1536;
-    const cell = size / 8;
-    brush.scale(full / size, full / size);
-    const coat = brush.createRadialGradient(size * 0.4, size * 0.3, 0, size / 2, size / 2, size * 0.8);
-    coat.addColorStop(0, '#a13d8c');
-    coat.addColorStop(1, '#6d2063');
-    brush.fillStyle = coat;
-    brush.fillRect(0, 0, size, size);
-    brush.fillStyle = brush.createPattern(paintFuzz(size / 3), 'repeat');
-    brush.fillRect(0, 0, size, size);
-    for (let i = 0; i <= 8; i += 1) {
-      [['rgba(34, 0, 30, .6)', 0], ['rgba(255, 196, 238, .3)', 5]].forEach(([color, off]) => {
-        brush.fillStyle = color;
-        brush.fillRect(i * cell - 3 + off, 0, 5, size);
-        brush.fillRect(0, i * cell - 3 + off, size, 5);
-      });
-    }
-    [[2, 2], [6, 2], [2, 6], [6, 6]].forEach(([x, y]) => {
-      brush.fillStyle = '#ffd3ec';
-      brush.beginPath();
-      brush.arc(x * cell, y * cell, cell * 0.07, 0, Math.PI * 2);
-      brush.fill();
-    });
-  });
-}
-
-const faceOf = (stage) => stage.model('reversi', () => {
-  const half = lathe([[0.3, 0], [0.385, 0], [0.41, 0.02], [0.4, 0.06], [0.355, HIGH / 2], [0.31, HIGH / 2], [0.29, HIGH / 2 - 0.02], [0, HIGH / 2 - 0.02]], { segments: 72, bevel: 0.012 });
-  const heart = stage.kit.heartShape(0.3, 0.3).translate(0, 0, HIGH / 2 - 0.02);
-  return joined([[half, undefined], [heart, undefined]]);
-});
+const UP = new THREE.Vector3(0, 0, 1);
+const lying = (side) => new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), side ? Math.PI : 0);
 
 export default {
   rules,
   tilt: [0.42, 0.62],
-  size: [9.2, 9.2, 0.3],
-  thick: 0.5,
+  size: [WIDE + 0.24, TALL + 0.5, 0.5],
+  thick: THICK,
+  isLong: true,
 
-  pieces: (stage) => [...trayPieces(TRAY), ...heartPieces, () => faceOf(stage)],
+  pieces,
 
-  create({ stage, hands, sound, coatsOf, pictures, namesOf }) {
-    const { coats } = stage;
-    tray(stage, TRAY);
-    sheet(stage, stage.painting('felt', paintFelt), 8, 8, { gloss: false });
-    scatter(stage, pictures, [9]);
-    const face = faceOf(stage);
-    let discs = Array(64);
-    let tally = [];
+  create({
+    stage, hands, sound, coatsOf, pictures, namesOf, isUpright, link, reducedMotion,
+  }) {
+    sound.stock(NOISES);
+    const hear = (name, level, rate, late) => sound.foley([[name, { level, rate, late }]]);
+    const near = link?.seat === 1 ? 1 : 0;
+    const board = new THREE.Group();
+    board.rotation.z = isUpright ? Math.PI / 2 : 0;
+    stage.world.add(board);
+    createBoard(stage, { parent: board, coats: coatsOf, isFlipped: near === 1 });
+    scatter(stage, pictures, isUpright ? [9.2, WIDE] : [WIDE, TALL]);
+    const onTable = ([x, y, z]) => (isUpright ? [-y, x, z] : [x, y, z]);
+    const wayOf = (side) => (side === near ? -1 : 1);
+
+    const discs = createDiscs(stage, coatsOf);
+    const racks = [[], []];
+    let laid = Array(64);
+    let isSet = false;
     let last = -1;
+    const standing = (side) => {
+      const along = new THREE.Vector3(...onTable([0, 1, 0]));
+      return new THREE.Quaternion().setFromUnitVectors(UP, side ? along : along.negate()).multiply(new THREE.Quaternion().setFromAxisAngle(UP, isUpright ? 0 : Math.PI));
+    };
+    const stands = [0, 1].map(standing);
+    const stall = (side, i) => onTable(stallOf(wayOf(side), i));
+    discs.forEach((disc, i) => racks[i % 2].push(disc));
 
-    function make(square, side) {
-      const disc = new THREE.Group();
-      stage.add(face, coats[coatsOf[0]], { parent: disc });
-      stage.add(face, coats[coatsOf[1]], { parent: disc, turn: [Math.PI, 0, 0] });
-      disc.rotation.x = side ? Math.PI : 0;
-      disc.userData.isPiece = true;
-      stage.world.add(disc);
-      settle(disc, [...place(square), HIGH / 2]);
-      return disc;
-    }
-    const count = (state) => {
-      const both = rules.countOf(state);
-      if (!tally.length) tally = [0, 1].map((side) => stage.tag('', [side ? 4.02 : -4.02, side ? 4.02 : -4.02, 0.02], `is-count is-${coatsOf[side]}`));
+    const tally = [0, 1].map((side) => stage.tag('', onTable(tagSpot(wayOf(side))), `is-count is-${coatsOf[side]}`));
+    const gain = stage.tag('', [0, 0, 0], 'is-pit');
+    gain.element.hidden = true;
+    let shownCount = [0, 0];
+    const count = (both, isPopping) => {
       tally.forEach((tag, side) => {
+        if (isPopping && both[side] !== shownCount[side] && !reducedMotion?.matches) tag.element.animate({ transform: ['scale(1.22)', 'scale(1)'] }, { duration: 240, easing: 'cubic-bezier(.2, 0, 0, 1)', composite: 'add' });
         tag.set(both[side]);
         tag.element.setAttribute('aria-label', `${namesOf[side]}: ${both[side]}`);
       });
+      shownCount = [...both];
     };
     const marksFor = (moves = []) => [
-      ...(last >= 0 ? [{ x: place(last)[0], y: place(last)[1], kind: 'last', size: 1.15 }] : []),
+      ...(last >= 0 ? [{ x: place(last)[0], y: place(last)[1], kind: 'last', size: 1.2 }] : []),
       ...moves.map((square) => ({ x: place(square)[0], y: place(square)[1], kind: 'goal', size: 0.8 })),
     ];
+    const take = (side) => (racks[side].length ? racks[side] : racks[1 - side]).pop();
+    const halt = (disc) => { disc.userData.hop = undefined; };
+
+    function fly(disc, to, turn, { duration = 420, arc = 1, delay = 0 } = {}) {
+      halt(disc);
+      const [from, goal] = [disc.position.clone(), new THREE.Vector3(...to)];
+      const lean = disc.quaternion.clone();
+      return stage.tween(duration, (part) => {
+        disc.position.lerpVectors(from, goal, part);
+        disc.position.z += Math.sin(part * Math.PI) * arc;
+        disc.quaternion.slerpQuaternions(lean, turn, Math.min(1, part * 1.25));
+      }, { delay });
+    }
+
+    function roll(disc, square, from, side, delay) {
+      halt(disc);
+      const [[x, y], [fromX, fromY]] = [place(square), place(from)];
+      const way = new THREE.Vector3(Math.sign(x - fromX), Math.sign(y - fromY), 0).normalize();
+      const axis = new THREE.Vector3(-way.y, way.x, 0);
+      const start = lying(1 - side);
+      const goal = lying(side);
+      const end = new THREE.Quaternion().setFromAxisAngle(axis, Math.PI).multiply(start);
+      const rest = end.invert().multiply(goal);
+      const spin = 2 * Math.atan2(rest.z, rest.w);
+      const twist = Math.atan2(Math.sin(spin), Math.cos(spin));
+      const [turn, around] = [new THREE.Quaternion(), new THREE.Quaternion()];
+      return stage.tween(430, (part) => {
+        turn.setFromAxisAngle(axis, Math.PI * part);
+        around.setFromAxisAngle(UP, twist * part);
+        disc.quaternion.copy(turn).multiply(start).multiply(around);
+        disc.position.set(x, y, HIGH / 2 + Math.sin(part * Math.PI) * 0.66);
+      }, { delay }).then(() => {
+        disc.quaternion.copy(goal);
+        settle(disc, [x, y, HIGH / 2]);
+      });
+    }
 
     return {
       set(state, moves = []) {
-        discs.forEach((disc) => { if (disc) stage.release(disc); });
-        discs = state.board.map((side, square) => (side < 0 ? undefined : make(square, side)));
+        const quick = !isSet;
+        isSet = true;
+        gain.element.hidden = true;
+        const jobs = [];
+        const put = (disc, at, turn, options) => {
+          if (!quick) {
+            jobs.push(fly(disc, at, turn, options));
+            return;
+          }
+          settle(disc, at);
+          disc.quaternion.copy(turn);
+        };
+        laid.forEach((disc, square) => {
+          if (!disc || state.board[square] >= 0) return;
+          laid[square] = undefined;
+          racks[disc.userData.side ?? 0].push(disc);
+        });
+        state.board.forEach((side, square) => {
+          if (side < 0) return;
+          const isNew = !laid[square];
+          if (isNew) laid[square] = take(racks[0].length >= racks[1].length ? 0 : 1);
+          const disc = laid[square];
+          if (isNew || disc.userData.shown !== side) put(disc, [...place(square), HIGH / 2], lying(side), { arc: isNew ? 1 : 0.6 });
+          else fly(disc, [...place(square), HIGH / 2], lying(side), { duration: 140, arc: 0 });
+          disc.userData.shown = side;
+        });
+        racks.forEach((rack, side) => rack.forEach((disc, i) => {
+          const at = stall(side, i);
+          if (quick || disc.position.distanceTo(new THREE.Vector3(...at)) > 0.02) put(disc, at, stands[side]);
+          disc.userData.side = side;
+          disc.userData.shown = undefined;
+        }));
+        if (jobs.length) hear('disc-slide', 0.4);
         last = moves.at(-1) ?? -1;
-        count(state);
+        count(rules.countOf(state));
         stage.mark(marksFor());
       },
       note: (state) => (rules.moves(state)[0] < 0 ? 'No tiene dónde poner: pasa' : ''),
       isForced: (moves) => moves[0] < 0,
       async ask(state, moves) {
         let shown = [];
-        const lean = (squares, isOn) => squares.forEach((square) => {
-          const disc = discs[square];
-          stage.hop(disc, [...place(square), HIGH / 2 + (isOn ? 0.16 : 0)], { duration: 140, arc: 0 });
-        });
+        const lean = (squares, isOn) => squares.forEach((square) => stage.hop(laid[square], [...place(square), HIGH / 2 + (isOn ? 0.16 : 0)], { duration: 140, arc: 0 }));
         return hands.pick(moves.map((square) => {
           const flipped = rules.flips(state, square).length;
           return { id: square, x: place(square)[0], y: place(square)[1], label: `${nameOf(square)}, voltea ${flipped}`, r: 0.5 };
@@ -122,6 +152,11 @@ export default {
             lean(shown, false);
             shown = option ? rules.flips(state, option.id) : [];
             lean(shown, true);
+            gain.element.hidden = !option;
+            if (!option) return;
+            gain.at = [option.x, option.y, 0.05];
+            gain.set(`+${shown.length + 1}`);
+            stage.stir();
           },
         });
       },
@@ -134,34 +169,35 @@ export default {
         stage.mark([]);
         const { side } = state;
         const flipped = rules.flips(state, square);
-        const disc = make(square, side);
-        disc.position.z = 2.2;
-        discs[square] = disc;
-        await stage.hop(disc, [...place(square), HIGH / 2], { duration: 260, arc: 0, ease: (part) => part * part });
-        sound.play('place', 1);
+        const disc = take(side);
+        laid[square] = disc;
+        disc.userData.shown = side;
+        hear('disc-slide', 0.34);
+        await fly(disc, [...place(square), HIGH / 2], lying(side), { duration: 430, arc: 1.25 });
+        settle(disc, [...place(square), HIGH / 2]);
+        hear('disc-felt', 0.6);
+        const both = rules.countOf(state);
+        both[side] += 1;
+        count(both, true);
         const [x, y] = place(square);
         await Promise.all(flipped.map(async (some) => {
-          const other = discs[some];
           const [goalX, goalY] = place(some);
           const far = Math.max(Math.abs(goalX - x), Math.abs(goalY - y));
-          const from = other.rotation.x;
-          const isRow = goalY === y;
-          await stage.tween(400, (part) => {
-            other.rotation.x = from + (side ? 1 : -1) * Math.PI * part;
-            other.rotation.z = isRow ? Math.sin(part * Math.PI) * 0.12 : 0;
-            other.position.z = HIGH / 2 + Math.sin(part * Math.PI) * 0.62;
-          }, { delay: 70 + far * 80 });
-          other.rotation.x = side ? Math.PI : 0;
-          settle(other, [goalX, goalY, HIGH / 2]);
-          sound.play('clack', 0.4);
+          await roll(laid[some], some, square, side, 40 + far * 90);
+          laid[some].userData.shown = side;
+          hear('disc-flip', 0.4, 0.94 + far * 0.055);
+          both[side] += 1;
+          both[1 - side] -= 1;
+          count(both, true);
         }));
         last = square;
-        count(next);
+        count(rules.countOf(next));
         stage.mark(marksFor());
       },
       async end(state, { winner }) {
-        const order = state.board.map((side, square) => ({ side, square })).filter(({ side }) => side === winner);
-        await Promise.all(order.map(({ square }, i) => stage.hop(discs[square], [...place(square), HIGH / 2], { duration: 420, arc: 0.6, delay: i * 14 })));
+        const middle = (square) => Math.hypot(...place(square));
+        const order = state.board.map((side, square) => ({ side, square })).filter(({ side }) => side === winner).sort((one, other) => middle(one.square) - middle(other.square));
+        await Promise.all(order.map(({ square }) => stage.hop(laid[square], [...place(square), HIGH / 2], { duration: 420, arc: 0.55, delay: middle(square) * 90 })));
         return { at: [0, 0] };
       },
       tell(over, state, winner) {
