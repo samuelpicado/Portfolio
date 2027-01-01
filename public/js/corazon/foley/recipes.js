@@ -841,6 +841,46 @@ const RECIPES = {
     s.ring(0.5, wood(640, { dull: 0.4 }), { level: 0.3, hard: 0.5 });
     return s.finish({ loud: 0.12, peak: 0.55 });
   }],
+  'tile-set': [8, 0.24, (s) => {
+    const tone = s.some(1750, 2100);
+    s.ring(0, [[tone, 1, 0.016], [tone * 1.83, 0.7, 0.011], [tone * 2.94, 0.42, 0.007], [tone * 4.2, 0.2, 0.004]], { level: 0.42, hard: 0.85 });
+    s.ring(0.001, wood(s.some(300, 360), { long: 1.3, dull: 0.4 }), { level: 0.42, hard: 0.4 });
+    s.thump(0, { from: 190, to: 96, length: 0.06, level: 0.46 });
+    s.ring(s.some(0.022, 0.034), [[tone * 1.06, 1, 0.01], [tone * 1.9, 0.5, 0.006]], { level: 0.12, hard: 0.7 });
+    return s.finish({ loud: 0.16, peak: 0.74 });
+  }],
+  'tile-rack': [8, 0.16, (s) => {
+    const tone = s.some(2000, 2500);
+    s.ring(0, [[tone, 1, 0.012], [tone * 1.8, 0.6, 0.008], [tone * 2.9, 0.3, 0.005]], { level: 0.34, hard: 0.7 });
+    s.ring(0.001, wood(s.some(560, 700), { long: 1.1, dull: 0.5 }), { level: 0.34, hard: 0.5 });
+    s.ring(s.some(0.016, 0.026), wood(s.some(640, 760), { dull: 0.4 }), { level: 0.13, hard: 0.5 });
+    return s.finish({ loud: 0.13, peak: 0.62 });
+  }],
+  'tile-slide': [5, 0.3, (s) => {
+    s.hiss(0, { length: 0.22, low: 620, high: 2500, level: 0.26, rise: 0.35 });
+    s.ring(0.01, [[s.some(1900, 2300), 1, 0.01], [s.some(3600, 4100), 0.5, 0.006]], { level: 0.14, hard: 0.6 });
+    return s.finish({ loud: 0.08, peak: 0.4 });
+  }],
+  'tile-turn': [4, 0.46, (s) => {
+    s.hiss(0, { length: 0.12, low: 500, high: 2400, level: 0.1, rise: 0.4 });
+    for (let i = 0; i < 7; i += 1) {
+      const [at, tone] = [0.06 + i * 0.042 + s.some(0, 0.016), s.some(1700, 2500)];
+      s.ring(at, [[tone, 1, 0.013], [tone * 1.82, 0.6, 0.008], [tone * 2.9, 0.3, 0.005]], { level: s.some(0.16, 0.34), hard: 0.75 });
+      s.ring(at, wood(s.some(480, 640), { dull: 0.44 }), { level: 0.2, hard: 0.45 });
+    }
+    return s.finish({ loud: 0.12, peak: 0.6 });
+  }],
+  'tile-wash': [3, 1.25, (s) => {
+    [0, 0.34, 0.68].forEach((at) => s.hiss(at, { length: 0.42, low: 480, high: 2200, level: 0.13, rise: 0.5 }));
+    for (let i = 0; i < 44; i += 1) {
+      const part = i / 44;
+      const [at, tone] = [0.03 + part * 1.06 + s.some(0, 0.022), s.some(1500, 2800)];
+      const level = s.some(0.07, 0.3) * (0.55 + 0.45 * Math.sin(part * Math.PI * 3) ** 2) * (1 - part ** 4);
+      s.ring(at, [[tone, 1, 0.014], [tone * 1.83, 0.6, 0.009], [tone * 2.94, 0.3, 0.005]], { level, hard: s.some(0.5, 0.85) });
+      if (i % 3 === 0) s.ring(at, wood(s.some(360, 560), { long: 1.2, dull: 0.4 }), { level: level * 0.8, hard: 0.4 });
+    }
+    return s.finish({ loud: 0.13, peak: 0.66 });
+  }],
   'stone-bowl': [6, 0.26, (s) => {
     const tone = s.some(430, 540);
     s.ring(0, wood(tone, { long: 1.25, dull: 0.5 }), { level: 0.5, hard: 0.5 });
