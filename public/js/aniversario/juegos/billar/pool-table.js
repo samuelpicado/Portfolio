@@ -1,6 +1,6 @@
 import { heartOf } from '../base/model-trinkets.js';
 import { chaos } from '../base/model-parts.js';
-import { ringPart, TAU, THREE } from '../base/table-set.js';
+import { TAU, THREE } from '../base/table-set.js';
 import { blank } from '../base/table-stage.js';
 import {
   CUSHIONS, DEEP, FOOT, FRAME, HEAD, LONG, POCKETS, WIDE,
@@ -17,32 +17,65 @@ const THICK = 0.4;
 const ROUND = 0.34;
 const EDGE = 0.032;
 const GOLD = 0.058;
+export const HOLE = 0.5;
+export const BOTTOM = -0.372;
 const PROFILE = [[0, 0.092], [0.006, 0.112], [0.022, 0.128], [0.05, 0.138], [0.11, 0.148], [DEEP, 0.154]];
 
-const paintWeave = () => blank(512, 512, (brush, size) => {
-  brush.fillStyle = '#f1f1f1';
-  brush.fillRect(0, 0, size, size);
+const PILE = 1024;
+const paintFelt = () => blank(PILE, PILE, (brush) => {
+  brush.fillStyle = '#efefef';
+  brush.fillRect(0, 0, PILE, PILE);
   const some = chaos(17);
-  const step = 8;
-  for (let y = 0; y < size; y += step) {
-    for (let x = 0; x < size; x += step) {
-      const isOver = ((x + y) / step) % 2 < 1;
-      const tone = some(-0.5, 0.5);
-      brush.fillStyle = isOver ? `rgba(255, 255, 255, ${(0.42 + tone * 0.3).toFixed(3)})` : `rgba(60, 20, 45, ${(0.11 + tone * 0.07).toFixed(3)})`;
-      brush.fillRect(x + (isOver ? 0 : 1), y + (isOver ? 1 : 0), step - 1, step - 1);
-    }
+  const everywhere = (x, y, far, draw) => [-PILE, 0, PILE].forEach((ox) => [-PILE, 0, PILE].forEach((oy) => {
+    const [px, py] = [x + ox, y + oy];
+    if (px > -far && px < PILE + far && py > -far && py < PILE + far) draw(px, py);
+  }));
+  for (let i = 0; i < 70; i += 1) {
+    const [x, y, far] = [some(0, PILE), some(0, PILE), some(70, 190)];
+    everywhere(x, y, far, (px, py) => {
+      const cloud = brush.createRadialGradient(px, py, 0, px, py, far);
+      const tone = i % 2 ? '255, 255, 255' : '70, 20, 50';
+      cloud.addColorStop(0, `rgba(${tone}, ${i % 2 ? 0.1 : 0.022})`);
+      cloud.addColorStop(1, `rgba(${tone}, 0)`);
+      brush.fillStyle = cloud;
+      brush.fillRect(px - far, py - far, far * 2, far * 2);
+    });
   }
-  for (let i = 0; i < 900; i += 1) {
-    const [x, y, lean, long] = [some(0, size), some(0, size), some(0, TAU), some(5, 17)];
-    brush.strokeStyle = i % 2 ? 'rgba(255, 255, 255, .2)' : 'rgba(60, 20, 45, .1)';
-    brush.lineWidth = 1;
-    [[0, 0], [size, 0], [0, size], [-size, 0], [0, -size]].forEach(([ox, oy]) => {
+  brush.lineCap = 'round';
+  for (let i = 0; i < 11000; i += 1) {
+    const [x, y, lean, long] = [some(0, PILE), some(0, PILE), some(-0.5, 0.5) + (i % 3 ? 0 : 1.4), some(7, 26)];
+    brush.strokeStyle = i % 2 ? 'rgba(255, 255, 255, .15)' : 'rgba(70, 16, 48, .034)';
+    brush.lineWidth = some(1.4, 3);
+    everywhere(x, y, 28, (px, py) => {
       brush.beginPath();
-      brush.moveTo(x + ox, y + oy);
-      brush.lineTo(x + ox + Math.cos(lean) * long, y + oy + Math.sin(lean) * long);
+      brush.moveTo(px, py);
+      brush.lineTo(px + Math.cos(lean) * long, py + Math.sin(lean) * long);
       brush.stroke();
     });
   }
+});
+const paintNet = () => blank(256, 256, (brush, size) => {
+  brush.fillStyle = '#3a1532';
+  brush.fillRect(0, 0, size, size);
+  const rope = (wide, color) => {
+    brush.strokeStyle = color;
+    brush.lineWidth = wide;
+    [1, -1].forEach((way) => [-1, 0, 1, 2].forEach((i) => {
+      brush.beginPath();
+      brush.moveTo(way > 0 ? i * 128 - 128 : size - i * 128 + 128, -128);
+      brush.lineTo(way > 0 ? i * 128 + 256 : size - i * 128 - 256, 256);
+      brush.stroke();
+    }));
+  };
+  [[34, 'rgba(14, 2, 12, .55)'], [22, '#a8527f'], [13, '#d98fb4'], [5, '#f7cfe1']].forEach(([wide, color]) => rope(wide, color));
+  [[0, 0], [256, 0], [0, 256], [256, 256], [128, 128]].forEach(([x, y]) => {
+    [[21, '#8c3c68'], [15, '#e8a3c4'], [7, '#ffe3ef']].forEach(([r, color]) => {
+      brush.fillStyle = color;
+      brush.beginPath();
+      brush.arc(x, y, r, 0, TAU);
+      brush.fill();
+    });
+  });
 });
 const paintGrain = () => blank(1024, 512, (brush, wide, tall) => {
   brush.fillStyle = '#5a1a46';
@@ -87,13 +120,33 @@ function heartRing(wide, steps) {
   }));
 }
 
+const SLOPE = Array.from({ length: 15 }, (_, i) => {
+  const deep = (i / 14) ** 1.6 * DEEP;
+  const k = Math.max(1, PROFILE.findIndex(([far]) => far >= deep - 1e-9));
+  const [[from, low], [to, high]] = [PROFILE[k - 1], PROFILE[k]];
+  return [deep, low + (high - low) * ((deep - from) / (to - from))];
+});
 function cushionOf([backA, noseA, noseB, backB]) {
   const spots = [];
   const index = [];
-  const at = (one, other, part) => [one[0] + (other[0] - one[0]) * part, one[1] + (other[1] - one[1]) * part];
-  const rows = [[0.03, 0], ...PROFILE];
+  const long = Math.hypot(noseB[0] - noseA[0], noseB[1] - noseA[1]);
+  const along = [(noseB[0] - noseA[0]) / long, (noseB[1] - noseA[1]) / long];
+  const trim = ([x, y], way) => {
+    const [ux, uy] = [along[0] * way, along[1] * way];
+    let most = 0;
+    POCKETS.forEach((pocket) => {
+      const r = pocket.r + 0.006;
+      const [px, py] = [x - pocket.x, y - pocket.y];
+      if (px * px + py * py >= r * r) return;
+      const ahead = px * ux + py * uy;
+      most = Math.max(most, -ahead + Math.sqrt(ahead * ahead - (px * px + py * py) + r * r));
+    });
+    return [x + ux * most, y + uy * most];
+  };
+  const at = (one, other, part, way) => trim([one[0] + (other[0] - one[0]) * part, one[1] + (other[1] - one[1]) * part], way);
+  const rows = [[0.03, 0], ...SLOPE];
   rows.forEach(([deep, high]) => {
-    [[noseA, backA], [noseB, backB]].forEach(([nose, back]) => spots.push(...at(nose, back, deep / DEEP), high));
+    [[noseA, backA, 1], [noseB, backB, -1]].forEach(([nose, back, way]) => spots.push(...at(nose, back, deep / DEEP, way), high));
   });
   const isTurned = (noseB[0] - noseA[0]) * (backA[1] - noseA[1]) - (noseB[1] - noseA[1]) * (backA[0] - noseA[0]) < 0;
   const face = (a, b, c) => index.push(...(isTurned ? [a, c, b] : [a, b, c]));
@@ -102,10 +155,13 @@ function cushionOf([backA, noseA, noseB, backB]) {
     face(a, b, d);
     face(a, d, c);
   }
-  [[noseA, backA, 0], [noseB, backB, 1]].forEach(([nose, back, side]) => {
+  [[noseA, backA, 0, 1], [noseB, backB, 1, -1]].forEach(([nose, back, side, way]) => {
     const start = spots.length / 3;
-    PROFILE.forEach(([deep, high]) => spots.push(...at(nose, back, deep / DEEP), high, ...at(nose, back, deep / DEEP), 0));
-    for (let k = 0; k < PROFILE.length - 1; k += 1) {
+    SLOPE.forEach(([deep, high]) => {
+      const spot = at(nose, back, deep / DEEP, way);
+      spots.push(...spot, high, ...spot, -0.03);
+    });
+    for (let k = 0; k < SLOPE.length - 1; k += 1) {
       const [a, b, c, d] = [0, 1, 2, 3].map((i) => start + k * 2 + i);
       if (side) index.push(...(isTurned ? [a, c, b, b, c, d] : [a, b, c, b, d, c]));
       else index.push(...(isTurned ? [a, b, c, b, d, c] : [a, c, b, b, c, d]));
@@ -118,6 +174,14 @@ function cushionOf([backA, noseA, noseB, backB]) {
   geometry.computeVertexNormals();
   return geometry;
 }
+
+function bead(spots, from, to, steps = 56) {
+  return new THREE.LatheGeometry(spots.map(([x, y]) => new THREE.Vector2(x, y)), steps, from + Math.PI / 2, to - from).rotateX(Math.PI / 2);
+}
+const arch = (inner, outer, low, high, steps = 9) => Array.from({ length: steps + 1 }, (_, i) => {
+  const angle = (i / steps) * Math.PI;
+  return [(inner + outer) / 2 + (Math.cos(angle) * (outer - inner)) / 2, low + Math.sin(angle) ** 0.8 * (high - low)];
+});
 
 function arcOf({ x, y }, r, from, to, steps = 26) {
   return Array.from({ length: steps + 1 }, (_, i) => {
@@ -163,22 +227,24 @@ function railOf({ spots, isEnd }) {
   }
   return geometry;
 }
-function strip(spots, half, high, isLoop = true) {
+function strip(spots, half, high, rise = 0) {
   const count = spots.length;
-  const points = [];
-  const index = [];
+  const [points, normals, index] = [[], [], []];
   spots.forEach(([x, y], i) => {
-    const [before, after] = isLoop ? [spots[(i + count - 1) % count], spots[(i + 1) % count]] : [spots[Math.max(0, i - 1)], spots[Math.min(count - 1, i + 1)]];
+    const [before, after] = [spots[(i + count - 1) % count], spots[(i + 1) % count]];
     const [dx, dy] = [after[0] - before[0], after[1] - before[1]];
     const long = Math.hypot(dx, dy) || 1;
-    points.push(x - (dy / long) * half, y + (dx / long) * half, high, x + (dy / long) * half, y - (dx / long) * half, high);
-    if (i === count - 1 && !isLoop) return;
-    const [a, b] = [i * 2, ((i + 1) % count) * 2];
-    index.push(a, a + 1, b + 1, a, b + 1, b);
+    const [nx, ny] = [-dy / long, dx / long];
+    const lean = rise ? 0.72 : 0;
+    points.push(x + nx * half, y + ny * half, high, x, y, high + rise, x - nx * half, y - ny * half, high);
+    normals.push(nx * lean, ny * lean, 1 - lean * 0.3, 0, 0, 1, -nx * lean, -ny * lean, 1 - lean * 0.3);
+    const [a, b] = [i * 3, ((i + 1) % count) * 3];
+    [0, 1].forEach((k) => index.push(a + k, a + k + 1, b + k + 1, a + k, b + k + 1, b + k));
   });
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
-  geometry.setAttribute('normal', new THREE.Float32BufferAttribute(points.map((_, i) => Number(i % 3 === 2)), 3));
+  geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+  geometry.normalizeNormals();
   geometry.setIndex(index);
   return geometry;
 }
@@ -196,11 +262,11 @@ export function createBed(stage, coat) {
   const jobs = [];
   const sheets = {};
   jobs.push(() => {
-    const weave = stage.painting('pool weave', paintWeave);
-    [weave.wrapS, weave.wrapT] = [THREE.RepeatWrapping, THREE.RepeatWrapping];
-    weave.repeat.set(1.5, 1.5);
-    sheets.cloth = stage.keep(lamped(new THREE.MeshLambertMaterial({ map: weave, color: base })));
-    sheets.cushion = stage.keep(lamped(new THREE.MeshLambertMaterial({ map: weave, color: high })));
+    const felt = stage.painting('pool felt', paintFelt);
+    [felt.wrapS, felt.wrapT] = [THREE.RepeatWrapping, THREE.RepeatWrapping];
+    felt.repeat.set(0.75, 0.75);
+    sheets.cloth = stage.keep(lamped(new THREE.MeshLambertMaterial({ map: felt, color: base })));
+    sheets.cushion = stage.keep(lamped(new THREE.MeshLambertMaterial({ map: felt, color: high })));
     const shape = new THREE.Shape([[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([x, y]) => new THREE.Vector2(x * (LONG + DEEP), y * (WIDE + DEEP))));
     const cut = [...shape.getPoints()];
     const { corner, side } = { corner: POCKETS[2], side: POCKETS[1] };
@@ -237,7 +303,7 @@ export function createBed(stage, coat) {
   railShapes().forEach((rail) => jobs.push(() => add(railOf(rail), sheets.wood)));
   jobs.push(() => {
     const { gold } = stage.coats;
-    add(strip(roundLine(GOLD), 0.0075, TOP + 0.0012), gold, { casts: false, gets: false });
+    add(strip(roundLine(GOLD), 0.0105, TOP + 0.0006, 0.006), gold, { casts: false, gets: false });
     const pearl = stage.keep(stage.kit.shiny({ color: '#fff3ea', envMap: stage.coats.rose.envMap, envMapIntensity: 0.5, roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.08 }));
     const middle = DEEP + FRAME / 2 + 0.012;
     const spots = [1, -1].flatMap((up) => [-2.4, -1.6, -0.8, 0.8, 1.6, 2.4].map((x) => [x, up * (WIDE + middle)])).concat([1, -1].flatMap((way) => [-0.8, 0, 0.8].map((y) => [way * (LONG + middle), y])));
@@ -255,45 +321,52 @@ export function createBed(stage, coat) {
   });
   const collars = [];
   jobs.push(() => {
-    const lining = stage.keep(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
-    const floor = stage.keep(new THREE.MeshBasicMaterial({ color: '#12030f' }));
-    const lip = stage.keep(stage.kit.shiny({ color: '#2a0a24', roughness: 0.6, clearcoat: 0.2, envMap: stage.coats.rose.envMap, envMapIntensity: 0.2 }));
-    const { gold } = stage.coats;
+    const net = stage.painting('pool net', paintNet);
+    [net.wrapS, net.wrapT] = [THREE.RepeatWrapping, THREE.RepeatWrapping];
+    const bag = stage.keep(new THREE.MeshBasicMaterial({ map: net, vertexColors: true, side: THREE.DoubleSide }));
+    const hole = stage.keep(new THREE.MeshBasicMaterial({ color: '#0c0209' }));
+    const hide = stage.keep(stage.kit.shiny({ color: '#3d1034', roughness: 0.46, clearcoat: 0.5, clearcoatRoughness: 0.3, envMap: stage.coats.rose.envMap, envMapIntensity: 0.3 }));
+    const { gold, rose } = stage.coats;
     POCKETS.forEach(({ x, y, r, isSide }) => {
-      const wall = new THREE.CylinderGeometry(r, r * 0.9, THICK + TOP - 0.02, 48, 6, true).rotateX(Math.PI / 2).translate(0, 0, (TOP - THICK) / 2);
-      const { position } = wall.attributes;
+      const isMouth = (angle) => Math.abs(x + Math.cos(angle) * r) < LONG + DEEP - 0.004 && Math.abs(y + Math.sin(angle) * r) < WIDE + DEEP - 0.004;
+      const sides = [[1, TOP - 0.02], [1, 0.08], [0.995, -0.004], [0.98, -0.08], [0.95, -0.16], [0.89, -0.235], [0.79, -0.3], [0.66, -0.345], [HOLE, BOTTOM]];
+      const pouch = bead(sides.map(([part, high]) => [r * part, high]), 0, TAU, 72);
+      const { index, attributes: { position, uv } } = pouch;
       const tones = [];
-      const [light, dark] = [new THREE.Color('#5b2450'), new THREE.Color('#12030f')];
-      const tone = new THREE.Color();
-      for (let i = 0; i < position.count; i += 1) {
-        tone.copy(dark).lerp(light, Math.max(0, (position.getZ(i) + 0.18) / (TOP + 0.18)) ** 1.4);
-        tones.push(tone.r, tone.g, tone.b);
-      }
-      wall.setAttribute('color', new THREE.Float32BufferAttribute(tones, 3));
-      const isMouth = (angle) => {
-        const [px, py] = [x + Math.cos(angle) * r, y + Math.sin(angle) * r];
-        return Math.abs(px) < LONG + DEEP - 0.004 && Math.abs(py) < WIDE + DEEP - 0.004;
-      };
       const kept = [];
-      const { index } = wall;
-      for (let i = 0; i < index.count; i += 3) {
-        const [a, b, c] = [index.getX(i), index.getX(i + 1), index.getX(i + 2)];
-        const [mx, my, mz] = [0, 1, 2].map((k) => (position.array[a * 3 + k] + position.array[b * 3 + k] + position.array[c * 3 + k]) / 3);
-        if (mz < 0 || !isMouth(Math.atan2(my, mx))) kept.push(a, b, c);
+      const spun = isSide ? 9 : 11;
+      for (let i = 0; i < position.count; i += 1) {
+        const [px, py, pz] = [position.getX(i), position.getY(i), position.getZ(i)];
+        const angle = Math.atan2(py, px);
+        const lit = 0.62 + 0.38 * Math.cos(angle + 1.9);
+        const tone = lit * (0.1 + 0.62 * Math.max(0, Math.min(1, (pz - BOTTOM) / (TOP - BOTTOM))) ** 0.8);
+        tones.push(tone, tone, tone);
+        uv.setXY(i, uv.getX(i) * spun, (Math.hypot(px, py) * 1.4 + pz * 1.5) / r);
       }
-      wall.setIndex(kept);
-      add(wall, lining, { at: [x, y, 0], casts: false });
-      add(new THREE.CircleGeometry(r, 40), floor, { at: [x, y, 0.02 - THICK], casts: false, gets: false });
-      const facing = Math.atan2(y, isSide ? 0 : x);
+      pouch.setAttribute('color', new THREE.Float32BufferAttribute(tones, 3));
+      for (let i = 0; i < index.count; i += 3) {
+        const spots = [0, 1, 2].map((k) => index.getX(i + k));
+        const [mx, my, mz] = [position.getX, position.getY, position.getZ].map((get) => spots.reduce((sum, spot) => sum + get.call(position, spot), 0) / 3);
+        if (mz < 0 || !isMouth(Math.atan2(my, mx))) kept.push(...spots);
+      }
+      pouch.setIndex(kept);
+      add(pouch, bag, { at: [x, y, 0], casts: false, gets: false });
+      add(new THREE.CircleGeometry(r * (HOLE + 0.03), 40), hole, { at: [x, y, BOTTOM - 0.004], casts: false, gets: false });
       const spread = isSide ? Math.PI / 2 - Math.asin((WIDE + DEEP - Math.abs(y)) / r) - 0.03 : Math.PI / 4 + Math.acos((LONG + DEEP - Math.abs(x)) / r) - 0.03;
-      const middle = isSide ? facing : Math.atan2(Math.sign(y), Math.sign(x));
-      const collar = add(ringPart(r - 0.002, r + 0.056, middle - spread, middle + spread, 0.03), gold.clone(), { at: [x, y, TOP + 0.013] });
-      stage.keep(collar.material);
-      collars.push(collar);
-      add(ringPart(r - 0.024, r + 0.006, middle - spread, middle + spread, 0.05), lip, { at: [x, y, TOP + 0.004] });
-      [-0.72, 0, 0.72].forEach((part) => {
+      const middle = isSide ? Math.atan2(y, 0) : Math.atan2(Math.sign(y), Math.sign(x));
+      const [from, to] = [middle - spread, middle + spread];
+      const shine = stage.keep(gold.clone());
+      add(bead(arch(r + 0.012, r + 0.07, TOP - 0.002, TOP + 0.03), from, to), shine, { at: [x, y, 0] });
+      collars.push(shine);
+      add(bead([...arch(r - 0.022, r + 0.016, TOP - 0.004, TOP + 0.022), [r - 0.022, TOP - 0.07], [r, TOP - 0.1]], from, to), hide, { at: [x, y, 0] });
+      const knob = new THREE.SphereGeometry(1, 24, 16);
+      [from, to].forEach((angle) => {
+        const end = add(knob, shine, { at: [x + Math.cos(angle) * (r + 0.041), y + Math.sin(angle) * (r + 0.041), TOP + 0.004] });
+        end.scale.set(0.04, 0.04, 0.036);
+      });
+      [-0.6, 0, 0.6].forEach((part) => {
         const angle = middle + spread * part;
-        add(heartOf(0.034, 0.008, 0.003), stage.coats.rose, { at: [x + Math.cos(angle) * (r + 0.03), y + Math.sin(angle) * (r + 0.03), TOP + 0.031], turn: [0, 0, angle - Math.PI / 2], casts: false });
+        add(heartOf(0.046, 0.012, 0.005), rose, { at: [x + Math.cos(angle) * (r + 0.041), y + Math.sin(angle) * (r + 0.041), TOP + 0.031], turn: [0, 0, angle - Math.PI / 2], casts: false });
       });
     });
   });
@@ -302,7 +375,7 @@ export function createBed(stage, coat) {
     root,
     jobs,
     glow(pocket, part) {
-      const { material } = collars[pocket];
+      const material = collars[pocket];
       material.emissive.copy(warm);
       material.emissiveIntensity = part * 0.9;
       stage.stir();

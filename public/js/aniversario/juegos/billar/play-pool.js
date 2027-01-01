@@ -10,7 +10,9 @@ import {
 } from './pool-bed.js';
 import { BEAT, strike } from './pool-balls.js';
 import { createSide, createTray } from './pool-side.js';
-import { createBed, OUTER_LONG, OUTER_WIDE, TOP } from './pool-table.js';
+import {
+  BOTTOM, createBed, HOLE, OUTER_LONG, OUTER_WIDE, TOP,
+} from './pool-table.js';
 import { createBalls, createCue, createSight } from './pool-tools.js';
 import {
   again, begin, groupOf, isOnEight, isRight, kindOf, NAMES, placed, setOff, settle, targetsOf, think,
@@ -399,7 +401,10 @@ async function play(ctx, kept) {
     const { x: px, y: py, r } = POCKETS[pocket];
     const some = balls[ball];
     const pace = Math.min(5, Math.hypot(vx, vy));
-    const deep = r - BALL * 0.96;
+    const deepAt = (high) => {
+      const part = clamp((-0.04 - high) / (-0.04 - BOTTOM));
+      return (r - BALL * 0.96) * (1 - part) + Math.max(0.004, r * HOLE - BALL) * part;
+    };
     let [bx, by, sx, sy, z, sz] = [x, y, vx, vy, BALL, 0];
     if (pace < event.force) [sx, sy] = [(vx / event.force) * pace, (vy / event.force) * pace];
     let spent = 0;
@@ -421,19 +426,21 @@ async function play(ctx, kept) {
         by += sy * time;
         const [nx, ny] = [bx - px, by - py];
         const now = Math.hypot(nx, ny);
+        const deep = deepAt(z);
         const out = (sx * nx + sy * ny) / (now || 1);
         if (now > deep && out > 0) {
           sx -= (nx / now) * out * 1.45;
           sy -= (ny / now) * out * 1.45;
-          if (z < BALL * 0.7) {
-            bx = px + (nx / now) * deep;
-            by = py + (ny / now) * deep;
-          }
+        }
+        if (now > deep && z < BALL * 0.7) {
+          bx = px + (nx / now) * deep;
+          by = py + (ny / now) * deep;
+          sz *= 1 - 5 * time;
         }
       }
-      some.set(bx, by, Math.max(-0.29, z));
+      some.set(bx, by, z);
       some.spin(-sy / BALL, sx / BALL, 0, passed);
-      if (spent < 0.62) return;
+      if (z > BOTTOM - BALL * 1.1 && spent < 1.4) return;
       stop();
       some.root.visible = false;
     });

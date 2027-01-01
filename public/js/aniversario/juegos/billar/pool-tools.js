@@ -17,7 +17,7 @@ function paintBall(ball) {
     brush.fillStyle = isStriped || !ball ? IVORY : hue;
     brush.fillRect(0, 0, WIDTH, HEIGHT);
     if (!ball) {
-      [[128, 192], [384, 192], [640, 192], [0, 192], [768, 192]].forEach(([x, y], i) => drawHeart(brush, x, y, i < 3 ? 44 : 44, '#ff3f97'));
+      [0, 1, 2, 3, 4].forEach((i) => drawHeart(brush, i * 192, 196, 62, '#ff2f8c'));
       [40, 344].forEach((y) => {
         brush.fillStyle = '#ff3f97';
         brush.fillRect(0, y > 192 ? HEIGHT - 9 : 0, WIDTH, 9);
@@ -47,18 +47,31 @@ function paintBall(ball) {
   });
 }
 
+const paintShade = () => blank(128, 128, (brush) => {
+  const coat = brush.createRadialGradient(64, 64, 8, 64, 64, 64);
+  [[0, 0.72], [0.42, 0.6], [0.66, 0.24], [1, 0]].forEach(([stop, alpha]) => coat.addColorStop(stop, `rgba(44, 6, 32, ${alpha})`));
+  brush.fillStyle = coat;
+  brush.fillRect(0, 0, 128, 128);
+});
 const [turnBy, axis] = [new THREE.Quaternion(), new THREE.Vector3()];
 export function createBalls(stage, parent, turn = 0) {
   const geometry = new THREE.SphereGeometry(BALL, 56, 40);
   const { envMap } = stage.coats.rose;
   const jobs = [];
+  const shade = stage.keep(new THREE.MeshBasicMaterial({ map: stage.painting('pool shade', paintShade), transparent: true, depthWrite: false }));
+  const spot = new THREE.PlaneGeometry(BALL * 2.7, BALL * 2.7);
   const balls = Array.from({ length: 16 }, (_, i) => {
     const root = new THREE.Group();
     root.visible = false;
     parent.add(root);
     const some = {
       root,
-      set(x, y, z = BALL) { root.position.set(x, y, z); },
+      set(x, y, z = BALL) {
+        root.position.set(x, y, z);
+        if (!some.shade) return;
+        some.shade.position.z = 0.003 - z;
+        some.shade.visible = z > BALL * 0.98;
+      },
       face() { some.mesh?.quaternion.setFromEuler(new THREE.Euler(((i * 0.37) % 0.7) - 0.35, ((i * 0.53) % 0.8) - 0.4, turn + ((i * 0.61) % 1) - 0.5, 'ZXY')); },
       spin(wx, wy, wz, time) {
         const pace = Math.hypot(wx, wy, wz);
@@ -70,6 +83,7 @@ export function createBalls(stage, parent, turn = 0) {
         map: stage.painting(`pool ball ${i}`, () => paintBall(i)), color: '#ffffff', roughness: 0.16, clearcoat: 1, clearcoatRoughness: 0.03, envMap, envMapIntensity: i === 8 ? 0.62 : 0.42, specularIntensity: 0.7,
       }));
       some.mesh = stage.add(geometry, skin, { parent: root });
+      some.shade = stage.add(spot, shade, { parent: root, at: [-0.008, -0.022, 0.003 - BALL], casts: false, gets: false, order: 2 });
       some.face();
     });
     return some;
