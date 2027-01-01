@@ -1,3 +1,6 @@
+import {
+  buildFoam, buildWater, createWeather, FULL, many, paintRim, RIM,
+} from './fleet-sea.js';
 import { badge, createYard, PERCHES, shipPieces } from './fleet-ships.js';
 import {
   begin, cellsOf, choose, fire, FLEET, isFree, NAMES, nameOf, open, scatterFleet, shipAt, SIDE, sunkOf,
@@ -5,94 +8,22 @@ import {
 import {
   heartPieces, joined, lathe, rounded, scatter, THREE, tray, trayPieces,
 } from '../base/table-set.js';
-import { FINE } from '../../comun/sharpness.js';
-import { blank } from '../base/table-stage.js';
 
 const WEB = 2;
-const DETAIL = Math.round(FINE / 1.5);
-const RIM = 0.72;
-const FULL = SIDE + RIM * 2;
 const SMALL = 0.66;
 const ARTICLE = ['el portaaviones', 'el acorazado', 'el crucero', 'el submarino', 'la lancha'];
 const isTall = (width, height) => width / height < 1.25;
 const NEAR = { size: [FULL + 0.3, FULL + 0.5, 0.8], at: [0, 0] };
 const WHOLE = [{ size: [FULL * 2 + 1.2, FULL + 0.5, 0.8], at: [0, 0] }, { size: [FULL + 0.3, FULL * (1 + SMALL) + 1, 0.8], at: [0, 0] }];
 const LAMPS = { rose: '#ff6cbf', chrome: '#f1ecf6', gold: '#ffd27a' };
+const PITCH = [0.1, 0.13, 0.17, 0.17, 0.24];
+const GUNS = [[1, 1.3, 0.5], [0, 0.95, 0.75], [2, 1, 0.45], [4, 0.6, 0.45], [3, 0.3, 0.75]];
 const spotOf = (cell) => [(cell % SIDE) - (SIDE - 1) / 2, (SIDE - 1) / 2 - Math.floor(cell / SIDE)];
 const middleOf = (place, own) => {
   const cells = cellsOf(place, FLEET[own]);
   const [from, to] = [spotOf(cells[0]), spotOf(cells.at(-1))];
   return [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];
 };
-
-function paintSea() {
-  return blank(DETAIL, DETAIL, (brush, size) => {
-    const cell = size / SIDE;
-    const coat = brush.createLinearGradient(0, 0, size * 0.5, size);
-    coat.addColorStop(0, '#6f9cf6');
-    coat.addColorStop(0.5, '#5479e6');
-    coat.addColorStop(1, '#4a5fd6');
-    brush.fillStyle = coat;
-    brush.fillRect(0, 0, size, size);
-    for (let row = 0; row < SIDE; row += 1) {
-      for (let column = 0; column < SIDE; column += 1) {
-        if ((row + column) % 2) continue;
-        brush.fillStyle = 'rgba(255, 255, 255, .055)';
-        brush.fillRect(column * cell, row * cell, cell, cell);
-      }
-    }
-    brush.strokeStyle = 'rgba(235, 244, 255, .5)';
-    brush.lineWidth = size * 0.0023;
-    for (let i = 1; i < SIDE; i += 1) {
-      brush.beginPath();
-      brush.moveTo(i * cell, 0);
-      brush.lineTo(i * cell, size);
-      brush.moveTo(0, i * cell);
-      brush.lineTo(size, i * cell);
-      brush.stroke();
-    }
-  });
-}
-
-function paintRim() {
-  return blank(DETAIL, DETAIL, (brush, size) => {
-    const unit = size / FULL;
-    brush.font = `700 ${unit * 0.4}px Bricolage, sans-serif`;
-    brush.textAlign = 'center';
-    brush.textBaseline = 'middle';
-    brush.fillStyle = '#ffd6ec';
-    for (let i = 0; i < SIDE; i += 1) {
-      const along = (RIM + i + 0.5) * unit;
-      brush.fillText('ABCDEFGHIJ'[i], along, RIM * 0.5 * unit);
-      brush.fillText(String(i + 1), RIM * 0.47 * unit, along);
-    }
-  });
-}
-
-function buildWater(stage, clock) {
-  const water = stage.keep(stage.kit.shiny({ map: stage.painting('sea', paintSea), color: '#f3f0fb', roughness: 0.62, envMapIntensity: 0.16, clearcoat: 0, specularIntensity: 0.3 }));
-  water.onBeforeCompile = (shader) => {
-    shader.uniforms.clock = clock;
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float clock;')
-      .replace('#include <map_fragment>', `#include <map_fragment>
-        vec2 sea = mod(vMapUv * 9.0, 6.2832) - 250.0;
-        vec2 drift = sea;
-        float light = 1.0;
-        for (int i = 0; i < 4; i++) {
-          float beat = clock * (1.0 - 3.5 / float(i + 1));
-          drift = sea + vec2(cos(beat - drift.x) + sin(beat + drift.y), sin(beat - drift.y) + cos(beat + drift.x));
-          light += 1.0 / length(vec2(sea.x / (sin(drift.x + beat) / 0.005), sea.y / (cos(drift.y + beat) / 0.005)));
-        }
-        light = pow(abs(1.17 - pow(light / 4.0, 1.4)), 8.0);
-        diffuseColor.rgb += vec3(0.42, 0.5, 0.52) * clamp(light, 0.0, 1.0) * 0.55;`)
-      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-        vec2 way = vMapUv * 26.0;
-        normal = normalize(normal + vec3(cos(way.x * 1.3 + way.y * 0.7 + clock * 1.6) + cos(way.x * 2.9 - clock * 2.1), cos(way.y * 1.7 - way.x * 0.5 + clock * 1.3) + cos(way.y * 3.1 + clock * 1.9), 0.0) * 0.035);`);
-  };
-  water.customProgramCacheKey = () => 'fleet-water';
-  return water;
-}
 
 const TRAY = { wide: SIDE, tall: SIDE, thick: 0.7, rim: RIM, radius: 0.7 };
 
@@ -119,24 +50,17 @@ export default {
     const water = buildWater(stage, clock);
     const letters = stage.keep(new THREE.MeshBasicMaterial({ map: stage.painting('rim', paintRim), transparent: true, depthWrite: false, opacity: 0.92 }));
     const rim = stage.keep(stage.kit.shiny({ color: '#5f2157', roughness: 0.66, envMapIntensity: 0.14, clearcoat: 0, specularIntensity: 0.25 }));
-    const build = createYard(stage);
+    const build = createYard(stage, buildFoam(stage, clock));
+    const weather = createWeather(stage);
     const miss = joined([[new THREE.TorusGeometry(0.21, 0.045, 14, 56), [0, 0, 0.05]], [lathe([[0, 0], [0.11, 0], [0.12, 0.07], [0.07, 0.15], [0, 0.17]], { segments: 36, bevel: 0.02 }), [0, 0, 0.02]]]);
     const scorch = lathe([[0, 0], [0.34, 0], [0.31, 0.04], [0, 0.04]], { segments: 48, bevel: 0.01 });
     const wound = stage.kit.heartShape(0.46, 0.9);
     const frame = rounded(0.95, 0.95, 0.16);
     frame.holes.push(rounded(0.83, 0.83, 0.11, THREE.Path));
+    const halo = rounded(SIDE + 0.3, SIDE + 0.3, 0.2);
+    halo.holes.push(rounded(SIDE + 0.1, SIDE + 0.1, 0.1, THREE.Path));
     const fresh = stage.keep(new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.9, depthWrite: false }));
     const gone = stage.keep(new THREE.MeshBasicMaterial({ color: '#b57fac' }));
-    const many = (geometry, material, parent, count) => {
-      const mesh = new THREE.InstancedMesh(geometry, material, count);
-      mesh.customDepthMaterial = stage.manyShadowy;
-      mesh.count = 0;
-      mesh.frustumCulled = false;
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
-      parent.add(mesh);
-      return mesh;
-    };
     const seas = [0, 1].map((sea) => {
       const root = new THREE.Group();
       stage.world.add(root);
@@ -158,16 +82,16 @@ export default {
         along -= long + 0.17;
         return { own, mesh, hollow, isGone: false };
       });
+      const edge = stage.add(new THREE.ShapeGeometry(halo, 10), stage.keep(new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, depthWrite: false })), { parent: root, at: [0, 0, 0.028], casts: false, gets: false, order: 1 });
       const last = stage.add(new THREE.ShapeGeometry(frame, 8), fresh, { parent: root, casts: false, gets: false, order: 4 });
       last.visible = false;
       return {
-        root, ships, tag, roster, last, misses: many(miss, stage.coats.ivory, root, 100), scorches: many(scorch, stage.coats.deep, root, 17), wounds: many(wound, stage.coats.rose, root, 17), pinned: [],
+        root, ships, tag, roster, last, misses: many(stage, miss, stage.coats.ivory, root, 100), scorches: many(stage, scorch, stage.coats.deep, root, 17), wounds: many(stage, wound, stage.coats.rose, root, 17), edge, pinned: [],
       };
     });
     const bare = new Set(stage.world.children);
     scatter(stage, pictures, isUpright ? [FULL, FULL * 1.7] : [FULL * 2, FULL]);
     const photos = stage.world.children.filter((some) => !bare.has(some));
-    if (!isStill) stage.live((passed) => { clock.value += passed * 0.55; }, { isCalm: true });
 
     const homes = [];
     const poseOf = (sea, target) => {
@@ -246,7 +170,7 @@ export default {
       ship.visible = true;
       if (isQuick) {
         ship.position.set(x, y, 0);
-        ship.rotation.set(0, 0, turnOf(place));
+        ship.rotation.z = turnOf(place);
         stage.stir();
         return undefined;
       }
@@ -261,56 +185,164 @@ export default {
     }
     async function dive(sea) {
       sound.play('splash', 0.6);
-      await Promise.all(seas[sea].ships.map((ship, i) => stage.tween(520, (part) => {
-        ship.position.z = -1.25 * part;
-        ship.rotation.y = -0.16 * Math.sin(part * Math.PI);
-      }, { delay: i * 70 })));
-      seas[sea].ships.forEach((ship) => { ship.visible = false; });
+      await Promise.all(seas[sea].ships.map((ship, i) => {
+        const { lean } = ship.userData;
+        stage.wait(i * 70 + 180).then(() => froth(sea, i));
+        return stage.tween(560, (part) => {
+          lean.position.z = -1.25 * part;
+          lean.rotation.y = (0.5 / FLEET[i]) * Math.sin(part * Math.PI);
+        }, { delay: i * 70 });
+      }));
+      seas[sea].ships.forEach((ship) => {
+        ship.visible = false;
+        ship.userData.lean.position.z = 0;
+        ship.userData.lean.rotation.y = 0;
+      });
     }
-    const holder = new THREE.Object3D();
+    const [holder, mount] = [new THREE.Object3D(), new THREE.Matrix4()];
+    const facing = new THREE.Quaternion();
+    const hereOf = (sea, [x, y], z = 0) => {
+      const { position, scale: { x: scale } } = seas[sea].root;
+      return { x: position.x + x * scale, y: position.y + y * scale, z: position.z + z * scale, scale };
+    };
+    const deckOf = (place, own, along, side = 0) => {
+      const [x, y] = middleOf(place, own);
+      return place.isUpright ? [x + side, y - along] : [x + along, y + side];
+    };
+    function froth(sea, own, count = FLEET[own] * 5) {
+      const { x, y } = seas[sea].ships[own].position;
+      const isDown = Math.abs(seas[sea].ships[own].rotation.z) > 0.7;
+      for (let i = 0; i < count; i += 1) {
+        const [along, side] = [(Math.random() - 0.5) * FLEET[own] * 0.94, (Math.random() - 0.5) * 0.8];
+        weather.bubble(hereOf(sea, isDown ? [x + side, y - along] : [x + along, y + side]));
+      }
+    }
     function point(sea, cell) {
       const { last } = seas[sea];
       last.visible = true;
       last.position.set(...spotOf(cell), 0.03);
     }
-    function pin(sea, cell, isHit) {
-      const { misses, scorches, wounds, pinned, ships } = seas[sea];
-      const put = (mesh, at, i, size = 1) => {
-        holder.position.set(...at);
+    const burning = [];
+    function ride(sea) {
+      const { scorches, wounds, pinned, ships } = seas[sea];
+      burning[sea] = [];
+      pinned.forEach((cell, i) => {
+        const own = shipAt(state.fleets[sea], cell);
+        const ship = ships[own];
+        const isOnDeck = ship.visible;
+        const size = isOnDeck ? 0.66 : 1;
         holder.rotation.set(0, 0, 0);
         holder.scale.setScalar(size);
+        if (isOnDeck) {
+          const { lean, body } = ship.userData;
+          const [along, high] = PERCHES[own][cellsOf(state.fleets[sea][own], FLEET[own]).indexOf(cell)];
+          [ship, lean, body].forEach((some) => some.updateMatrix());
+          mount.copy(ship.matrix).multiply(lean.matrix).multiply(body.matrix);
+          holder.position.set(along, 0, high);
+          holder.quaternion.copy(facing.copy(ship.quaternion).invert());
+        } else {
+          mount.identity();
+          holder.position.set(...spotOf(cell), 0.02);
+        }
         holder.updateMatrix();
-        mesh.setMatrixAt(i, holder.matrix);
-        mesh.count = Math.max(mesh.count, i + 1);
+        mount.multiply(holder.matrix);
+        scorches.setMatrixAt(i, mount);
+        burning[sea].push({ at: new THREE.Vector3(0, 0, 0.2).applyMatrix4(mount), isSunk: ship.userData.isRuined });
+        mount.multiply(holder.matrix.makeTranslation(0, 0, 0.12));
+        wounds.setMatrixAt(i, mount);
+      });
+      [scorches, wounds].forEach((mesh) => {
+        mesh.count = pinned.length;
         mesh.instanceMatrix.needsUpdate = true;
-      };
+      });
+    }
+    function pin(sea, cell, isHit) {
+      const { misses, pinned } = seas[sea];
+      point(sea, cell);
       if (isHit) {
         if (!pinned.includes(cell)) pinned.push(cell);
-        const own = shipAt(state.fleets[sea], cell);
-        const place = state.fleets[sea][own];
-        const [along, high] = PERCHES[own][cellsOf(place, FLEET[own]).indexOf(cell)];
-        const [x, y] = middleOf(place, own);
-        const isOnDeck = ships[own].visible;
-        const at = !isOnDeck ? spotOf(cell) : place.isUpright ? [x, y - along] : [x + along, y];
-        const size = isOnDeck ? 0.66 : 1;
-        put(scorches, [...at, isOnDeck ? high : 0.02], pinned.indexOf(cell), size);
-        put(wounds, [...at, (isOnDeck ? high : 0.02) + 0.12 * size], pinned.indexOf(cell), size);
-      } else put(misses, [...spotOf(cell), 0], misses.count);
-      point(sea, cell);
-      stage.stir();
+        ride(sea);
+        stage.stir();
+        return undefined;
+      }
+      const at = misses.count;
+      misses.count += 1;
+      return stage.tween(420, (part, time) => {
+        holder.position.set(...spotOf(cell), 0);
+        holder.rotation.set(0, 0, 0);
+        holder.scale.setScalar(Math.max(0.001, 1 + 2.4 * (time - 1) ** 3 + 1.4 * (time - 1) ** 2));
+        holder.updateMatrix();
+        misses.setMatrixAt(at, holder.matrix);
+        misses.instanceMatrix.needsUpdate = true;
+      });
     }
-    async function surface(sea, own, isSunk) {
+    function sway(passed, time) {
+      clock.value += passed * 0.55;
+      seas.forEach(({ root, ships, pinned }, sea) => {
+        if (!root.visible) return;
+        ships.forEach((ship, own) => {
+          if (!ship.visible) return;
+          const { body, kick, isRuined } = ship.userData;
+          const [beat, share] = [time * 0.9 + own * 1.7 + sea * 2.3, isRuined ? 0.35 : 1];
+          body.position.z = Math.sin(beat * 1.3) * 0.012 * share;
+          body.rotation.x = Math.sin(beat) * 0.03 * share + Math.sin(time * 12) * 0.16 * kick;
+          body.rotation.y = (Math.sin(beat * 0.8 + 1) * 0.05 * share) / FLEET[own];
+          ship.userData.kick = kick * Math.exp(-passed * 3);
+          if (isRuined && Math.random() < passed * 2.4) froth(sea, own, 1);
+        });
+        if (pinned.length && state.fleets[sea]) ride(sea);
+        const { scale: { x: scale }, position } = root;
+        burning[sea]?.forEach(({ at, isSunk }) => {
+          if (Math.random() > passed * (isSunk ? 0.5 : 2.1)) return;
+          weather.smoke({ x: position.x + at.x * scale, y: position.y + at.y * scale, z: position.z + at.z * scale, scale }, !isSunk);
+        });
+      });
+      weather.puffs.update(passed);
+    }
+    if (!isStill) stage.live(sway, { isCalm: true });
+
+    async function founder(sea, own, isQuick) {
       const ship = seas[sea].ships[own];
+      const { lean, ruin } = ship.userData;
+      const way = own % 2 ? 1 : -1;
+      const pitch = PITCH[own] * (state.fleets[sea][own].isUpright ? -1 : 1);
+      const settleDown = (part) => {
+        lean.position.z = -0.1 * part;
+        lean.rotation.set(0.2 * way * part, pitch * part, 0);
+      };
+      if (isQuick || isStill) {
+        ruin();
+        settleDown(1);
+        ride(sea);
+        return;
+      }
+      const place = state.fleets[sea][own];
+      [0, 190].forEach((late, i) => stage.wait(late).then(() => {
+        const [along, high] = PERCHES[own].at(i ? -1 : 0);
+        weather.blast(hereOf(sea, deckOf(place, own, along), high), { size: 0.62, hearts: stage.coats[coatsOf[sea]] });
+        ship.userData.kick = 0.8;
+        if (i) ruin();
+      }));
+      await stage.wait(260);
+      await stage.tween(1000, (part, time) => {
+        settleDown(part);
+        if (Math.random() < 0.7 * (1 - time)) froth(sea, own, 2);
+      });
+    }
+    async function surface(sea, own, isSunk, isQuick) {
+      const ship = seas[sea].ships[own];
+      const { lean } = ship.userData;
       const wasSeen = ship.visible;
       moor(sea, own, state.fleets[sea][own], true);
-      ship.userData.wash.visible = !isSunk;
-      cellsOf(state.fleets[sea][own], FLEET[own]).filter((cell) => state.shots[sea].includes(cell)).forEach((cell) => pin(sea, cell, true));
-      const from = wasSeen ? 0 : -1.2;
-      await stage.tween(720, (part) => {
-        ship.position.z = from + ((isSunk ? -0.13 : 0) - from) * part;
-        ship.rotation.set(0, 0, turnOf(state.fleets[sea][own]));
-        if (isSunk) ship.rotateX(0.3 * part);
-      });
+      ride(sea);
+      if (!wasSeen && !isQuick) {
+        froth(sea, own);
+        await stage.tween(isSunk ? 420 : 640, (part) => {
+          lean.position.z = -1.2 * (1 - part);
+          lean.rotation.y = (-0.5 / FLEET[own]) * Math.sin(part * Math.PI);
+        });
+      }
+      if (isSunk) await founder(sea, own, isQuick);
     }
 
     const leftOf = (sea) => FLEET.length - sunkOf(state, sea).length;
@@ -326,66 +358,53 @@ export default {
       });
     });
 
-    function burst(sea, cell, isHit) {
-      const [x, y] = spotOf(cell);
-      const { root } = seas[sea];
-      const count = isStill ? 0 : isHit ? 22 : 18;
-      const drops = many(isHit ? stage.kit.heartShape(0.2, 0.6) : new THREE.SphereGeometry(0.075, 10, 8), isHit ? stage.coats[coatsOf[1 - sea] === 'chrome' ? 'rose' : 'gold'] : stage.coats.ivory, root, count || 1);
-      const paths = Array.from({ length: count }, () => {
-        const [angle, out] = [Math.random() * Math.PI * 2, 0.4 + Math.random() * (isHit ? 1.7 : 0.8)];
-        return { x: Math.cos(angle) * out, y: Math.sin(angle) * out, up: (isHit ? 2 : 2.6) + Math.random() * 2.2, size: 0.6 + Math.random() * 0.9, spin: Math.random() * 9 };
-      });
-      const wave = stage.add(new THREE.RingGeometry(0.86, 1, 40), stage.keep(new THREE.MeshBasicMaterial({ color: isHit ? '#ffd27a' : '#ffffff', transparent: true, depthWrite: false })), { parent: root, at: [x, y, 0.03], casts: false, gets: false, order: 2 });
-      const flash = isHit ? stage.add(new THREE.SphereGeometry(0.62, 20, 14), stage.keep(new THREE.MeshBasicMaterial({ color: '#fff0c4', transparent: true, depthWrite: false })), { parent: root, at: [x, y, 0.4], casts: false, gets: false, order: 3 }) : undefined;
-      return stage.tween(isHit ? 760 : 680, (part, time) => {
-        drops.count = count;
-        paths.forEach((path, i) => {
-          holder.position.set(x + path.x * time, y + path.y * time, Math.max(-0.3, path.up * time - 4.4 * time * time + 0.1));
-          holder.rotation.set(path.spin * time, path.spin * time * 0.7, 0);
-          holder.scale.setScalar(path.size * (1 - time * 0.6));
-          holder.updateMatrix();
-          drops.setMatrixAt(i, holder.matrix);
-        });
-        holder.scale.setScalar(1);
-        drops.instanceMatrix.needsUpdate = true;
-        wave.scale.setScalar(0.3 + (1 - (1 - time) ** 2) * (isHit ? 1.7 : 1.2));
-        wave.material.opacity = 0.85 * (1 - time);
-        if (flash) {
-          flash.scale.setScalar(0.4 + time * 1.5);
-          flash.material.opacity = Math.max(0, 1 - time * 2.4);
-        }
-        const shake = isHit ? Math.sin(time * 60) * 0.07 * (1 - time) ** 3 : 0;
-        root.position.set(homes[sea].at[0] + shake, homes[sea].at[1] + shake * 0.6, 0);
-      }, { ease: (part) => part }).then(() => [drops, wave, flash].filter(Boolean).forEach((some) => stage.release(some)));
+    function muzzleOf(side, goal) {
+      const { root, ships } = seas[side];
+      const [gun, along, high] = GUNS.find(([own]) => ships[own].visible && !ships[own].userData.isRuined) ?? [];
+      if (!root.visible || gun === undefined) return hereOf(side, [0, -(FULL / 2 - RIM * 0.5)], 0.15);
+      const place = state.fleets[side][gun];
+      const own = [1, -1].map((way) => hereOf(side, deckOf(place, gun, (gun === 1 ? 1 : way) * (gun === 1 ? [1.55, -1.7][Number(way < 0)] : along)), high));
+      return own.sort((one, other) => Math.hypot(one.x - goal.x, one.y - goal.y) - Math.hypot(other.x - goal.x, other.y - goal.y))[0];
     }
-
     const shell = stage.add(stage.kit.heartShape(0.44, 0.8), stage.coats.gold);
     shell.visible = false;
     async function shoot(cell) {
       const { side } = state;
       const sea = 1 - side;
-      const from = worldOf(side, [0, 0], 0.4);
-      const to = worldOf(sea, spotOf(cell), 0.1);
-      shell.position.set(...from);
+      const goal = hereOf(sea, spotOf(cell), 0.1);
+      const from = muzzleOf(side, goal);
+      const way = Math.hypot(goal.x - from.x, goal.y - from.y) || 1;
+      shell.position.set(from.x, from.y, from.z);
       shell.visible = !isStill;
       shell.material = stage.coats[coatsOf[side]];
       sound.play('launch');
-      const [start, goal] = [new THREE.Vector3(...from), new THREE.Vector3(...to)];
-      await stage.tween(620, (part) => {
-        shell.position.lerpVectors(start, goal, part);
-        shell.position.z += Math.sin(part * Math.PI) * 5.4;
+      weather.muzzle(from, [(goal.x - from.x) / way, (goal.y - from.y) / way]);
+      const [start, end] = [from, goal].map(({ x, y, z }) => new THREE.Vector3(x, y, z));
+      let puffed = 0;
+      await stage.tween(640, (part) => {
+        shell.position.lerpVectors(start, end, part);
+        shell.position.z += Math.sin(part * Math.PI) * 5.2;
         shell.rotation.set(part * 7, part * 3, 0);
-        shell.scale.setScalar(1 - part * 0.3);
+        shell.scale.setScalar(from.scale + (goal.scale - from.scale) * part - Math.sin(part * Math.PI) * 0.12);
+        if (part - puffed < 0.055) return;
+        puffed = part;
+        weather.trail({ x: shell.position.x, y: shell.position.y, z: shell.position.z, scale: goal.scale });
       }, { ease: (part) => part });
       shell.visible = false;
       const { next, ship, isHit, hasSunk, isOver } = fire(state, cell, isRepeated);
       if (isHit) navigator.vibrate?.(hasSunk ? [40, 50, 90] : 45);
       sound.play(isHit ? 'blast' : 'splash', isHit ? 0.9 : 1);
-      const show = burst(sea, cell, isHit);
-      await stage.wait(isStill ? 0 : 150);
+      const hull = isHit && seas[sea].ships[ship];
+      if (isHit) {
+        const place = state.fleets[sea][ship];
+        const [along, high] = PERCHES[ship][cellsOf(place, FLEET[ship]).indexOf(cell)];
+        weather.blast(hull.visible ? hereOf(sea, deckOf(place, ship, along), high) : goal, { hearts: stage.coats[coatsOf[1 - sea] === 'chrome' ? 'rose' : 'gold'] });
+        hull.userData.kick = 1;
+      } else weather.splash({ ...goal, z: 0 });
+      await stage.wait(isStill ? 0 : 130);
       state = next;
       pin(sea, cell, isHit);
-      await show;
+      await stage.wait(isStill ? 250 : 560);
       if (hasSunk) {
         sound.play('sink');
         tell();
@@ -597,7 +616,7 @@ export default {
       [0, 1].forEach((sea) => {
         const sunk = sunkOf(state, sea);
         state.fleets[sea].forEach((place, own) => {
-          if (sunk.includes(own)) surface(sea, own, true);
+          if (sunk.includes(own)) surface(sea, own, true, true);
           else if (isSeen(sea)) moor(sea, own, place, true);
         });
         state.shots[sea].forEach((cell) => pin(sea, cell, shipAt(state.fleets[sea], cell) >= 0));
@@ -630,7 +649,11 @@ export default {
           await settle(480);
         }
       }
-      seas.forEach(({ tag }, i) => tag.element.toggleAttribute('data-target', i === sea));
+      seas.forEach(({ tag, edge: { material } }, i) => {
+        tag.element.toggleAttribute('data-target', i === sea);
+        const [from, to] = [material.opacity, i === sea ? 0.85 : 0];
+        if (from !== to) stage.tween(260, (part) => { material.opacity = from + (to - from) * part; });
+      });
       showTurn({ mode, who, note });
       say([note && `${note}.`, who === WEB ? 'Dispara la web.' : mode === 'solo' || who === mine ? 'Te toca disparar.' : `Dispara ${names[who]}.`].filter(Boolean).join(' '));
       let cell;

@@ -74,6 +74,29 @@ function sheetOf(rows) {
   return geometry;
 }
 
+function lace(points) {
+  const many = points.length;
+  let along = 0;
+  const [spots, uvs, faces] = [[], [], []];
+  for (let i = 0; i <= many; i += 1) {
+    const [before, now, after] = [-1, 0, 1].map((step) => points[(i + step + many) % many]);
+    const [x, y] = [after[0] - before[0], after[1] - before[1]];
+    const length = Math.hypot(x, y) || 1;
+    if (i) along += Math.hypot(now[0] - points[i - 1][0], now[1] - points[i - 1][1]);
+    [[-0.07, 0], [0.17, 1]].forEach(([out, part]) => {
+      spots.push(now[0] + (y / length) * out, now[1] - (x / length) * out, 0);
+      uvs.push(along, part);
+    });
+    if (i) faces.push(i * 2 - 2, i * 2 - 1, i * 2, i * 2, i * 2 - 1, i * 2 + 1);
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(spots, 3));
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geometry.setIndex(faces);
+  geometry.computeVertexNormals();
+  return [[geometry, [0, 0, 0]]];
+}
+
 function shell({
   long, wide, tall, sheer = 0.16, flare = 0.78, nose = 0.34, tail = 0.045, blunt = 0.86, rake = 0.16,
 }) {
@@ -116,6 +139,11 @@ function shell({
       const us = Array.from({ length: many + 1 }, (_, i) => mix(from, to, i / many));
       return [line(us.map((u) => at(u, tall_)), radius), ...us.map((u) => rod(at(u, -0.01), at(u, tall_), radius * 0.9, 5))];
     }),
+    foam() {
+      const us = steps(0, 1, 40);
+      const edge = (u, side) => spot(u, 0.1 / (high(u) + 0.1), side).slice(0, 2);
+      return lace([...us.map((u) => edge(u, -1)), ...us.slice(1, -1).reverse().map((u) => edge(u, 1))]);
+    },
     onDeck: (u) => high(u) - LIP,
     side: (u, t, side, out = 0) => spot(u, t, side, out),
     xOf: (u) => (u - 0.5) * long,
@@ -189,6 +217,7 @@ const MODELS = [
       return [new THREE.ExtrudeGeometry(edge, { depth: 0.004, bevelEnabled: false, curveSegments: 4 }), [x, y, top - 0.001]];
     };
     return gather(...fliers, {
+      foam: hull.foam(),
       main: [hull.body, block(0.5, 0.15, 0.13, [0.78, 0.335, top + 0.2], 0.04), heart(kit, 0.27, 0.05, [2.07, 0.01, top + 0.003]), ...both((side) => row(3, (i) => [block(0.34, 0.08, 0.05, [-1.5 + i * 1.3, side * 0.37, 0.24], 0.03)]))],
       deck: [[slab(field, 0.035, 0.012, { segments: 2, curve: 7 }), [0, 0, top - 0.0295]]],
       light: [
@@ -214,6 +243,7 @@ const MODELS = [
     const guns = [turret(1.13, hull.onDeck(0.8) + 0.008, 1), turret(0.72, floor + 0.13, 1), turret(-1.26, floor + 0.008, -1)];
     const stacks = [funnel(-0.2, floor + 0.24, { tall: 0.25 }), funnel(-0.52, floor + 0.2, { wide: 0.09, tall: 0.22 })];
     return gather(...guns, ...stacks.map(({ stack, cap, mouth }) => ({ main: stack, trim: cap, dark: mouth })), {
+      foam: hull.foam(),
       main: [hull.body, block(0.27, 0.27, 0.07, [0.22, 0, floor + 0.38], 0.05), heart(kit, 0.17, 0.5, [-1.72, 0, floor + 0.28], 0)],
       deck: [hull.deck()],
       light: [
@@ -240,6 +270,7 @@ const MODELS = [
     const { stack, cap, mouth } = funnel(-0.36, floor + 0.35, { wide: 0.105, tall: 0.24, lean: 0.3 });
     const pane = (many, from, step, y, z, size) => both((side) => row(many, (i) => [box(size, 0.01, 0.044, [from + i * step, side * y, z])]));
     return gather({ main: stack, trim: cap, dark: mouth }, {
+      foam: hull.foam(),
       main: [hull.body, ...both((side) => row(5, (i) => [boat(-0.78 + i * 0.27, side * 0.318, floor + 0.155)])), heart(kit, 0.2, 0.06, [1.02, 0, hull.onDeck(0.87) + 0.004]), ...both((side) => row(3, (i) => [box(0.1, 0.035, 0.014, [0.02 + i * 0.15, side * 0.13, floor + 0.352])]))],
       deck: [hull.deck(), tier(1.5, 0.45, 0.012, -0.2, floor + 0.342), tier(1.98, 0.63, 0.012, -0.14, floor + 0.118)],
       light: [
@@ -271,7 +302,10 @@ const MODELS = [
     sail.quadraticCurveTo(0.3, 0.1, 0.14, 0.115);
     sail.quadraticCurveTo(-0.1, 0.13, -0.3, 0);
     const roof = level + 0.55;
+    const float = Array.from({ length: 41 }, (_, i) => -1.3 + 2.62 * (0.5 - 0.5 * Math.cos((Math.PI * i) / 40)));
+    const edge = (x, side) => [x, side * Math.sqrt(Math.max(0, wideAt(x) ** 2 - level ** 2))];
     return {
+      foam: lace([...float.map((x) => edge(x, -1)), ...float.slice(1, -1).reverse().map((x) => edge(x, 1))]),
       main: [
         [body, [0, 0, level]], [slab(sail, 0.24, 0.03, { segments: 4, curve: 14 }), [0.3, 0, level + 0.4]],
         ...both((side) => [[fin(0.1, 0.1, 0.3).rotateX(side > 0 ? 0 : Math.PI), [-1.14, side * 0.06, level]], [fin(0.07, 0.07, 0.17).rotateX(side > 0 ? 0 : Math.PI), [0.36, side * 0.08, level + 0.41]]]),
@@ -310,6 +344,7 @@ const MODELS = [
       main: [block(0.15, 0.13, 0.15, [-0.89, y, floor + 0.02], 0.05, 0.026)], dark: [block(0.07, 0.07, 0.2, [-0.88, y, floor - 0.15], 0.03)], trim: [box(0.12, 0.134, 0.012, [-0.89, y, floor + 0.07])],
     });
     return gather(motor(-0.11), motor(0.11), {
+      foam: hull.foam(),
       main: [hull.body, heart(kit, 0.25, 0.28, [-0.69, 0.22, floor + 0.44], 0), ...seat(0.08, -0.13, 0.17), ...seat(0.08, 0.13, 0.17)],
       deck: [hull.deck(0.5, 1, 0.012), [slab(outline(0.9, 0.5, 0.42), 0.026, 0.012, { segments: 2, curve: 12 }), [0.35, 0, hull.onDeck(0.6) + 0.03]]],
       light: [hull.deck(0.01, 0.52, 0.075), ...seat(-0.36, 0, 0.46), block(0.1, 0.44, 0.1, [0.26, 0, floor - 0.02], 0.03)],
@@ -342,26 +377,37 @@ export function badge(own) {
 const shipOf = (stage, own) => stage.model(`ship-${own}`, () => Object.entries(MODELS[own](stage.kit)).map(([name, pieces]) => [name, joined(pieces)]));
 export const shipPieces = (stage) => MODELS.map((_, own) => () => shipOf(stage, own));
 
-export function createYard(stage) {
+export function createYard(stage, foam) {
   const { coats, kit } = stage;
   const paint = (color, options) => stage.keep(kit.shiny({ color, roughness: 0.5, clearcoat: 0.35, envMapIntensity: 0.3, ...options }));
   const glow = stage.keep(new THREE.MeshLambertMaterial({ color: '#bfe6ff', emissive: '#4a7fc0', emissiveIntensity: 0.35, side: THREE.DoubleSide }));
-  const foam = stage.keep(new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.42, depthWrite: false }));
   const skinsOf = {
     rose: () => ({ light: coats.ivory, deck: paint('#ff9dc8'), dark: coats.deep, trim: coats.gold }),
     chrome: () => ({ light: coats.ivory, deck: paint('#b7a0ee'), dark: coats.deep, trim: coats.violet }),
     gold: () => ({ light: coats.ivory, deck: paint('#6f2a68', { roughness: 0.72, clearcoat: 0 }), dark: coats.deep, trim: coats.chrome }),
   };
+  const ruinOf = { rose: ['#8c2f66', '#b99aa6', '#a8688a'], chrome: ['#8b8399', '#a9a0b4', '#7d6ea6'], gold: ['#9a7440', '#b3a196', '#4f2450'] };
   const made = {};
   return function build(own, coat) {
     const parts = shipOf(stage, own);
-    const root = new THREE.Group();
-    made[coat] ??= { main: coats[coat], glow, ...skinsOf[coat]() };
-    parts.forEach(([name, geometry]) => stage.add(geometry, made[coat][name], { parent: root }));
-    const isSub = own === 3;
-    const long = FLEET[own] - (isSub ? 0.36 : 0.2);
-    const wash = stage.add(new THREE.ShapeGeometry(isSub ? rounded(long, 0.68, 0.33) : outline(long + 0.06, own ? 0.92 : 0.96), 24), foam, { parent: root, at: [0, 0, 0.012], casts: false, gets: false, order: 1 });
-    root.userData.wash = wash;
+    const [root, lean, body] = [0, 0, 0].map(() => new THREE.Group());
+    root.add(lean);
+    lean.add(body);
+    if (!made[coat]) {
+      const [main, light, deck] = ruinOf[coat].map((color) => paint(color, { roughness: 0.8, clearcoat: 0 }));
+      made[coat] = { main: coats[coat], glow, ...skinsOf[coat](), ruin: { main, light, deck, trim: light, glow: coats.deep } };
+      stage.add(new THREE.PlaneGeometry(1, 1), main).visible = false;
+    }
+    const skins = made[coat];
+    const hulls = parts.filter(([name]) => name !== 'foam').map(([name, geometry]) => [name, stage.add(geometry, skins[name], { parent: body })]);
+    const wash = stage.add(parts.find(([name]) => name === 'foam')[1], foam, { parent: root, at: [0, 0, 0.012], casts: false, gets: false, order: 1 });
+    Object.assign(root.userData, {
+      lean, body, wash, kick: 0, isRuined: false,
+      ruin() {
+        root.userData.isRuined = true;
+        hulls.forEach(([name, mesh]) => { mesh.material = skins.ruin[name] ?? mesh.material; });
+      },
+    });
     return root;
   };
 }
