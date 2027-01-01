@@ -196,6 +196,11 @@ export function createTable(section, {
       listeners = [];
       if (move === 'undo') {
         hands.end();
+        if (skin.isMidway?.()) {
+          sound.play('paper', 0.24, 0.5);
+          skin.set(state, played);
+          continue;
+        }
         let last = past.pop();
         while (past.length && whoOf(last.state.side, last.turns) === WEB) last = past.pop();
         ({ state, turns, played, before } = last);
