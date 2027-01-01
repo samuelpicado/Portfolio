@@ -13,7 +13,9 @@ import { createSide, createTray } from './pool-side.js';
 import {
   BOTTOM, createBed, HOLE, OUTER_LONG, OUTER_WIDE, TOP,
 } from './pool-table.js';
-import { createBalls, createCue, createSight } from './pool-tools.js';
+import {
+  createBalls, createClinks, createCue, createSight,
+} from './pool-tools.js';
 import {
   again, begin, groupOf, isOnEight, isRight, kindOf, NAMES, placed, setOff, settle, targetsOf, think,
 } from './rules-pool.js';
@@ -27,7 +29,7 @@ const STEADY = 260;
 const SPARE = 5;
 const LONGWAY = 4.4;
 const [ASIDE, FAINT] = [7, 0.035];
-const NOISES = ['cue', 'clack', 'cushion', 'pocket', 'bead', 'cloth', 'wood-clack'];
+const NOISES = ['roll-felt', 'cue', 'clack', 'cushion', 'pocket', 'bead', 'cloth', 'wood-clack'];
 const FOULS = {
   white: 'la blanca entró', air: 'la blanca no tocó ninguna bola', wrong: 'tocó primero la bola equivocada', rail: 'ninguna bola llegó a la banda',
 };
@@ -54,11 +56,19 @@ async function play(ctx, kept) {
   const cues = ['rose', mode === 'versus' ? 'chrome' : 'gold'].map((coat) => createCue(kit, tools, coat));
   const sight = createSight(stage, tools);
   const spray = createSpray(stage, tools);
+  const clinks = createClinks(stage, tools);
   const tray = createTray();
   let actions = {};
   const panel = createSide({
     onSpin: (...spin) => actions.spin?.(...spin), onPull: (power) => actions.pull?.(power), onRelease: (power) => actions.release?.(power), onStart: () => actions.start?.(),
   });
+  let quiet = 0;
+  function hum(speed = 0) {
+    clearTimeout(quiet);
+    const force = clamp(speed / 11);
+    sound.hold('roll-felt', force > 0.01 ? 0.03 + 0.3 * force ** 0.8 : 0, 0.8 + force * 0.5);
+    if (speed) quiet = setTimeout(hum, 140);
+  }
   let isRolling = false;
   let hinted = Boolean(kept);
 
@@ -445,7 +455,11 @@ async function play(ctx, kept) {
       some.root.visible = false;
     });
     hear('pocket', 0.26 + clamp(event.force / 12) * 0.5, 0.96 + (ball % 3) * 0.04);
-    if (ball) stage.wait(120).then(() => spray.ripple([px, py, TOP + 0.02], { wide: r * 1.7, color: '#ffd3ea' }));
+    if (ball) {
+      tray.sink(ball);
+      stage.wait(120).then(() => spray.ripple([px, py, TOP + 0.02], { wide: r * 1.7, color: '#ffd3ea' }));
+      stage.tween(760, (part) => bed.glow(pocket, Math.max(lit === pocket ? 1 : 0, 1 - part)), { ease: (part) => part });
+    }
     navigator.vibrate?.(14);
   }
 
@@ -464,6 +478,7 @@ async function play(ctx, kept) {
         const k = Math.min(last - 1, Math.floor(at));
         const part = at - k;
         const [from, to] = [frames[Math.max(0, k)], frames[Math.min(last, k + 1)]];
+        let pace = 0;
         while (next < events.length && events[next].at <= at) {
           const event = events[next];
           next += 1;
@@ -474,6 +489,11 @@ async function play(ctx, kept) {
             const loud = clamp(event.force / 17);
             if (spent - clacked > 0.017 || loud > 0.6) hear('clack', 0.05 + loud ** 0.75 * 0.85, 0.94 + loud * 0.1 + (event.other % 4) * 0.02);
             clacked = spent;
+            if (loud > 0.34) {
+              const row = frames[Math.min(last, event.at + 1)];
+              const [one, two] = [event.ball, event.other].map((some) => [row[some * 5], row[some * 5 + 1]]);
+              clinks.flash((one[0] + two[0]) / 2, (one[1] + two[1]) / 2, loud);
+            }
           } else if (spent - bumped > 0.03 && event.force > 0.3) {
             hear('cushion', 0.06 + clamp(event.force / 15) * 0.6, 0.9 + (event.ball % 5) * 0.03);
             bumped = spent;
@@ -484,7 +504,9 @@ async function play(ctx, kept) {
           const o = i * 5;
           balls[i].set(from[o] + (to[o] - from[o]) * part, from[o + 1] + (to[o + 1] - from[o + 1]) * part);
           balls[i].spin(from[o + 2], from[o + 3], from[o + 4], time);
+          pace += Math.hypot(to[o] - from[o], to[o + 1] - from[o + 1]) / BEAT;
         }
+        hum(at < last ? pace : 0);
         if (at < last) return;
         stop();
         isRolling = false;
@@ -593,6 +615,7 @@ async function play(ctx, kept) {
     }
     panel.setPower(0);
     panel.look();
+    if (who !== WEB) tell(noteOf());
     const before = state;
     const { ready, advance, end } = setOff(state, shot);
     state = ready;
@@ -601,7 +624,7 @@ async function play(ctx, kept) {
     const { run, next, news } = end();
     hear('cue', 0.2 + shot.power * 0.7, 0.95 + shot.power * 0.1);
     navigator.vibrate?.(Math.round(6 + shot.power * 12));
-    if (shot.power > 0.55) spray.burst('sand', [ready.balls[0].x - shot.dx * BALL, ready.balls[0].y - shot.dy * BALL, BALL], { size: 0.009, high: 0.6, wide: 0.5, count: 10, long: 340 });
+    if (shot.power > 0.3) spray.burst('water', [ready.balls[0].x - shot.dx * BALL, ready.balls[0].y - shot.dy * BALL, BALL], { size: 0.009, high: 0.6, wide: 0.5, count: 10, long: 340 });
     await roll(run);
     clear();
     return { next, news, before };
@@ -686,6 +709,7 @@ async function play(ctx, kept) {
       way: [[-1, 0], [0, 0]], shove: [[0, 0], [0.4, 0.2]], after: [[0, 0], [0.2, -0.4]], rebound: [[1, 0], [1.4, 0.3]], ghost: [0, 0], isWrong: true,
     });
     callAt(0);
+    clinks.ready(true);
     await stage.compile();
     return new Promise(nothing);
   }

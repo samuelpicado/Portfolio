@@ -222,6 +222,13 @@ export function createTray() {
   let known = '';
   return {
     root,
+    sink(ball) {
+      const some = root.querySelector(`[data-ball="${ball}"]:not([data-in])`);
+      if (!some) return;
+      known = '';
+      some.toggleAttribute('data-in', true);
+      some.classList.add('is-fresh');
+    },
     set({ rows, side, isOver }) {
       const key = JSON.stringify([rows, side, isOver]);
       if (key === known) return;

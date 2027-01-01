@@ -129,6 +129,52 @@ export function createCue(kit, parent, coat) {
   };
 }
 
+const paintClink = () => blank(128, 128, (brush) => {
+  const coat = brush.createRadialGradient(64, 64, 0, 64, 64, 64);
+  [[0, 1], [0.16, 0.9], [0.34, 0.34], [1, 0]].forEach(([stop, alpha]) => coat.addColorStop(stop, `rgba(255, 255, 255, ${alpha})`));
+  brush.fillStyle = coat;
+  brush.fillRect(0, 0, 128, 128);
+  brush.fillStyle = 'rgba(255, 255, 255, .9)';
+  [0, 1, 2, 3].forEach((i) => {
+    brush.save();
+    brush.translate(64, 64);
+    brush.rotate((i * Math.PI) / 2 + 0.4);
+    brush.beginPath();
+    brush.moveTo(0, -5);
+    brush.lineTo(60, 0);
+    brush.lineTo(0, 5);
+    brush.fill();
+    brush.restore();
+  });
+});
+export function createClinks(stage, parent) {
+  const map = stage.painting('pool clink', paintClink);
+  const plane = new THREE.PlaneGeometry(1, 1);
+  const flashes = Array.from({ length: 7 }, () => {
+    const flash = new THREE.Mesh(plane, stage.keep(new THREE.MeshBasicMaterial({ map, transparent: true, opacity: 0, depthWrite: false })));
+    flash.visible = false;
+    flash.renderOrder = 8;
+    parent.add(flash);
+    return flash;
+  });
+  let next = 0;
+  return {
+    ready(isOn) { flashes[0].visible = isOn; },
+    flash(x, y, force) {
+      const flash = flashes[next % flashes.length];
+      next += 1;
+      flash.position.set(x, y, BALL * 2.1);
+      flash.rotation.z = next * 1.3;
+      const wide = BALL * (1.5 + force * 3.4);
+      stage.tween(110 + force * 130, (part) => {
+        flash.visible = part < 1;
+        flash.scale.setScalar(wide * (0.5 + 0.5 * part));
+        flash.material.opacity = (0.45 + 0.5 * force) * (1 - part);
+      }, { ease: (part) => part });
+    },
+  };
+}
+
 const paintLine = () => blank(64, 16, (brush) => {
   const coat = brush.createLinearGradient(0, 0, 0, 16);
   [[0, 0], [0.24, 1], [0.76, 1], [1, 0]].forEach(([stop, alpha]) => coat.addColorStop(stop, `rgba(255, 255, 255, ${alpha})`));

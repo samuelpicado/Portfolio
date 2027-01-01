@@ -161,7 +161,7 @@ function aims(balls, x, y, targets) {
   });
   return found.sort((one, other) => one.hard - other.hard);
 }
-const EASE = { easy: { stray: 0.02, tries: 2, paces: 1 }, normal: { stray: 0.0065, tries: 5, paces: 3 }, hard: { stray: 0.0016, tries: 9, paces: 5 } };
+const EASE = { easy: { stray: 0.036, tries: 2, paces: 1 }, normal: { stray: 0.012, tries: 5, paces: 3 }, hard: { stray: 0.0016, tries: 9, paces: 5 } };
 const bend = (dx, dy, by) => {
   const long = Math.sqrt(1 + by * by);
   return { dx: neat((dx - dy * by) / long), dy: neat((dy + dx * by) / long) };

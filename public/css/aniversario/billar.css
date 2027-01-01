@@ -242,6 +242,22 @@
 
 .pool-ball[data-in] b { visibility: hidden; }
 
+.pool-ball.is-fresh { animation: pool-sunk .5s cubic-bezier(.2, .8, .2, 1) both; }
+
+@keyframes pool-sunk {
+  0% {
+    background: #ffe27a;
+    scale: 1;
+  }
+
+  35% {
+    background: #ffe27a;
+    scale: 1.45;
+  }
+
+  100% { scale: .72; }
+}
+
 .board-tag.pool-word {
   padding: .5rem 1.4rem .56rem;
   border-radius: 2rem;
@@ -351,6 +367,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .pool-ball.is-fresh { animation: none; }
+
   .board-tag.pool-word { animation-name: pool-calm; }
 
   @keyframes pool-calm {
