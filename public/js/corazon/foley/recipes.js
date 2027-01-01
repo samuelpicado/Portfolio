@@ -823,6 +823,24 @@ const RECIPES = {
     [0.02, 0.07, 0.1].forEach((at, i) => s.ring(at + s.some(0, 0.01), wood(s.some(880, 1180), { long: 0.8, dull: 0.5 }), { level: 0.3 - i * 0.07, hard: 0.6 }));
     return s.finish({ loud: 0.1, peak: 0.5 });
   }],
+  'disc-wood': [7, 0.2, (s) => {
+    const tone = s.some(560, 680);
+    s.ring(0, wood(tone, { long: 1.1, dull: 0.52 }), { level: 0.5, hard: 0.5 });
+    s.thump(0, { from: 200, to: 116, length: 0.055, level: 0.4 });
+    s.ring(s.some(0.018, 0.03), wood(tone * 1.12, { dull: 0.4 }), { level: 0.1, hard: 0.5 });
+    return s.finish({ loud: 0.16, peak: 0.72 });
+  }],
+  'disc-take': [6, 0.24, (s) => {
+    const tone = s.some(760, 900);
+    [0, s.some(0.05, 0.07), s.some(0.09, 0.12)].forEach((at, i) => s.ring(at, wood(tone * (1 + i * 0.05), { dull: 0.5 }), { level: 0.44 * 0.42 ** i, hard: 0.6 }));
+    s.hiss(0, { length: 0.05, low: 700, high: 2800, level: 0.08 });
+    return s.finish({ loud: 0.13, peak: 0.6 });
+  }],
+  crown: [3, 1.3, (s) => {
+    [[0, 1174.7], [0.09, 1480], [0.18, 1760], [0.3, 2349.3]].forEach(([at, tone], i) => s.ring(at, bar(tone, 0.8 + i * 0.1, 0.34), { level: 0.24 + i * 0.05, hard: 0.5 }));
+    s.ring(0.5, wood(640, { dull: 0.4 }), { level: 0.3, hard: 0.5 });
+    return s.finish({ loud: 0.12, peak: 0.55 });
+  }],
   'stone-bowl': [6, 0.26, (s) => {
     const tone = s.some(430, 540);
     s.ring(0, wood(tone, { long: 1.25, dull: 0.5 }), { level: 0.5, hard: 0.5 });
