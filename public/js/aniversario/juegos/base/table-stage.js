@@ -40,23 +40,23 @@ function paintMark(kind) {
       brush.stroke();
     };
     if (kind === 'goal') {
-      brush.shadowColor = 'rgba(60, 6, 46, .5)';
+      brush.shadowColor = 'rgba(16, 40, 46, .5)';
       brush.shadowBlur = 32;
       brush.fillStyle = '#fff';
       brush.beginPath();
       brush.arc(0, 0, 21, 0, Math.PI * 2);
       brush.fill();
       brush.shadowBlur = 0;
-      brush.fillStyle = '#c40085';
+      brush.fillStyle = '#0c8a78';
       brush.beginPath();
       brush.arc(0, 0, 14, 0, Math.PI * 2);
       brush.fill();
     } else if (kind === 'take') {
-      ring(50, 15, 'rgba(60, 6, 46, .28)');
+      ring(50, 15, 'rgba(16, 40, 46, .28)');
       ring(50, 11, '#fff');
-      ring(50, 5, '#c40085');
+      ring(50, 5, '#d3202f');
     } else if (kind === 'able') {
-      ring(53, 9, 'rgba(60, 6, 46, .22)');
+      ring(53, 9, 'rgba(16, 40, 46, .22)');
       ring(53, 5, '#fff');
     } else {
       const glow = brush.createRadialGradient(0, 0, 8, 0, 0, 62);
@@ -75,7 +75,7 @@ function shineFrom(sun, place) {
 }
 
 function light(scene) {
-  const room = new THREE.Color().setRGB(0.5, 0.42, 0.49);
+  const room = new THREE.Color().setRGB(0.46, 0.455, 0.47);
   const sun = new THREE.DirectionalLight(new THREE.Color().setRGB(1.06 - room.r, 1.06 - room.g, 1.06 - room.b), 1);
   shineFrom(sun, SUN);
   sun.castShadow = true;
@@ -93,7 +93,7 @@ function surround(renderer) {
   const place = new THREE.Scene();
   const sky = new THREE.CanvasTexture(blank(8, 256, (brush, width, height) => {
     const coat = brush.createLinearGradient(0, 0, 0, height);
-    [[0, '#ffffff'], [0.2, '#fff8fc'], [0.38, '#e2d3df'], [0.455, '#8c7990'], [0.485, '#fbf5fa'], [0.52, '#b7a6b8'], [0.62, '#75627b'], [0.8, '#554159'], [1, '#6a4766']].forEach(([stop, color]) => coat.addColorStop(stop, color));
+    [[0, '#ffffff'], [0.2, '#f8fcfd'], [0.38, '#d8dfe1'], [0.455, '#80898d'], [0.485, '#f6fafb'], [0.52, '#abb3b6'], [0.62, '#697378'], [0.8, '#49545a'], [1, '#5a676c']].forEach(([stop, color]) => coat.addColorStop(stop, color));
     brush.fillStyle = coat;
     brush.fillRect(0, 0, width, height);
   }));
@@ -101,7 +101,7 @@ function surround(renderer) {
   const dome = new THREE.Mesh(new THREE.SphereGeometry(20, 32, 24).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ map: sky, side: THREE.BackSide }));
   place.add(dome);
   const box = new THREE.BoxGeometry();
-  [['#fffaf2', 7, [6, 4, 0.3], [-6, 5, 10]], ['#ffffff', 3.4, [0.3, 9, 3], [12, 2, 5]], ['#ffffff', 2.2, [0.3, 6, 2], [-12, -3, 4]], ['#fff4fa', 2.4, [12, 0.3, 3], [0, 13, 5]], ['#fff4fa', 1.7, [9, 0.3, 1.6], [2, -13, 6]]].forEach(([color, level, size, at]) => {
+  [['#fffaf2', 7, [6, 4, 0.3], [-6, 5, 10]], ['#ffffff', 3.4, [0.3, 9, 3], [12, 2, 5]], ['#ffffff', 2.2, [0.3, 6, 2], [-12, -3, 4]], ['#f4fbff', 2.4, [12, 0.3, 3], [0, 13, 5]], ['#f4fbff', 1.7, [9, 0.3, 1.6], [2, -13, 6]]].forEach(([color, level, size, at]) => {
     const panel = new THREE.Mesh(box, new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(level) }));
     panel.scale.set(...size);
     panel.position.set(...at);
@@ -157,21 +157,22 @@ export function createStage(canvas, tagsPlace, { reducedMotion }) {
   const around = surround(renderer);
   const enamel = (color, edge, options) => deepen(kit.shiny({ color, envMap: around, envMapIntensity: 0.62, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.06, ...options }), edge);
   const coats = {
-    rose: enamel('#e0008f', '#5e2448'),
+    rose: enamel('#cf2136', '#5c2a22'),
     chrome: kit.metal({ color: '#f6f3f9', envMap: around, roughness: 0.17, envMapIntensity: 1.12 }),
     gold: kit.metal({ color: '#ffd27a', envMap: around, roughness: 0.2, metalness: 0.94, envMapIntensity: 1.2 }),
-    plum: enamel('#561a4e', '#8a6a86', { envMapIntensity: 0.22, roughness: 0.42, clearcoat: 0.18, clearcoatRoughness: 0.2, specularIntensity: 0.5, specularColor: '#ff8fd6' }),
-    deep: enamel('#3a0f38', '#8a6a86', { envMapIntensity: 0.2, roughness: 0.5, clearcoat: 0.15, specularIntensity: 0.5, specularColor: '#ff8fd6' }),
+    walnut: enamel('#5f3c27', '#a58a72', { envMapIntensity: 0.22, roughness: 0.42, clearcoat: 0.18, clearcoatRoughness: 0.2, specularIntensity: 0.5, specularColor: '#ffdcb4' }),
+    deep: enamel('#2c1f19', '#8c7a6c', { envMapIntensity: 0.2, roughness: 0.5, clearcoat: 0.15, specularIntensity: 0.5, specularColor: '#ffdcb4' }),
     violet: enamel('#8a3bd8', '#5a3a78'),
-    blush: enamel('#ffc4de', '#b06a90'),
-    ivory: enamel('#fff1e6', '#b58a92', { envMapIntensity: 0.4 }),
-    felt: new THREE.MeshLambertMaterial({ color: '#7a2b6d' }),
+    sea: enamel('#12908a', '#1d5a5c'),
+    cream: enamel('#f3e6cc', '#b09a78'),
+    ivory: enamel('#fff4e6', '#ad9c88', { envMapIntensity: 0.4 }),
+    felt: new THREE.MeshLambertMaterial({ color: '#2c6a72' }),
   };
   const world = new THREE.Group();
   scene.add(world);
-  const cloth = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShadowMaterial({ color: '#7a1450', opacity: 0.3, depthWrite: false }));
+  const cloth = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShadowMaterial({ color: '#173b42', opacity: 0.3, depthWrite: false }));
   cloth.receiveShadow = true;
-  const shade = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: toTexture(paintShade()), transparent: true, depthWrite: false, opacity: 0.8 }));
+  const shade = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: toTexture(paintShade(undefined, '23, 52, 62')), transparent: true, depthWrite: false, opacity: 0.8 }));
   shade.renderOrder = -2;
   cloth.renderOrder = -1;
   scene.add(shade, cloth);

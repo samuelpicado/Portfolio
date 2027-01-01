@@ -11,7 +11,7 @@ import {
 const WEB = 2;
 const SIDE = 22;
 const INKS = {
-  rose: ['#ff4fbe', '#d4008a'], chrome: ['#efeaf4', '#b3a7c0'], gold: ['#ffd878', '#eaa52c'], violet: ['#a968ec', '#7a35c4'], none: ['#ffdcea', '#ffc6dd'],
+  rose: ['#f0666b', '#bd2033'], chrome: ['#efeaf4', '#b3a7c0'], gold: ['#ffd878', '#eaa52c'], violet: ['#a968ec', '#7a35c4'], none: ['#f6ecd6', '#ead9b6'],
 };
 const spin = (seat, [x, y]) => [[x, y], [-y, x], [-x, -y], [y, -x]][seat];
 
@@ -33,7 +33,7 @@ function paintBoard(inks, pictures) {
   return blank(FINE, FINE, (brush, size) => {
     const unit = size / SIDE;
     const flat = ([x, y]) => [(x + SIDE / 2) * unit, (SIDE / 2 - y) * unit];
-    brush.fillStyle = '#fff4f9';
+    brush.fillStyle = '#fffaf0';
     brush.fillRect(0, 0, size, size);
     const fill = (ink, x, y, reach) => {
       const coat = brush.createLinearGradient(x - reach, y - reach, x + reach, y + reach);
@@ -45,21 +45,21 @@ function paintBoard(inks, pictures) {
       const [wide, tall] = isAcross ? [2 * unit, unit] : [unit, 2 * unit];
       const isDark = ink === 'chrome';
       if (ink) fill(ink, x, y, unit);
-      else brush.fillStyle = mark ? '#ffe3f0' : '#fffdfb';
+      else brush.fillStyle = mark ? '#e6f1ec' : '#fffdfb';
       brush.fillRect(x - wide / 2, y - tall / 2, wide, tall);
-      brush.strokeStyle = 'rgba(91, 29, 83, .72)';
+      brush.strokeStyle = 'rgba(64, 44, 28, .72)';
       brush.lineWidth = unit * 0.045;
       brush.strokeRect(x - wide / 2, y - tall / 2, wide, tall);
       if (mark) {
         brush.lineWidth = unit * 0.05;
-        brush.strokeStyle = isDark ? '#5b1d53' : ink ? 'rgba(255, 255, 255, .9)' : '#d4008a';
+        brush.strokeStyle = isDark ? '#3d2a1c' : ink ? 'rgba(255, 255, 255, .9)' : '#b41623';
         brush.beginPath();
         brush.arc(x, y, unit * 0.36, 0, Math.PI * 2);
         brush.stroke();
-        drawHeart(brush, x, y + unit * 0.03, unit * 0.4, isDark ? '#5b1d53' : ink ? '#fff' : '#d4008a');
+        drawHeart(brush, x, y + unit * 0.03, unit * 0.4, isDark ? '#3d2a1c' : ink ? '#fff' : '#b41623');
       }
       if (!number) return;
-      brush.fillStyle = ink && !isDark ? 'rgba(255, 255, 255, .95)' : '#5b1d53';
+      brush.fillStyle = ink && !isDark ? 'rgba(255, 255, 255, .95)' : '#3d2a1c';
       brush.font = `${isBold ? 700 : 600} ${unit * 0.4}px Bricolage, sans-serif`;
       brush.textAlign = 'center';
       brush.textBaseline = 'middle';
@@ -86,7 +86,7 @@ function paintBoard(inks, pictures) {
       const picture = pictures[seat];
       const half = (inks[seat] === 'none' ? 3 : 1.95) * unit;
       brush.save();
-      brush.shadowColor = 'rgba(70, 8, 52, .45)';
+      brush.shadowColor = 'rgba(40, 24, 10, .45)';
       brush.shadowBlur = unit * 0.3;
       brush.shadowOffsetY = unit * 0.1;
       brush.fillStyle = '#fffaf5';
@@ -96,7 +96,7 @@ function paintBoard(inks, pictures) {
         const room = half * 0.9;
         const least = Math.min(picture.naturalWidth, picture.naturalHeight);
         brush.drawImage(picture, (picture.naturalWidth - least) / 2, (picture.naturalHeight - least) / 2, least, least, x - room, y - room, room * 2, room * 2);
-      } else drawHeart(brush, x, y, half * 1.1, '#ff9ccb');
+      } else drawHeart(brush, x, y, half * 1.1, '#8cbfb2');
       if (inks[seat] === 'none') continue;
       for (let i = 0; i < 4; i += 1) {
         const [left, top] = flat(homeAt(seat, i));
@@ -126,7 +126,7 @@ function paintBoard(inks, pictures) {
       brush.stroke();
     }
     drawHeart(brush, middle, middle + unit * 0.05, unit * 1.9, '#fffaf5');
-    drawHeart(brush, middle, middle + unit * 0.05, unit * 1.5, '#d4008a');
+    drawHeart(brush, middle, middle + unit * 0.05, unit * 1.5, '#b41623');
   });
 }
 

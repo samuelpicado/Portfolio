@@ -211,10 +211,10 @@ export function paintPanel(art, words, { width, height, density }, index, count)
   return canvas;
 }
 
-export function paintShade(picture) {
+export function paintShade(picture, ink = '84, 30, 44') {
   const [canvas, context] = board(256, picture ? (256 * picture.naturalHeight) / picture.naturalWidth : 192, { willReadFrequently: true });
   const { width, height } = canvas;
-  context.shadowColor = picture ? 'rgba(84, 30, 44, .5)' : 'rgba(84, 30, 44, .55)';
+  context.shadowColor = `rgba(${ink}, ${picture ? 0.5 : 0.55})`;
   context.shadowBlur = picture ? 14 : 36;
   context.shadowOffsetX = 1000;
   if (picture) context.drawImage(picture, width / 7 - 1000, height / 7, (width * 5) / 7, (height * 5) / 7);

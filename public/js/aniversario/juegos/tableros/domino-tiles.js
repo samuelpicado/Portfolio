@@ -8,9 +8,9 @@ const CURVE = 7;
 const SEAM = -0.035;
 const [PIP, DEEP, APART] = [0.098, 0.062, 0.232];
 const IVORY = '#fff8ee';
-const ROSE = '#e0068f';
-const PALE = '#ffc9e6';
-const INKS = ['', '#e0008f', '#7a35c9', '#078a84', '#d63b2a', '#2560d4', '#4a1443'];
+const ROSE = '#c4512f';
+const PALE = '#ffdcc2';
+const INKS = ['', '#e07a1f', '#7a35c9', '#078a84', '#d63b2a', '#2560d4', '#25303a'];
 const DOTS = {
   2: [[-1, 1], [1, -1]],
   3: [[-1, 1], [0, 0], [1, -1]],
@@ -74,7 +74,7 @@ const dish = (radius, deep) => Array.from({ length: 6 }, (_, i) => [(i / 5) * ra
 
 export function buildTile(kit, [one, other]) {
   const coats = Object.fromEntries(Object.entries({
-    ivory: IVORY, rose: ROSE, dark: '#7d1457', gap: '#b98a9c',
+    ivory: IVORY, rose: ROSE, dark: '#7d2f18', gap: '#a8937c',
   }).map(([name, color]) => [name, new THREE.Color(color)]));
   const spots = [one, other].flatMap((value, k) => (DOTS[value] ?? []).map(([across, up]) => [(k ? 0.47 : -0.47) + across * APART, up * APART, INKS[value]]));
   const bowl = trough(dish(PIP, DEEP), 0, 22);
@@ -86,7 +86,7 @@ export function buildTile(kit, [one, other]) {
   return tinted([
     [shell(), (x, y, z) => (Math.abs(z - SEAM) < 0.01 ? (z < SEAM ? coats.dark : coats.gap) : z < SEAM ? coats.rose : coats.ivory)],
     [capOf([...spots.map(([x, y]) => stadium(x, y, PIP, 0)), stadium(0, 0, 0.02, 0.29)]), IVORY, [0, 0, HALF]],
-    [trough(dish(0.02, 0.022), 0.29, 14), '#9c6c86', [0, 0, HALF]],
+    [trough(dish(0.02, 0.022), 0.29, 14), '#8c775f', [0, 0, HALF]],
     ...spots.map(([x, y, ink]) => [bowl, ink, [x, y, HALF]]),
     ...[one, other].flatMap((value, k) => (value === 1 ? [[heart, INKS[1], [k ? 0.47 : -0.47, 0, HALF - 0.008]]] : [])),
     [new THREE.SphereGeometry(0.056, 20, 12).scale(1, 1, 0.55), '#eaa83a', [0, 0, HALF]],

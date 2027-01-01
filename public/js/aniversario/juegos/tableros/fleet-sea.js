@@ -48,7 +48,7 @@ export function paintRim() {
     brush.font = `700 ${unit * 0.4}px Bricolage, sans-serif`;
     brush.textAlign = 'center';
     brush.textBaseline = 'middle';
-    brush.fillStyle = '#ffd6ec';
+    brush.fillStyle = '#dcebf8';
     for (let i = 0; i < SIDE; i += 1) {
       const along = (RIM + i + 0.5) * unit;
       brush.fillText('ABCDEFGHIJ'[i], along, RIM * 0.5 * unit);
@@ -223,7 +223,7 @@ export function createWeather(stage) {
   const { kit, coats, world } = stage;
   const puffs = createPuffs(stage, 260);
   const water = stage.keep(kit.shiny({ color: '#e6f4ff', roughness: 0.16, clearcoat: 1, envMapIntensity: 0.6 }));
-  const plank = stage.keep(new THREE.MeshLambertMaterial({ color: '#8d3f74' }));
+  const plank = stage.keep(new THREE.MeshLambertMaterial({ color: '#8d5c38' }));
   const [ring, spray] = [['ripple', paintRipple], ['spray', paintSpray]].map(([name, paint]) => stage.painting(name, paint));
   const column = new THREE.LatheGeometry([[0.25, 0], [0.13, 0.16], [0.092, 0.42], [0.105, 0.7], [0.17, 0.92], [0.24, 1]].map(([radius, height]) => new THREE.Vector2(radius, height)), 28).rotateX(Math.PI / 2);
   const shapes = {
@@ -310,13 +310,13 @@ export function createWeather(stage) {
       for (let i = 0; i < 20; i += 1) {
         const [goX, goY] = around(some(0.6, 3.1));
         puffs.add({
-          x, y, z: z + 0.1, goX: goX * big, goY: goY * big, goZ: some(0.6, 3) * big, from: 0.3 * big, to: some(0.6, 1.05) * big, life: some(0.34, 0.72), colors: i % 3 ? ['#fff0a0', '#ff8a3c'] : ['#ffd25e', '#ff3f86'], alpha: 1, drag: 4,
+          x, y, z: z + 0.1, goX: goX * big, goY: goY * big, goZ: some(0.6, 3) * big, from: 0.3 * big, to: some(0.6, 1.05) * big, life: some(0.34, 0.72), colors: i % 3 ? ['#fff0a0', '#ff8a3c'] : ['#ffd25e', '#ff5638'], alpha: 1, drag: 4,
         });
       }
       for (let i = 0; i < 13; i += 1) {
         const [goX, goY] = around(some(0.1, 0.8));
         puffs.add({
-          x, y, z: z + 0.15, goX: goX * big, goY: goY * big, goZ: some(0.8, 2.3) * big, from: 0.24 * big, to: some(0.7, 1.2) * big, life: some(0.8, 1.5), wait: some(0.16, 0.38), colors: ['#a84a78', '#5d4463'], alpha: 0.72, drag: 2.4,
+          x, y, z: z + 0.15, goX: goX * big, goY: goY * big, goZ: some(0.8, 2.3) * big, from: 0.24 * big, to: some(0.7, 1.2) * big, life: some(0.8, 1.5), wait: some(0.16, 0.38), colors: ['#6a6e74', '#43494f'], alpha: 0.72, drag: 2.4,
         });
       }
       const from = { ...at, z: z + 0.1, scale: big };
@@ -338,12 +338,12 @@ export function createWeather(stage) {
     },
     trail({ x, y, z, scale }) {
       puffs.add({
-        x: x + some(-0.03, 0.03), y: y + some(-0.03, 0.03), z, goZ: 0.1, from: 0.2 * scale, to: 0.42 * scale, life: 0.5, colors: ['#ffffff', '#f3c6de'], alpha: 0.6,
+        x: x + some(-0.03, 0.03), y: y + some(-0.03, 0.03), z, goZ: 0.1, from: 0.2 * scale, to: 0.42 * scale, life: 0.5, colors: ['#ffffff', '#d3e1ee'], alpha: 0.6,
       });
     },
     smoke({ x, y, z, scale }, isThick) {
       puffs.add({
-        x: x + some(-0.05, 0.05) * scale, y: y + some(-0.05, 0.05) * scale, z, goX: some(0.03, 0.16) * scale, goY: some(0.02, 0.12) * scale, goZ: some(0.34, 0.52) * scale, from: 0.11 * scale, to: some(0.34, 0.5) * scale, life: some(1.3, 1.9), colors: isThick ? ['#4a2a4c', '#8d7392'] : ['#8d7392', '#cbb9cf'], alpha: isThick ? 0.62 : 0.4, drag: 0.3,
+        x: x + some(-0.05, 0.05) * scale, y: y + some(-0.05, 0.05) * scale, z, goX: some(0.03, 0.16) * scale, goY: some(0.02, 0.12) * scale, goZ: some(0.34, 0.52) * scale, from: 0.11 * scale, to: some(0.34, 0.5) * scale, life: some(1.3, 1.9), colors: isThick ? ['#3a3f45', '#80888e'] : ['#80888e', '#c3cbd0'], alpha: isThick ? 0.62 : 0.4, drag: 0.3,
       });
     },
     bubble({ x, y, scale }) {

@@ -51,10 +51,10 @@ const MODELS = {
     const top = slab(roof, 0.4, 0.015, { segments: 2 }).rotateX(Math.PI / 2);
     const windows = [[-0.13, 0.11], [0.13, 0.11], [-0.13, 0.27], [0.13, 0.27], [0, 0.27]].map(([x, z]) => box(0.075, 0.012, 0.085, [x, -0.182, z]));
     return [
-      [[box(0.48, 0.36, 0.4, [0, 0, 0])], 'blush'],
+      [[box(0.48, 0.36, 0.4, [0, 0, 0])], 'cream'],
       [[[top, [0, 0, 0.41]], box(0.07, 0.07, 0.2, [0.15, 0.06, 0.46])], 'rose'],
       [[...windows], 'glow'],
-      [[box(0.1, 0.014, 0.16, [0, -0.182, 0.005]), box(0.56, 0.44, 0.02, [0, 0, 0])], 'plum'],
+      [[box(0.1, 0.014, 0.16, [0, -0.182, 0.005]), box(0.56, 0.44, 0.02, [0, 0, 0])], 'walnut'],
     ];
   },
   well() {
@@ -67,7 +67,7 @@ const MODELS = {
       [[[new THREE.CircleGeometry(0.2, 48), [0, 0, 0.08]]], 'water'],
       [[...posts([[-0.23, 0], [0.23, 0]], 0.022, 0.5), [new THREE.CylinderGeometry(0.015, 0.015, 0.46, 16).rotateZ(Math.PI / 2), [0, 0, 0.4]]], 'gold'],
       [[[roof, [0, 0.05, 0.48]]], 'rose'],
-      [[[bucket, [0.03, 0, 0.24]], ...posts([[0.03, 0]], 0.006, 0.1, 0.3)], 'plum'],
+      [[[bucket, [0.03, 0, 0.24]], ...posts([[0.03, 0]], 0.006, 0.1, 0.3)], 'walnut'],
     ];
   },
   maze() {
@@ -84,7 +84,7 @@ const MODELS = {
     ring.holes.push(rounded(0.46, 0.46, 0.02, THREE.Path));
     const frame = slab(ring, 0.04, 0.012, { segments: 2 });
     const lock = [[slab(rounded(0.13, 0.12, 0.02), 0.03, 0.01, { segments: 2 }).rotateX(Math.PI / 2), [0, -0.275, 0.2]], [new THREE.TorusGeometry(0.042, 0.012, 12, 28, Math.PI).rotateX(Math.PI / 2), [0, -0.275, 0.26]]];
-    return [[[...posts(bars, 0.016, 0.42, 0.03)], 'chrome'], [[[plate, [0, 0, 0.03]], [frame, [0, 0, 0.47]]], 'plum'], [[[kit.heartShape(0.3, 0.9), [0, 0, 0.13]]], 'rose'], [lock, 'gold']];
+    return [[[...posts(bars, 0.016, 0.42, 0.03)], 'chrome'], [[[plate, [0, 0, 0.03]], [frame, [0, 0, 0.47]]], 'walnut'], [[[kit.heartShape(0.3, 0.9), [0, 0, 0.13]]], 'rose'], [lock, 'gold']];
   },
   goal: () => [[[[lathe([[0, 0], [0.42, 0], [0.42, 0.05], [0.33, 0.09], [0.33, 0.14], [0.1, 0.2], [0.07, 0.3], [0, 0.3]], { segments: 72 }), undefined]], 'gold']],
   token: (kit) => [
@@ -124,7 +124,7 @@ export function buildProps(stage) {
       return root;
     },
     token(coat) {
-      const root = build('token', { foot: coat === 'gold' ? coats.plum : coats.gold, body: coats[coat] });
+      const root = build('token', { foot: coat === 'gold' ? coats.walnut : coats.gold, body: coats[coat] });
       root.scale.setScalar(1.34);
       return root;
     },

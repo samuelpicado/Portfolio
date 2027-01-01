@@ -38,19 +38,19 @@ const CHAIRS = {
       return slab(shape, 0.014, 0.007, { segments: 2, curve: 8 });
     });
     put(rail, WOODS.warm, [0, 0.288, 0.71], { turn: [HALF - 0.2, 0, 0], ...wood });
-    put(heartOf(0.055, 0.008), '#ff9ecb', [0, 0.271, 0.735], { turn: [HALF - 0.2, 0, 0], ...shiny });
+    put(heartOf(0.055, 0.008), '#f8cca5', [0, 0.271, 0.735], { turn: [HALF - 0.2, 0, 0], ...shiny });
     [-0.13, -0.043, 0.043, 0.13].forEach((x) => put(tube('spindle', [[0, 0, 0], [0, 0.018, 0.13], [0, 0.05, 0.26], [0, 0.062, 0.31]], (part) => 0.008 + Math.sin(part * Math.PI) * 0.005, { sides: 7, steps: 8 }), WOODS.light, [x, 0.22, 0.36], wood));
   },
   cafe(put, tint) {
-    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([x, y]) => put(tubeOf([[x * 0.15, y * 0.15, 0.29], [x * 0.2, y * 0.2, 0.15], [x * 0.24, y * 0.235, 0]], 0.014, { sides: 7, steps: 6 }), '#f7eef2', [0, 0, 0], brass));
-    put(hoop(0.18, 0.009, 30), '#f7eef2', [0, 0, 0.15], brass);
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([x, y]) => put(tubeOf([[x * 0.15, y * 0.15, 0.29], [x * 0.2, y * 0.2, 0.15], [x * 0.24, y * 0.235, 0]], 0.014, { sides: 7, steps: 6 }), '#f1f3f4', [0, 0, 0], brass));
+    put(hoop(0.18, 0.009, 30), '#f1f3f4', [0, 0, 0.15], brass);
     put(drum(0.265, 0.27, 0.035, 34, 0.01), WOODS.light, [0, 0, 0.3], wood);
     put(web('round seat', [30, 10], (u, v) => [Math.cos(u * TAU) * v * 0.245, Math.sin(u * TAU) * v * 0.245, 0.045 * (1 - v ** 5) ** 0.6], { isRound: true }), tint, [0, 0, 0.314], { grain: 'hide' });
     put(hoop(0.243, 0.008, 36), pale(tint, 0.45), [0, 0, 0.32]);
     round(8, (angle) => put(orb(0.008), BRASS, [Math.cos(angle) * 0.263, Math.sin(angle) * 0.263, 0.303], brass));
     put(orb(0.014, 9), pale(tint, 0.45), [0, 0, 0.359], { size: [1, 1, 0.5] });
-    put(tube('cafe back', [[-0.225, 0.1, 0.3], [-0.235, 0.2, 0.48], [-0.17, 0.27, 0.68], [0, 0.3, 0.76], [0.17, 0.27, 0.68], [0.235, 0.2, 0.48], [0.225, 0.1, 0.3]], 0.015, { sides: 8, steps: 28 }), '#f7eef2', [0, 0, 0], brass);
-    [-1, 1].forEach((side) => put(tubeOf([[side * 0.02, 0.215, 0.38], [side * 0.1, 0.23, 0.47], [side * 0.11, 0.26, 0.6], [side * 0.04, 0.275, 0.64], [0, 0.262, 0.565]], 0.0085, { sides: 6, steps: 16 }), '#f7eef2', [0, 0, 0], brass));
+    put(tube('cafe back', [[-0.225, 0.1, 0.3], [-0.235, 0.2, 0.48], [-0.17, 0.27, 0.68], [0, 0.3, 0.76], [0.17, 0.27, 0.68], [0.235, 0.2, 0.48], [0.225, 0.1, 0.3]], 0.015, { sides: 8, steps: 28 }), '#f1f3f4', [0, 0, 0], brass);
+    [-1, 1].forEach((side) => put(tubeOf([[side * 0.02, 0.215, 0.38], [side * 0.1, 0.23, 0.47], [side * 0.11, 0.26, 0.6], [side * 0.04, 0.275, 0.64], [0, 0.262, 0.565]], 0.0085, { sides: 6, steps: 16 }), '#f1f3f4', [0, 0, 0], brass));
     put(orb(0.02, 10), BRASS, [0, 0.2, 0.37], brass);
   },
   formal(put, tint) {
@@ -75,15 +75,15 @@ const FORMAL = new Set(['velvet', 'marble']);
 const CAFE = new Set(['checks', 'tiles', 'carpet']);
 
 function meal(put, x, seed, z) {
-  put(box(0.31, 0.24, 0.006, 0.02, 0.002), pick(['#fff1f7', '#fdf0d8', '#e6f4f2'], seed), [x - 0.1, -0.2, z + 0.003], cloth);
-  plate(put, [x - 0.1, -0.2, z + 0.006], pick(['cake', 'pasta', 'cookies', 'salad', 'egg'], seed), pick(['#e8679f', '#5aa7a3', '#d9a441'], seed), 0.78);
+  put(box(0.31, 0.24, 0.006, 0.02, 0.002), pick(['#fef4f2', '#fdf0d8', '#e6f4f2'], seed), [x - 0.1, -0.2, z + 0.003], cloth);
+  plate(put, [x - 0.1, -0.2, z + 0.006], pick(['cake', 'pasta', 'cookies', 'salad', 'egg'], seed), pick(['#7ab7d5', '#5aa7a3', '#d9a441'], seed), 0.78);
   put(box(0.007, 0.13, 0.004, 0.003, 0.001), STEEL, [x - 0.245, -0.205, z + 0.009], { bin: 'metal' });
   [-0.009, 0, 0.009].forEach((dx) => put(box(0.004, 0.04, 0.004, 0.001, 0.001), STEEL, [x - 0.245 + dx, -0.125, z + 0.009], { bin: 'metal' }));
   put(box(0.024, 0.006, 0.004, 0.002, 0.001), STEEL, [x - 0.245, -0.146, z + 0.009], { bin: 'metal' });
   put(box(0.009, 0.075, 0.004, 0.003, 0.001), STEEL, [x + 0.045, -0.23, z + 0.009], { bin: 'metal' });
   put(box(0.014, 0.085, 0.003, 0.006, 0.001), STEEL, [x + 0.045, -0.15, z + 0.009], { bin: 'metal' });
   if (seed % 2) cup(put, [x + 0.2, -0.17, z], '#fff7ee', '#7a4326', seed);
-  else wine(put, [x + 0.19, -0.16, z], pick(['#c22350', '#ffb74a'], seed / 2));
+  else wine(put, [x + 0.19, -0.16, z], pick(['#b24033', '#ffb74a'], seed / 2));
 }
 const TABLES = {
   dining(put, x, seed, z) {
@@ -102,16 +102,16 @@ const TABLES = {
     }, { isRound: true }), '#f6dfb4', [x - 0.1, -0.14, z + 0.014], { grain: 'felt' });
     put(heartOf(0.075, 0.004, 0.002), '#e0bd85', [x - 0.13, -0.17, z + 0.037]);
     put(drum(0.027, 0.027, 0.24, 14, 0.008), WOODS.light, [x + 0.1, -0.1, z + 0.042], { turn: [HALF, 0, 0.5, 'ZYX'], ...wood });
-    [-1, 1].forEach((side) => put(drum(0.011, 0.011, 0.06, 9, 0.004), '#e0407f', [x + 0.1 - side * Math.sin(0.5) * 0.15, -0.1 + side * Math.cos(0.5) * 0.15, z + 0.042], { turn: [HALF, 0, 0.5, 'ZYX'] }));
+    [-1, 1].forEach((side) => put(drum(0.011, 0.011, 0.06, 9, 0.004), '#d4ab4c', [x + 0.1 - side * Math.sin(0.5) * 0.15, -0.1 + side * Math.cos(0.5) * 0.15, z + 0.042], { turn: [HALF, 0, 0.5, 'ZYX'] }));
     put(spun('bowl', [[0, 0], [0.05, 0], [0.1, 0.05], [0.112, 0.09], [0.104, 0.09], [0.09, 0.05], [0, 0.03]], 28, 0.004), '#7fc8cf', [x - 0.16, 0.2, z], shiny);
-    put(web('cream', [16, 6], (u, v) => [Math.cos(u * TAU + v * 3) * v * (0.09 + 0.008 * Math.cos(u * TAU * 5)), Math.sin(u * TAU + v * 3) * v * 0.09, 0.05 * (1 - v) ** 1.4], { isRound: true }), '#fff3f8', [x - 0.16, 0.2, z + 0.068]);
+    put(web('cream', [16, 6], (u, v) => [Math.cos(u * TAU + v * 3) * v * (0.09 + 0.008 * Math.cos(u * TAU * 5)), Math.sin(u * TAU + v * 3) * v * 0.09, 0.05 * (1 - v) ** 1.4], { isRound: true }), '#fefbf4', [x - 0.16, 0.2, z + 0.068]);
     put(tube('whisk', [[0, 0, 0], [0.05, 0.03, 0.05], [0.13, 0.07, 0.11]], 0.007, { sides: 6, steps: 5 }), STEEL, [x - 0.15, 0.2, z + 0.07], brass);
     put(web('flour bag', [16, 8], (u, v) => {
       const [c, s] = [Math.cos(u * TAU), Math.sin(u * TAU)];
       const square = 1 / Math.max(Math.abs(c), Math.abs(s)) ** 0.8;
       return [c * square * 0.055 * (1 - v * 0.12), s * square * 0.04 * (1 - v ** 3 * 0.75), v * 0.17];
     }, { isRound: true }), '#fbf1dc', [x + 0.03, 0.22, z], cloth);
-    put(heartOf(0.05, 0.004, 0.002), '#e0407f', [x + 0.03, 0.177, z + 0.08], { turn: [HALF, 0, 0] });
+    put(heartOf(0.05, 0.004, 0.002), '#ce4853', [x + 0.03, 0.177, z + 0.08], { turn: [HALF, 0, 0] });
     [[0.16, 0.2], [0.2, 0.25], [0.21, 0.17]].forEach(([dx, dy], i) => {
       if (i < 2) put(orb(0.028, 14), i ? '#fff4e6' : '#f1c9a0', [x + dx, dy, z + 0.024], { size: [1, 1.25, 1], turn: [0, 0, i] });
       else berry(put, [x + dx, dy, z + 0.022], 0.022);
@@ -121,29 +121,29 @@ const TABLES = {
   },
   study(put, x, seed, z) {
     openBook(put, [x - 0.08, -0.16, z + 0.006], 0.12 - (seed % 3) * 0.12);
-    const colors = ['#d9437f', '#4a7fb5', '#f0b23c', '#5b9b63'];
+    const colors = ['#ca6a52', '#4a7fb5', '#f0b23c', '#5b9b63'];
     [0, 1, 2].forEach((i) => book(put, [x - 0.18, 0.2, z + 0.02 + i * 0.038], colors[(seed + i) % 4], { thick: 0.036, tall: 0.19 - i * 0.015, deep: 0.14, isFlat: true, turn: [0, 0, 0.15 - i * 0.22] }));
     put(spun('ink', [[0, 0], [0.034, 0], [0.036, 0.03], [0.016, 0.04], [0.016, 0.052], [0, 0.052]], 14, 0.003), '#2b3a6b', [x + 0.17, 0.04, z], shiny);
-    put(tubeOf([[x + 0.17, 0.04, z + 0.045], [x + 0.2, 0.06, z + 0.1], [x + 0.27, 0.1, z + 0.17]], (part) => 0.003 + Math.sin(part * Math.PI) * 0.018 * (part > 0.3 ? 1 : 0), { sides: 6, flat: 0.25, steps: 10 }), '#fff6fb', [0, 0, 0], { grain: 'hair' });
+    put(tubeOf([[x + 0.17, 0.04, z + 0.045], [x + 0.2, 0.06, z + 0.1], [x + 0.27, 0.1, z + 0.17]], (part) => 0.003 + Math.sin(part * Math.PI) * 0.018 * (part > 0.3 ? 1 : 0), { sides: 6, flat: 0.25, steps: 10 }), '#fef8f7', [0, 0, 0], { grain: 'hair' });
     [[0.17, -0.19, 0.2], [0.185, -0.17, 0.06]].forEach(([dx, dy, lean], i) => {
-      put(box(0.13, 0.17, 0.003, 0.004, 0.001), i ? '#fffdf6' : '#ffeef4', [x + dx, dy, z + 0.003 + i * 0.003], { turn: [0, 0, lean] });
+      put(box(0.13, 0.17, 0.003, 0.004, 0.001), i ? '#fffdf6' : '#fdf2f0', [x + dx, dy, z + 0.003 + i * 0.003], { turn: [0, 0, lean] });
       if (i) for (let k = 0; k < 6; k += 1) put(box(k === 5 ? 0.05 : 0.095, 0.003, 0.001, 0.0005, 0.0004), '#8d7f96', inTurn([x + dx, dy, z + 0.0085], lean, [k === 5 ? -0.022 : 0, 0.06 - k * 0.022, 0]), { turn: [0, 0, lean] });
     });
     put(drum(0.004, 0.004, 0.14, 6, 0), '#ffb52e', [x + 0.17, -0.19, z + 0.013], { turn: [HALF, 0, 0.7, 'ZYX'] });
-    [-0.026, 0.026].forEach((dx) => put(hoop(0.021, 0.0028, 18), '#4a2446', [x + 0.06 + dx, 0.09, z + 0.006], { bin: 'gloss' }));
-    put(box(0.014, 0.003, 0.003, 0.001, 0.001), '#4a2446', [x + 0.06, 0.092, z + 0.007]);
+    [-0.026, 0.026].forEach((dx) => put(hoop(0.021, 0.0028, 18), '#462e28', [x + 0.06 + dx, 0.09, z + 0.006], { bin: 'gloss' }));
+    put(box(0.014, 0.003, 0.003, 0.001, 0.001), '#462e28', [x + 0.06, 0.092, z + 0.007]);
     if (seed % 2) candle(put, [x + 0.05, 0.22, z], 0.1);
     else cup(put, [x + 0.05, 0.23, z], '#dff0ee', '#8a5a34', 1);
   },
   studio(put, x, seed, z) {
-    const paints = ['#e0407f', '#ffc93f', '#4a9fd4', '#5bb163', '#8a55c2'];
+    const paints = ['#58b5c8', '#ffc93f', '#4a9fd4', '#5bb163', '#8a55c2'];
     put(web('palette', [30, 3], (u, v) => {
       const reach = 0.16 * (1 + 0.12 * Math.cos(u * TAU - 0.6) + 0.06 * Math.cos(u * TAU * 2));
       const part = v < 0.34 ? 0 : v < 0.67 ? 1 : 0.98;
       return [Math.cos(u * TAU) * reach * part, Math.sin(u * TAU) * reach * part * 0.78, v < 0.7 ? 0.012 : 0];
     }, { isRound: true }), WOODS.light, [x - 0.06, -0.15, z], wood);
     paints.forEach((color, i) => put(orb(0.022, 11), color, [x - 0.06 + Math.cos(0.5 + i * 0.62) * 0.11, -0.15 + Math.sin(0.5 + i * 0.62) * 0.08, z + 0.014], { size: [1.2, 1, 0.5], ...shiny }));
-    [['#8fd0c8', -0.16, 0.2], ['#f7d9e6', 0.02, 0.23]].forEach(([color, dx, dy], k) => {
+    [['#8fd0c8', -0.16, 0.2], ['#ddeff3', 0.02, 0.23]].forEach(([color, dx, dy], k) => {
       put(spun('jar', [[0, 0], [0.042, 0], [0.045, 0.012], [0.045, 0.08], [0.04, 0.09], [0.034, 0.09], [0.036, 0.02], [0, 0.02]], 18, 0.004), color, [x + dx, dy, z], shiny);
       for (let i = 0; i < 4; i += 1) {
         const lean = [Math.cos(i * 1.7 + k) * 0.045, Math.sin(i * 1.7 + k) * 0.045];
@@ -156,7 +156,7 @@ const TABLES = {
       put(drum(0.011, 0.011, 0.016, 9, 0.002), color, [x + 0.142, -0.2 + i * 0.06 - 0.01 * i, z + 0.016], { turn: [0, HALF, 0.2 * i] });
     });
     put(box(0.12, 0.15, 0.006, 0.004, 0.002), '#fffdf6', [x + 0.19, 0.14, z + 0.004], { turn: [0, 0, seed % 2 ? 0.2 : -0.2] });
-    put(heartOf(0.06, 0.003, 0.001), '#e0407f', [x + 0.19, 0.14, z + 0.009]);
+    put(heartOf(0.06, 0.003, 0.001), '#ce4853', [x + 0.19, 0.14, z + 0.009]);
   },
   vanity(put, x, seed, z) {
     const base = [x, 0.2, z];
@@ -164,16 +164,16 @@ const TABLES = {
     put(drum(0.009, 0.009, 0.09, 8, 0.002), BRASS, [base[0], base[1] + 0.02, z + 0.05], brass);
     put(drum(0.1, 0.1, 0.014, 30, 0.004), '#eef4fb', [base[0], base[1], z + 0.16], { turn: [0.85, 0, 0], bin: 'metal' });
     put(hoop(0.102, 0.011, 34), BRASS, [base[0], base[1], z + 0.163], { turn: [0.85, 0, 0], ...brass });
-    [['#ff9ecb', -0.2, 0.17, 0.13], ['#b58af0', -0.14, 0.24, 0.1], ['#8fd0c8', 0.19, 0.2, 0.12]].forEach(([color, dx, dy, tall]) => {
+    [['#f3c2aa', -0.2, 0.17, 0.13], ['#b58af0', -0.14, 0.24, 0.1], ['#8fd0c8', 0.19, 0.2, 0.12]].forEach(([color, dx, dy, tall]) => {
       put(spun(`scent ${tall}`, [[0, 0], [0.034, 0], [0.04, 0.03], [0.034, tall * 0.55], [0.01, tall * 0.7], [0.01, tall * 0.8], [0, tall * 0.8]], 16, 0.004), color, [x + dx, dy, z], shiny);
       put(orb(0.017, 11), BRASS, [x + dx, dy, z + tall * 0.9], brass);
     });
-    put(drum(0.05, 0.05, 0.02, 22, 0.005), '#fff1f7', [x - 0.12, -0.14, z + 0.01], shiny);
+    put(drum(0.05, 0.05, 0.02, 22, 0.005), '#fdf6f3', [x - 0.12, -0.14, z + 0.01], shiny);
     put(drum(0.042, 0.042, 0.006, 20, 0.002), '#f3b6a0', [x - 0.12, -0.14, z + 0.022], { grain: 'crumb' });
-    put(web('puff', [16, 6], (u, v) => [Math.cos(u * TAU) * v * (0.04 + 0.004 * Math.cos(u * TAU * 8)), Math.sin(u * TAU) * v * 0.04, 0.03 * (1 - v ** 3)], { isRound: true }), '#ffc9de', [x - 0.02, -0.19, z], felt);
+    put(web('puff', [16, 6], (u, v) => [Math.cos(u * TAU) * v * (0.04 + 0.004 * Math.cos(u * TAU * 8)), Math.sin(u * TAU) * v * 0.04, 0.03 * (1 - v ** 3)], { isRound: true }), '#f8ddd0', [x - 0.02, -0.19, z], felt);
     [0, 1, 2].forEach((i) => {
       put(drum(0.013, 0.013, 0.04, 11, 0.003), BRASS, [x + 0.08 + i * 0.045, -0.12 - i * 0.03, z + 0.02], brass);
-      put(drum(0.009, 0.0095, 0.03, 10, 0.004), ['#d4124a', '#ff6fa0', '#8f1838'][i], [x + 0.08 + i * 0.045, -0.12 - i * 0.03, z + 0.052], shiny);
+      put(drum(0.009, 0.0095, 0.03, 10, 0.004), ['#bc5b2a', '#eda581', '#804527'][i], [x + 0.08 + i * 0.045, -0.12 - i * 0.03, z + 0.052], shiny);
     });
     put(box(0.05, 0.17, 0.012, 0.02, 0.004), '#8a55c2', [x + 0.24, -0.02, z + 0.008], { turn: [0, 0, 0.3 + (seed % 3) * 0.2], ...shiny });
   },
@@ -231,7 +231,7 @@ export const INDOOR = {
   },
   bed(put, { deep, tint, seed }) {
     const wide = deep - 0.14;
-    const [frame, dark] = [pick([WOODS.warm, '#f6e6ec', WOODS.red], seed), pick([WOODS.dark, '#e6c3d2', '#6b2a24'], seed)];
+    const [frame, dark] = [pick([WOODS.warm, '#e9eef3', WOODS.red], seed), pick([WOODS.dark, '#cad4df', '#6b2a24'], seed)];
     [-1, 1].forEach((side) => {
       put(box(1.8, 0.05, 0.12, 0.02), frame, [0, side * (wide / 2 - 0.02), 0.15], wood);
       [-0.92, 0.92].forEach((x) => {
@@ -254,9 +254,9 @@ export const INDOOR = {
     put(board(0.5, 'head'), frame, [-0.92, 0, 0.12], { turn: [HALF, 0, HALF, 'ZYX'], ...wood });
     put(board(0.22, 'foot'), frame, [0.92, 0, 0.1], { turn: [HALF, 0, HALF, 'ZYX'], ...wood });
     put(tubeOf([[0, -wide * 0.4, 0.42], [0, -wide * 0.2, 0.52], [0, 0, 0.575], [0, wide * 0.2, 0.52], [0, wide * 0.4, 0.42]], 0.012, { sides: 7, steps: 16 }), dark, [-0.9, 0, 0], wood);
-    put(heartOf(0.11, 0.012), '#ff9ecb', [-0.888, 0, 0.5], { turn: [HALF, 0, HALF, 'ZYX'], ...shiny });
+    put(heartOf(0.11, 0.012), '#f8cca5', [-0.888, 0, 0.5], { turn: [HALF, 0, HALF, 'ZYX'], ...shiny });
     put(box(1.78, wide - 0.09, 0.15, 0.08, 0.035), '#fff8f4', [0, 0, 0.255], cloth);
-    [0.2, 0.31].forEach((z) => put(piping(1.785, wide - 0.085, 0.08, 0.006), '#f3cfdd', [0, 0, z]));
+    [0.2, 0.31].forEach((z) => put(piping(1.785, wide - 0.085, 0.08, 0.006), '#d6e0ec', [0, 0, z]));
     const cover = web(`duvet ${wide}`, [38, Math.round(18 + wide * 10)], (u, v) => {
       const x = -0.2 + u * 1.12;
       const half = wide / 2 - 0.012;
@@ -274,8 +274,8 @@ export const INDOOR = {
       const drop = Math.max(0, Math.abs(across) - 0.8) / 0.2;
       const y = Math.sign(across) * Math.min(wide / 2 - 0.004, (Math.abs(across) / 0.86) * (wide / 2 - 0.004));
       return [-0.37 + u * 0.27, y, 0.345 + 0.034 * Math.sin(u ** 0.8 * Math.PI) ** 0.4 + 0.004 * Math.sin(v * 31 + u * 4) - drop ** 1.5 * 0.13];
-    }, { map: [wide, 0.24] }), '#fff3f8', [0, 0, 0], cloth);
-    [-0.31, -0.16].forEach((x) => put(tubeOf([[x, -wide * 0.42, 0.374], [x, 0, 0.383], [x, wide * 0.42, 0.374]], 0.0035, { sides: 4, steps: 4 }), '#e8679f'));
+    }, { map: [wide, 0.24] }), '#f5f9fd', [0, 0, 0], cloth);
+    [-0.31, -0.16].forEach((x) => put(tubeOf([[x, -wide * 0.42, 0.374], [x, 0, 0.383], [x, wide * 0.42, 0.374]], 0.0035, { sides: 4, steps: 4 }), '#81a5ce'));
     put(web(`throw ${wide}`, [12, 24], (u, v) => {
       const across = v * 2 - 1;
       const drop = Math.max(0, Math.abs(across) - 0.8) / 0.2;
@@ -285,13 +285,13 @@ export const INDOOR = {
     const heads = deep > 1.5 ? [-0.46, 0.46] : [0];
     heads.forEach((y, i) => {
       put(pillow(0.36, 0.64, 0.17, i), '#ffffff', [-0.66, y, 0.4], { turn: [0, -0.3, 0.03 - i * 0.07], ...cloth });
-      put(piping(0.355, 0.63, 0.05, 0.007), '#ff9ecb', [-0.66, y, 0.4], { turn: [0, -0.3, 0.03 - i * 0.07] });
+      put(piping(0.355, 0.63, 0.05, 0.007), '#b1cdec', [-0.66, y, 0.4], { turn: [0, -0.3, 0.03 - i * 0.07] });
       put(pillow(0.27, 0.42, 0.14, i + 3), i ? '#fff1dc' : pale(tint, 0.5), [-0.55, y, 0.44], { turn: [0, -0.5, -0.05 + i * 0.1], ...cloth });
-      put(heartOf(0.1, 0.004, 0.002), i ? '#ff9ecb' : '#ffffff', [-0.507, y, 0.503], { turn: [0, -0.5 + 0.1, HALF], ...felt });
+      put(heartOf(0.1, 0.004, 0.002), i ? '#f8cca5' : '#ffffff', [-0.507, y, 0.503], { turn: [0, -0.5 + 0.1, HALF], ...felt });
     });
   },
   sofa(put, { tint, seed }) {
-    const dark = shade(tint, 0.16, '#3a0f38');
+    const dark = shade(tint, 0.16, '#372b12');
     CORNERS.forEach(([x, y]) => put(turnedLeg(0.09, 0.036), WOODS.dark, [x * 0.84, y * 0.3, 0], wood));
     put(box(1.82, 0.74, 0.17, 0.09, 0.03), tint, [0, 0.02, 0.17], cloth);
     put(piping(1.8, 0.72, 0.09, 0.007), pale(tint, 0.4), [0, 0.02, 0.1]);
@@ -322,7 +322,7 @@ export const INDOOR = {
       stud(put, [side * 0.855, -0.358, 0.44], 0.014, { turn: [HALF, 0, 0] });
     });
     put(pillow(0.31, 0.31, 0.15, 5), '#fff3e2', [-0.6, 0.1, 0.52], { turn: [1.0, 0.1, 0.26], ...cloth });
-    put(heartOf(0.13, 0.006, 0.003), '#e0407f', [-0.585, 0.034, 0.566], { turn: [1.0, 0.1, 0.26], ...felt });
+    put(heartOf(0.13, 0.006, 0.003), '#ce4853', [-0.585, 0.034, 0.566], { turn: [1.0, 0.1, 0.26], ...felt });
     put(pillow(0.27, 0.27, 0.13, 8), pick(['#8fd0c8', '#ffd58a', '#b58af0'], seed), [0.62, 0.12, 0.5], { turn: [1.05, -0.1, -0.3], ...knit });
     put(web('sofa throw', [16, 26], (u, v) => {
       const way = v * 0.72;
@@ -375,7 +375,7 @@ export const INDOOR = {
       const isFar = i > 32;
       const [x, y] = isFar ? [some(0.36, 0.64), some(-0.24, 0.24)] : [some(-0.68, -0.22 - Math.abs(some(-0.2, 0.2))), some(-0.25, 0.25)];
       const r = some(0.02, 0.062);
-      put(orb(Number(r.toFixed(2)) || 0.02, 10), i % 5 ? '#ffffff' : '#ffeaf4', [x, y, 0.312 + r * 0.3], shiny);
+      put(orb(Number(r.toFixed(2)) || 0.02, 10), i % 5 ? '#ffffff' : '#eef9fb', [x, y, 0.312 + r * 0.3], shiny);
     }
     put(web('duck', [16, 10], (u, v) => {
       const angle = v * Math.PI;
@@ -385,7 +385,7 @@ export const INDOOR = {
     const duck = [0.1, 0.1, 0.33];
     put(orb(0.038, 16), '#ffd23f', inTurn(duck, -0.7, [0.042, 0, 0.055]), shiny);
     put(cone(0.016, 0.034, 9), '#ff8a2a', inTurn(duck, -0.7, [0.086, 0, 0.05]), { turn: [0, HALF, -0.7, 'ZYX'], size: [0.6, 1.3, 1] });
-    [-1, 1].forEach((side) => put(orb(0.006), '#2a1a26', inTurn(duck, -0.7, [0.068, side * 0.019, 0.068]), shiny));
+    [-1, 1].forEach((side) => put(orb(0.006), '#1d2627', inTurn(duck, -0.7, [0.068, side * 0.019, 0.068]), shiny));
     [[-0.6, -0.27], [0.56, -0.27], [-0.6, 0.27], [0.56, 0.27]].forEach(([x, y]) => {
       const out = [Math.sign(x) * 0.05, Math.sign(y) * 0.05];
       put(tubeOf([[x, y, 0.15], [x + out[0] * 1.3, y + out[1] * 1.3, 0.11], [x + out[0], y + out[1], 0.05], [x + out[0] * 1.5, y + out[1] * 1.5, 0.018]], (part) => 0.04 - part * 0.016, { sides: 8, steps: 9 }), BRASS, [0, 0, 0], brass);
@@ -397,15 +397,15 @@ export const INDOOR = {
       put(drum(0.013, 0.013, 0.09, 9, 0.002), BRASS, [0.9, y / 2, 0.52], { turn: [HALF, 0, 0], ...brass });
       put(drum(0.018, 0.02, 0.03, 12, 0.004), BRASS, [0.9, y, 0.53], brass);
       [0, HALF].forEach((turn) => put(drum(0.008, 0.008, 0.075, 8, 0.002), '#ffffff', [0.9, y, 0.553], { turn: [0, HALF, turn + 0.4, 'ZYX'], ...shiny }));
-      put(orb(0.012, 9), y > 0 ? '#e0407f' : '#4a9fd4', [0.9, y, 0.56], shiny);
+      put(orb(0.012, 9), y > 0 ? '#60b3c0' : '#4a9fd4', [0.9, y, 0.56], shiny);
     });
     put(box(0.1, 0.86, 0.018, 0.012, 0.006), WOODS.light, [0.3, 0, 0.487], wood);
-    put(box(0.07, 0.1, 0.028, 0.02, 0.01), '#ffb0d0', [0.3, -0.12, 0.51], shiny);
+    put(box(0.07, 0.1, 0.028, 0.02, 0.01), '#c0e9ef', [0.3, -0.12, 0.51], shiny);
     candle(put, [0.3, 0.13, 0.496], 0.05, 0.026, '#fff1dc');
     put(web('tub towel', [12, 22], (u, v) => {
       const over = v < 0.42 ? [-0.425 - 0.004 * Math.sin(u * 14), 0.17 + v * 0.71] : v < 0.58 ? [mix(-0.42, -0.35, (v - 0.42) / 0.16), 0.468 + 0.028 * Math.sin(((v - 0.42) / 0.16) * Math.PI)] : [-0.345 + 0.01 * (v - 0.58), 0.47 - (v - 0.58) * 0.35];
       return [(u - 0.5) * 0.3, over[0], over[1]];
-    }, { map: [0.3, 0.6], tone: (u, v) => (v > 0.07 && v < 0.15 ? [0.95, 0.3, 0.55] : [1, 1, 1]) }), '#fff6fa', [-0.18, 0, 0], felt);
+    }, { map: [0.3, 0.6], tone: (u, v) => (v > 0.07 && v < 0.15 ? [0.95, 0.3, 0.55] : [1, 1, 1]) }), '#f8fcfd', [-0.18, 0, 0], felt);
   },
   table(put, {
     length, seed, tint, theme = 'dining', floor,
@@ -430,7 +430,7 @@ export const INDOOR = {
   },
   plant(put, { seed }) {
     const some = chaos(seed);
-    const color = pick(['#e2745c', '#f1b9cf', '#6f9bb8', '#fff3e6'], seed);
+    const color = pick(['#e2745c', '#e9d1c1', '#6f9bb8', '#fff3e6'], seed);
     put(spun('saucer pot', [[0, 0], [0.2, 0], [0.235, 0.024], [0.225, 0.03], [0, 0.02]], 30, 0.004), shade(color, 0.12), [0, 0, 0], stone);
     put(web('pot', [40, 14], (u, v) => {
       const profile = [[0, 0.02], [0.155, 0.02], [0.17, 0.04], [0.205, 0.14], [0.226, 0.24], [0.248, 0.246], [0.254, 0.262], [0.254, 0.305], [0.244, 0.316], [0.222, 0.312], [0.215, 0.27], [0, 0.268]];
@@ -463,24 +463,24 @@ export const INDOOR = {
     put(web('screen', [2, 8], (u, v) => [(u - 0.5) * 0.83, (v - 0.5) * 0.48, 0], { tone: (u, v) => [mix(1, 0.2, v), mix(0.45, 0.42, v), mix(0.55, 0.92, v)] }), '#ffffff', at(0, 0.006, 0.026), { ...flat, ...shiny });
     const hills = (name, wave) => web(name, [36, 1], (u, v) => [(u - 0.5) * 0.83, -0.24 + v * wave(u), 0]);
     put(drum(0.058, 0.058, 0.001, 30, 0), '#fff0a0', at(0.19, 0.11, 0.0268), { ...flat, ...shiny });
-    put(hills('far hills', (u) => 0.17 + 0.045 * Math.sin(u * 7 + 0.6)), '#ec7bb0', at(0, 0.006, 0.0276), { ...flat, ...shiny });
-    put(hills('mid hills', (u) => 0.12 + 0.04 * Math.sin(u * 9 + 3)), '#a45bb0', at(0, 0.006, 0.0282), { ...flat, ...shiny });
+    put(hills('far hills', (u) => 0.17 + 0.045 * Math.sin(u * 7 + 0.6)), '#9d92d5', at(0, 0.006, 0.0276), { ...flat, ...shiny });
+    put(hills('mid hills', (u) => 0.12 + 0.04 * Math.sin(u * 9 + 3)), '#746c9f', at(0, 0.006, 0.0282), { ...flat, ...shiny });
     put(hills('near hills', (u) => 0.07 + 0.028 * Math.sin(u * 11 + 2)), '#3f8f94', at(0, 0.006, 0.0288), { ...flat, ...shiny });
     [[-0.3, 0.16], [0.02, 0.13]].forEach(([x, y]) => [-0.026, 0, 0.028].forEach((dx, i) => put(orb(0.026, 10), '#ffffff', at(x + dx, y + (i === 1 ? 0.01 : 0), 0.027), { turn: [lean, 0, 0], size: [1.1, i === 1 ? 0.9 : 0.62, 0.04] })));
     put(heartOf(0.13, 0.004, 0.002), '#ffffff', at(-0.17, 0.06, 0.029), { ...flat, ...shiny });
-    put(orb(0.006), '#ff4f7f', at(0.4, -0.262, 0.026), shiny);
+    put(orb(0.006), '#8472dc', at(0.4, -0.262, 0.026), shiny);
     put(box(0.09, 0.012, 0.004, 0.003, 0.001), '#8d849a', at(0, -0.262, 0.026), { ...flat, bin: 'metal' });
     put(box(0.05, 0.13, 0.016, 0.012, 0.005), '#2a2436', [0.36, -0.03, 0.312], { turn: [0, 0, 0.5] });
-    for (let i = 0; i < 6; i += 1) put(orb(0.005), i ? '#d9d3e0' : '#ff4f7f', inTurn([0.36, -0.03, 0.322], 0.5, [(i % 2) * 0.018 - 0.009, 0.045 - Math.floor(i / 2) * 0.026, 0]));
+    for (let i = 0; i < 6; i += 1) put(orb(0.005), i ? '#d9d3e0' : '#8472dc', inTurn([0.36, -0.03, 0.322], 0.5, [(i % 2) * 0.018 - 0.009, 0.045 - Math.floor(i / 2) * 0.026, 0]));
     put(web('pad', [18, 8], (u, v) => {
       const angle = u * TAU;
       return [Math.cos(angle) * v * 0.07, Math.sin(angle) * v * (0.035 + 0.012 * Math.cos(angle * 2)) - (Math.abs(Math.cos(angle)) > 0.7 ? 0.014 * v : 0), 0.018 * (1 - v ** 4)];
     }, { isRound: true }), '#f4eef6', [-0.33, -0.04, 0.303], { turn: [0, 0, -0.3] });
-    [[-0.033, 0.004, '#4a4456'], [0.026, 0.012, '#e0407f'], [0.04, -0.002, '#4a9fd4']].forEach(([dx, dy, color]) => put(orb(0.009, 8), color, inTurn([-0.33, -0.04, 0.322], -0.3, [dx, dy, 0]), shiny));
+    [[-0.033, 0.004, '#4a4456'], [0.026, 0.012, '#7060c0'], [0.04, -0.002, '#4a9fd4']].forEach(([dx, dy, color]) => put(orb(0.009, 8), color, inTurn([-0.33, -0.04, 0.322], -0.3, [dx, dy, 0]), shiny));
   },
   shelf(put, { seed }) {
     const some = chaos(seed);
-    const colors = ['#d9437f', '#4a7fb5', '#f0b23c', '#5b9b63', '#8a55c2', '#e97a4d', '#f4e6d6', '#2f8f8c'];
+    const colors = ['#ca8e52', '#4a7fb5', '#f0b23c', '#5b9b63', '#8a55c2', '#e97a4d', '#f4e6d6', '#2f8f8c'];
     put(box(0.94, 0.03, 0.6, 0.006, 0.004), WOODS.dark, [0, 0.365, 0.32], wood);
     [-0.455, 0.455].forEach((x) => {
       put(box(0.045, 0.44, 0.6, 0.008, 0.005), WOODS.warm, [x, 0.16, 0.31], wood);
@@ -524,8 +524,8 @@ export const INDOOR = {
       vase(put, [0.33, 0.19, top], seed, 0.95);
     } else {
       put(box(0.2, 0.03, 0.24, 0.012, 0.006), BRASS, [-0.3, 0.24, top + 0.12], { turn: [-0.3, 0, 0], ...brass });
-      put(box(0.16, 0.01, 0.2, 0.004, 0.002), '#ffd9e8', [-0.3, 0.224, top + 0.123], { turn: [-0.3, 0, 0] });
-      put(heartOf(0.1, 0.006), '#e0407f', [-0.3, 0.214, top + 0.125], { turn: [HALF - 0.3, 0, 0] });
+      put(box(0.16, 0.01, 0.2, 0.004, 0.002), '#fbecdd', [-0.3, 0.224, top + 0.123], { turn: [-0.3, 0, 0] });
+      put(heartOf(0.1, 0.006), '#ce4853', [-0.3, 0.214, top + 0.125], { turn: [HALF - 0.3, 0, 0] });
       let x = -0.12;
       for (let i = 0; i < 5; i += 1) {
         const thick = 0.045 + (i % 2) * 0.014;
@@ -537,7 +537,7 @@ export const INDOOR = {
     }
   },
   lamp(put, { seed }) {
-    const trim = pick(['#e8679f', '#5aa7a3', '#8a55c2'], seed);
+    const trim = pick(['#dbc074', '#5aa7a3', '#8a55c2'], seed);
     put(spun('lamp foot', [[0, 0], [0.19, 0], [0.195, 0.012], [0.17, 0.026], [0.13, 0.03], [0.12, 0.044], [0.05, 0.06], [0.03, 0.09], [0, 0.09]], 34, 0.004), BRASS, [0, 0, 0], brass);
     put(spun('lamp stem', [[0, 0], [0.016, 0], [0.016, 0.1], [0.034, 0.125], [0.034, 0.145], [0.015, 0.17], [0.015, 0.36], [0.026, 0.375], [0.015, 0.39], [0.013, 0.48], [0, 0.48]], 16, 0.004), BRASS, [0, 0, 0.08], brass);
     const pleated = (name, grow, tall) => web(name, [96, 5], (u, v) => {
@@ -572,10 +572,10 @@ export const INDOOR = {
     put(box(0.4, 0.01, 0.045, 0.012, 0.003), '#ff9440', [0, -0.341, 0.15], shiny);
     put(drum(0.013, 0.013, 0.46, 9, 0.004), STEEL, [0, -0.38, 0.32], { turn: [0, HALF, 0], ...brass });
     [-0.19, 0.19].forEach((x) => put(drum(0.009, 0.009, 0.05, 7, 0), STEEL, [x, -0.355, 0.32], { turn: [HALF, 0, 0], ...brass }));
-    put(web('tea towel', [8, 14], (u, v) => [(u - 0.5) * 0.12, v < 0.5 ? -0.396 : -0.362, v < 0.5 ? 0.17 + v * 0.32 : 0.33 - (v - 0.5) * 0.2], { map: [0.12, 0.3], tone: (u, v) => (Math.floor(u * 6) % 2 && Math.floor(v * 16) % 2 ? [0.9, 0.25, 0.5] : [1, 1, 1]) }), '#fff6fa', [0.1, 0, 0], cloth);
+    put(web('tea towel', [8, 14], (u, v) => [(u - 0.5) * 0.12, v < 0.5 ? -0.396 : -0.362, v < 0.5 ? 0.17 + v * 0.32 : 0.33 - (v - 0.5) * 0.2], { map: [0.12, 0.3], tone: (u, v) => (Math.floor(u * 6) % 2 && Math.floor(v * 16) % 2 ? [0.9, 0.25, 0.5] : [1, 1, 1]) }), '#fef8f7', [0.1, 0, 0], cloth);
     [-0.33, -0.2, 0.2, 0.33].forEach((x, i) => {
       put(drum(0.034, 0.034, 0.012, 16, 0.003), STEEL, [x, -0.323, 0.43], { turn: [HALF, 0, 0], ...brass });
-      put(drum(0.026, 0.024, 0.03, 14, 0.005), '#e0407f', [x, -0.342, 0.43], { turn: [HALF, 0, 0], ...shiny });
+      put(drum(0.026, 0.024, 0.03, 14, 0.005), '#d06a50', [x, -0.342, 0.43], { turn: [HALF, 0, 0], ...shiny });
       put(box(0.005, 0.006, 0.026, 0.002, 0.001), '#ffffff', [x + Math.sin(i) * 0.008, -0.36, 0.43 + Math.cos(i) * 0.006], { turn: [0, i * 0.7, 0] });
     });
     [[-0.2, -0.085], [0.2, -0.085], [-0.2, 0.2], [0.2, 0.2]].forEach(([x, y]) => {
@@ -601,7 +601,7 @@ export const INDOOR = {
     put(spun('pan', [[0, 0], [0.105, 0], [0.13, 0.034], [0.124, 0.036], [0.1, 0.01], [0, 0.008]], 30, 0.003), '#3a3344', pan, brass);
     FRY(put, [pan[0] - 0.02, pan[1] + 0.012, pan[2] + 0.009]);
     put(tubeOf([[pan[0] + 0.1, pan[1] - 0.075, 0.592], [pan[0] + 0.18, pan[1] - 0.14, 0.612], [pan[0] + 0.24, pan[1] - 0.19, 0.616]], (part) => 0.011 + part * 0.005, { sides: 8, flat: 0.7, steps: 7 }), WOODS.warm, [0, 0, 0], wood);
-    put(spun('saucepan', [[0, 0], [0.09, 0], [0.095, 0.008], [0.095, 0.075], [0.099, 0.08], [0.091, 0.08], [0.088, 0.02], [0, 0.02]], 28, 0.003), '#f08bb4', [0.2, 0.2, 0.566], shiny);
+    put(spun('saucepan', [[0, 0], [0.09, 0], [0.095, 0.008], [0.095, 0.075], [0.099, 0.08], [0.091, 0.08], [0.088, 0.02], [0, 0.02]], 28, 0.003), '#e6a595', [0.2, 0.2, 0.566], shiny);
     put(drum(0.088, 0.088, 0.004, 26, 0), '#d9432f', [0.2, 0.2, 0.622], shiny);
     [[0.03, 0.02], [-0.03, 0.03], [0, -0.035], [-0.045, -0.02]].forEach(([dx, dy], i) => put(orb(0.014, 9), pick(['#ff8f2f', '#8cc563'], i), [0.2 + dx, 0.2 + dy, 0.624], { size: [1.2, 1, 0.5] }));
     put(tubeOf([[0.2, 0.2, 0.62], [0.13, 0.25, 0.7], [0.08, 0.285, 0.76]], 0.007, { sides: 6, steps: 5 }), WOODS.light, [0, 0, 0], wood);
@@ -621,14 +621,14 @@ export const INDOOR = {
     });
     put(box(0.69, 0.4, 0.13, 0.02, 0.008), '#c9ecf4', [0, 0.14, 0.14], shiny);
     [['#6fb556', -0.22], ['#ff8f2f', -0.07], ['#e8434f', 0.08], ['#8a55c2', 0.22]].forEach(([color, x]) => apple(put, [x, 0.02, 0.22], color, 0.048));
-    bottle(put, [-0.27, 0.05, 0.285], '#fff6fb', 0.2, '#8fc7e8');
+    bottle(put, [-0.27, 0.05, 0.285], '#fef9f7', 0.2, '#8fc7e8');
     bottle(put, [-0.17, 0.08, 0.285], '#ff9d3f', 0.19, '#fff3dc');
     put(box(0.13, 0.1, 0.07, 0.01, 0.006), '#ffd84f', [-0.02, 0.04, 0.32], { grain: 'crumb' });
     [[0.2, 0.02], [0.27, 0.05], [0.21, 0.09]].forEach(([x, y]) => put(orb(0.03, 13), '#f4d3ae', [x, y, 0.315], { size: [1, 1, 1.25] }));
-    put(spun('leftover', [[0, 0], [0.07, 0], [0.09, 0.05], [0.082, 0.05], [0, 0.03]], 22, 0.004), '#f08bb4', [0.2, 0.06, 0.505], shiny);
+    put(spun('leftover', [[0, 0], [0.07, 0], [0.09, 0.05], [0.082, 0.05], [0, 0.03]], 22, 0.004), '#e6a895', [0.2, 0.06, 0.505], shiny);
     put(orb(0.06, 16), '#f2c96b', [0.2, 0.06, 0.54], { size: [1, 1, 0.5], grain: 'crumb' });
-    put(web('cake box', [4, 4], (u, v) => [(u - 0.5) * 0.24, (v - 0.5) * 0.2, 0.004 * Math.sin(u * 9)]), '#ffe3ee', [-0.17, 0.08, 0.59]);
-    put(box(0.24, 0.2, 0.08, 0.008, 0.004), '#ffc4de', [-0.17, 0.08, 0.547]);
+    put(web('cake box', [4, 4], (u, v) => [(u - 0.5) * 0.24, (v - 0.5) * 0.2, 0.004 * Math.sin(u * 9)]), '#fcebe6', [-0.17, 0.08, 0.59]);
+    put(box(0.24, 0.2, 0.08, 0.008, 0.004), '#f9d5ca', [-0.17, 0.08, 0.547]);
     const lean = -0.05;
     const door = (x, y, z) => inTurn([-0.41, -0.09, 0], lean, [x, y, z]);
     const flat = { turn: [0, 0, lean] };
@@ -640,10 +640,10 @@ export const INDOOR = {
       [0, 1, 2, 3].forEach((i) => (k ? bottle(put, door(0.064, -0.08 - i * 0.086, z + 0.006), pick(['#e8434f', '#f0b23c', '#6fb556', '#7a4326'], i), 0.17) : put(orb(0.026, 12), i % 2 ? '#fff4e6' : '#f4d3ae', door(0.064, -0.09 - i * 0.076, z + 0.036), { size: [1, 1, 1.25] })));
     });
     put(tubeOf([[0, 0, 0], [-0.04, 0, 0.02], [-0.045, 0, 0.12], [-0.04, 0, 0.22], [0, 0, 0.24]], 0.012, { sides: 8, steps: 14 }), STEEL, door(-0.024, -0.37, 0.34), { ...flat, ...brass });
-    [[-0.2, 0.6, '#e0407f'], [-0.13, 0.5, '#ffc93f'], [-0.3, 0.52, '#4a9fd4']].forEach(([y, z, color]) => put(heartOf(0.05, 0.006), color, door(-0.03, y, z), { turn: [HALF, 0, lean - HALF, 'ZYX'], ...shiny }));
+    [[-0.2, 0.6, '#ce4853'], [-0.13, 0.5, '#ffc93f'], [-0.3, 0.52, '#4a9fd4']].forEach(([y, z, color]) => put(heartOf(0.05, 0.006), color, door(-0.03, y, z), { turn: [HALF, 0, lean - HALF, 'ZYX'], ...shiny }));
     put(box(0.004, 0.1, 0.12, 0.002, 0.001), '#fff6d8', door(-0.028, -0.2, 0.52), flat);
     put(box(0.15, 0.1, 0.2, 0.006, 0.004), '#ffc93f', [0.22, 0.26, 0.87], { turn: [0, 0, -0.12] });
-    put(heartOf(0.08, 0.004, 0.002), '#e0407f', [0.214, 0.206, 0.88], { turn: [HALF, 0, -0.12, 'ZYX'] });
+    put(heartOf(0.08, 0.004, 0.002), '#ce4853', [0.214, 0.206, 0.88], { turn: [HALF, 0, -0.12, 'ZYX'] });
     put(box(0.1, 0.08, 0.004, 0.003, 0.001), '#ffffff', [0.22, 0.26, 0.972], { turn: [0, 0, -0.12] });
     BASKET(put, [-0.16, 0.17, 0.77]);
     put(box(0.07, 0.01, 0.02, 0.004, 0.003), deep, [0.27, -0.102, 0.745], shiny);
@@ -653,7 +653,7 @@ export const INDOOR = {
     const bricks = ['#c96350', '#b84f42', '#da7862', '#a94438', '#cf6e57'];
     const brick = (at, size) => put(box(...size, 0.012, 0.007), pick(bricks, some(0, 5)), at, { grain: 'brick' });
     put(box(0.97, 0.3, 0.63, 0.01, 0.006), '#e7cfc4', [0, 0.28, 0.315], stone);
-    put(box(0.56, 0.05, 0.46, 0.01, 0.004), '#3a2028', [0, 0.115, 0.26], { grain: 'brick' });
+    put(box(0.56, 0.05, 0.46, 0.01, 0.004), '#372723', [0, 0.115, 0.26], { grain: 'brick' });
     for (let row = 0; row < 6; row += 1) {
       const z = 0.06 + row * 0.089;
       [-1, 1].forEach((side) => {
@@ -666,7 +666,7 @@ export const INDOOR = {
       const angle = Math.PI * (0.08 + (i / 8) * 0.84);
       put(box(0.062, 0.18, 0.1, 0.012, 0.007), i === 4 ? '#fff1e4' : pick(bricks, i), [Math.cos(angle) * 0.29, 0.095, 0.36 + Math.sin(angle) * 0.2], { turn: [0, HALF - angle, 0], grain: 'brick' });
     }
-    put(heartOf(0.05, 0.008), '#e0407f', [0, 0.0, 0.565], { turn: [HALF, 0, 0], ...shiny });
+    put(heartOf(0.05, 0.008), '#ce4853', [0, 0.0, 0.565], { turn: [HALF, 0, 0], ...shiny });
     [[0.94, 0.4, 0.03, 0.642], [0.99, 0.46, 0.022, 0.668], [1.02, 0.5, 0.036, 0.696]].forEach(([wide, deep, tall, z]) => put(box(wide, deep, tall, 0.014, 0.009), '#fff3e8', [0, 0.18, z], wood));
     for (let i = 0; i < 15; i += 1) put(box(0.028, 0.012, 0.022, 0.005, 0.004), '#fff3e8', [-0.42 + i * 0.06, -0.022, 0.64]);
     put(box(0.98, 0.4, 0.035, 0.012, 0.008), '#a59aac', [0, -0.23, 0.018], stone);
@@ -690,16 +690,16 @@ export const INDOOR = {
     [[-0.02, -0.06, 0.34, 0], [-0.11, -0.05, 0.24, 1.2], [0.1, -0.06, 0.26, 2.4], [0.04, -0.11, 0.2, 3.6], [-0.06, -0.12, 0.17, 4.4], [0.15, -0.1, 0.13, 5.2], [-0.16, -0.09, 0.13, 0.7]].forEach(([x, y, tall, lean], i) => flame(put, [x, y, 0.17], tall, lean, i % 2 ? ['#ff6a2a', '#ffc247'] : ['#ff9a2e', '#ffec94']));
     const top = 0.714;
     candle(put, [-0.4, 0.19, top], 0.14);
-    candle(put, [-0.32, 0.22, top], 0.09, 0.026, '#ffd9e8');
+    candle(put, [-0.32, 0.22, top], 0.09, 0.026, '#fbe4dd');
     put(box(0.2, 0.026, 0.2, 0.012, 0.007), BRASS, [-0.12, 0.27, top + 0.1], { turn: [-0.24, 0, 0], ...brass });
     put(box(0.155, 0.01, 0.155, 0.004, 0.002), '#bfe6f5', [-0.12, 0.254, top + 0.103], { turn: [-0.24, 0, 0] });
-    put(heartOf(0.08, 0.005), '#e0407f', [-0.12, 0.246, top + 0.105], { turn: [HALF - 0.24, 0, 0] });
+    put(heartOf(0.08, 0.005), '#ce4853', [-0.12, 0.246, top + 0.105], { turn: [HALF - 0.24, 0, 0] });
     put(spun('mantel clock', [[0, 0], [0.075, 0], [0.075, 0.016], [0.06, 0.022], [0, 0.022]], 22, 0.003), WOODS.red, [0.11, 0.22, top], wood);
     put(drum(0.07, 0.07, 0.05, 26, 0.008), WOODS.red, [0.11, 0.22, top + 0.092], { turn: [HALF - 0.4, 0, 0], ...wood });
     put(drum(0.056, 0.056, 0.006, 24, 0.001), '#fffaf2', [0.11, 0.197, top + 0.102], { turn: [HALF - 0.4, 0, 0] });
     put(hoop(0.057, 0.006, 26), BRASS, [0.11, 0.195, top + 0.103], { turn: [HALF - 0.4, 0, 0], ...brass });
-    put(box(0.005, 0.004, 0.036, 0.001, 0.001), '#4a2636', [0.11, 0.187, top + 0.121], { turn: [-0.4, 0, 0] });
-    put(box(0.026, 0.004, 0.005, 0.001, 0.001), '#4a2636', [0.12, 0.193, top + 0.105], { turn: [-0.4, 0, 0] });
+    put(box(0.005, 0.004, 0.036, 0.001, 0.001), '#46302a', [0.11, 0.187, top + 0.121], { turn: [-0.4, 0, 0] });
+    put(box(0.026, 0.004, 0.005, 0.001, 0.001), '#46302a', [0.12, 0.193, top + 0.105], { turn: [-0.4, 0, 0] });
     vase(put, [0.36, 0.2, top], seed, 0.9);
     put(drum(0.05, 0.045, 0.014, 14, 0.003), IRON, [0.4, -0.18, 0.05]);
     [[-0.02, 0.0], [0.02, 0.012], [0, -0.022]].forEach(([dx, dy], i) => {

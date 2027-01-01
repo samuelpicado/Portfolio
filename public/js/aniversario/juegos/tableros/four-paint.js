@@ -11,8 +11,8 @@ const HEART = 'M0 34C-28 13-40-1-40-16C-40-29-31-37-20-37C-11-37-4-32 0-24C4-32 
 const SPARK = 'M0-44C5-12 12-5 44 0C12 5 5 12 0 44C-5 12-12 5-44 0C-12-5-5-12 0-44Z';
 
 const COATS = {
-  rose: { light: '#ff8adb', body: '#ec0fa6', deep: '#9d0069', plate: ['#c40085', '#f537b6'], sign: ['#ff9fe0', '#d4008f'], dark: 'rgba(96, 0, 62, .7)', path: HEART },
-  chrome: { light: '#ffffff', body: '#dcd6e2', deep: '#8d8498', plate: ['#b3abbd', '#f4f1f7'], sign: ['#ffffff', '#a59cb0'], dark: 'rgba(62, 48, 76, .62)', path: HEART },
+  rose: { light: '#f6c193', body: '#cd2432', deep: '#83101a', plate: ['#a51421', '#e1414e'], sign: ['#f8cca6', '#b41623'], dark: 'rgba(28, 55, 68, .7)', path: HEART },
+  chrome: { light: '#ffffff', body: '#dcd6e2', deep: '#8d8498', plate: ['#b3abbd', '#f4f1f7'], sign: ['#ffffff', '#a59cb0'], dark: 'rgba(54, 65, 70, .62)', path: HEART },
   gold: { light: '#fff0bd', body: '#f0b844', deep: '#a3650f', plate: ['#cd8c22', '#ffd77c'], sign: ['#fff4cd', '#c98518'], dark: 'rgba(92, 48, 0, .62)', path: SPARK },
 };
 export const WHO = ['rose', 'chrome', 'gold'];
@@ -130,8 +130,8 @@ export function paintPanel(brush, cell) {
 
   eachHole(cell, (x, y) => {
     const dim = brush.createRadialGradient(x, y + cell * 0.12, cell * 0.24, x, y + cell * 0.06, cell * 0.47);
-    dim.addColorStop(0, 'rgba(34, 0, 28, 0)');
-    dim.addColorStop(1, 'rgba(34, 0, 28, .66)');
+    dim.addColorStop(0, 'rgba(6, 16, 32, 0)');
+    dim.addColorStop(1, 'rgba(6, 16, 32, .66)');
     brush.fillStyle = dim;
     brush.beginPath();
     brush.arc(x, y, cell * (HOLE + 0.01), 0, Math.PI * 2);
@@ -139,13 +139,13 @@ export function paintPanel(brush, cell) {
   });
 
   brush.save();
-  brush.fillStyle = blend(brush, [0, -rim], [wide * 0.3, tall + rim], ['#8f3180', '#64205a', '#461240']);
+  brush.fillStyle = blend(brush, [0, -rim], [wide * 0.3, tall + rim], ['#3f88dc', '#2764b4', '#194687']);
   brush.fill(shape, 'evenodd');
   brush.clip(shape, 'evenodd');
-  brush.fillStyle = blend(brush, [0, 0], [wide, tall], ['rgba(255, 190, 236, .3)', 'rgba(255, 190, 236, .02)', 'rgba(255, 190, 236, .13)', 'rgba(255, 190, 236, 0)']);
+  brush.fillStyle = blend(brush, [0, 0], [wide, tall], ['rgba(206, 230, 255, .3)', 'rgba(206, 230, 255, .02)', 'rgba(206, 230, 255, .13)', 'rgba(206, 230, 255, 0)']);
   brush.fillRect(-rim, -rim, wide + rim * 2, tall + rim * 2);
   brush.lineWidth = cell * 0.05;
-  brush.strokeStyle = blend(brush, [0, -rim], [0, tall + rim], ['rgba(255, 206, 242, .95)', 'rgba(255, 206, 242, .16)', 'rgba(28, 0, 24, .75)']);
+  brush.strokeStyle = blend(brush, [0, -rim], [0, tall + rim], ['rgba(214, 234, 255, .95)', 'rgba(214, 234, 255, .16)', 'rgba(4, 16, 40, .75)']);
   brush.stroke(outer());
   brush.restore();
 
@@ -157,8 +157,8 @@ export function paintPanel(brush, cell) {
       brush.arc(x, y, cell * size, 0, Math.PI * 2);
       brush.stroke();
     };
-    ring(HOLE + 0.016, 0.036, ['#220520', '#54184b', '#c96bb4']);
-    ring(HOLE + 0.044, 0.018, ['rgba(255, 200, 240, .1)', 'rgba(255, 200, 240, .2)', 'rgba(255, 214, 245, .7)']);
+    ring(HOLE + 0.016, 0.036, ['#0a1c3a', '#1d4684', '#7db2ec']);
+    ring(HOLE + 0.044, 0.018, ['rgba(200, 226, 255, .1)', 'rgba(200, 226, 255, .2)', 'rgba(220, 238, 255, .7)']);
   });
 }
 
@@ -172,8 +172,8 @@ export function paintBar(brush, cell) {
 
 export function paintBase(brush, cell, density) {
   const [wide, tall, rim] = [cell * COLUMNS, cell * ROWS, cell * RIM];
-  castShadow(brush, { blur: cell * 0.6, drop: cell * 0.34, color: 'rgba(92, 16, 64, .42)', density }, (some) => some.fillRect(-rim, 0, wide + rim * 2, tall + cell * 0.3));
-  castShadow(brush, { blur: cell * 0.16, drop: cell * 0.05, color: 'rgba(92, 16, 64, .5)', density }, (some) => {
+  castShadow(brush, { blur: cell * 0.6, drop: cell * 0.34, color: 'rgba(22, 44, 66, .42)', density }, (some) => some.fillRect(-rim, 0, wide + rim * 2, tall + cell * 0.3));
+  castShadow(brush, { blur: cell * 0.16, drop: cell * 0.05, color: 'rgba(22, 44, 66, .5)', density }, (some) => {
     [-rim - cell * (POST / 2), wide + rim + cell * (POST / 2)].forEach((x) => {
       some.beginPath();
       some.ellipse(x, tall + rim + cell * LEGS, cell * 0.3, cell * 0.07, 0, 0, Math.PI * 2);

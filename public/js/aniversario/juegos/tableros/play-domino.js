@@ -264,7 +264,7 @@ export default {
       if (!isDouble) return;
       navigator.vibrate?.(20);
       const [x, y] = tiles[own].userData.home;
-      spray.ripple([x, y, 0.02], { wide: 1.7, color: '#ffd9ee' });
+      spray.ripple([x, y, 0.02], { wide: 1.7, color: '#dcecfb' });
     }
 
     async function drawUntil(side) {

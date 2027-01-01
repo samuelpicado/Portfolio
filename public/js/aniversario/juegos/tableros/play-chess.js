@@ -9,7 +9,7 @@ const WORTH = { [PAWN]: 1, [KNIGHT]: 3, [BISHOP]: 3, [ROOK]: 5, [QUEEN]: 9, [KIN
 const START = { [KNIGHT]: 2, [BISHOP]: 2, [ROOK]: 2, [QUEEN]: 1 };
 const CHOICES = [[QUEEN, 'Dama'], [KNIGHT, 'Caballo'], [ROOK, 'Torre'], [BISHOP, 'Alfil']].map(([kind, label]) => ({ kind, label, tall: TALL[kind] }));
 const TRAY = { wide: 8, tall: 8, thick: 0.5, rim: 0.5 };
-const CHECKS = { light: ['#ffe9f2', '#ffd6e6'], dark: ['#c679a9', '#ad5b91'], seams: ['rgba(255, 255, 255, .8)', 'rgba(96, 22, 78, .34)'] };
+const CHECKS = { light: ['#f8ecd6', '#eedcbb'], dark: ['#bd8f63', '#a5774d'], seams: ['rgba(255, 255, 255, .8)', 'rgba(84, 50, 22, .34)'] };
 const SMALL = 0.53;
 const nameOf = (square) => `${'abcdefgh'[square & 7]}${(square >> 3) + 1}`;
 const kingOf = (board, side) => board.indexOf(KING + side * 8);

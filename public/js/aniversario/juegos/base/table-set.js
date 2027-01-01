@@ -87,7 +87,7 @@ export function trayPieces({ wide, tall, thick, rim = 0.5, radius = 0.45 }) {
   ];
 }
 
-export function tray(stage, { coat = 'plum', trim = 'chrome', parent, ...sizes }) {
+export function tray(stage, { coat = 'walnut', trim = 'chrome', parent, ...sizes }) {
   const { coats } = stage;
   const { thick } = sizes;
   const [body, edge, belt] = trayPieces(sizes).map((make) => make());
@@ -97,14 +97,14 @@ export function tray(stage, { coat = 'plum', trim = 'chrome', parent, ...sizes }
 }
 
 export function sheet(stage, map, wide, tall, { z = 0, gloss = true, ...options } = {}) {
-  const material = stage.keep(gloss ? stage.kit.shiny({ map, color: '#fbf4f8', roughness: 0.6, envMapIntensity: 0.1, clearcoat: 0.12, specularIntensity: 0.5, ...options }) : new THREE.MeshLambertMaterial({ map, ...options }));
+  const material = stage.keep(gloss ? stage.kit.shiny({ map, color: '#f8f8f4', roughness: 0.6, envMapIntensity: 0.1, clearcoat: 0.12, specularIntensity: 0.5, ...options }) : new THREE.MeshLambertMaterial({ map, ...options }));
   return stage.add(new THREE.PlaneGeometry(wide, tall), material, { at: [0, 0, z], casts: false });
 }
 
 export const checks = (stage, name = 'checks', options = {}) => stage.painting(name, () => paintChecks(options));
 
 function paintChecks({
-  size = FINE, light = ['#ffeaf3', '#ffd3e5'], dark = ['#7c3473', '#531a4e'], seams = ['rgba(255, 255, 255, .85)', 'rgba(38, 2, 34, .5)'], isDarkFirst = true,
+  size = FINE, light = ['#f7ecd6', '#ecdcbc'], dark = ['#417a6b', '#2b5b50'], seams = ['rgba(255, 255, 255, .85)', 'rgba(8, 32, 26, .5)'], isDarkFirst = true,
 }) {
   return blank(size, size, (brush) => {
     const cell = size / 8;
@@ -124,7 +124,7 @@ function paintChecks({
         const seed = (row * 37 + column * 61) % 17;
         for (let i = 0; i < 26; i += 1) {
           const wave = Math.sin(i * 0.9 + seed) * 0.05;
-          brush.strokeStyle = isDark ? `rgba(255, 180, 228, ${0.03 + ((i * 7 + seed) % 5) * 0.012})` : `rgba(214, 96, 150, ${0.025 + ((i * 7 + seed) % 5) * 0.012})`;
+          brush.strokeStyle = isDark ? `rgba(206, 240, 222, ${0.03 + ((i * 7 + seed) % 5) * 0.012})` : `rgba(150, 108, 58, ${0.025 + ((i * 7 + seed) % 5) * 0.012})`;
           brush.beginPath();
           brush.moveTo(x, y + cell * (i / 25 + wave));
           brush.bezierCurveTo(x + cell * 0.3, y + cell * (i / 25 + wave + 0.03), x + cell * 0.7, y + cell * (i / 25 + wave - 0.05), x + cell, y + cell * (i / 25 + wave * 0.4));
@@ -147,7 +147,7 @@ export function letterFrame(stage, wide, rim, isTurned = false) {
     brush.font = `600 ${unit * 0.25}px Bricolage, sans-serif`;
     brush.textAlign = 'center';
     brush.textBaseline = 'middle';
-    brush.fillStyle = '#ffd6ec';
+    brush.fillStyle = '#d5e6df';
     for (let i = 0; i < 8; i += 1) {
       const along = (rim + i + 0.5) * unit;
       [rim * 0.46, side - rim * 0.46].forEach((across) => {

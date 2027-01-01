@@ -96,7 +96,7 @@ export function createFour(table, {
     brush.imageSmoothingQuality = 'high';
     brush.drawImage(game.picture, (wide - naturalWidth * zoom) / 2, (tall - naturalHeight * zoom) / 2, naturalWidth * zoom, naturalHeight * zoom);
     if (!isLit) {
-      brush.fillStyle = 'rgba(58, 12, 52, .74)';
+      brush.fillStyle = 'rgba(14, 34, 70, .74)';
       brush.fillRect(0, 0, wide, tall);
     }
     brush.restore();
@@ -143,7 +143,7 @@ export function createFour(table, {
     discs.forEach((disc) => {
       drawDisc(disc, 1 + (disc.isLucky ? game.glow * 0.045 * (1 + Math.sin(game.beat * 7)) : 0));
       if (game.glow && !disc.isLucky && !game.isOpen) {
-        context.fillStyle = `rgba(46, 8, 42, ${0.56 * game.glow})`;
+        context.fillStyle = `rgba(10, 26, 54, ${0.56 * game.glow})`;
         context.beginPath();
         context.arc((disc.x + 0.5) * cell, (disc.y + 0.5) * cell, cell * DISC, 0, Math.PI * 2);
         context.fill();
@@ -163,7 +163,7 @@ export function createFour(table, {
       context.lineCap = 'round';
       context.lineWidth = cell * 0.1;
       context.strokeStyle = 'rgba(255, 255, 255, .94)';
-      context.shadowColor = '#ff4fc6';
+      context.shadowColor = '#f3725b';
       context.shadowBlur = cell * 0.3 * density;
       context.beginPath();
       context.moveTo(fromX, fromY);
@@ -173,7 +173,7 @@ export function createFour(table, {
     }
     const { hand } = game;
     if (hand.size > 0.01) {
-      castShadow(context, { blur: cell * 0.16, drop: cell * 0.12, color: `rgba(92, 16, 64, ${0.42 * hand.size})`, density }, (some) => {
+      castShadow(context, { blur: cell * 0.16, drop: cell * 0.12, color: `rgba(22, 44, 66, ${0.42 * hand.size})`, density }, (some) => {
         some.beginPath();
         some.arc((hand.x + 0.5) * cell, (HAND + 0.5) * cell, cell * DISC * 0.94 * hand.size, 0, Math.PI * 2);
         some.fill();

@@ -62,12 +62,12 @@ export function book(put, [x, y, z], color, { tall = 0.17, deep = 0.14, thick = 
 }
 export function openBook(put, at, lean, size = 1) {
   const page = web('open page', [8, 6], (u, v) => [u * 0.13, (v - 0.5) * 0.18, 0.004 + 0.022 * Math.sin(Math.PI * u ** 0.6) * (1 - u * 0.35)], { map: [1, 1] });
-  put(box(0.29, 0.2, 0.012, 0.01, 0.004), '#a83a5e', at, { turn: [0, 0, lean], size, grain: 'hide' });
+  put(box(0.29, 0.2, 0.012, 0.01, 0.004), '#9d5745', at, { turn: [0, 0, lean], size, grain: 'hide' });
   [1, -1].forEach((side) => put(page, '#fffaf0', inTurn(at, lean, [0, 0, 0.006 * size]), { turn: [0, 0, lean], size: [side * size, size, size] }));
   for (let i = 0; i < 6; i += 1) {
     [-1, 1].forEach((side) => put(box(i === 5 ? 0.05 : 0.085, 0.004, 0.002, 0.001, 0.001), '#a08a94', inTurn(at, lean, [side * 0.066 * size, (0.06 - i * 0.022) * size, 0.03 * size]), { turn: [0, side * 0.06, lean], size }));
   }
-  put(box(0.012, 0.16, 0.003, 0.002, 0.001), '#e0407f', inTurn(at, lean, [0.012 * size, -0.05 * size, 0.03 * size]), { turn: [0, 0, lean], size });
+  put(box(0.012, 0.16, 0.003, 0.002, 0.001), '#d06a50', inTurn(at, lean, [0.012 * size, -0.05 * size, 0.03 * size]), { turn: [0, 0, lean], size });
 }
 export function flower(put, [x, y, z], color, size = 0.05, { petals = 6, lean = [0, 0], heart = '#ffc93f' } = {}) {
   const petal = web('petal', [2, 4], (u, v) => {
@@ -91,7 +91,7 @@ export function rose(put, [x, y, z], color, size = 0.05) {
   }, { tone: (u, v) => (v > 0.7 ? [1.12, 1.12, 1.12] : [0.62, 0.5, 0.55]) });
   [[5, 1.1, 0], [4, 0.76, 0.2], [3, 0.46, 0.42]].forEach(([count, wide, rise], ring) => round(count, (angle) => put(curl, pale(color, ring * 0.04), [x, y, z + rise * size], { turn: [0, 0.16 - ring * 0.1, angle, 'ZYX'], size: [wide * size, wide * size, size * 0.8] }), ring * 0.7));
 }
-export function plate(put, [x, y, z], food, line = '#e8679f', size = 1) {
+export function plate(put, [x, y, z], food, line = '#81afce', size = 1) {
   put(spun('plate', [[0, 0], [0.09, 0], [0.15, 0.018], [0.155, 0.024], [0.147, 0.026], [0.092, 0.011], [0, 0.011]], 30, 0.003), '#ffffff', [x, y, z], { size });
   put(hoop(0.137, 0.0032, 34), line, [x, y, z + 0.0225 * size], { size });
   FOODS[food]?.(put, [x, y, z + 0.011 * size], size);
@@ -106,7 +106,7 @@ const FOODS = {
       shape.closePath();
       return slab(shape, 0.016, 0.003, { segments: 1, curve: 4 });
     });
-    ['#f7c98a', '#ff9ecb', '#f7c98a', '#fff7fa'].forEach((color, i) => put(slice, color, [x, y, z + 0.012 + i * 0.021], { grain: i % 2 ? 'plain' : 'crumb' }));
+    ['#f7c98a', '#f8cca5', '#f7c98a', '#fefbf8'].forEach((color, i) => put(slice, color, [x, y, z + 0.012 + i * 0.021], { grain: i % 2 ? 'plain' : 'crumb' }));
     berry(put, [x + 0.03, y, z + 0.1], 0.02);
   },
   cookies(put, [x, y, z]) {
@@ -140,7 +140,7 @@ export function berry(put, [x, y, z], size) {
   put(web('berry', [14, 9], (u, v) => {
     const reach = Math.sin(Math.PI * v ** 0.72) * (0.86 + 0.14 * v);
     return [Math.cos(u * TAU) * reach, Math.sin(u * TAU) * reach, 1.2 - v * 2.3 + (v < 0.1 ? -0.1 : 0)];
-  }, { isRound: true, tone: (u, v) => ((Math.round(u * 14) + Math.round(v * 9)) % 3 === 0 && v > 0.2 && v < 0.9 ? [1, 0.95, 0.5] : [1, 1, 1]) }), '#e2183e', [x, y, z], { size, turn: [Math.PI, 0, 0] });
+  }, { isRound: true, tone: (u, v) => ((Math.round(u * 14) + Math.round(v * 9)) % 3 === 0 && v > 0.2 && v < 0.9 ? [1, 0.95, 0.5] : [1, 1, 1]) }), '#ce4d2c', [x, y, z], { size, turn: [Math.PI, 0, 0] });
   round(5, (angle) => leaf(put, [x, y, z + size * 1.05], [0, 0.25, angle], size * 0.9, '#5aa63f', { broad: 0.3 }));
 }
 export function apple(put, [x, y, z], color, size = 0.05) {
@@ -157,16 +157,16 @@ export function cup(put, [x, y, z], color = '#fff7ee', drink = '#7a4326', lean =
   put(spun('cup', [[0, 0], [0.032, 0], [0.036, 0.008], [0.056, 0.04], [0.06, 0.08], [0.0545, 0.08], [0.05, 0.044], [0, 0.03]], 24, 0.003), color, [x, y, z + 0.009]);
   put(drum(0.0535, 0.0535, 0.004, 22, 0), drink, [x, y, z + 0.079], shiny);
   put(tube('cup ear', [[0, 0, 0.026], [0.034, 0, 0.024], [0.04, 0, -0.004], [0.026, 0, -0.026], [0, 0, -0.022]], 0.0075, { sides: 6, steps: 12 }), color, inTurn([x, y, z + 0.055], lean, [0.054, 0, 0]), { turn: [0, 0, lean] });
-  put(hoop(0.0585, 0.0022, 24), '#e8679f', [x, y, z + 0.083]);
+  put(hoop(0.0585, 0.0022, 24), '#db8974', [x, y, z + 0.083]);
   put(web('foam', [14, 3], (u, v) => [Math.cos(u * TAU) * v * (0.5 + 0.12 * Math.cos(u * TAU * 2)), Math.sin(u * TAU) * v * 0.5, 0.08 * (1 - v)], { isRound: true }), '#ffe9cf', [x - 0.004, y + 0.004, z + 0.081], { size: [0.05, 0.05, 0.03] });
 }
-export function wine(put, [x, y, z], color = '#c22350') {
-  put(spun('wine', [[0, 0], [0.042, 0], [0.042, 0.004], [0.008, 0.012], [0.006, 0.075], [0.03, 0.095], [0.048, 0.13], [0.043, 0.185], [0.04, 0.185], [0.044, 0.13], [0.026, 0.1], [0, 0.095]], 22, 0.002), '#f3e9f2', [x, y, z], shiny);
+export function wine(put, [x, y, z], color = '#aa313b') {
+  put(spun('wine', [[0, 0], [0.042, 0], [0.042, 0.004], [0.008, 0.012], [0.006, 0.075], [0.03, 0.095], [0.048, 0.13], [0.043, 0.185], [0.04, 0.185], [0.044, 0.13], [0.026, 0.1], [0, 0.095]], 22, 0.002), '#f2ecea', [x, y, z], shiny);
   put(spun('sip', [[0, 0.1], [0.024, 0.102], [0.0415, 0.128], [0.0425, 0.138], [0, 0.138]], 20, 0.002), color, [x, y, z], shiny);
 }
 export function vase(put, [x, y, z], seed, size = 1) {
-  const colors = pick([['#ff6fb1', '#ffd15c', '#ff8f7a'], ['#b58af0', '#ffffff', '#ff9ecb'], ['#ff5f6d', '#ffb0c8', '#fff1a8']], seed);
-  put(spun('vase', [[0, 0], [0.034, 0], [0.056, 0.035], [0.052, 0.075], [0.026, 0.108], [0.028, 0.12], [0.038, 0.13], [0.034, 0.13], [0.022, 0.116], [0, 0.11]], 24, 0.004), pick(['#c9e4ea', '#f7d9e6', '#8fb8d8'], seed), [x, y, z], { size, ...shiny });
+  const colors = pick([['#f58c79', '#ffd15c', '#ff8f7a'], ['#b58af0', '#ffffff', '#f8cca5'], ['#ff5f6d', '#f9d5b6', '#fff1a8']], seed);
+  put(spun('vase', [[0, 0], [0.034, 0], [0.056, 0.035], [0.052, 0.075], [0.026, 0.108], [0.028, 0.12], [0.038, 0.13], [0.034, 0.13], [0.022, 0.116], [0, 0.11]], 24, 0.004), pick(['#c9e4ea', '#f4e1dc', '#8fb8d8'], seed), [x, y, z], { size, ...shiny });
   put(hoop(0.0555, 0.003, 24), '#ffffff', [x, y, z + 0.05 * size], { size });
   for (let i = 0; i < 5; i += 1) {
     const angle = i * 2.5 + seed;

@@ -8,10 +8,10 @@ const RIM = 0.4;
 export const CHIP = { radius: 0.3, high: 0.082 };
 const CREAM = '#ffeecb';
 const INKS = [
-  { body: '#fff3ea', deep: '#f3d6cf', spot: '#e0008f', ink: '#b3006f' },
-  { body: '#e6188f', deep: '#b00069', spot: '#fff3e6', ink: '#c4007c' },
+  { body: '#fff3ea', deep: '#f3d6cf', spot: '#2f6fb5', ink: '#1f4f86' },
+  { body: '#d8402f', deep: '#9c2519', spot: '#fff3e6', ink: '#b02c1f' },
   { body: '#6a2bb0', deep: '#471783', spot: '#fff3e6', ink: '#5a2299' },
-  { body: '#2b1030', deep: '#160518', spot: '#f0b94e', ink: '#2b1030' },
+  { body: '#24282e', deep: '#101317', spot: '#f0b94e', ink: '#24282e' },
 ];
 
 export function layoutOf(width, height, many) {
@@ -128,7 +128,7 @@ export function paintFelt(layout) {
     writeArc(brush, 'El blackjack paga 3 a 2', { x: 0, y: -y, radius, size, color: '#ffdf9c' });
     writeArc(brush, 'La web pide con 16 y se queda con 17', { x: 0, y: -y + size * 1.16, radius: radius + size, size: size * 0.54, color: 'rgba(255, 238, 203, .86)' });
     seats.forEach(({ x, y: at, bets: [[bx, by]] }, side) => {
-      const color = seats.length > 1 && side ? '#f1ebf5' : '#ff86cb';
+      const color = seats.length > 1 && side ? '#f1ebf5' : '#f6bf8f';
       brush.strokeStyle = color;
       brush.lineWidth = 0.034;
       brush.beginPath();
@@ -214,7 +214,7 @@ export const paintChips = () => blank(DISC * 4, DISC + BAND, (brush) => {
       const from = Math.max(i * DISC, x - half);
       brush.fillRect(from, DISC, Math.min((i + 1) * DISC, x + half) - from, BAND);
     }
-    brush.fillStyle = 'rgba(60, 6, 40, .16)';
+    brush.fillStyle = 'rgba(24, 30, 36, .16)';
     brush.fillRect(i * DISC, DISC + BAND * 0.86, DISC, BAND * 0.14);
     brush.fillStyle = 'rgba(255, 255, 255, .22)';
     brush.fillRect(i * DISC, DISC, DISC, BAND * 0.14);
@@ -346,7 +346,7 @@ export function createShoe(stage, back, { at: [x, y], turn, size }) {
   const stand = new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(1, 0, 0));
   const body = stage.model('shoe-body', () => slab(side(0), SHOE_WIDE - 0.1, 0.03, { segments: 3 }).applyMatrix4(stand));
   const plate = stage.model('shoe-plate', () => slab(side(0.045), 0.05, 0.02, { segments: 3 }).applyMatrix4(stand));
-  stage.add(body.clone(), stage.coats.plum, { parent: group });
+  stage.add(body.clone(), stage.coats.walnut, { parent: group });
   [-1, 1].forEach((way) => stage.add(plate.clone(), stage.coats.gold, { at: [(way * SHOE_WIDE) / 2, 0, 0], parent: group }));
   const slope = Math.atan2(0.72, 0.72);
   const peek = new THREE.PlaneGeometry(1, 0.86);
@@ -373,7 +373,7 @@ export function createHeap(stage, shape, skins, spot) {
       edge.holes.push(rounded(1.08, 1.48, 0.06, THREE.Path));
       return joined([[slab(rounded(1.2, 1.6, 0.1), 0.05, 0.015, { segments: 3 }), [0, 0, 0.03]], [slab(edge, 0.2, 0.03, { segments: 4 }), [0, 0, 0.11]]]);
     });
-    stage.add(base.clone(), stage.coats.plum, { parent: group });
+    stage.add(base.clone(), stage.coats.walnut, { parent: group });
   }
   stage.world.add(group);
   return {

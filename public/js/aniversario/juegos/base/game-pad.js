@@ -38,7 +38,7 @@ export async function createGamePad(canvas) {
   const kit = createKit(renderer, undefined, toTexture);
   await breathe();
   const shade = new THREE.Mesh(
-    new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: toTexture(paintShade()), transparent: true, depthWrite: false }),
+    new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: toTexture(paintShade(undefined, '23, 52, 62')), transparent: true, depthWrite: false }),
   );
   shade.renderOrder = -2;
   scene.add(shade);

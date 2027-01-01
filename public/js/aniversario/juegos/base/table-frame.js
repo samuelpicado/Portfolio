@@ -41,10 +41,10 @@ export function createFrame(stage, { seed = 23, knots, ...sizes }) {
     specularIntensity: 0.16,
   }));
   const [body, top, under, belt, inlay, border] = framePieces(sizes).map((make) => make());
-  stage.add(body, coats.plum, { at: [0, 0, -0.24] });
+  stage.add(body, coats.walnut, { at: [0, 0, -0.24] });
   stage.add(top, wood, { at: [0, 0, EDGE - 0.055] });
   stage.add(under, coats.deep, { at: [0, 0, -0.48] });
-  stage.add(belt, coats.chrome, { at: [0, 0, -0.38] });
+  stage.add(belt, coats.gold, { at: [0, 0, -0.38] });
   stage.add(inlay, coats.gold, { at: [0, 0, EDGE - 0.014], casts: false });
   stage.add(border, coats.gold, { at: [0, 0, EDGE - 0.012], casts: false });
 }

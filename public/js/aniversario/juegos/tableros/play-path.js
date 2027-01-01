@@ -15,7 +15,7 @@ import { blank } from '../base/table-stage.js';
 const WEB = 2;
 const HIGH = 0.12;
 const DARE_CELLS = [3, 8, 11, 16, 21, 25, 29, 34, 38, 40, 44, 48, 52, 57, 61];
-const TINTS = { heart: ['#ff9fd2', '#f25fb0'], bridge: ['#cfe8ff', '#93c6f5'], inn: ['#ffe3a8', '#ffc766'], dice: ['#fff0f7', '#ffc4df'], well: ['#d9ecff', '#a6cdf2'], maze: ['#e7d5ff', '#bf97ef'], jail: ['#dcd6e4', '#ada2ba'], broken: ['#ffb3c4', '#e8587f'], goal: ['#fff0c2', '#ffd36b'], dare: ['#ffe9f4', '#ffb7da'], plain: ['#fffaf5', '#ffe6f0'] };
+const TINTS = { heart: ['#ffd9a8', '#f2a35a'], bridge: ['#cfe8ff', '#93c6f5'], inn: ['#ffe3a8', '#ffc766'], dice: ['#eef8f4', '#b4dccd'], well: ['#d9ecff', '#a6cdf2'], maze: ['#e7d5ff', '#bf97ef'], jail: ['#dcd6e4', '#ada2ba'], broken: ['#ffb9a3', '#df6a4c'], goal: ['#fff0c2', '#ffd36b'], dare: ['#dcf1ee', '#93cfc6'], plain: ['#fffaf0', '#f3e8d0'] };
 const NEWS = {
   heart: () => 'De corazón a corazón: sigue y tira otra vez',
   bridge: () => 'De puente a puente: cruza y tira otra vez',
@@ -50,7 +50,7 @@ function paintPath({ wide, tall, places, faces }) {
         const [left, top, side] = [x + 34, y + 30, cell - 68];
         const least = Math.min(face.naturalWidth, face.naturalHeight);
         brush.drawImage(face, (face.naturalWidth - least) / 2, (face.naturalHeight - least) / 2, least, least, left, top, side, side);
-        brush.strokeStyle = 'rgba(70, 8, 52, .22)';
+        brush.strokeStyle = 'rgba(24, 48, 56, .22)';
         brush.lineWidth = 2;
         brush.strokeRect(left, top, side, side);
       }
@@ -58,7 +58,7 @@ function paintPath({ wide, tall, places, faces }) {
         brush.save();
         brush.translate(x + cell / 2, y + cell * 0.47);
         brush.rotate(-0.1);
-        brush.shadowColor = 'rgba(120, 0, 74, .35)';
+        brush.shadowColor = 'rgba(24, 48, 56, .35)';
         brush.shadowBlur = 14 * fine;
         brush.shadowOffsetY = 6 * fine;
         brush.fillStyle = '#fffaf5';
@@ -66,7 +66,7 @@ function paintPath({ wide, tall, places, faces }) {
         brush.roundRect(-58, -76, 116, 152, 14);
         brush.fill();
         brush.shadowColor = 'transparent';
-        drawHeart(brush, 0, 6, 82, '#e0008f');
+        drawHeart(brush, 0, 6, 82, '#be1825');
         brush.fillStyle = '#fff';
         brush.font = '400 46px "Archivo Black", sans-serif';
         brush.textAlign = 'center';
@@ -82,7 +82,7 @@ function paintPath({ wide, tall, places, faces }) {
       brush.beginPath();
       brush.roundRect(x + 14, y + cell - 62, across, 48, 24);
       brush.fill();
-      brush.fillStyle = '#5b1d53';
+      brush.fillStyle = '#1f3540';
       brush.fillText(String(number), x + 14 + across / 2, y + cell - 36);
     });
   });
@@ -146,7 +146,7 @@ export default {
     tray(stage, trayOf(wide, tall));
     const where = (cell) => (cell ? centerOf(places[cell - 1], wide, tall) : [-(wide - 1) / 2 - 0.24, -tall / 2 - 0.33]);
     const floor = floorOf(stage, wide, tall);
-    stage.add(floor, stage.keep(stage.kit.shiny({ map: stage.picture(paintPath({ wide, tall, places, faces })), color: '#f6eef3', roughness: 0.55, envMapIntensity: 0.12, clearcoat: 0.2, specularIntensity: 0.5 })));
+    stage.add(floor, stage.keep(stage.kit.shiny({ map: stage.picture(paintPath({ wide, tall, places, faces })), color: '#f5f5f0', roughness: 0.55, envMapIntensity: 0.12, clearcoat: 0.2, specularIntensity: 0.5 })));
     stage.add(fenceOf(stage, wide, tall), stage.coats.gold);
 
     const props = buildProps(stage);
@@ -157,7 +157,7 @@ export default {
       const [x, y] = where(cell);
       if (kind === 'dice') {
         [[-0.17, 0.1, 5, 0.3], [0.17, 0.2, 3, -0.4]].forEach(([left, up, value, lean], i) => {
-          const die = createDie(stage, { size: 0.3, sound, coat: i ? 'ivory' : 'blush' });
+          const die = createDie(stage, { size: 0.3, sound, coat: i ? 'ivory' : 'cream' });
           die.put(value, [x + left, y + up, HIGH], lean);
         });
         continue;

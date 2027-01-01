@@ -42,14 +42,14 @@ async function play(ctx, kept) {
 
   const [body, rail, trim] = tablePieces(layout).map((make) => make());
   stage.add(body, stage.coats.deep, { at: [0, 0, -0.3] });
-  stage.add(rail, stage.coats.plum, { at: [0, 0, -0.02] });
+  stage.add(rail, stage.coats.walnut, { at: [0, 0, -0.02] });
   stage.add(trim, stage.coats.gold, { at: [0, 0, 0.004] });
   const felt = stage.keep(new THREE.MeshLambertMaterial({ map: stage.painting(`felt-${layout.isUpright}-${seatsIn(mode)}`, () => paintFelt(layout)) }));
   stage.add(feltShape(layout), felt, { casts: false });
   scatter(stage, pictures, [layout.wide, layout.tall]);
 
   const skinOf = (map) => stage.keep(stage.kit.shiny({
-    map, color: '#fbf6f8', roughness: 0.46, envMapIntensity: 0.1, clearcoat: 0.3, clearcoatRoughness: 0.34, specularIntensity: 0.35,
+    map, color: '#f8f8f5', roughness: 0.46, envMapIntensity: 0.1, clearcoat: 0.3, clearcoatRoughness: 0.34, specularIntensity: 0.35,
   }));
   const back = skinOf(stage.painting('card-back', paintBack));
   const shape = stage.model('card', cardShape);
@@ -90,7 +90,7 @@ async function play(ctx, kept) {
   }
 
   const chips = createChips(stage, stage.keep(stage.kit.shiny({
-    map: stage.painting('chips', paintChips), color: '#fbf4f8', roughness: 0.4, envMapIntensity: 0.16, clearcoat: 0.35, clearcoatRoughness: 0.3, specularIntensity: 0.4,
+    map: stage.painting('chips', paintChips), color: '#f8f7f4', roughness: 0.4, envMapIntensity: 0.16, clearcoat: 0.35, clearcoatRoughness: 0.3, specularIntensity: 0.4,
   })));
   const tray = createTray(stage, chips, layout.tray);
   const shoe = createShoe(stage, back, layout.shoe);

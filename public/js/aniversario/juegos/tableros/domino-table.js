@@ -62,8 +62,8 @@ function paintCloth(zones, middle) {
   const unit = Math.min(144, FINE / Math.max(wide, tall));
   return blank(Math.round(wide * unit), Math.round(tall * unit), (brush, width, height) => {
     const coat = brush.createRadialGradient(width * 0.42, height * 0.4, unit, width / 2, height / 2, Math.max(width, height) * 0.62);
-    coat.addColorStop(0, '#a03d8b');
-    coat.addColorStop(1, '#6a1e5e');
+    coat.addColorStop(0, '#3670a6');
+    coat.addColorStop(1, '#1f4673');
     brush.fillStyle = coat;
     brush.fillRect(0, 0, width, height);
     brush.fillStyle = brush.createPattern(paintFuzz(512), 'repeat');
@@ -72,7 +72,7 @@ function paintCloth(zones, middle) {
     const sewn = (draw, color, thick, dash) => {
       brush.lineCap = 'round';
       brush.setLineDash(dash ?? []);
-      [['rgba(34, 0, 32, .5)', 0.014], [color, 0]].forEach(([ink, drop]) => {
+      [['rgba(6, 18, 40, .5)', 0.014], [color, 0]].forEach(([ink, drop]) => {
         brush.save();
         brush.translate(drop, drop * 1.4);
         brush.strokeStyle = ink;
@@ -86,7 +86,7 @@ function paintCloth(zones, middle) {
     };
     const room = (inset, radius) => () => brush.roundRect(inset - wide / 2, inset - tall / 2, wide - inset * 2, tall - inset * 2, radius);
     sewn(room(0.2, 0.34), 'rgba(246, 201, 111, .85)', 0.034);
-    sewn(room(0.31, 0.27), 'rgba(255, 205, 232, .7)', 0.03, [0.13, 0.1]);
+    sewn(room(0.31, 0.27), 'rgba(208, 228, 250, .7)', 0.03, [0.13, 0.1]);
     const leaves = (x, y, turn, ink, size) => {
       brush.save();
       brush.translate(x, y);
@@ -102,20 +102,20 @@ function paintCloth(zones, middle) {
     for (let i = 0; i < 40; i += 1) {
       const turn = (i / 40) * TAU;
       const isOut = i % 2;
-      leaves(x + Math.cos(turn) * wreath, y + Math.sin(turn) * wreath, turn + (isOut ? 0.85 : 2.3), i % 4 < 2 ? 'rgba(246, 201, 111, .34)' : 'rgba(255, 190, 226, .26)', 0.82);
+      leaves(x + Math.cos(turn) * wreath, y + Math.sin(turn) * wreath, turn + (isOut ? 0.85 : 2.3), i % 4 < 2 ? 'rgba(246, 201, 111, .34)' : 'rgba(190, 220, 250, .26)', 0.82);
     }
-    drawHeart(brush, x + 0.02, y + 0.03, 1.5, 'rgba(34, 0, 32, .25)');
-    drawHeart(brush, x, y, 1.5, 'rgba(255, 190, 226, .2)');
+    drawHeart(brush, x + 0.02, y + 0.03, 1.5, 'rgba(6, 18, 40, .25)');
+    drawHeart(brush, x, y, 1.5, 'rgba(190, 220, 250, .2)');
     brush.save();
     brush.translate(x, y);
     brush.scale(1.16 / 80, 1.16 / 80);
     brush.setLineDash([7, 6]);
     brush.lineWidth = 2;
-    brush.strokeStyle = 'rgba(255, 222, 240, .5)';
+    brush.strokeStyle = 'rgba(222, 238, 255, .5)';
     brush.stroke(new Path2D('M0 34C-28 13-40-1-40-16C-40-29-31-37-20-37C-11-37-4-32 0-24C4-32 11-37 20-37C31-37 40-29 40-16C40-1 28 13 0 34Z'));
     brush.restore();
     const { from, size } = pileRoom(zones);
-    sewn(() => brush.roundRect(from[0], -from[1], ...size, 0.24), 'rgba(255, 205, 232, .42)', 0.028, [0.12, 0.1]);
+    sewn(() => brush.roundRect(from[0], -from[1], ...size, 0.24), 'rgba(208, 228, 250, .42)', 0.028, [0.12, 0.1]);
   });
 }
 

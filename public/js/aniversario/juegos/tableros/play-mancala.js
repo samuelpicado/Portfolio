@@ -7,7 +7,7 @@ import {
 } from './mancala-board.js';
 import { entry, settle } from './mancala-heap.js';
 
-const STONES = ['rose', 'chrome', 'gold', 'ivory', 'blush'];
+const STONES = ['sea', 'chrome', 'gold', 'ivory', 'rose'];
 const NOISES = ['stone-bowl', 'stone-clack', 'stone-scoop', 'stone-pour'];
 const HIGH = 1.15;
 const LEG = 185;
@@ -46,12 +46,12 @@ export default {
     const inside = stage.keep(stage.kit.shiny({
       map: stage.painting('mancala-bowl', paintBowl), color: '#ffffff', roughness: 0.46, envMapIntensity: 0.22, clearcoat: 0.25, clearcoatRoughness: 0.3, specularIntensity: 0.5,
     }));
-    stage.add(model('body'), coats.plum, { at: [0, 0, -0.31], parent: board });
+    stage.add(model('body'), coats.walnut, { at: [0, 0, -0.31], parent: board });
     stage.add(model('top'), top, { at: [0, 0, 0.003], parent: board, casts: false });
     stage.add(model('under'), coats.deep, { at: [0, 0, -0.69], parent: board });
     stage.add(model('bowls'), inside, { parent: board, casts: false });
     ['lips', 'farLips'].forEach((name, side) => stage.add(model(name), coats[coatsOf[side]], { parent: board, casts: false }));
-    stage.add(model('belt'), coats.chrome, { at: [0, 0, -0.57], parent: board });
+    stage.add(model('belt'), coats.gold, { at: [0, 0, -0.57], parent: board });
     stage.add(model('inlay'), coats.gold, { at: [0, 0, 0.004], parent: board, casts: false });
     stage.add(stage.model('mancala-heart', () => stage.kit.heartShape(0.62, 0.5)), coats.gold, { at: [0, 0, 0.02] });
     scatter(stage, pictures, isUpright ? [8.6, WIDE] : [13.6, 11]);

@@ -54,15 +54,15 @@ export function rackedBoard(name, { long, seed = 47 }) {
       const wood = stage.keep(stage.kit.shiny({
         map: stage.painting(`${name}-frame`, paintFrame), color: '#ffffff', roughness: 0.78, envMapIntensity: 0.05, clearcoat: 0, specularIntensity: 0.16,
       }));
-      const inside = stage.keep(new THREE.MeshLambertMaterial({ color: '#7d3270' }));
+      const inside = stage.keep(new THREE.MeshLambertMaterial({ color: '#754c32' }));
       const still = { parent, casts: false };
       const model = (part) => modelOf(stage, part);
-      stage.add(model('body'), all.plum, { at: [0, 0, -0.24], parent });
+      stage.add(model('body'), all.walnut, { at: [0, 0, -0.24], parent });
       stage.add(model('frame'), wood, { at: [0, 0, EDGE - 0.055], parent });
       stage.add(model('under'), all.deep, { at: [0, 0, -0.48], parent });
       stage.add(model('gutters'), inside, still);
       ['lipNear', 'lipFar'].forEach((part, i) => stage.add(model(part), all[coats[near ? 1 - i : i]], still));
-      stage.add(model('belt'), all.chrome, { at: [0, 0, -0.38], parent });
+      stage.add(model('belt'), all.gold, { at: [0, 0, -0.38], parent });
       stage.add(model('inlay'), all.gold, { ...still, at: [0, 0, EDGE - 0.014] });
       stage.add(model('border'), all.gold, { ...still, at: [0, 0, EDGE - 0.012] });
 

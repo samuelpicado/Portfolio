@@ -33,21 +33,21 @@ function paintWell(cell) {
     around.addPath(room);
     brush.save();
     brush.clip(room);
-    [['rgba(22, 0, 22, .8)', 0.02, 0.035, 0.1], ['rgba(255, 190, 236, .2)', -0.008, -0.012, 0.03]].forEach(([color, x, y, blur]) => {
+    [['rgba(20, 10, 2, .8)', 0.02, 0.035, 0.1], ['rgba(255, 222, 176, .2)', -0.008, -0.012, 0.03]].forEach(([color, x, y, blur]) => {
       brush.shadowColor = color;
       brush.shadowBlur = cell * blur;
       brush.shadowOffsetX = cell * x;
       brush.shadowOffsetY = cell * y;
-      brush.fillStyle = '#300529';
+      brush.fillStyle = '#0a2a20';
       brush.fill(around, 'evenodd');
     });
     brush.restore();
-    brush.fillStyle = '#8f3a80';
+    brush.fillStyle = '#2f7d62';
     const line = new Path2D();
     line.rect(0, 0, cell, cell);
     line.addPath(room);
     brush.fill(line, 'evenodd');
-    brush.strokeStyle = 'rgba(255, 196, 238, .55)';
+    brush.strokeStyle = 'rgba(206, 242, 222, .5)';
     brush.lineWidth = cell * 0.006;
     brush.stroke(room);
   });
@@ -55,13 +55,13 @@ function paintWell(cell) {
 const paintFelt = () => blank(FINE, FINE, (brush, size) => {
   const cell = size / 8;
   const coat = brush.createRadialGradient(size * 0.4, size * 0.3, 0, size / 2, size / 2, size * 0.8);
-  coat.addColorStop(0, '#96357f');
-  coat.addColorStop(1, '#641c5a');
+  coat.addColorStop(0, '#2f8d6c');
+  coat.addColorStop(1, '#1b5f49');
   brush.fillStyle = coat;
   brush.fillRect(0, 0, size, size);
   for (let square = 0; square < 64; square += 2) {
     const row = Math.floor(square / 8);
-    brush.fillStyle = 'rgba(255, 176, 230, .05)';
+    brush.fillStyle = 'rgba(206, 255, 226, .05)';
     brush.fillRect(((square % 8) + (row % 2)) * cell, row * cell, cell, cell);
   }
   brush.fillStyle = brush.createPattern(paintFuzz(Math.round(size / 4)), 'repeat');
@@ -69,11 +69,11 @@ const paintFelt = () => blank(FINE, FINE, (brush, size) => {
   const well = paintWell(cell);
   for (let square = 0; square < 64; square += 1) brush.drawImage(well, (square % 8) * cell, Math.floor(square / 8) * cell);
   [[2, 2], [6, 2], [2, 6], [6, 6]].forEach(([x, y]) => {
-    brush.fillStyle = '#7c2d6f';
+    brush.fillStyle = '#27705a';
     brush.beginPath();
     brush.arc(x * cell, y * cell, cell * 0.115, 0, TAU);
     brush.fill();
-    drawHeart(brush, x * cell + cell * 0.008, y * cell + cell * 0.016, cell * 0.165, 'rgba(24, 0, 22, .6)');
+    drawHeart(brush, x * cell + cell * 0.008, y * cell + cell * 0.016, cell * 0.165, 'rgba(4, 28, 20, .6)');
     drawHeart(brush, x * cell, y * cell + cell * 0.004, cell * 0.165, '#f6c96f');
   });
 });

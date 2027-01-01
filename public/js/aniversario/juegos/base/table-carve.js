@@ -64,7 +64,7 @@ export function paintWood(brush, { wide, tall, knots = [], seed = 23 }) {
   const unit = width / wide;
   const random = dice(seed);
   const coat = brush.createLinearGradient(0, 0, width * 0.1, height);
-  [[0, '#6f2c66'], [0.5, '#5f2157'], [1, '#521a4b']].forEach(([at, color]) => coat.addColorStop(at, color));
+  [[0, '#80543a'], [0.5, '#6d462e'], [1, '#593724']].forEach(([at, color]) => coat.addColorStop(at, color));
   brush.fillStyle = coat;
   brush.fillRect(0, 0, width, height);
   const edge = wide / 2 + 0.25;
@@ -81,7 +81,7 @@ export function paintWood(brush, { wide, tall, knots = [], seed = 23 }) {
     const y = ((i + random()) / many - 0.5) * (tall + 0.5);
     const [from, to] = random() < 0.45 ? [random(-edge, edge * 0.25), random(-edge * 0.25, edge)] : [-edge, edge];
     if (to - from < 1) continue;
-    brush.strokeStyle = i % 3 ? `rgba(30, 2, 28, ${random(0.07, 0.24).toFixed(3)})` : `rgba(255, 168, 226, ${random(0.03, 0.1).toFixed(3)})`;
+    brush.strokeStyle = i % 3 ? `rgba(36, 16, 6, ${random(0.07, 0.24).toFixed(3)})` : `rgba(255, 214, 164, ${random(0.03, 0.1).toFixed(3)})`;
     brush.lineWidth = unit * random(0.008, 0.034);
     brush.lineCap = 'round';
     brush.beginPath();
@@ -90,7 +90,7 @@ export function paintWood(brush, { wide, tall, knots = [], seed = 23 }) {
   }
   for (let i = 0; i < tall * 250; i += 1) {
     const [x, y] = [random(-edge, edge), random(-tall / 2, tall / 2)];
-    brush.strokeStyle = `rgba(26, 0, 24, ${random(0.08, 0.26).toFixed(3)})`;
+    brush.strokeStyle = `rgba(32, 14, 4, ${random(0.08, 0.26).toFixed(3)})`;
     brush.lineWidth = unit * 0.008;
     brush.beginPath();
     brush.moveTo((x + wide / 2) * unit, (bend(x, y) + tall / 2) * unit);
@@ -102,8 +102,8 @@ export function paintWood(brush, { wide, tall, knots = [], seed = 23 }) {
 export function paintSeats(brush, { wide, tall }, seats) {
   const unit = brush.canvas.width / wide;
   brush.save();
-  brush.strokeStyle = 'rgba(24, 0, 24, .5)';
-  brush.shadowColor = 'rgba(20, 0, 22, .8)';
+  brush.strokeStyle = 'rgba(28, 12, 4, .5)';
+  brush.shadowColor = 'rgba(24, 10, 2, .8)';
   brush.shadowBlur = unit * 0.13;
   brush.lineWidth = unit * 0.16;
   seats.forEach(([x, y, radius, long]) => {
@@ -120,7 +120,7 @@ export function paintFuzz(side) {
   return blank(side, side, (brush) => {
     for (let i = 0; i < 5200; i += 1) {
       const [x, y, lean, long] = [Math.random() * side, Math.random() * side, Math.random() * 0.9 - 0.45, 2 + Math.random() * 4];
-      brush.strokeStyle = i % 2 ? 'rgba(255, 194, 236, .06)' : 'rgba(36, 0, 32, .075)';
+      brush.strokeStyle = i % 2 ? 'rgba(255, 228, 190, .06)' : 'rgba(20, 14, 8, .075)';
       brush.lineWidth = 1.1;
       [0, x + long > side ? -side : 0].forEach((shift) => {
         brush.beginPath();

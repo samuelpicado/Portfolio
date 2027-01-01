@@ -2,7 +2,7 @@ import { THREE } from './table-set.js';
 
 export function createSpray(stage, parent) {
   const many = 26;
-  const skins = Object.fromEntries([['water', '#d6f5ff'], ['sand', '#e9cf97'], ['rose', '#ff5f9c'], ['spark', '#ffe27a']].map(([name, color]) => [name, stage.keep(new THREE.MeshLambertMaterial({ color, emissive: color, emissiveIntensity: name === 'sand' ? 0.1 : 0.4 }))]));
+  const skins = Object.fromEntries([['water', '#d6f5ff'], ['sand', '#e9cf97'], ['rose', '#f47f6a'], ['spark', '#ffe27a']].map(([name, color]) => [name, stage.keep(new THREE.MeshLambertMaterial({ color, emissive: color, emissiveIntensity: name === 'sand' ? 0.1 : 0.4 }))]));
   const drops = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 8), skins.water, many);
   drops.frustumCulled = false;
   drops.visible = false;

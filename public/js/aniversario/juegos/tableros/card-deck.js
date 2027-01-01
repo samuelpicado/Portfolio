@@ -6,8 +6,8 @@ const CARD = [1, 1.4];
 const SHEET = 0.013;
 const [WIDE, TALL] = [100, 140];
 const ROUND = 7;
-const RED = '#d4005f';
-const DARK = '#35103a';
+const RED = '#cf1f35';
+const DARK = '#1c2733';
 const SKIN = '#ffe0cf';
 const BLUSH = 'rgba(240, 90, 130, .38)';
 const RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
@@ -19,9 +19,9 @@ const PIPS = {
   2: middle(28, 112), 3: middle(28, 70, 112), 4: sides(2), 5: [...sides(2), ...middle(70)], 6: sides(3), 7: [...sides(3), ...middle(49)], 8: [...sides(3), ...middle(49, 91)], 9: [...sides(4), ...middle(70)], 10: [...sides(4), ...middle(42, 98)],
 };
 const COURTS = [
-  { robe: '#e0008f', deep: '#a4006a', soft: '#ffc4e2', trim: '#f4bb4d', hair: '#7a4230', shade: '#5a2c22' },
-  { robe: '#4d1a57', deep: '#2e0b38', soft: '#d9c8ea', trim: '#e9e2f0', hair: '#38203a', shade: '#22102a' },
-  { robe: '#ef4f73', deep: '#b82850', soft: '#ffe0c4', trim: '#f4bb4d', hair: '#e2a24a', shade: '#b97a2c' },
+  { robe: '#cb2a3c', deep: '#8f1628', soft: '#ffd8c6', trim: '#f4bb4d', hair: '#7a4230', shade: '#5a2c22' },
+  { robe: '#27476f', deep: '#15294a', soft: '#cfdef0', trim: '#e6edf4', hair: '#2b2d3a', shade: '#1a1b26' },
+  { robe: '#e4793a', deep: '#b0501c', soft: '#ffe0c4', trim: '#f4bb4d', hair: '#e2a24a', shade: '#b97a2c' },
   { robe: '#7a35c9', deep: '#4f1c8f', soft: '#e6d5ff', trim: '#f4bb4d', hair: '#96472c', shade: '#6e2f1d' },
 ];
 
@@ -98,7 +98,7 @@ function drawAce(brush, suit) {
 }
 
 function kit(brush, court) {
-  const ink = '#35103a';
+  const ink = '#1c2733';
   const line = (width = 0.8, color = ink) => Object.assign(brush, { lineWidth: width, strokeStyle: color, lineCap: 'round', lineJoin: 'round' });
   const shape = (path, fill, width = 0.8) => {
     const some = new Path2D(path);
@@ -190,7 +190,7 @@ function drawKing(brush, court, suit) {
   shape('M41.4 24L58.6 24C59.4 32 58.4 38 55.6 41.6C53.6 44 46.4 44 44.4 41.6C41.6 38 40.6 32 41.4 24Z', SKIN);
   features();
   shape('M41.3 33.6C42.6 36.6 44.6 37 46.6 36.4C48 35.7 49.2 35.7 50 36.4C50.8 35.7 52 35.7 53.4 36.4C55.4 37 57.4 36.6 58.7 33.6C59.4 40 58 45 55 48C53.4 49.6 51.6 51.6 50 53.4C48.4 51.6 46.6 49.6 45 48C42 45 40.6 40 41.3 33.6Z', court.hair);
-  trace('M46.8 38.9Q50 40.5 53.2 38.9', 1.2, '#d64a6a');
+  trace('M46.8 38.9Q50 40.5 53.2 38.9', 1.2, '#c5505a');
   trace('M50 36.6C48.6 38.6 45.8 39 43.8 37.8M50 36.6C51.4 38.6 54.2 39 56.2 37.8', 0.8, court.shade);
   trace('M45 42.4C45.6 45 47 47.4 48.4 49M55 42.4C54.4 45 53 47.4 51.6 49M50 43L50 50', 0.6, court.shade);
   shape('M39 24.4L37 13.6L42.6 18.4L45.6 11.4L50 17L54.4 11.4L57.4 18.4L63 13.6L61 24.4Z', court.trim);
@@ -214,7 +214,7 @@ function drawQueen(brush, court, suit) {
   dot(50, 55.8, 1.9, court.robe, 0.7);
   shape('M41.8 25L58.2 25C59 31.6 58.4 36.6 55.4 40.2C53 43 51.4 44 50 44C48.6 44 47 43 44.6 40.2C41.6 36.6 41 31.6 41.8 25Z', SKIN);
   features({ isSoft: true });
-  shape('M46.8 38.2C48 37 49.2 36.9 50 37.6C50.8 36.9 52 37 53.2 38.2C52 40.2 48 40.2 46.8 38.2Z', '#d8305f', 0.35);
+  shape('M46.8 38.2C48 37 49.2 36.9 50 37.6C50.8 36.9 52 37 53.2 38.2C52 40.2 48 40.2 46.8 38.2Z', '#c43a45', 0.35);
   shape('M41 33C40.4 27 43 23.6 50 22.8C57 23.6 59.6 27 59 33C62 28 61 21 50 19.6C39 21 38 28 41 33Z', court.hair, 0.7);
   [-1, 1].forEach((way) => dot(50 + way * 9.4, 37.6, 1.15, court.trim, 0.55));
   shape('M40 21.6L38.4 13.4L43.4 16.6L46 10.6L50 15L54 10.6L56.6 16.6L61.6 13.4L60 21.6Q50 24.6 40 21.6Z', court.trim);
@@ -247,7 +247,7 @@ function drawJack(brush, court, suit) {
   shape('M46 40L54 40L54.4 48L45.6 48Z', SKIN);
   shape('M41.8 25L58.2 25C59 32 58 37.4 55 40.8C53 43 51.4 43.8 50 43.8C48.6 43.8 47 43 45 40.8C42 37.4 41 32 41.8 25Z', SKIN);
   features();
-  trace('M47.2 38.6Q50 40.3 52.8 38.6', 0.9, '#cf4866');
+  trace('M47.2 38.6Q50 40.3 52.8 38.6', 0.9, '#bf4e57');
   shape('M41.4 31C41 26.4 45 24.4 50 24.4C55 24.4 59 26.4 58.6 31C56.4 28.4 53 27.4 50 28.4C47 27.4 43.6 28.4 41.4 31Z', court.hair, 0.6);
   for (let i = -3; i <= 3; i += 1) dot(50 + i * 3.7, 48.6 + Math.abs(i) * -0.45, 2.5, '#fffaf4', 0.7);
   shape('M37.4 23.6C36 15.6 42.4 11.4 50.4 11.6C59.6 11.8 64.6 17 62.6 23.6C54.6 20.8 45.4 20.8 37.4 23.6Z', court.robe);
@@ -264,7 +264,7 @@ function drawCourt(brush, rank, suit) {
   brush.save();
   brush.beginPath();
   brush.roundRect(x, y, wide, tall, 2.4);
-  brush.fillStyle = suit % 2 ? '#fbf6ff' : '#fff5f8';
+  brush.fillStyle = suit % 2 ? '#f6f9fc' : '#fff8f1';
   brush.fill();
   brush.clip();
   twice(brush, () => {
@@ -283,7 +283,7 @@ function drawCourt(brush, rank, suit) {
   });
   brush.fillStyle = court.trim;
   brush.fillRect(x, 69, wide, 2);
-  brush.strokeStyle = '#35103a';
+  brush.strokeStyle = '#1c2733';
   brush.lineWidth = 0.5;
   brush.strokeRect(x - 1, 69, wide + 2, 2);
   brush.restore();
@@ -317,13 +317,13 @@ export const paintBack = () => sheetOf((brush) => {
   brush.beginPath();
   brush.roundRect(5, 5, 90, 130, 4.4);
   const coat = brush.createLinearGradient(5, 5, 70, 135);
-  coat.addColorStop(0, '#f0189f');
-  coat.addColorStop(1, '#b30072');
+  coat.addColorStop(0, '#2a7fb6');
+  coat.addColorStop(1, '#154f80');
   brush.fillStyle = coat;
   brush.fill();
   brush.save();
   brush.clip();
-  brush.strokeStyle = 'rgba(255, 206, 233, .62)';
+  brush.strokeStyle = 'rgba(206, 232, 250, .62)';
   brush.lineWidth = 0.7;
   for (let i = -16; i < 24; i += 1) {
     [1, -1].forEach((way) => {
@@ -336,18 +336,18 @@ export const paintBack = () => sheetOf((brush) => {
   for (let row = 0; row < 15; row += 1) {
     for (let column = 0; column < 11; column += 1) {
       const isEven = row % 2 === 0;
-      drawHeart(brush, column * 10 + (isEven ? 0 : 5), row * 10 + 0.3, 3.8, 'rgba(255, 224, 241, .92)', row * 10 > 70 ? Math.PI : 0);
+      drawHeart(brush, column * 10 + (isEven ? 0 : 5), row * 10 + 0.3, 3.8, 'rgba(224, 241, 252, .92)', row * 10 > 70 ? Math.PI : 0);
     }
   }
   brush.restore();
-  brush.strokeStyle = '#ffd9ee';
+  brush.strokeStyle = '#d8ecf8';
   brush.lineWidth = 1;
   brush.beginPath();
   brush.roundRect(8, 8, 84, 124, 3);
   brush.stroke();
   brush.beginPath();
   brush.arc(50, 70, 17, 0, Math.PI * 2);
-  brush.fillStyle = '#c00080';
+  brush.fillStyle = '#17608f';
   brush.fill();
   brush.lineWidth = 1.2;
   brush.stroke();
@@ -355,8 +355,8 @@ export const paintBack = () => sheetOf((brush) => {
   brush.arc(50, 70, 14.4, 0, Math.PI * 2);
   brush.lineWidth = 0.5;
   brush.stroke();
-  drawHeart(brush, 50, 64.4, 12.6, '#ffe3f2');
-  drawHeart(brush, 50, 75.6, 12.6, '#ffe3f2', Math.PI);
+  drawHeart(brush, 50, 64.4, 12.6, '#e8f4fc');
+  drawHeart(brush, 50, 75.6, 12.6, '#e8f4fc', Math.PI);
 });
 
 export function cardShape() {

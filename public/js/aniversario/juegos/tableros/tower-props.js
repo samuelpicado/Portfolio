@@ -6,7 +6,7 @@ import { blank } from '../base/table-stage.js';
 const [ACROSS, DOWN] = [9, 5.6];
 const [SIDES, TOPS, ENDS] = [15, 6, 9];
 const ROUND = 0.055;
-const INK = '#cf0080';
+const INK = '#0d7767';
 export const TABLE = 10;
 
 const cellOf = {
@@ -125,13 +125,13 @@ export function paintTimber() {
 
 function paintGingham() {
   return blank(512, 512, (brush, size) => {
-    brush.fillStyle = '#ffc9e0';
+    brush.fillStyle = '#c6dde0';
     brush.fillRect(0, 0, size, size);
     brush.fillStyle = 'rgba(255, 255, 255, .44)';
     brush.fillRect(0, 0, size / 2, size);
     brush.fillRect(0, 0, size, size / 2);
     for (let i = 0; i < size; i += 4) {
-      brush.fillStyle = 'rgba(206, 92, 146, .05)';
+      brush.fillStyle = 'rgba(60, 120, 130, .05)';
       brush.fillRect(i, 0, 1.4, size);
       brush.fillStyle = 'rgba(255, 255, 255, .12)';
       brush.fillRect(0, i, size, 1.4);
@@ -145,7 +145,7 @@ function paintDoily() {
     brush.translate(size / 2, size / 2);
     brush.scale(size / 2, size / 2);
     const petals = 20;
-    brush.fillStyle = '#fffafc';
+    brush.fillStyle = '#fbfdfc';
     brush.beginPath();
     brush.arc(0, 0, 0.86, 0, TAU);
     for (let i = 0; i < petals; i += 1) {
@@ -172,7 +172,7 @@ function paintDoily() {
     }
     brush.globalCompositeOperation = 'source-over';
     brush.lineWidth = 0.006;
-    brush.strokeStyle = 'rgba(214, 120, 168, .4)';
+    brush.strokeStyle = 'rgba(90, 150, 158, .4)';
     [0.775, 0.57, 0.55].forEach((radius) => {
       brush.beginPath();
       brush.arc(0, 0, radius, 0, TAU);

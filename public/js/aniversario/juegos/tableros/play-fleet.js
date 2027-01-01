@@ -17,7 +17,7 @@ const isTall = (width, height) => width / height < 1.25;
 const NEAR = { size: [FULL + 0.3, FULL + 0.5, 0.8], at: [0, 0] };
 const OVER = SPAN - FULL / 2;
 const WHOLE = [{ size: [FULL * 2 + 1 + OVER * 2, FULL + 0.4 + OVER, 1.1], at: [0, OVER / 2] }, { size: [FULL + 0.3 + OVER, FULL * (1 + SMALL) + 0.9 + OVER, 1.1], at: [OVER / 2, OVER / 2] }];
-const LAMPS = { rose: '#ff6cbf', chrome: '#f1ecf6', gold: '#ffd27a' };
+const LAMPS = { rose: '#ff8a72', chrome: '#f1ecf6', gold: '#ffd27a' };
 const NOISES = ['mortar', 'mortar-turn', 'shell', 'plume', 'blast', 'sink', 'moor'];
 const PITCH = [0.1, 0.13, 0.17, 0.17, 0.24];
 const spotOf = (cell) => [(cell % SIDE) - (SIDE - 1) / 2, (SIDE - 1) / 2 - Math.floor(cell / SIDE)];
@@ -51,7 +51,7 @@ export default {
     const clock = { value: 4 };
     const water = buildWater(stage, clock);
     const letters = stage.keep(new THREE.MeshBasicMaterial({ map: stage.painting('rim', paintRim), transparent: true, depthWrite: false, opacity: 0.92 }));
-    const rim = stage.keep(stage.kit.shiny({ color: '#5f2157', roughness: 0.66, envMapIntensity: 0.14, clearcoat: 0, specularIntensity: 0.25 }));
+    const rim = stage.keep(stage.kit.shiny({ color: '#24466d', roughness: 0.66, envMapIntensity: 0.14, clearcoat: 0, specularIntensity: 0.25 }));
     const build = createYard(stage, buildFoam(stage, clock));
     const weather = createWeather(stage);
     sound.stock(NOISES);
@@ -63,7 +63,7 @@ export default {
     const halo = rounded(SIDE + 0.3, SIDE + 0.3, 0.2);
     halo.holes.push(rounded(SIDE + 0.1, SIDE + 0.1, 0.1, THREE.Path));
     const fresh = stage.keep(new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.9, depthWrite: false }));
-    const gone = stage.keep(new THREE.MeshBasicMaterial({ color: '#b57fac' }));
+    const gone = stage.keep(new THREE.MeshBasicMaterial({ color: '#8ea9c4' }));
     const seas = [0, 1].map((sea) => {
       const root = new THREE.Group();
       stage.world.add(root);
@@ -569,7 +569,7 @@ export default {
             const isGood = isFree(ships, held.own, goal);
             print.position.set(...middleOf(goal, held.own), 0.022);
             print.scale.set(goal.isUpright ? 1 : FLEET[held.own], goal.isUpright ? FLEET[held.own] : 1, 1);
-            mat.color.set(isGood ? '#ffffff' : '#ff2f7d');
+            mat.color.set(isGood ? '#ffffff' : '#e73d4b');
             mat.opacity = isGood ? 0.45 : 0.6;
           }
           stage.stir();

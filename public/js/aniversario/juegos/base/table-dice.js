@@ -31,14 +31,14 @@ function paintPips() {
     for (let value = 1; value <= 6; value += 1) {
       const [x, y] = [((value - 1) % 3) * side + side / 2, Math.floor((value - 1) / 3) * side + side / 2];
       if (value === 1) {
-        drawHeart(brush, x, y + 5, 86, '#e0008f');
+        drawHeart(brush, x, y + 5, 86, '#be1825');
         continue;
       }
       PIPS[value].forEach(([across, up]) => {
         const [left, top] = [x + across * 46, y + up * 46];
         const dent = brush.createRadialGradient(left + 5, top + 6, 2, left, top, 21);
-        dent.addColorStop(0, '#8d3f7d');
-        dent.addColorStop(1, '#431a3d');
+        dent.addColorStop(0, '#4a6874');
+        dent.addColorStop(1, '#1d3038');
         brush.fillStyle = dent;
         brush.beginPath();
         brush.arc(left, top, 20, 0, Math.PI * 2);

@@ -72,10 +72,10 @@ function play(ctx, kept) {
   setTable(stage, pictures);
   const wood = stage.painting('timber', paintTimber);
   const timber = stage.keep(new THREE.MeshLambertMaterial({ map: wood }));
-  const lit = stage.keep(new THREE.MeshLambertMaterial({ map: wood, emissive: '#ff2f9e', emissiveIntensity: 0.3 }));
+  const lit = stage.keep(new THREE.MeshLambertMaterial({ map: wood, emissive: '#ffab2e', emissiveIntensity: 0.3 }));
   const blocks = faces.map((face, i) => stage.add(blockOf(stage, face, isDare(i)), timber));
   const ghostly = [0.2, 0.5].map((opacity) => stage.keep(new THREE.MeshBasicMaterial({
-    color: '#e0008f', transparent: true, opacity, depthWrite: false,
+    color: '#0c8a78', transparent: true, opacity, depthWrite: false,
   })));
   const ghosts = [0, 1, 2].map(() => {
     const ghost = stage.add(blockOf(stage, 0, false), ghostly[0], { casts: false, gets: false, order: 2 });

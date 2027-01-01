@@ -99,14 +99,14 @@ function vine(brush, unit) {
       brush.restore();
     });
   };
-  lay('rgba(24, 0, 22, .75)', [0.018, 0.026]);
+  lay('rgba(30, 12, 2, .75)', [0.018, 0.026]);
   lay('#fff0c4', [-0.006, -0.01]);
   const gold = brush.createLinearGradient(-5, -0.3, 5, 0.3);
   ['#f2bd5e', '#ffe3a0', '#e0a040', '#ffdd94', '#eab152'].forEach((color, i) => gold.addColorStop(i / 4, color));
   lay(gold, [0, 0]);
   [1, -1].forEach((side) => {
     const [x, y] = [(WIDE / 2 + side * 4.98) * unit, (TALL / 2 - side * 0.02) * unit];
-    drawHeart(brush, x + unit * 0.016, y + unit * 0.024, unit * 0.3, 'rgba(24, 0, 22, .75)', (side * Math.PI) / 2);
+    drawHeart(brush, x + unit * 0.016, y + unit * 0.024, unit * 0.3, 'rgba(30, 12, 2, .75)', (side * Math.PI) / 2);
     drawHeart(brush, x, y, unit * 0.3, '#f4c468', (side * Math.PI) / 2);
   });
 }
@@ -122,12 +122,12 @@ export const paintTop = () => blank(FINE, Math.round((FINE * TALL) / WIDE), (bru
 export const paintBowl = () => blank(1024, 512, (brush, width, height) => {
   const random = dice(31);
   const coat = brush.createLinearGradient(0, height, 0, 0);
-  [[0, '#a24a92'], [0.45, '#8c3a7e'], [0.8, '#68285f'], [1, '#4c1946']].forEach(([at, color]) => coat.addColorStop(at, color));
+  [[0, '#cf9a62'], [0.45, '#b67d47'], [0.8, '#8c5a2f'], [1, '#68401f']].forEach(([at, color]) => coat.addColorStop(at, color));
   brush.fillStyle = coat;
   brush.fillRect(0, 0, width, height);
   for (let i = 0; i < 90; i += 1) {
     const y = (1 - random() ** 0.8) * height;
-    brush.fillStyle = random() < 0.5 ? `rgba(255, 190, 232, ${random(0.02, 0.07).toFixed(3)})` : `rgba(40, 0, 36, ${random(0.04, 0.13).toFixed(3)})`;
+    brush.fillStyle = random() < 0.5 ? `rgba(255, 226, 180, ${random(0.02, 0.07).toFixed(3)})` : `rgba(58, 28, 6, ${random(0.04, 0.13).toFixed(3)})`;
     brush.fillRect(0, y, width, random(1, 4));
   }
 });

@@ -380,13 +380,14 @@ export const shipPieces = (stage) => MODELS.map((_, own) => () => shipOf(stage, 
 export function createYard(stage, foam) {
   const { coats, kit } = stage;
   const paint = (color, options) => stage.keep(kit.shiny({ color, roughness: 0.5, clearcoat: 0.35, envMapIntensity: 0.3, ...options }));
+  const coal = paint('#2a343e');
   const glow = stage.keep(new THREE.MeshLambertMaterial({ color: '#bfe6ff', emissive: '#4a7fc0', emissiveIntensity: 0.35, side: THREE.DoubleSide }));
   const skinsOf = {
-    rose: () => ({ light: coats.ivory, deck: paint('#ff9dc8'), dark: coats.deep, trim: coats.gold }),
-    chrome: () => ({ light: coats.ivory, deck: paint('#b7a0ee'), dark: coats.deep, trim: coats.violet }),
-    gold: () => ({ light: coats.ivory, deck: paint('#6f2a68', { roughness: 0.72, clearcoat: 0 }), dark: coats.deep, trim: coats.chrome }),
+    rose: () => ({ light: coats.ivory, deck: paint('#d3a06a'), dark: coal, trim: coats.gold }),
+    chrome: () => ({ light: coats.ivory, deck: paint('#7f99ba'), dark: coal, trim: paint('#2f5f9a') }),
+    gold: () => ({ light: coats.ivory, deck: paint('#7d5433', { roughness: 0.72, clearcoat: 0 }), dark: coal, trim: coats.chrome }),
   };
-  const ruinOf = { rose: ['#8c2f66', '#b99aa6', '#a8688a'], chrome: ['#8b8399', '#a9a0b4', '#7d6ea6'], gold: ['#9a7440', '#b3a196', '#4f2450'] };
+  const ruinOf = { rose: ['#6f3439', '#a79f98', '#8a6f52'], chrome: ['#8b8399', '#a9a0b4', '#62748a'], gold: ['#9a7440', '#b3a196', '#4a3a2c'] };
   const made = {};
   return function build(own, coat) {
     const parts = shipOf(stage, own);

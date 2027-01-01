@@ -2,7 +2,7 @@ import { blank } from '../base/table-stage.js';
 import { rounded, slab, THREE } from '../base/table-set.js';
 
 const DETAIL = 256;
-const INK = 'rgba(44, 6, 36, .42)';
+const INK = 'rgba(40, 24, 10, .42)';
 const PAINTS = {
   lit: (brush, size) => {
     brush.fillStyle = 'rgba(255, 233, 72, .68)';
@@ -64,10 +64,10 @@ export function createOffer(stage, {
   board.position.set(above.x, above.y, LIFT);
   board.scale.setScalar(share);
   const middle = way * (long / 2 - 0.5);
-  const paper = stage.keep(kit.shiny({ color: '#d58fb9', roughness: 0.5, clearcoat: 0.3, envMapIntensity: 0.2 }));
+  const paper = stage.keep(kit.shiny({ color: '#d9c39a', roughness: 0.5, clearcoat: 0.3, envMapIntensity: 0.2 }));
   stage.add(slab(rounded(1.1, long + 0.1, 0.13), 0.1, 0.03, { segments: 4, curve: 10 }), coats.chrome, { at: [0, middle, -0.12], parent: board });
   stage.add(slab(rounded(1, long, 0.09), 0.1, 0.02, { segments: 3, curve: 10 }), paper, { at: [0, middle, -0.06], parent: board });
-  const lit = stage.add(new THREE.PlaneGeometry(1, 1), stage.keep(new THREE.MeshBasicMaterial({ color: '#fff2f8', transparent: true, opacity: 0.6, depthWrite: false })), { parent: board, casts: false, gets: false, order: 6 });
+  const lit = stage.add(new THREE.PlaneGeometry(1, 1), stage.keep(new THREE.MeshBasicMaterial({ color: '#fffaf0', transparent: true, opacity: 0.6, depthWrite: false })), { parent: board, casts: false, gets: false, order: 6 });
   lit.visible = false;
   const lines = choices.map(({ kind }, i) => {
     const across = way * i;
