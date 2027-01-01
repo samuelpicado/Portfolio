@@ -512,6 +512,53 @@ const RECIPES = {
     });
     return s.finish({ loud: 0.12 });
   }],
+  ladrido: [6, 0.36, (s, k) => {
+    const [tone, long, late] = [s.some(560, 660), s.some(0.105, 0.14), s.some(0.006, 0.014)];
+    const yap = (at, level, lean, breath) => s.voice(at, {
+      length: long, level, breath, buzz: 0.5, wobble: 0.03,
+      pitch: (t) => tone * lean * (t < 0.3 ? mix(0.86, 1.62, t / 0.3) : mix(1.62, 0.72, ((t - 0.3) / 0.7) ** 0.8)),
+      mouth: (t) => [[mix(760, 1380, Math.sin(Math.PI * Math.min(1, t * 1.25))), 3.2], [mix(1900, 2650, Math.sin(Math.PI * t)), 5], [4100, 6]],
+      shape: (t) => Math.min(1, t * 16) * (1 - t) ** 1.1,
+    });
+    s.hiss(0, { length: 0.02, low: 900, high: 5200, level: 0.16 });
+    yap(late, 1, 1, 0.55);
+    yap(late + 0.002, 0.34, 0.502, 0.1);
+    s.hiss(late, { length: long * 0.9, low: 1500, high: 6400, level: 0.2, shape: (t) => Math.sin(Math.PI * t ** 0.5) ** 1.6 });
+    s.thump(late, { from: 300, to: 170, length: 0.06, level: 0.3 });
+    s.hiss(late + long * 0.9, { length: 0.05 + k * 0.004, low: 700, high: 3000, level: 0.05 });
+    return s.finish({ loud: 0.15, peak: 0.7, floor: 140, drive: 0.5 });
+  }],
+  jadeo: [4, 1.5, (s) => {
+    let at = 0.01;
+    for (let i = 0; i < 10; i += 1) {
+      const isOut = i % 2 === 0;
+      const long = s.some(0.088, 0.112);
+      s.hiss(at, { length: long, low: isOut ? 620 : 1250, high: isOut ? s.some(2300, 2900) : s.some(4200, 5200), q: 1.3, level: (isOut ? 0.5 : 0.28) * Math.sin(Math.PI * (i + 1) / 11.5) ** 0.5, shape: (t) => Math.sin(Math.PI * t ** 0.7) ** 1.3 });
+      at += long + s.some(0.022, 0.04);
+    }
+    return s.finish({ loud: 0.07 });
+  }],
+  olfateo: [5, 0.85, (s) => {
+    let at = 0.01;
+    for (let i = 0; i < 4 + Math.floor(s.random() * 2); i += 1) {
+      const long = s.some(0.055, 0.085);
+      s.hiss(at, { length: long, low: (t) => mix(900, 2100, t), high: (t) => mix(3600, 6800, t), q: 1.5, level: s.some(0.3, 0.5), shape: (t) => t ** 0.5 * (1 - t) ** 0.7 * 1.6 });
+      at += long + s.some(0.045, 0.085);
+    }
+    s.hiss(at, { length: 0.11, low: 420, high: 1900, level: 0.24, shape: (t) => Math.sin(Math.PI * t ** 0.5) });
+    return s.finish({ loud: 0.06 });
+  }],
+  cascabel: [6, 0.5, (s) => {
+    const shell = s.some(3050, 3500);
+    let at = 0;
+    for (let i = 0; i < 6; i += 1) {
+      const level = s.some(0.3, 0.6) * (1 - i * 0.12);
+      s.ring(at, [[shell, 1, 0.17], [shell * 1.473, 0.72, 0.13], [shell * 2.091, 0.5, 0.09], [shell * 2.566, 0.34, 0.06], [shell * 3.39, 0.2, 0.04]], { level, hard: 0.9 });
+      s.hiss(at, { length: 0.004, low: 4000, high: 12000, level: level * 0.14 });
+      at += s.some(0.026, 0.062);
+    }
+    return s.finish({ loud: 0.07, peak: 0.45, floor: 900 });
+  }],
   tulle: [5, 0.5, (s) => {
     for (let i = 0; i < 8; i += 1) s.hiss(i * 0.052 + s.some(0, 0.008), { length: 0.045, low: 1100, high: 4800, level: 0.3 * (1 - i / 9), shape: (t) => Math.sin(Math.PI * t) });
     [0.02, 0.15, 0.29].forEach((at, i) => s.ring(at, tine([2637, 3136, 3520][i], 0.36), { level: 0.045, hard: 0.7 }));

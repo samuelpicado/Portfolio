@@ -135,7 +135,7 @@ const SHINE = `
           outgoingLight = diffuseColor.rgb * (0.34 + sky) + pow(saturate(dot(normal, half3)), 40.0) * 0.9;
         }`;
 
-export function crafted(material, { size = 0.5, depth = 0.34, rim = 0.42, isPaper = false, isTailored = false } = {}) {
+export function crafted(material, { size = 0.5, depth = 0.34, rim = 0.42, isPaper = false, isTailored = false, hasWood = true } = {}) {
   const uniforms = {
     grain: { value: grainMap(isPaper) }, craft: { value: new THREE.Vector3(1 / size, depth, rim) },
   };
@@ -170,7 +170,7 @@ export function crafted(material, { size = 0.5, depth = 0.34, rim = 0.42, isPape
         float most = max(tone.r, max(tone.g, tone.b));
         float range = max(0.001, most - min(tone.r, min(tone.g, tone.b)));
         float wood = step(tone.g, tone.r) * step(tone.b, tone.g) * smoothstep(0.55, 0.72, range / max(0.001, most)) * smoothstep(0.24, 0.34, (tone.g - tone.b) / range) * (1.0 - smoothstep(0.7, 0.8, tone.r));
-        ${isTailored ? 'wood = 0.0;' : ''}
+        ${isTailored || !hasWood ? 'wood = 0.0;' : ''}
         relief = mix(fibre.r, fibre.g, wood);
         vec2 madeRise = (fibre.ba - 0.5) * 128.0 * (1.0 - wood);
         madeBump = vec2(dot(madeRise, madeOver), dot(madeRise, madeUp));

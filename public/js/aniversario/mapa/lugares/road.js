@@ -3,7 +3,8 @@ import { ball, box, rod, surface, TAU } from '../aventura/shapes.js';
 import { dressed } from '../aventura/world-things.js';
 import { along, clamp, createWaker, flat, luck, many, mix, pad, placed, smooth, span, terrain, tinted, tube } from './place-kit.js';
 import { bamboo, boulder, broadleaf, dryLeaf, foliage, tree, tuft } from './place-nature.js';
-import { createHound } from './place-pets.js';
+import { createHound } from './place-hound.js';
+import { sculptHound } from './place-hound-sculpt.js';
 
 const STRAW = ['#dcd29c', '#d1c78f', '#e5dcae', '#c6c78a'];
 const VERGE = ['#a9c866', '#9bbf5e', '#bcd275'];
@@ -28,6 +29,7 @@ function roadAt(x, z) {
 }
 const wideAt = (t) => mix(0.34, 0.19, smooth(clamp(t * 1.15)));
 const roadHigh = (t) => 0.02 + smooth(clamp((t - 0.3) / 0.7)) * 0.3;
+const TRACK = 0.11;
 const HUT = { x: -1.3, z: -0.62 };
 function slopeAt(x, z) {
   const back = clamp((0.72 - z) / 1.9);
@@ -131,9 +133,12 @@ function growth() {
     ...many(70, (i) => {
       const at = WAY[Math.floor(luck(i * 1.9) * 66)];
       const [x, z] = [at[0] + (luck(i * 3.3) - 0.5) * 0.66, at[1] + (luck(i * 5.1) - 0.5) * 0.2];
-      return Math.abs(z) < 1.14 ? [[boulder(i, 7, 5, 0.2), ['#b9b2ab', '#e8e4de', '#a39d98'][i % 3], on(x, z, 0.001), [i, i * 2, 0], 0.007 + luck(i * 7) * 0.012]] : [];
+      return Math.abs(z) < 1.14 && roadAt(x, z).far > TRACK ? [[boulder(i, 7, 5, 0.2), ['#b9b2ab', '#e8e4de', '#a39d98'][i % 3], on(x, z, 0.001), [i, i * 2, 0], 0.007 + luck(i * 7) * 0.012]] : [];
     }),
-    ...many(20, (i) => [dryLeaf(on(mix(-2.0, 1.9, luck(i * 6.1)), mix(0.4, 1.1, luck(i * 2.7)), 0.01), 0.026 + luck(i) * 0.014, i, ['#c9974f', '#b57f45', ...CORAL])]),
+    ...many(20, (i) => {
+      const [x, z] = [mix(-2.0, 1.9, luck(i * 6.1)), mix(0.4, 1.1, luck(i * 2.7))];
+      return roadAt(x, z).far > TRACK ? [dryLeaf(on(x, z, 0.01), 0.026 + luck(i) * 0.014, i, ['#c9974f', '#b57f45', ...CORAL])] : [];
+    }),
     ...[[1.86, 0.5, 0.11], [1.66, 0.62, 0.07], [-1.94, 0.5, 0.09]].map(([x, z, size], i) => [boulder(i + 4, 11, 8, 0.18), '#a7a3a0', on(x, z, size * 0.3), [0, i, 0], [size * 1.2, size * 0.8, size]]),
   ];
 }
@@ -146,6 +151,7 @@ export const shapes = {
     [ball(0.02, 9, 7), '#5b6a8f', [0, 0, 0], [], [0.8, 0.8, 1.9]], [ball(0.0145, 8, 6), '#4b5a80', [0, 0.008, 0.038]], [rod(0.0045, 0.018, 5, 0.001).rotateX(Math.PI / 2), '#ffb347', [0, 0.006, 0.058]], [flat([[-0.011, 0], [0.011, 0], [0.02, 0.045], [0, 0.034], [-0.02, 0.045]], 0.003).rotateX(-Math.PI / 2), '#4b5a80', [0, 0, -0.03]], [ball(0.0138, 7, 5), '#f4d9c4', [0, -0.005, 0.01], [], [0.8, 0.7, 1.7]],
   ],
   wing: () => [[surface([[[0, 0, 0.022], [0.05, 0.008, 0.02], [0.1, 0, -0.012]], [[0, 0, -0.02], [0.05, 0.006, -0.022], [0.1, 0, -0.022]]]), '#6b7ba3']],
+  hound: () => sculptHound({ collar: 'satin' }),
 };
 
 export function createRoad(kit, ink, crowded, made) {
@@ -162,7 +168,7 @@ export function createRoad(kit, ink, crowded, made) {
   Array.from({ length: 20 }, (_, i) => petals.setColorAt(i, new THREE.Color(CORAL[i % 3])));
   const dust = crowdOf(dressed([[boulder(3, 9, 7, 0.1), '#efe8de']]), 10);
 
-  const hound = createHound(ink, { size: 0.9 });
+  const hound = createHound(made.hound, { size: 0.9 });
   root.add(hound.root);
   const birds = Array.from({ length: 3 }, (_, i) => {
     const own = new THREE.Group();
@@ -199,9 +205,8 @@ export function createRoad(kit, ink, crowded, made) {
     const start = shown ? smooth(clamp(since / 0.35)) : 0;
     const rest = -0.5;
     const spin = (from, to, k) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * k;
-    hound.root.position.set(x, groundAt(x, z) + Math.abs(Math.sin(clock * 9)) * 0.03 * speed, z);
-    hound.root.rotation.y = shown ? spin(spin(spin(rest, ahead, start), back, turned), rest, smooth(clamp((since - 5.5) / 0.5))) : rest;
-    hound.pose({ time: clock, beat: clock * 17, run: speed, wag: still ? 0 : 0.5 + speed * 0.3, look: still ? 0.2 : Math.sin(clock * 0.45) * 0.55 * (1 - speed), nod: still ? 0 : Math.max(0, Math.sin(clock * 0.6)) * 0.3 * (1 - speed), pant: 0.35 + speed });
+    hound.perch(groundAt, x, z, shown ? spin(spin(spin(rest, ahead, start), back, turned), rest, smooth(clamp((since - 5.5) / 0.5))) : rest);
+    hound.pose({ time: clock, run: speed, wag: still ? 0 : 0.5 + speed * 0.3, look: still ? 0.2 : Math.sin(clock * 0.45) * 0.55 * (1 - speed), sniff: still ? 0 : smooth(clamp(Math.sin(clock * 0.6) * 2.4 - 0.9)) * (1 - speed), pant: 0.35 + speed });
     for (let i = 0; i < 10; i += 1) {
       const age = (clock * 1.7 + i / 10) % 1;
       const size = speed * Math.sin(age * Math.PI) * (0.02 + luck(i) * 0.016);

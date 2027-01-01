@@ -7,6 +7,7 @@ const HUE = 4095;
 const TONE = 65535;
 const TRAIT = 64;
 const LIGHTER = [{ cell: 0.022, isPlain: true }, { cell: 0.04 }];
+const LIGHTER_HOUND = [{ cell: 0.009, isPlain: true }, { cell: 0.011 }];
 
 function lighten({ position, normal, color }, index, { cell, isPlain }) {
   const many = position.length / 3;
@@ -46,6 +47,14 @@ function lighten({ position, normal, color }, index, { cell, isPlain }) {
     kept.push(heads[a], heads[b], heads[c]);
   }
   return kept;
+}
+
+function ranked(made, index, lighter) {
+  const lists = [index, ...lighter.map((how) => lighten(made, index, how))];
+  const all = new (made.position.length > 65535 * 3 ? Uint32Array : Uint16Array)(lists.reduce((sum, { length }) => sum + length, 0));
+  const ranges = lists.map(({ length }, i) => [lists.slice(0, i).reduce((sum, own) => sum + own.length, 0), length]);
+  lists.forEach((list, i) => all.set(list, ranges[i][0]));
+  return { index: all, ranges };
 }
 
 function weld({ attributes }) {
@@ -102,17 +111,14 @@ function weld({ attributes }) {
     }
   }
   const middle = low.map((value, n) => (value + high[n]) / 2);
-  const lists = [index, ...LIGHTER.map((how) => lighten(made, index, how))];
-  const all = new (count > 65535 ? Uint32Array : Uint16Array)(lists.reduce((sum, { length }) => sum + length, 0));
-  const ranges = lists.map(({ length }, i) => [lists.slice(0, i).reduce((sum, own) => sum + own.length, 0), length]);
-  lists.forEach((list, i) => all.set(list, ranges[i][0]));
-  return { ...made, index: all, ranges, middle, reach: Math.hypot(...high.map((value, n) => value - middle[n])) };
+  return { ...made, ...ranked(made, index, LIGHTER), middle, reach: Math.hypot(...high.map((value, n) => value - middle[n])) };
 }
 
 export function* press(name) {
   const parts = {};
   for (const [part, make] of Object.entries(MODELS[name][0])) {
-    parts[part] = weld(dressed(make()));
+    const own = make();
+    parts[part] = own.isHound ? { ...own, ...ranked(own, own.index, LIGHTER_HOUND) } : weld(dressed(own));
     yield;
   }
   return parts;

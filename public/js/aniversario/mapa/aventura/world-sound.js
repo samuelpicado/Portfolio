@@ -16,6 +16,7 @@ const tine = (step, level, late = 0, pan = 0) => {
   const isHigh = tone > 1000;
   return [isHigh ? 'spark' : 'tine', { level, late, pan, rate: tone / (isHigh ? SPARK : TINE), loose: 0.1 }];
 };
+const yaps = (lates, level, pan) => lates.map((late, i) => ['ladrido', { level: level * (i % 2 ? 0.8 : 1), late, rate: i % 2 ? 1.06 : 1, pan, loose: 0.5, isLoud: true }]);
 const rain = () => Array.from({ length: 11 }, (_, i) => ['drop', { level: some(0.2, 0.5), late: 0.08 + i * 0.07 + some(0, 0.05), rate: some(0.7, 1.5), pan: some(-0.3, 0.3) }]);
 const peal = (many, level) => Array.from({ length: many }, (_, i) => ['campana', { level: level * (1 - i / many) ** 0.8, late: 0.1 + i * 0.2094, rate: i % 2 ? 1.006 : 1, pan: i % 2 ? 0.18 : 0.08, loose: 0 }]);
 
@@ -58,7 +59,8 @@ const THINGS = {
   school: () => [...peal(6, 0.5), ['wood-knock', { level: 0.4, rate: 0.7 }]],
   casa: () => [
     ['blow', { level: 0.5, late: 0.06, rate: 1.1 }], ['blow', { level: 0.3, late: 0.3, rate: 1.3 }], tine(2, 0.34, 0.1, -0.2), tine(4, 0.3, 0.24), tine(6, 0.26, 0.38, 0.2),
-    ['claws', { level: 0.4, late: 0.34, rate: 0.8, pan: -0.1 }], ['claws', { level: 0.34, late: 0.68, rate: 0.84, pan: -0.1 }], ['match', { level: 0.5, late: 2.36, pan: -0.25 }], tine(8, 0.2, 2.7, -0.2),
+    ...yaps([0.16, 0.42], 0.5, -0.06), ...[0.02, 0.4, 0.78, 1.16].flatMap((late, i) => [['cascabel', { level: 0.44 - i * 0.07, late: late + 0.03, pan: -0.06 }], ['claws', { level: 0.36 - i * 0.05, late: late + 0.32, rate: 0.82, pan: -0.06 }]]),
+    ['jadeo', { level: 0.5, late: 1.7, pan: -0.06 }], ['match', { level: 0.5, late: 2.36, pan: -0.25 }], tine(8, 0.2, 2.7, -0.2),
   ],
   madera: () => [
     ['button', { level: 0.6, rate: 0.66 }], ['button', { level: 0.36, late: 0.17, rate: 0.72 }], ['wood-creak', { level: 0.5, late: 0.12, rate: 0.84 }], ['wood-low', { level: 0.5, late: 0.5, rate: 1.1 }],
@@ -67,6 +69,7 @@ const THINGS = {
   picnic: () => [
     ['whoosh', { level: 0.34, late: 0.05, rate: 0.7 }], ...Array.from({ length: 9 }, (_, i) => ['leaf', { level: some(0.3, 0.6), late: 0.1 + i * 0.26 + some(0, 0.1), rate: some(0.9, 1.4), pan: some(-0.6, 0.6) }]),
     ...Array.from({ length: 11 }, (_, i) => ['step-felt', { level: 0.34, late: 0.4 + i * 0.34, rate: 1.5 + (i % 2) * 0.2, pan: Math.sin(i * 1.1) * 0.5 }]), ['drop', { level: 0.4, late: 1.3, rate: 0.8 }], ['drop', { level: 0.3, late: 2.7, rate: 1.1 }],
+    ...yaps([0.1, 2.3], 0.42, -0.1), ['jadeo', { level: 0.56, late: 4.5, pan: -0.16 }], ['olfateo', { level: 0.5, late: 6.3, pan: -0.16 }],
   ],
   estadio: () => [
     ['puff', { level: 0.9, late: 0.1, rate: 0.7, pan: -0.4 }], ['puff', { level: 0.9, late: 0.14, rate: 0.74, pan: 0.4 }], ['whoosh', { level: 0.4, late: 0.14, rate: 1.1 }],
@@ -76,6 +79,7 @@ const THINGS = {
   playa: () => [
     ['cloth', { level: 0.5, rate: 0.8, pan: -0.2 }], ['wood-creak', { level: 0.4, late: 0.16, rate: 0.9, pan: -0.3 }], ['wood-creak', { level: 0.3, late: 1.36, rate: 1, pan: 0 }], ['wood-creak', { level: 0.2, late: 2.6, rate: 0.94, pan: -0.3 }],
     ['splash', { level: 0.5, late: 0.5, rate: 0.62, pan: 0.2 }], ['splash', { level: 0.42, late: 2.5, rate: 0.56, pan: -0.2 }], ...[0, 1, 2].map((i) => ['step-sand', { level: 0.5, late: 0.3 + i * 0.35, rate: 1.3, pan: 0.2 }]),
+    ...yaps([0.12, 0.36, 1.5], 0.44, -0.08), ['jadeo', { level: 0.52, late: 2.1, pan: -0.08 }],
   ],
   luces: () => [
     ['button', { level: 0.6, rate: 0.6 }], ...[0, 1, 2, 3, 4, 5, 6, 7].map((step) => tine(step, 0.34 - step * 0.02, 0.36 + step * 0.15, step * 0.16 - 0.56)),
@@ -87,11 +91,14 @@ const THINGS = {
   ],
   camino: () => [
     ...Array.from({ length: 8 }, (_, i) => ['step-sand', { level: 0.5 - i * 0.04, late: 0.16 + i * 0.28, rate: 1.4 + (i % 2) * 0.16, pan: -0.2 + i * 0.05 }]), ...Array.from({ length: 8 }, (_, i) => ['step-sand', { level: 0.22 + i * 0.04, late: 3.2 + i * 0.28, rate: 1.4 + (i % 2) * 0.16, pan: 0.2 - i * 0.05 }]),
+    ...Array.from({ length: 6 }, (_, i) => ['cascabel', { level: 0.4 - i * 0.04, late: 0.2 + i * 0.4, pan: -0.2 + i * 0.07 }]), ...Array.from({ length: 6 }, (_, i) => ['cascabel', { level: 0.2 + i * 0.04, late: 3.2 + i * 0.4, pan: 0.2 - i * 0.07 }]),
+    ...yaps([2.7, 2.94], 0.36, 0.22), ['jadeo', { level: 0.56, late: 5.7, pan: -0.16 }],
     ['bird', { level: 0.5, late: 0.1, pan: 0.3 }], ['bird', { level: 0.34, late: 0.7, rate: 1.2, pan: 0.5 }], ['paper-flap', { level: 0.34, late: 0.14, rate: 1.6, pan: 0.3 }], ['paper-flap', { level: 0.3, late: 0.3, rate: 1.7, pan: 0.4 }], ['leaf', { level: 0.5, late: 0.4 }],
   ],
   jardin: () => [
     ['leaf', { level: 0.8, rate: 0.8 }], ['leaf', { level: 0.5, late: 0.18, rate: 1.1, pan: 0.3 }], ['tulle', { level: 0.7, late: 0.16, pan: -0.3 }], ['tulle', { level: 0.5, late: 0.8, rate: 1.2, pan: 0.2 }],
     ...[5, 8, 6, 9, 7].map((step, i) => tine(step, 0.2, 0.5 + i * 0.3, i % 2 ? 0.4 : -0.4)), ['claws', { level: 0.4, late: 0.3, rate: 0.9, pan: 0.2 }],
+    ...yaps([0.14, 0.44], 0.44, 0.2), ['jadeo', { level: 0.5, late: 1.9, pan: 0.2 }],
   ],
   clock: () => [tine(0, 0.6), tine(2, 0.5, 0.34), tine(0, 0.36, 0.68)],
   mill: () => [['wood-creak', { level: 0.6 }], ['paper-flap', { level: 0.6, late: 0.16 }], ['paper-flap', { level: 0.5, late: 0.36 }], ['paper-flap', { level: 0.36, late: 0.6 }]],
@@ -153,7 +160,7 @@ const ACCENTS = [
 const SOLES = GROUNDS.map((ground) => `step-${ground}`);
 const FIRST = [...SOLES, 'land-felt', 'paper-flap', 'paper-crumple', 'stitch', 'yarn', 'thimble', 'snap', 'leaf', 'puff', 'wood-clack', 'wood-creak', 'twang', 'line', 'oar', 'needle', 'barrio'];
 const VOICES = ['hola', 'risa', 'oh', 'ah', 'uy', 'duda', 'susurro', 'mua', 'canto', 'mareo', 'bostezo', 'ronquido'].flatMap((name) => NAMES.map((who) => `${who}-${name}`));
-const REST = ['campana', 'skitter', 'claws', 'tape', 'pins', 'tulle', 'bead', 'scissors', 'latch', 'rattle', 'wood-low', 'scrape', 'bird', 'rodar', 'cordel', 'vuelo', 'arroyo', 'costa', 'papel', 'noche', 'whale', 'calf', 'spout', 'plunge', 'rip', 'beads'];
+const REST = ['campana', 'skitter', 'claws', 'tape', 'pins', 'tulle', 'bead', 'scissors', 'latch', 'rattle', 'wood-low', 'scrape', 'bird', 'rodar', 'cordel', 'vuelo', 'arroyo', 'costa', 'papel', 'noche', 'whale', 'calf', 'spout', 'plunge', 'rip', 'beads', 'ladrido', 'jadeo', 'olfateo', 'cascabel'];
 
 export function createWorldSound(sound) {
   const last = new Map();
@@ -213,7 +220,7 @@ export function createWorldSound(sound) {
       sound.stock([...FIRST, ...VOICES, ...REST]);
     },
 
-    arrive(id) { sound.foley(THINGS[id]().filter(([, { late = 0 }]) => late < 1).map(([name, own]) => [name, { ...own, level: own.level * 0.3 }]), 0.3); },
+    arrive(id) { sound.foley(THINGS[id]().filter(([, { late = 0, isLoud }]) => late < 1 && !isLoud).map(([name, own]) => [name, { ...own, level: own.level * 0.3 }]), 0.3); },
     wake(zone) { sound.foley(WAKES[zone](), 0.3); },
     press() { sound.foley([['snap', { level: 0.95 }], ['stamp', { level: 0.7 }]]); },
     five() {

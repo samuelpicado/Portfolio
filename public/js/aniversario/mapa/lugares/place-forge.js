@@ -24,7 +24,7 @@ export function createForge(ids) {
   let worker;
   let patience;
 
-  const give = (name, parts) => gives[name](Object.fromEntries(Object.entries(parts).map(([part, own]) => [part, shapeOf(own)])));
+  const give = (name, parts) => gives[name](Object.fromEntries(Object.entries(parts).map(([part, own]) => [part, own.isHound ? own : shapeOf(own)])));
 
   async function bySelf() {
     clearTimeout(patience);

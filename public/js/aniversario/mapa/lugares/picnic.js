@@ -4,7 +4,8 @@ import { dressed } from '../aventura/world-things.js';
 import { along, clamp, createWaker, flat, luck, many, mix, pad, placed, smooth, span, terrain, tube } from './place-kit.js';
 import { bamboo, boulder, broadleaf, bush, dryLeaf, palm, tree, tuft } from './place-nature.js';
 import { jeep } from './place-cars.js';
-import { createHound } from './place-pets.js';
+import { createHound } from './place-hound.js';
+import { sculptHound } from './place-hound-sculpt.js';
 import { PLACE } from './places.js';
 
 const GRASS = ['#8ccf62', '#9bd86e', '#7dc457', '#a9e07c'];
@@ -172,7 +173,7 @@ function litter() {
     const size = 0.022 + luck(i * 5 + side) ** 2 * 0.05;
     return [[boulder(i + side, 8, 6, 0.18), STONES[Math.floor(luck(i + side * 3) * 4)], [px, groundAt(px, pz) + size * 0.3, pz], [0, i, 0], [size * 1.25, size * 0.8, size]]];
   })));
-  const fits = (x, z) => streamAt(x, z).far > 0.19 && lakeAt(x, z) > 1.16;
+  const fits = (x, z) => streamAt(x, z).far > 0.19 && lakeAt(x, z) > 1.16 && Math.abs(Math.hypot((x - LAP.x) / LAP.wide, (z - LAP.z) / LAP.deep) - 1) > 0.17;
   return [
     ...stones, ...many(5, (i) => {
       const [x, z] = way[6 + i * 8];
@@ -201,6 +202,7 @@ export const shapes = {
   body: () => [
     [terrain(groundAt, toneAt, { wide: 96, deep: 56, lip: '#76b054', side: '#a87a55' }), '#ffffff'], ...water(), ...lilies(), ...furniture(), ...feast(), ...wilds(), ...litter(), ...placed(jeep(), on(1.56, -0.78, -0.004), Math.PI + 0.12, 0.92),
   ],
+  hound: () => sculptHound(),
 };
 
 export function createPicnic(kit, ink, crowded, made) {
@@ -222,14 +224,13 @@ export function createPicnic(kit, ink, crowded, made) {
     root.add(mesh);
   });
 
-  const hound = createHound(ink, { size: 0.92 });
+  const hound = createHound(made.hound, { size: 0.92 });
   root.add(hound.root);
   const seat = new THREE.Object3D();
   const wake = createWaker(1.4);
-  const seatHound = (turn) => {
+  const lapAt = (turn) => {
     const [x, z] = [LAP.x + Math.cos(turn) * LAP.wide, LAP.z + Math.sin(turn) * LAP.deep];
-    hound.root.position.set(x, groundAt(x, z), z);
-    return Math.atan2(-Math.sin(turn) * LAP.wide, Math.cos(turn) * LAP.deep);
+    return [x, z, Math.atan2(-Math.sin(turn) * LAP.wide, Math.cos(turn) * LAP.deep)];
   };
 
   return { root, live(time, news) {
@@ -277,10 +278,9 @@ export function createPicnic(kit, ink, crowded, made) {
     drift.instanceMatrix.needsUpdate = true;
     const race = still || !shown ? 0 : smooth(clamp((since - 0.15) / 4.4));
     const speed = still || !shown ? 0 : clamp(since * 3) * clamp((4.55 - since) * 2.2);
-    const heading = seatHound(Math.PI + race * TAU * 2);
+    const [x, z, heading] = lapAt(Math.PI + race * TAU * 2);
     const rest = 1.25;
-    hound.root.rotation.y = mix(rest, heading > rest + Math.PI ? heading - TAU : heading < rest - Math.PI ? heading + TAU : heading, clamp(speed * 1.4));
-    hound.root.position.y += Math.abs(Math.sin(clock * 9)) * 0.03 * speed;
-    hound.pose({ time: clock, beat: clock * 17, run: speed, wag: still ? 0 : 0.5 + speed * 0.3, look: still ? 0 : Math.sin(time * 0.45) * 0.5 * (1 - speed), nod: still ? 0 : (0.16 + Math.max(0, Math.sin(time * 0.6)) * 0.34) * (1 - speed), pant: 0.3 + speed });
+    hound.perch(groundAt, x, z, mix(rest, heading > rest + Math.PI ? heading - TAU : heading < rest - Math.PI ? heading + TAU : heading, clamp(speed * 1.4)));
+    hound.pose({ time: clock, run: speed, wag: still ? 0 : 0.5 + speed * 0.3, look: still ? 0 : Math.sin(time * 0.45) * 0.5 * (1 - speed), sniff: still ? 0 : smooth(clamp(Math.sin(time * 0.6) * 2.4 - 0.5)) * (1 - speed), pant: 0.3 + speed });
   } };
 }

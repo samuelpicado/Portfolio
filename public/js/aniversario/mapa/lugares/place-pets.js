@@ -3,59 +3,7 @@ import { ball, box, ring, rod } from '../aventura/shapes.js';
 import { dressed } from '../aventura/world-things.js';
 import { flat, tube } from './place-kit.js';
 
-const [COAT, TAN, NOSE] = ['#2c2730', '#c07a43', '#17131a'];
-export function createHound(ink, { collar = '#ff5f9e', size = 1 } = {}) {
-  const [root, body, head, tail, jaw] = Array.from({ length: 5 }, () => new THREE.Group());
-  const add = (holder, pieces) => holder.add(new THREE.Mesh(dressed(pieces), ink));
-  add(body, [
-    [ball(0.07, 14, 10), COAT, [0, 0.2, 0.052], [0.1, 0, 0], [0.86, 1.02, 1.05]], [ball(0.058, 14, 10), COAT, [0, 0.206, -0.03], [], [0.82, 0.86, 1.2]], [ball(0.062, 14, 10), COAT, [0, 0.206, -0.095], [], [0.88, 0.98, 0.98]],
-    [ball(0.045, 10, 8), TAN, [0, 0.183, 0.098], [], [0.84, 0.92, 0.72]], [tube([[0, 0.235, 0.085], [0, 0.285, 0.125], [0, 0.325, 0.142]], 0.034, { sides: 9, segments: 8, thin: 0.86 }), COAT],
-    [ring(0.036, 0.0105, 6, 18), collar, [0, 0.286, 0.126], [Math.PI / 2 - 0.58, 0, 0]], [ball(0.012, 7, 5), '#ffd97a', [0, 0.262, 0.155]],
-  ]);
-  head.position.set(0, 0.335, 0.146);
-  add(head, [
-    [ball(0.05, 14, 11), COAT, [0, 0.012, 0.004], [], [0.92, 0.92, 1.02]], [tube([[0, 0.004, 0.03], [0, -0.006, 0.072], [0, -0.013, 0.108]], 0.027, { sides: 9, segments: 8, thin: 0.62 }), COAT],
-    [ball(0.0245, 9, 7), TAN, [0, -0.0155, 0.07], [], [0.92, 0.7, 1.5]], [ball(0.0115, 8, 6), NOSE, [0, -0.007, 0.116]],
-    ...[-1, 1].flatMap((side) => [
-      [ball(0.0088, 8, 6), TAN, [side * 0.02, 0.033, 0.045]], [ball(0.0125, 9, 7), NOSE, [side * 0.026, 0.013, 0.043]], [ball(0.004, 6, 4), '#ffffff', [side * 0.029, 0.018, 0.0545]], [ball(0.017, 8, 6), TAN, [side * 0.03, -0.012, 0.03], [], [0.7, 0.8, 1]],
-      [flat([[-0.021, 0], [0.021, 0], [0.012, 0.044], [0, 0.07], [-0.012, 0.044]], 0.008, 0.003), COAT, [side * 0.031, 0.042, -0.006], [-0.12, side * 0.42, side * -0.24]], [flat([[-0.012, 0], [0.012, 0], [0, 0.044]], 0.004), '#e2a08a', [side * 0.033, 0.05, 0.0005], [-0.12, side * 0.42, side * -0.24]],
-    ]),
-  ]);
-  jaw.position.set(0, -0.022, 0.045);
-  add(jaw, [[tube([[0, 0, 0], [0, -0.004, 0.03], [0, -0.003, 0.052]], 0.013, { sides: 7, segments: 5, thin: 0.7 }), TAN], [ball(0.01, 8, 6), '#ff8fa8', [0, 0.005, 0.044], [], [1, 0.4, 1.7]]]);
-  head.add(jaw);
-  tail.position.set(0, 0.235, -0.145);
-  add(tail, [[tube([[0, 0, 0], [0, 0.05, -0.028], [0, 0.105, -0.03], [0, 0.15, -0.012]], 0.0135, { sides: 7, segments: 12, thin: 0.42 }), COAT]]);
-  const legOf = (isFront) => new THREE.Mesh(dressed(isFront ? [
-    [tube([[0, 0.02, 0], [0, -0.06, 0.004], [0, -0.13, 0.002]], 0.022, { sides: 8, segments: 7, thin: 0.56 }), COAT], [tube([[0, -0.1, 0.002], [0, -0.165, 0.002]], 0.0125, { sides: 7, segments: 3 }), TAN], [ball(0.0185, 9, 6), TAN, [0, -0.172, 0.009], [], [0.92, 0.66, 1.3]],
-  ] : [
-    [tube([[0, 0.02, 0.006], [0, -0.05, 0.016], [0, -0.1, -0.018]], 0.034, { sides: 8, segments: 8, thin: 0.42 }), COAT], [tube([[0, -0.095, -0.017], [0, -0.135, -0.012], [0, -0.17, 0.002]], 0.013, { sides: 7, segments: 5 }), TAN], [ball(0.0185, 9, 6), TAN, [0, -0.177, 0.011], [], [0.92, 0.66, 1.3]],
-  ]), ink);
-  const legs = [[0.034, 0.19, 0.075, true], [-0.034, 0.19, 0.075, true], [0.034, 0.195, -0.1, false], [-0.034, 0.195, -0.1, false]].map(([x, y, z, isFront]) => {
-    const leg = legOf(isFront);
-    leg.position.set(x, y, z);
-    body.add(leg);
-    return leg;
-  });
-  body.add(head, tail);
-  root.add(body);
-  root.scale.setScalar(size);
-  const trot = [0, Math.PI, Math.PI * 0.86, -0.14 * Math.PI];
-  return { root, pose({ beat = 0, run = 0, wag = 0.5, look = 0, nod = 0, sit = 0, pant = 0, time = 0 }) {
-    legs.forEach((leg, i) => {
-      const swing = Math.sin(beat + trot[i]) * run;
-      leg.rotation.x = swing * 0.78 + (i > 1 ? -sit * 1.25 : sit * 0.62);
-      leg.position.y = [0.19, 0.195][i > 1 ? 1 : 0] + Math.max(0, -swing) * 0.012;
-      leg.scale.y = i > 1 ? 1 - sit * 0.36 : 1;
-    });
-    body.position.y = Math.abs(Math.sin(beat)) * 0.022 * run - sit * 0.012;
-    body.rotation.x = Math.sin(beat * 2) * 0.03 * run - sit * 0.6;
-    tail.rotation.set(-0.35 - run * 0.4 + sit * 0.7, 0, Math.sin(time * 15) * 0.62 * wag);
-    head.rotation.set(nod + sit * 0.6 - Math.sin(beat * 2) * 0.05 * run, look, Math.sin(time * 0.7) * 0.05);
-    jaw.rotation.x = 0.1 + pant * (0.22 + Math.sin(time * 13) * 0.08);
-  } };
-}
-
+const NOSE = '#17131a';
 const [GINGER, STRIPE, MILK] = ['#ec9a4a', '#c96f2a', '#fff6ea'];
 export function createCat(ink, { size = 1 } = {}) {
   const [root, head, tail] = Array.from({ length: 3 }, () => new THREE.Group());

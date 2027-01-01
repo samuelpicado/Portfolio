@@ -3,7 +3,8 @@ import { ball, box, rod, surface, TAU } from '../aventura/shapes.js';
 import { dressed } from '../aventura/world-things.js';
 import { along, clamp, createWaker, luck, many, mix, pad, placed, smooth, span, terrain, tube } from './place-kit.js';
 import { boulder, broadleaf, bush, dryLeaf, flower, foliage, palm, tree, tuft } from './place-nature.js';
-import { createHound } from './place-pets.js';
+import { createHound } from './place-hound.js';
+import { sculptHound } from './place-hound-sculpt.js';
 
 const LAWN = ['#9fcb68', '#aed477', '#90bf5c', '#bada85'];
 const CLAY = ['#c99a80', '#bf8f77', '#d3a78d'];
@@ -15,6 +16,7 @@ const GIANT = ['#4f9f4c', '#5fb257', '#418c44', '#74c266'];
 const CROTON = ['#8f2f45', '#5d3a44', '#c9523f', '#e0a13d', '#4d6b3f'];
 const WALL = { z: -0.78, high: 0.5 };
 
+const SEAT = { x: 0.78, z: 0.6, free: 0.25 };
 const MOUND = { x: -0.42, z: 0.52, wide: 0.6, deep: 0.34, high: 0.26 };
 function landAt(x, z) {
   const back = clamp((0.9 - z) / 2.1);
@@ -151,9 +153,12 @@ function corner() {
     ...placed([[pad(0.32, 0.018, 0.25, 0.006), '#e5dcc6', [0, 0.006, 0]], [pad(0.13, 0.012, 0.13, 0.004), '#6d6a6c', [0, 0.014, 0]], [rod(0.016, 0.004, 10), '#4e4b50', [0, 0.021, 0.03]]], on(-1.66, 0.72, 0.004), 0.16),
     ...many(64, (i) => {
       const [a, b] = [mix(-2.1, 2.1, luck(i * 2.9)), mix(-0.56, 1.13, luck(i * 4.3 + 2))];
-      return toneAt(a, b) !== undefined && !CLAY.includes(toneAt(a, b)) && Math.hypot(a + 1.66, b - 0.72) > 0.24 && Math.hypot((a - MOUND.x) / 0.62, (b - MOUND.z) / 0.5) > 1 ? tuft(on(a, b, -0.008), 0.05 + luck(i) * 0.03, i, LAWN, 5, { steps: 3 }) : [];
+      return toneAt(a, b) !== undefined && !CLAY.includes(toneAt(a, b)) && Math.hypot(a + 1.66, b - 0.72) > 0.24 && Math.hypot((a - MOUND.x) / 0.62, (b - MOUND.z) / 0.5) > 1 && Math.hypot(a - SEAT.x, b - SEAT.z) > SEAT.free ? tuft(on(a, b, -0.008), 0.05 + luck(i) * 0.03, i, LAWN, 5, { steps: 3 }) : [];
     }),
-    ...many(26, (i) => [dryLeaf(on(mix(0.2, 2.0, luck(i * 6.1)), mix(-0.4, 1.05, luck(i * 2.7)), 0.01), 0.026 + luck(i) * 0.016, i)]),
+    ...many(26, (i) => {
+      const [a, b] = [mix(0.2, 2.0, luck(i * 6.1)), mix(-0.4, 1.05, luck(i * 2.7))];
+      return Math.hypot(a - SEAT.x, b - SEAT.z) > SEAT.free ? [dryLeaf(on(a, b, 0.01), 0.026 + luck(i) * 0.016, i)] : [];
+    }),
   ];
 }
 
@@ -161,12 +166,13 @@ export const shapes = {
   body: () => [[terrain(groundAt, toneAt, { wide: 96, deep: 56, lip: '#93c060', side: '#b08a78' }), '#ffffff'], ...wall(), ...beyond(), ...mound(), ...corner()],
   green: () => [...giant(), ...oldTree(), ...planting()],
   wing: () => [[surface([[[0, 0, 0.026], [0.03, 0, 0.046], [0.056, 0, 0.034]], [[0, 0, 0], [0.032, 0, 0.002], [0.05, 0, 0.004]], [[0, 0, -0.024], [0.022, 0, -0.036], [0.036, 0, -0.026]]]), '#ffffff', [0, 0, 0], [], 1, { isDyed: true }]],
+  hound: () => sculptHound(),
 };
 
 export function createGarden(kit, ink, crowded, made) {
   const root = new THREE.Group();
   root.add(new THREE.Mesh(made.body, ink), new THREE.Mesh(made.green, ink));
-  const hound = createHound(ink, { size: 0.84, collar: '#5a8cff' });
+  const hound = createHound(made.hound, { size: 0.84 });
   root.add(hound.root);
   const seat = new THREE.Object3D();
   const tone = new THREE.Color();
@@ -223,9 +229,7 @@ export function createGarden(kit, ink, crowded, made) {
     });
     sparks.instanceColor.needsUpdate = true;
     const glad = shown ? clamp(since * 3) * clamp((5 - since) * 1.4) : 0;
-    const [hx, hz] = [0.78, 0.6];
-    hound.root.position.set(hx, groundAt(hx, hz) + (shown ? Math.abs(Math.sin(since * 5.4)) * 0.1 * glad : 0), hz);
-    hound.root.rotation.y = -0.45 + glad * 0.25;
-    hound.pose({ time: clock, sit: (1 - glad) * 0.95, wag: still ? 0 : 0.3 + glad * 0.8, look: still ? 0 : Math.sin(clock * 0.4) * 0.6 * (1 - glad), nod: -0.05 - glad * 0.3, pant: 0.35 + glad * 0.6 });
+    hound.perch(groundAt, SEAT.x, SEAT.z, -0.45 + glad * 0.25);
+    hound.pose({ hop: shown ? Math.abs(Math.sin(since * 5.4)) * 0.1 * glad : 0, time: clock, sit: (1 - glad) * 0.95, wag: still ? 0 : 0.3 + glad * 0.8, look: still ? 0 : Math.sin(clock * 0.4) * 0.6 * (1 - glad), nod: -0.05 - glad * 0.3, pant: 0.35 + glad * 0.6 });
   } };
 }

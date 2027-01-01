@@ -3,7 +3,8 @@ import { ball, box, lathe, ring, rod, surface, TAU } from '../aventura/shapes.js
 import { dressed } from '../aventura/world-things.js';
 import { along, bounce, clamp, createWaker, flat, luck, many, mix, pad, placed, smooth, span, terrain, tinted, tube } from './place-kit.js';
 import { boulder, broadleaf, bush, dryLeaf, palm, tuft } from './place-nature.js';
-import { createHound } from './place-pets.js';
+import { createHound } from './place-hound.js';
+import { sculptHound } from './place-hound-sculpt.js';
 import { hatchback } from './place-cars.js';
 
 const SAND = ['#ecd2a4', '#e6c998', '#f1dab0'];
@@ -180,6 +181,7 @@ export const shapes = {
     });
     return [[surface([line(0.03, 1, 1), line(0.0, 0.8, 1)]), FOAM], [surface([line(-0.03, 0.9, 4), line(-0.045, 0.7, 4)]), '#eefcfd'], [surface([line(-0.085, 0.8, 7), line(-0.094, 0.7, 7)]), '#eefcfd']];
   },
+  hound: () => sculptHound(),
 };
 
 export function createBeach(kit, ink, crowded, made) {
@@ -200,10 +202,8 @@ export function createBeach(kit, ink, crowded, made) {
     root.add(mesh);
     return { mesh, shift: i / 2 };
   });
-  const hound = createHound(ink, { size: 0.86, collar: '#4aa8ff' });
-  const home = on(-0.3, 0.8);
-  hound.root.position.set(...home);
-  hound.root.rotation.y = 0.5;
+  const hound = createHound(made.hound, { size: 0.86 });
+  hound.perch(groundAt, -0.3, 0.8, 0.5);
   root.add(hound.root);
   const bird = new THREE.Group();
   const wings = [-1, 1].map((side) => {
@@ -246,7 +246,6 @@ export function createBeach(kit, ink, crowded, made) {
       wing.rotation.z = side * (0.1 + Math.sin(clock * 6.5) * 0.34 * (0.4 + 0.6 * Math.max(0, Math.sin(clock * 0.8))));
     });
     const glad = shown ? clamp(since * 3) * clamp((4.6 - since) * 1.5) : 0;
-    hound.root.position.y = home[1] + (still ? 0 : Math.max(0, bounce(since, 2.4, 9)) * 0.16);
-    hound.pose({ time: clock, sit: 1 - glad, wag: still ? 0 : 0.3 + glad * 0.8, look: still ? 0.2 : Math.sin(clock * 0.43) * 0.6, nod: -0.06 - glad * 0.16, pant: 0.6 + glad * 0.5 });
+    hound.pose({ hop: still ? 0 : Math.max(0, bounce(since, 2.4, 9)) * 0.16, time: clock, sit: 1 - glad, wag: still ? 0 : 0.3 + glad * 0.8, look: still ? 0.2 : Math.sin(clock * 0.43) * 0.6, nod: -0.06 - glad * 0.16, pant: 0.6 + glad * 0.5 });
   } };
 }
