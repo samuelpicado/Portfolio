@@ -805,6 +805,45 @@ const RECIPES = {
     return s.finish({ loud: 0.09, peak: 0.4 });
   }],
 
+  'stone-bowl': [6, 0.26, (s) => {
+    const tone = s.some(430, 540);
+    s.ring(0, wood(tone, { long: 1.25, dull: 0.5 }), { level: 0.5, hard: 0.5 });
+    s.thump(0, { from: 210, to: 128, length: 0.05, level: 0.3 });
+    s.ring(0, [[s.some(3300, 3900), 1, 0.011], [s.some(5200, 6100), 0.6, 0.007]], { level: 0.2, hard: 0.9 });
+    const late = s.some(0.055, 0.075);
+    s.ring(late, wood(tone * 1.03, { dull: 0.4 }), { level: 0.15, hard: 0.5 });
+    s.ring(late, [[s.some(3300, 4000), 1, 0.008]], { level: 0.06, hard: 0.9 });
+    return s.finish({ loud: 0.15, peak: 0.7 });
+  }],
+  'stone-clack': [8, 0.18, (s) => {
+    const tone = s.some(2500, 3200);
+    s.ring(0, [[tone, 1, 0.019], [tone * 1.52, 0.7, 0.013], [tone * 2.31, 0.4, 0.008], [tone * 3.1, 0.2, 0.005]], { level: 0.4, hard: 0.85 });
+    s.ring(0.001, wood(s.some(520, 660), { dull: 0.42 }), { level: 0.24, hard: 0.4 });
+    const late = s.some(0.026, 0.05);
+    s.ring(late, [[tone * s.some(1.05, 1.18), 1, 0.012], [tone * 1.8, 0.5, 0.007]], { level: s.some(0.1, 0.2), hard: 0.8 });
+    return s.finish({ loud: 0.13, peak: 0.62 });
+  }],
+  'stone-scoop': [4, 0.42, (s) => {
+    s.hiss(0, { length: 0.26, low: 500, high: 2600, level: 0.07, rise: 0.4 });
+    for (let i = 0; i < 8; i += 1) {
+      const at = 0.01 + 0.26 * (i / 8) ** 0.8 + s.some(0, 0.02);
+      const tone = s.some(2200, 3700);
+      s.ring(at, [[tone, 1, 0.015], [tone * 1.57, 0.5, 0.009], [tone * 2.4, 0.25, 0.005]], { level: s.some(0.12, 0.34) * (1 - i * 0.05), hard: 0.75 });
+      if (i < 3) s.ring(at, wood(s.some(400, 560), { dull: 0.4 }), { level: 0.16, hard: 0.35 });
+    }
+    return s.finish({ loud: 0.12, peak: 0.6 });
+  }],
+  'stone-pour': [4, 0.95, (s) => {
+    for (let i = 0; i < 17; i += 1) {
+      const at = 0.02 + 0.62 * (i / 17) ** 0.92 + s.some(0, 0.03);
+      const tone = s.some(2100, 3600);
+      const level = s.some(0.16, 0.42) * (1 - (i / 17) * 0.45);
+      s.ring(at, [[tone, 1, 0.017], [tone * 1.53, 0.55, 0.01], [tone * 2.37, 0.3, 0.006]], { level, hard: 0.8 });
+      if (i % 2 === 0) s.ring(at, wood(s.some(330, 470), { long: 1.2, dull: 0.44 }), { level: level * 0.7, hard: 0.4 });
+    }
+    return s.finish({ loud: 0.13, peak: 0.66 });
+  }],
+
   ...pair('hola', 4, 0.42, (s, who) => say(s, who, 0, 0.36, [0, 5, 3, 7], ['o', 'a', 'a'])),
   ...pair('ah', 4, 0.42, (s, who) => say(s, who, 0, 0.34, [2, 9, 8], ['m', 'a', 'o'])),
   ...pair('oh', 4, 0.6, (s, who) => say(s, who, 0, 0.5, [7, 9, 1], ['u', 'o', 'u'])),
