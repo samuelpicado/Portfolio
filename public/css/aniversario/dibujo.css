@@ -115,7 +115,7 @@
 
 .sketch-letters .is-gap { border-color: transparent; }
 
-.sketch-letters .is-shown { animation: sketch-letter .3s cubic-bezier(.2, .8, .2, 1); }
+.sketch-letters .is-shown { animation: sketch-letter .3s calc(var(--late, 0) * 32ms) cubic-bezier(.2, .8, .2, 1) backwards; }
 
 @keyframes sketch-letter {
   from {
@@ -309,24 +309,8 @@
 }
 
 .sketch-coil i {
-  position: relative;
-  inline-size: .62rem;
-  block-size: 2.3rem;
-  border: .2rem solid #b8b0c2;
-  border-block-start-color: #f4f0f8;
-  border-inline-end-color: #8f8799;
-  border-radius: 999px;
-  box-shadow: 0 1px 1px rgb(84 30 60 / .3);
-}
-
-.sketch-coil i::before {
-  position: absolute;
-  z-index: -1;
-  inset: auto -.22rem -.32rem;
-  block-size: .6rem;
-  border-radius: 50%;
-  background: rgb(80 30 60 / .34);
-  content: "";
+  inline-size: 1.3rem;
+  filter: drop-shadow(-1px 1.5px 1px rgb(84 30 60 / .34));
 }
 
 .sketch-ring {
@@ -341,7 +325,11 @@
 }
 
 .sketch-ring[data-tool="wash"] {
-  background: var(--ink);
+  inline-size: 1.15rem;
+  border-radius: 0 50% 50%;
+  background: radial-gradient(circle at 64% 42%, rgb(255 255 255 / .6), transparent 30%), var(--ink);
+  rotate: 45deg;
+  translate: -50% 8% !important;
 }
 
 .sketch-tip {
@@ -359,29 +347,14 @@
 
 .table-sketch .ink { fill: var(--ink); }
 
-.sketch-flip {
+.sketch-turn {
   position: absolute;
-  z-index: 2;
-  inset: 0;
-  border-radius: inherit;
-  background: var(--paper);
-  box-shadow: 0 .6rem 1.4rem rgb(84 30 60 / .3);
-  overflow: hidden;
-  pointer-events: none;
-  transform-origin: 50% -.4rem;
-}
-
-.sketch-flip canvas {
+  z-index: 3;
+  inset: -106% -15% auto;
   display: block;
-  inline-size: 100%;
-  block-size: 100%;
-  backface-visibility: hidden;
-}
-
-.sketch-flip span {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(rgb(84 30 60 / .16), transparent 40%);
+  inline-size: 130%;
+  block-size: 220%;
+  pointer-events: none;
 }
 
 .sketch-toast {
@@ -492,14 +465,19 @@
 .sketch-guess[inert] { opacity: .42; }
 
 .sketch-pens {
+  --shelf: .85rem;
   display: flex;
   block-size: 7.4rem;
   align-items: flex-end;
   justify-content: space-between;
   padding-inline: .5rem;
-  border-block-end: .85rem solid #e2b98a;
+  border-block-end: .85rem solid transparent;
   border-radius: 0 0 8px 8px;
-  box-shadow: 0 .5rem .8rem -.4rem rgb(84 30 60 / .4);
+  background:
+    linear-gradient(rgb(255 255 255 / .5) 0 1.5px, rgb(255 255 255 / .1) 1.5px 45%, rgb(120 60 20 / .2)) 0 100% / 100% var(--shelf) no-repeat border-box,
+    repeating-linear-gradient(91deg, rgb(150 90 40 / .16) 0 1px, transparent 1px 1.4rem, rgb(150 90 40 / .1) 1.4rem 1.5rem, transparent 1.5rem 3.1rem) 0 100% / 100% var(--shelf) no-repeat border-box,
+    linear-gradient(#e6bd8c, #d9a874) 0 100% / 100% var(--shelf) no-repeat border-box;
+  filter: drop-shadow(0 .28rem .3rem rgb(84 30 60 / .26));
   overflow: hidden;
 }
 
@@ -1009,11 +987,7 @@
 
   .sketch-coil { inset-block-start: -1.15rem; }
 
-  .sketch-coil i {
-    inline-size: .5rem;
-    block-size: 1.9rem;
-    border-width: .16rem;
-  }
+  .sketch-coil i { inline-size: 1rem; }
 
   .sketch-panel { inline-size: 100%; }
 
@@ -1039,6 +1013,7 @@
     block-size: 4.2rem;
     flex: 1 1 10rem;
     padding-inline: .3rem;
+    --shelf: .5rem;
     border-block-end-width: .5rem;
   }
 
@@ -1225,6 +1200,7 @@
   .games :is(.sketch-size, .sketch-small) { inline-size: 2.55rem; }
 
   .sketch-pens {
+    --shelf: .4rem;
     block-size: 3.6rem;
     border-block-end-width: .4rem;
   }

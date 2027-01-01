@@ -61,7 +61,7 @@ export function createSheet(place, { reducedMotion } = {}) {
     const before = Object.assign(document.createElement('canvas'), { width: side, height: side });
     before.getContext('2d').drawImage(wash, 0, 0);
     const turn = (now) => {
-      const part = Math.min(1, (now - start) / BLOOM);
+      const part = Math.max(0, Math.min(1, (now - start) / BLOOM));
       wipe(brushes[0]);
       brushes[0].drawImage(before, 0, 0);
       drawWash(brushes[0], poured, side, part, from);

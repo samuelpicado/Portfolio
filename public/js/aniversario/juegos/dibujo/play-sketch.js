@@ -7,6 +7,7 @@ import {
   encode, GRID, simplify, snap, squeeze, TOOLS,
 } from './sketch-ink.js';
 import { createPen, createSheet } from './sketch-sheet.js';
+import { turnPage } from './sketch-turn.js';
 import { createView, HEART, make } from './sketch-view.js';
 
 const FULL = 8500;
@@ -17,7 +18,6 @@ const LIVE = 130;
 const LAST = 10;
 const STEP = 14;
 const LEAP = 48;
-const TURN = 720;
 const GLANCE = 1100;
 const NOISES = {
   pencil: ['lapiz', 0.62, 0.86], marker: ['plumon', 0.5, 0.9], crayon: ['crayon', 0.66, 0.84], eraser: ['goma', 0.62, 0.86],
@@ -109,6 +109,18 @@ export function createSketch(table, {
     },
   });
   page.addEventListener('pointerleave', () => view.ring(undefined, holding));
+  let rolled = 0;
+  page.addEventListener('wheel', (event) => {
+    if (!canDraw() || pen.isBusy || holding.tool === 'wash' || event.ctrlKey) return;
+    event.preventDefault();
+    if (event.timeStamp - rolled < 110) return;
+    rolled = event.timeStamp;
+    const size = Math.max(0, Math.min(2, holding.size - Math.sign(event.deltaY)));
+    if (size === holding.size) return;
+    take({ size });
+    const box = page.getBoundingClientRect();
+    view.ring([snap(((event.clientX - box.left) / box.width) * GRID), snap(((event.clientY - box.top) / box.height) * GRID)], holding);
+  }, { passive: false });
 
   function tellSmall(text) {
     const old = leaf.querySelector('.sketch-toast');
@@ -257,18 +269,10 @@ export function createSketch(table, {
 
   async function flip() {
     if (reducedMotion.matches || !sheet.codes.length || document.hidden) return;
-    const old = make('div', 'sketch-flip');
-    const front = sheet.copy(900);
-    old.append(front, make('span', ''));
-    leaf.append(old);
     const own = game;
     own.isFlipping = true;
     sound.play('paper', 0.6, 0.7);
-    front.animate({ opacity: [1, 1, 0.1, 0.1], offset: [0, 0.47, 0.5, 1] }, { duration: TURN, easing: 'cubic-bezier(.45, 0, .3, 1)' });
-    await old.animate({
-      transform: ['perspective(1400px) rotateX(0deg)', 'perspective(1400px) rotateX(96deg)', 'perspective(1400px) rotateX(172deg)'], opacity: [1, 1, 0],
-    }, { duration: TURN, easing: 'cubic-bezier(.45, 0, .3, 1)' }).finished.catch(nothing);
-    old.remove();
+    await turnPage(leaf, sheet.copy(isTouch.matches ? 680 : 900));
     own.isFlipping = false;
     if (game === own) pen.toggle(canDraw());
   }
@@ -587,7 +591,7 @@ export function createSketch(table, {
     follower.stop();
     rustle();
     view.ring(undefined, holding);
-    leaf.querySelectorAll('.sketch-flip, .sketch-toast').forEach((some) => some.remove());
+    leaf.querySelectorAll('.sketch-turn, .sketch-toast').forEach((some) => some.remove());
   }
 
   new ResizeObserver(() => sheet.resize(page.clientWidth)).observe(page);

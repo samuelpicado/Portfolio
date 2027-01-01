@@ -1,5 +1,7 @@
 import { CELLS } from './sketch-fill.js';
-import { COLORS, trace, WIDTHS, GRID } from './sketch-ink.js';
+import {
+  COLORS, flatten, GRID, trace, WIDTHS,
+} from './sketch-ink.js';
 
 const GRAIN = 256;
 const blank = (wide, tall = wide) => Object.assign(document.createElement('canvas'), { width: wide, height: tall });
@@ -27,36 +29,127 @@ function toothOf() {
   }
   return teeth;
 }
+const within = (value, low, high) => Math.min(high, Math.max(low, value));
 const LOOKS = {
-  pencil: (tooth) => 0.5 + Math.min(0.46, Math.max(0, (tooth - 0.3) * 1.5)),
-  crayon: (tooth) => Math.min(0.97, Math.max(0, (tooth - 0.26) * 4.4)),
+  pencil: {
+    fine: 0.5,
+    coats: [[1, (tooth) => within((tooth - 0.3) * 1.9, 0.06, 0.66)], [0.64, (tooth) => within(0.5 + (tooth - 0.3) * 1.3, 0.5, 0.95)]],
+  },
+  crayon: {
+    fine: 0.66,
+    coats: [[1, (tooth) => within((tooth - 0.47) * 6, 0, 0.9)], [0.8, (tooth) => within((tooth - 0.22) * 4.5, 0.24, 0.96)]],
+  },
 };
 const grains = new Map();
-function grainOf(tool, color) {
-  const name = `${tool}${color}`;
+function grainOf(tool, color, coat) {
+  const name = `${tool}${color}.${coat}`;
   if (!grains.has(name)) {
     const canvas = blank(GRAIN);
     const brush = canvas.getContext('2d');
     const picture = brush.createImageData(GRAIN, GRAIN);
     const [red, green, blue] = rgbOf(COLORS[color][1]);
-    toothOf().forEach((tooth, i) => picture.data.set([red, green, blue, Math.round(LOOKS[tool](tooth) * 255)], i * 4));
+    const { data } = picture;
+    const look = LOOKS[tool].coats[coat][1];
+    toothOf().forEach((tooth, i) => {
+      data[i * 4] = red;
+      data[i * 4 + 1] = green;
+      data[i * 4 + 2] = blue;
+      data[i * 4 + 3] = look(tooth) * 255;
+    });
     brush.putImageData(picture, 0, 0);
     grains.set(name, canvas);
   }
   return grains.get(name);
 }
 
+const TAU = Math.PI * 2;
+const CORNER = 0.82;
+function widthsOf(tool, { xs, ys, ats, all }, half) {
+  const phase = (xs[0] * 7 + ys[0] * 13) % 61;
+  const sway = (at) => Math.sin(at * 0.061 + phase) * 0.6 + Math.sin(at * 0.153 + phase * 2) * 0.4;
+  if (tool === 'crayon') return ats.map((at) => half * (0.95 + sway(at) * 0.05));
+  const thin = Math.min(half * 9, all * 0.4) || 1;
+  const end = (far) => {
+    const part = Math.min(1, far / thin);
+    return 0.42 + 0.58 * part * (2 - part);
+  };
+  return ats.map((at) => half * Math.min(end(at), end(all - at)) * (1 + sway(at) * 0.1));
+}
+function ribbon(brush, { xs, ys }, wide, part, scale) {
+  const many = xs.length;
+  const dot = (i) => {
+    const [x, y, r] = [xs[i] * scale, ys[i] * scale, wide[i] * part * scale];
+    brush.moveTo(x + r, y);
+    brush.arc(x, y, r, 0, TAU);
+  };
+  const [leftX, leftY, rightX, rightY] = [0, 1, 2, 3].map(() => new Float32Array(many));
+  const close = (from, to) => {
+    if (to <= from) return;
+    brush.moveTo(rightX[from], rightY[from]);
+    for (let i = from + 1; i <= to; i += 1) brush.lineTo(rightX[i], rightY[i]);
+    for (let i = to; i >= from; i -= 1) brush.lineTo(leftX[i], leftY[i]);
+    brush.closePath();
+  };
+  brush.beginPath();
+  dot(0);
+  if (many < 2) return;
+  dot(many - 1);
+  let from = 0;
+  let [lastX, lastY] = [0, 0];
+  for (let i = 0; i < many; i += 1) {
+    const [a, b] = [Math.max(0, i - 1), Math.min(many - 1, i + 1)];
+    const long = Math.hypot(xs[b] - xs[a], ys[b] - ys[a]) || 1;
+    const [wayX, wayY] = [(xs[b] - xs[a]) / long, (ys[b] - ys[a]) / long];
+    const r = wide[i] * part * scale;
+    leftX[i] = xs[i] * scale - wayY * r;
+    leftY[i] = ys[i] * scale + wayX * r;
+    rightX[i] = xs[i] * scale + wayY * r;
+    rightY[i] = ys[i] * scale - wayX * r;
+    if (i) {
+      const area = (rightX[i] - leftX[a]) * (rightY[a] - leftY[i]) - (rightX[a] - leftX[i]) * (rightY[i] - leftY[a]);
+      const isCorner = wayX * lastX + wayY * lastY < CORNER;
+      if (isCorner) dot(i);
+      if (area > 0) {
+        close(from, a);
+        brush.moveTo(leftX[a], leftY[a]);
+        brush.lineTo(leftX[i], leftY[i]);
+        brush.lineTo(rightX[i], rightY[i]);
+        brush.lineTo(rightX[a], rightY[a]);
+        brush.closePath();
+        from = i;
+      } else if (isCorner) {
+        close(from, i);
+        from = i;
+      }
+    }
+    lastX = wayX;
+    lastY = wayY;
+  }
+  close(from, many - 1);
+}
+
 export function drawStroke(brush, { tool, color, size, points }, scale, shown) {
+  if (LOOKS[tool]) {
+    const half = Math.max(0.5 / scale, WIDTHS[tool][size] / 2);
+    const spots = flatten(points, Math.max(5, half * 0.8), shown);
+    const wide = widthsOf(tool, spots, half);
+    brush.save();
+    LOOKS[tool].coats.forEach(([part], coat) => {
+      const pattern = brush.createPattern(grainOf(tool, color, coat), 'repeat');
+      pattern.setTransform(new DOMMatrix().scale(Math.max(0.3, scale * LOOKS[tool].fine)));
+      brush.fillStyle = pattern;
+      ribbon(brush, spots, wide, part, scale);
+      brush.fill();
+    });
+    brush.restore();
+    return [spots.xs.at(-1), spots.ys.at(-1)];
+  }
   brush.save();
   brush.lineCap = 'round';
   brush.lineJoin = 'round';
   brush.lineWidth = Math.max(1, WIDTHS[tool][size] * scale);
   if (tool === 'eraser') brush.globalCompositeOperation = 'destination-out';
-  if (LOOKS[tool]) {
-    const pattern = brush.createPattern(grainOf(tool, color), 'repeat');
-    pattern.setTransform(new DOMMatrix().scale(Math.max(0.42, scale * 0.86)));
-    brush.strokeStyle = pattern;
-  } else brush.strokeStyle = COLORS[color]?.[1] ?? '#000';
+  brush.strokeStyle = COLORS[color]?.[1] ?? '#000';
   const tip = trace(brush, points, scale, shown);
   brush.stroke();
   brush.restore();
@@ -102,19 +195,30 @@ export function washOf(region, color) {
   return canvas;
 }
 
+let wet;
+function soak(layer, part, from) {
+  wet ??= blank(CELLS);
+  const brush = wet.getContext('2d');
+  const [x, y] = from.map((value) => (value / GRID) * CELLS);
+  const reach = CELLS * (0.06 + 1.66 * part ** 1.7);
+  const coat = brush.createRadialGradient(x, y, Math.max(0, reach - CELLS * 0.16), x, y, reach);
+  coat.addColorStop(0, '#000');
+  coat.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  brush.globalCompositeOperation = 'copy';
+  brush.drawImage(layer, 0, 0);
+  brush.globalCompositeOperation = 'destination-in';
+  brush.fillStyle = coat;
+  brush.fillRect(0, 0, CELLS, CELLS);
+  return wet;
+}
 export function drawWash(brush, wash, side, part = 1, from = undefined) {
+  const layer = (some) => (part < 1 ? soak(some, part, from) : some);
   brush.save();
-  if (part < 1) {
-    const [x, y] = from.map((value) => (value / GRID) * side);
-    brush.beginPath();
-    brush.arc(x, y, side * 1.5 * part * part + 2, 0, Math.PI * 2);
-    brush.clip();
-  }
   brush.imageSmoothingQuality = 'high';
   brush.globalCompositeOperation = 'destination-out';
-  brush.drawImage(wash.shape, 0, 0, side, side);
+  brush.drawImage(layer(wash.shape), 0, 0, side, side);
   brush.globalCompositeOperation = 'source-over';
-  brush.drawImage(wash.canvas, 0, 0, side, side);
+  brush.drawImage(layer(wash.canvas), 0, 0, side, side);
   brush.restore();
 }
 export function shapeOf(region) {
@@ -133,9 +237,24 @@ export function paintPaper(side) {
   const tooth = toothOf();
   for (let i = 0; i < side * side; i += 1) {
     const [x, y] = [i % side, Math.floor(i / side)];
-    const shade = (tooth[(y % GRAIN) * GRAIN + (x % GRAIN)] - 0.5) * 9 + (hash(x >> 1, (y >> 4) + 71) > 0.996 ? -9 : 0);
-    picture.data.set([254 + shade * 0.5, 250 + shade, 244 + shade, 255], i * 4);
+    const shade = (tooth[(y % GRAIN) * GRAIN + (x % GRAIN)] - 0.5) * 9;
+    const at = i * 4;
+    picture.data[at] = 254 + shade * 0.5;
+    picture.data[at + 1] = 250 + shade;
+    picture.data[at + 2] = 244 + shade;
+    picture.data[at + 3] = 255;
   }
   brush.putImageData(picture, 0, 0);
+  brush.lineCap = 'round';
+  brush.lineWidth = side / 620;
+  for (let i = 0; i < 90; i += 1) {
+    const [x, y, lean, bend] = [hash(i, 3) * side, hash(i, 11) * side, hash(i, 23) * TAU, (hash(i, 37) - 0.5) * 2.4];
+    const long = side * (0.008 + hash(i, 41) * 0.02);
+    brush.strokeStyle = i % 3 ? 'rgba(176, 140, 120, .13)' : 'rgba(255, 255, 255, .7)';
+    brush.beginPath();
+    brush.moveTo(x, y);
+    brush.quadraticCurveTo(x + Math.cos(lean) * long, y + Math.sin(lean) * long, x + Math.cos(lean + bend) * long * 1.7, y + Math.sin(lean + bend) * long * 1.7);
+    brush.stroke();
+  }
   return canvas;
 }

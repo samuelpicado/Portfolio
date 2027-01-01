@@ -18,6 +18,8 @@ const ICONS = {
   letter: '<path d="M6 18 11.5 5h1L18 18M8 13.5h8"/>',
   eye: '<path d="M3 12c4-7 14-7 18 0-4 7-14 7-18 0Z"/><circle cx="12" cy="12" r="2.6"/>',
 };
+const WIRES = [7, 15].map((x) => [[3.6, '#7f7690'], [2.3, '#c3bccd'], [0.9, '#fff']].map(([wide, color], i) => `<path stroke="${color}" stroke-width="${wide}" d="M${x - i * 0.35} 37.5V6c0-3.2 1.8-4.6 3.4-4.6"/>`).join('')).join('');
+const COIL = `<svg viewBox="0 0 24 46" aria-hidden="true"><rect x="2" y="30.5" width="19.4" height="12" rx="3.4" fill="#c4558c"/><path fill="#8b2f62" d="M2 36v-2a3.4 3.4 0 0 1 3.4-3.5H18a3.4 3.4 0 0 1 3.4 3.5v2c-4-2.6-15.4-2.6-19.4 0Z"/><path fill="none" stroke="#fff" stroke-opacity=".8" stroke-width=".9" d="M3.6 42.4h16.2"/><g fill="none" stroke-linecap="round">${WIRES}</g></svg>`;
 const KEYS = ['qwertyuiop', 'asdfghjklñ', 'zxcvbnm'];
 export const icon = (name) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
 export const toolPicture = (tool) => `<svg viewBox="0 0 44 126" aria-hidden="true">${DRAWN[tool]}</svg>`;
@@ -48,7 +50,7 @@ export function createView(table) {
             <span class="sketch-tip" aria-hidden="true" hidden></span>
             <div class="sketch-note" hidden></div>
           </div>
-          <span class="sketch-coil" aria-hidden="true">${Array.from({ length: 13 }, () => '<i></i>').join('')}</span>
+          <span class="sketch-coil" aria-hidden="true">${Array.from({ length: 13 }, () => `<i>${COIL}</i>`).join('')}</span>
         </div>
       </div>
       <div class="sketch-panel">
@@ -189,10 +191,16 @@ export function createView(table) {
         else words.at(-1).push(blank);
       });
       place.style.setProperty('--letters', Math.max(6, blanks.length));
+      let late = 0;
       place.replaceChildren(...words.map((word) => {
         const group = make('span', 'sketch-letters');
         group.setAttribute('aria-hidden', 'true');
-        group.append(...word.map(({ char, isShown, isGap }) => make('i', isGap ? 'is-gap' : isShown ? 'is-shown' : '', { textContent: isShown || isGap ? char : '' })));
+        group.append(...word.map(({ char, isShown, isGap }) => {
+          const letter = make('i', isGap ? 'is-gap' : isShown ? 'is-shown' : '', { textContent: isShown || isGap ? char : '' });
+          letter.style.setProperty('--late', late);
+          late += Number(isShown);
+          return letter;
+        }));
         return group;
       }));
     },

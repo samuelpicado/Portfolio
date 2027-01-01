@@ -97,6 +97,34 @@ export function handlesOf(points) {
   });
 }
 
+export function flatten(points, gap, shown = points.length - 1) {
+  const handles = handlesOf(points);
+  let [lastX, lastY] = points[0];
+  let sum = 0;
+  const [xs, ys, ats] = [[lastX], [lastY], [0]];
+  for (let i = 0; i < Math.min(points.length - 1, Math.ceil(shown)); i += 1) {
+    const [from, to] = [points[i], points[i + 1]];
+    const [ax, ay, bx, by] = [from[0] + handles[i][2], from[1] + handles[i][3], to[0] + handles[i + 1][0], to[1] + handles[i + 1][1]];
+    const most = Math.min(1, shown - i);
+    const many = Math.max(1, Math.ceil((Math.hypot(to[0] - from[0], to[1] - from[1]) * most) / gap));
+    for (let k = 1; k <= many; k += 1) {
+      const part = (k / many) * most;
+      const rest = 1 - part;
+      const [one, two, three, four] = [rest ** 3, 3 * rest * rest * part, 3 * rest * part * part, part ** 3];
+      const [x, y] = [from[0] * one + ax * two + bx * three + to[0] * four, from[1] * one + ay * two + by * three + to[1] * four];
+      const far = Math.hypot(x - lastX, y - lastY);
+      if (far < 0.05) continue;
+      sum += far;
+      xs.push(x);
+      ys.push(y);
+      ats.push(sum);
+      lastX = x;
+      lastY = y;
+    }
+  }
+  return { xs, ys, ats, all: sum };
+}
+
 export function trace(brush, points, scale, shown = points.length - 1) {
   const handles = handlesOf(points);
   const [x, y] = points[0];
